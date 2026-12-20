@@ -1,0 +1,24 @@
+# Night Shift
+
+[Play Dock 09](https://0-ev3n0dd.github.io/night-shift/) · [Create a Codespace](https://codespaces.new/0-ev3n0dd/night-shift) · [Resume a Codespace](https://github.com/codespaces)
+
+The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
+
+## Work with Codex Cloud
+
+In ChatGPT, choose **Work in → Cloud**, then select a cloud environment with GitHub access. Try this prompt and add your feature request.
+
+> Check out 0-ev3n0dd/night-shift from main. Read README.md and use the draft workflow. Test your changes, pack the game and open a pull request for review.
+
+## Edit and preview in a browser
+
+Open a Codespace above. Use a new branch in Source Control. The helper needs Node.js 18 or newer and no packages.
+
+1. Run `node dev.mjs edit` in the terminal. Open `night-shift.draft.html` and leave its two asset markers intact.
+2. Run `node dev.mjs preview`. In the Ports panel open port 8000 in a new browser tab. Keep the port private. Save edits and refresh the preview. Stop the server with Ctrl+C.
+3. Run `node dev.mjs check` for a syntax check. Play a mission and check the changes in the preview. Try a door, a crouched peek, both camera views, firing and pause/resume.
+4. Run `node dev.mjs pack` to write the draft back into `index.html` with artwork and sound. Review and commit `index.html`, then push your branch before switching computers. The draft stays in the workspace.
+5. Open a pull request. Merge into `main` when ready. Check [deployment status](https://github.com/0-ev3n0dd/night-shift/actions) before refreshing the live game.
+
+The draft is local to its workspace. If the underlying game changes after a pull or branch switch, move the old draft to a safe place before running `node dev.mjs edit` again. Reapply any uncommitted edits to the fresh draft.
+
