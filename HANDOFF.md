@@ -1,0 +1,160 @@
+# Night Shift | Development handoff
+
+**Start here.** [Play Dock 09](https://0-ev3n0dd.github.io/night-shift/) · [Repository](https://github.com/0-ev3n0dd/night-shift) · [Development guide](README.md) · [Deployments](https://github.com/0-ev3n0dd/night-shift/actions)
+
+Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one freight terminal map. The project is at the point of moving development from one Windows machine into GitHub-backed cloud workspaces. The immediate goal is to prove that a fresh workspace can preview, change, test and deliver the game without the original PC.
+
+## Where development stopped
+
+| Milestone | State |
+| --- | --- |
+| [8c4e533](https://github.com/0-ev3n0dd/night-shift/commit/8c4e53375e19036fc2168eb26422b7fc851c3403) | First public game commit. Includes the campaign, revised audio, cover and the second iteration of leaning. GitHub Pages deployed successfully and the public title screen was visually verified. |
+| [c41ed9d](https://github.com/0-ev3n0dd/night-shift/commit/c41ed9de4b41461442d0e46eb4b90c64939bc80c) | Added `dev.mjs`, `README.md` and `.gitignore`. Game content stayed identical. This is the baseline immediately before this document. |
+| Last gameplay feedback | The first lean looked like a sideways torso sliding away from planted legs. The revised pose steps into the lean, bends the knees, shifts the pelvis and banks the shoulders, vest and helmet. Get a human judgment on the new motion before declaring it finished. |
+| Current task | Move the development context to the cloud. No further gameplay feature was chosen after the lean revision. Do a baseline smoke test before redesigning anything. |
+
+The reference Git blob for `index.html` is `f1e2c834b1d272fb08970f1d717c671a7d4236da`. This identifies the original game file at handoff, not a required hash for later versions. Follow the latest `main` when it advances.
+
+## Creative direction and decisions
+
+The original pitch combined real-time room clearing, direct control of one operator and the situational awareness of an overhead game. Door Kickers 2 and Ready or Not were references for tactical pacing. Modern Warfare was a reference for weapon sound and impact. Develop an original game with its own setting, weapons, artwork and audio.
+
+- **Direct control comes first.** Move relative to aim. Turning rotates the world around the operator. The default evolved into a behind-the-operator isometric view. Keep the alternate overhead camera usable.
+- **The laser tells the truth.** Movement, stance, focus and recoil affect the point of aim. A close wall or door can cut the laser short. Recoil moves the weapon and reticle independently of camera heading. Existing damage and breach effects can still shake the view.
+- **Exposure has a cost.** Desks and wooden crates can be fired over while standing. Ducking behind one should break sight and intercept incoming rounds when the geometry permits. A lean must expose the operator to return fire. Closed doors, walls and tall fixtures must remain meaningful.
+- **Sound is part of play.** A kick, shot or decoy should give guards a reason to move. One guard can investigate while others hold lanes or approach from a flank. Avoid a simultaneous rush to one point.
+- **Readable before decorative.** Lighting, animation and sound should help a player understand exposure, material, distance, threat and weapon state. The ambition is commercial-quality polish. This build still needs content variety, real-device validation and playtesting.
+- **Keep distribution simple.** The game is a standalone browser file with no service dependency. Preserve the existing Pages address, offline capability and player settings when changing the architecture.
+
+## Continue from Codex Cloud
+
+Use the cloud workspace with `0-ev3n0dd/night-shift` on `main`. If starting in a default workspace, ask Codex to check out that repository. Check the working directory before running commands. A separate option is [GitHub Codespaces](https://codespaces.new/0-ev3n0dd/night-shift). Avoid editing the same branch independently on two machines.
+
+### Suggested first task
+
+> Read HANDOFF.md and README.md. Verify the checked-out revision and clean working tree. Use the Node draft workflow. Establish a no-change baseline and test deployment into Paper Trail, the Dispatch desk and the Dock 09 corner in both camera modes. Report actual results and any limitations. Do not change gameplay or publish a new build for this baseline. For later feature work, use a branch, pack the game and open a pull request.
+
+### Working loop
+
+Node.js 18 or newer is sufficient for the helper. No package installation or Windows-specific scripts are needed. Run these inside the repository.
+
+```sh
+git status --short --branch
+git rev-parse --short HEAD
+node --version
+node dev.mjs edit
+node dev.mjs check
+node dev.mjs preview
+```
+
+1. For changes, start a fresh branch from up-to-date `main` before editing. Inspect existing changes first. Protect any unfinished draft before changing branches.
+2. Edit `night-shift.draft.html`. It contains the HTML, CSS and JavaScript with two placeholder comments replacing the embedded artwork and audio. Keep both comments intact. Opening this draft directly skips the assets. Preview through the helper instead.
+3. The helper serves `/` and `/index.html` at `http://127.0.0.1:8000/`. Use the workspace browser or its private forwarded port. In Codespaces, use the Ports panel. A different port can be chosen with `PORT=8080 node dev.mjs preview`. Save and refresh the game. Stop the server with Ctrl+C.
+4. `node dev.mjs check` checks the canvas marker, inline script structure and JavaScript parsing. It does not simulate the game. Test the relevant interactions in a browser. Record what was actually exercised.
+5. Run the following before committing game changes. The packed file is the deliverable.
+
+```sh
+node dev.mjs check
+node dev.mjs pack
+node dev.mjs check
+git status --short
+git diff --stat
+```
+
+6. On a clean baseline, an edit/pack round trip should leave `git diff --exit-code -- index.html` empty. After intentional changes, review the relevant code and test the packed file from a fresh checkout or a static server without the draft. Commit `index.html` and only the intended supporting files. Push the branch and open a pull request. Review before merging. Merging into `main` publishes the root through Pages. Check the deployment result and open the public game.
+7. The draft and temporary file are ignored. A draft alone will not follow you to another computer. If asset markers are stale, back up the draft outside the repository, generate a fresh one from the current game, and reapply unfinished changes. Never blindly overwrite newer work with an old local HTML export.
+
+**Large file warning.** The packed game is about 11.6 MB. Two single lines hold most of it. Search the draft by function name. Avoid dumping, formatting or regenerating the full packed file in chat. The helper recognizes the exact `if(hero)hero.src='data:image/png;base64,` and `const audioBank=` line prefixes and one inline script. Update the helper and round-trip tests together if that format changes.
+
+## What is playable
+
+The home menu offers campaign progress, direct mission selection, controls and settings. A briefing leads to entry selection, loadout and deployment. Pause supports resume, replan, settings, manual and return to menu. Mission outcomes lead to a debrief, replay and retry or onward navigation. Direct selection allows replay in any order.
+
+| Operation | Objective and completion | S-rank time limit |
+| --- | --- | --- |
+| 01 Paper Trail | Hold E at the Admin case near (510, 530). Return to the original entry spawn and hold E to extract. | Under 2:00 |
+| 02 Short Fuse | Disarm Security (470, 1680) and Generator (2620, 510) in either order. Completing the first starts a 90-second fuse. Finish the second before detonation, then extract. | Under 3:20 |
+| 03 Open Channel | Link the relay at (1570, 1250) in Sorting. Accumulate 25 seconds inside Sorting and within 205 world units. Leaving pauses progress. The relay alerts guards. Extract after completion. | Under 2:45 |
+| 04 Last Watch | Clear ten guards. The last two living contacts appear on the tactical map. Completion waits for their fall animations. No extraction required. | Under 5:00 |
+
+A win starts at B. Finish with at least 60 HP for one upgrade and beat the time limit for another. S needs both. Ghost records a winning run without visual detection. It is independent of rank. Best rank, fastest time and a Ghost clear are tracked separately per operation and difficulty. Recruit, Operator and Veteran change incoming damage (12, 20, 32) and initial reaction delay. Health starts at 100.
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| WASD · Left Shift | Aim-relative movement and sprint. Sprint leaves cover and stands up. |
+| Mouse · Left/Right arrows | Turn the operator and camera. Arrows provide a fallback. |
+| Left mouse · Right mouse | Fire and focus. Hold focus to rise over attached low cover or peek near the end of a tall surface. |
+| C · hold Z or X | Toggle crouch and lean left or right. |
+| Space | Take or release nearby cover. Move parallel to the face while attached. |
+| E · F | Operate a hinged door or kick it open. A blocked swing can be reversed. |
+| Hold E | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
+| 1 / 2 · Q · R · G | Select weapon, swap, reload, use equipment. |
+| L · V · hold Tab | Flashlight, change projection, tactical map. |
+| M · [ ] · minus / equals | Mute, volume, mouse sensitivity. |
+| P / Escape | Pause. Losing focus or pointer lock also pauses play. |
+| Replay | Space toggles playback. Left/right seek five seconds. Up/down adjust speed. Escape returns to the debrief. |
+
+### Map, equipment and presentation
+
+- Dock 09 is a 3200 × 2600 world with 15 interior sectors, exterior approaches, connected halls and alternate routes. Entry order is Security, West Hall, Receiving, East Hall, Parts Store, Dispatch, Generator, West Transfer and East Transfer. Press 1–9 during planning. Receiving is the default. The layout is fixed. Guard starts and patrols change on deployment.
+- MX-4 is the balanced automatic carbine. Kite trades per-hit damage for rate and mobility. Forge fires eight pellets with an interruptible shell reload. Atlas is the slower, high-damage semi-auto. P-17 and Rook are the pistol and heavy revolver. Swapping retains magazine state. Reserve magazines are not tracked as finite inventory.
+- Primary attachments include standard muzzle, suppressor or brake, iron sights, reflex or scope, and standard, vertical or angled grip. These affect handling, sound range, zoom and recoil. Light, Patrol and Heavy armor give 0, 20 and 60 protection with different mobility. Pick two flashes, two medkits or three decoys.
+- Animated operators, weapon handling, moving door leaves, brass, smoke, impact debris, rain, emergency lighting, clipped flashlight and visibility shading provide feedback. Audio includes stereo positioning, obstruction filtering, room responses, weapon and equipment sounds, ambient beds, cues and a procedural music layer.
+- Settings include volume, music, sensitivity, camera, objective guidance and reduced motion. The map remains useful with HUD markers disabled. The replay is a sampled tactical overview of the current run, not a video or a complete deterministic simulation.
+
+## Code map and design constraints
+
+Search these names in the draft. All runtime state lives in one script. There is no engine package, server-side game logic or project build system beyond the HTML helper.
+
+| Area | Starting points | Important relationship |
+| --- | --- | --- |
+| World | `rooms`, `sector`, `partition`, `props`, `doors`, `entries`, `entryPoint` | The floor is baked onto a canvas. Navigation and extruded architecture are derived from geometry. Changing a room can affect sector IDs, objectives, AI, map labels, portals and sound. |
+| Lifecycle | `mode`, `start`, `reset`, `frame`, `update`, `uiDraw` | The live loop caps elapsed time at 50 ms and subdivides into steps no larger than 1/120 s. Keep menu, pause, retry and pointer lock transitions consistent. Initial reset runs during script initialization. Watch declaration order. |
+| Missions | `ops`, `planOps`, `tickOps`, `nearTask`, `finish` | The first three share extraction logic. A fuse loss must not also trigger a win. Sorting is hard-coded as room 10. |
+| Movement and cover | `move`, `findPlayerCover`, `slideCover`, `updatePosture`, `viewpoint`, `gunHeight` | Feet remain the movement anchor. Viewpoint shifts laterally up to 31 units. A damped spring and three clearance rays limit lean through geometry. `operator` projects the joints separately. |
+| Visibility and shots | `ray`, `clearView`, `sightLine`, `contact`, `launch`, `advanceRounds` | Ground clearance and elevated sight are distinct. A desk is 38 units high, a crate 42, standing weapon 47 and fully crouched weapon 25. Shots travel at finite speed and segment intersections prevent skipping thin surfaces. |
+| Aiming | `weaponMotion`, `bearing`, `barrel`, `buildGun`, `shoot` | Actual bearing adds sway and recoil to heading. Keep the laser endpoint, physical bullet path, muzzle obstruction and animation consistent. Player rounds are level. Enemy rounds can slope toward a crouched player. |
+| Doors and light | `interact`, `orient`, `animateDoors`, `beamPath`, `lightFloor`, `lightFace` | The rotating door leaf must agree across collision, lighting, aiming, sound and AI. The beam samples silhouette corners to avoid light leaking through openings. |
+| Guards | `rollSquad`, `prepareGuards`, `route`, `walkRoute`, `signal`, `assignTeam`, `teamTick`, `findCover`, `guardThink` | Navigation uses 20-unit cells. Hearing, shared reports and sight trigger scouting, anchoring, flanking, searching, watching and cover/peek states. Keep player cover lookup separate from guard cover lookup. |
+| Camera and art | `pitch`, `scaleView`, `footLine`, `lift`, `scene`, `drawArchitecture`, `operator` | Canvas 2D with orthographic height projection. Isometric pitch is 1/√3. World forward is (sin a, −cos a). Test both projections whenever height or aim changes. |
+| Sound | `beginAudio`, `mixer`, `impulseFor`, `playVoice`, `spatial`, `audioUnavailable`, `score` | Audio starts on user input. Embedded PCM is decoded and cached. Convolver impulses must match the output device rate. Reverb or device failure should leave simulation running. |
+| Replay and saves | `capture`, `replayFrame`, `readProfile`, `persist`, `issueKit` | Replay samples about eight times per second with bounded history. Browser storage uses `nightshift.ops.1`, `nightshift.gear.v1` and `nightshift.volume`. Preserve existing schemas or migrate deliberately. |
+
+**Persistence boundary.** Settings, loadout and results are local to the browser profile and origin. The file version, Pages and private previews can have different saves. Git pushes move source code, not player progress. Active missions and replays do not sync across devices.
+
+## Outstanding issues and verification history
+
+| Topic | Evidence at handoff | Next check |
+| --- | --- | --- |
+| Mission froze after starting | A player reported a freeze following the audio overhaul. Device-rate impulse resampling and fallback handling were added. Simulated audio tests passed at 44.1, 48 and 96 kHz and with unavailable audio or reverb. The original failure has not been conclusively reproduced and closed on the affected hardware. | Test from a fresh browser session with sound enabled, muted and after resume. Record browser, device, first error and whether the timer or just rendering stopped if it returns. |
+| Low furniture blocked aim | Player screenshot showed a desk stopping the laser. The original full-height treatment was replaced with height-aware sight and rounds. Scripted standing, crouched and focus tests passed. | Verify across different ranges, angles and weapons. Compare what a guard can see with where a round can travel. |
+| Lean looked disconnected | The revised pose was rendered in both directions and while crouching. Door and cover checks passed. No subsequent player acceptance of the new visual was recorded. | Check transition speed, foot sliding, vest rotation, muzzle clipping and apparent exposure during close-range movement. |
+| Collision and visibility | Combat uses the shifted viewpoint as the center of a simplified player target. The visible model is articulated. Some ground-level queries intentionally use `clearView`. | Look for cases where visible body parts and hit registration disagree. Audit individual callers before changing ray defaults. This is a risk from code inspection, not a confirmed new bug. |
+| Cloud workflow | Syntax and a byte-identical pack round trip passed locally. Preview routing was tested in process, including edited content and stale markers. A local sandbox blocked a loopback connection. | Verify an actual cloud preview in a new browser tab, mouse capture, audio activation and restart. |
+| Scope and maintainability | All operations use one map. The previous Windows-only harnesses and rendered previews were not included in the repository. No automated gameplay suite ships with this baseline. | Port the most valuable checks before major AI, rendering or level work. |
+
+Previous checks used a Node VM, a canvas implementation, scripted input and mocked audio. They covered all six weapons, attachment and armor effects, equipment, shotgun reload interruption, hinged doors from both sides, flashlight occlusion in both camera modes, and selected cover interactions. Campaign tests exercised success conditions, timeout, retry, pause, replay and routes from all nine entries to mission devices. They moved actors or set state directly for some scenarios. They do not establish that every mission has been completed naturally against live AI.
+
+## Reproducible smoke test
+
+1. **Cold start.** Open the preview, choose Paper Trail, Receiving, default gear, deploy. Confirm title artwork, input, timer, movement, firing, sound and reload. Pause with P, resume and exit pointer lock. Check focus loss never leaves firing stuck.
+2. **Doorway.** At the south Receiving entrance near (1600, 1960), keep the door shut. Verify light, sight and rounds stop. Open it, move to the right jamb around (1652, 1998), face roughly north and lean left with Z. Compare standing, crouched and focus peeks. Repeat from the opposite side with X. A physical door leaf may still obstruct a sightline.
+3. **Desk.** In Dispatch use the desk spanning x=1000–1172 and y=578–644. The historical test placed the player at (1100, 661), facing north, with a guard at (1100, 455). Standing should allow sight and fire. Attach with Space, duck and verify protection. Hold right mouse to rise, release to hide. Repeat behind a crate near (1415, 1834). Scripted fixtures are useful because patrols vary.
+4. **Squad.** Try a quiet opening, then compare a kick, unsuppressed shot and decoy in fresh runs. Watch the replay. Look for a mix of investigation, held lanes and alternate approaches where routes exist. Test several seeds or runs before judging behavior.
+5. **Objectives.** Extract the case, test both charge orders and a timeout, leave and return to the relay zone, then clear the final operation. Verify replay, retry with current kit, replan and a browser refresh after a win. Check records on two difficulties.
+6. **Release.** Confirm the intended pack is committed and the draft is absent. After Pages completes, open the live URL in a fresh tab and repeat the basic deployment check. Do not report a live pass based solely on a successful build.
+
+## Suggested priorities
+
+These are proposals derived from the project direction. There is no approved schedule or commitment to all items.
+
+1. **Reliability first.** Make the browser smoke test repeatable. Add a small regression suite for mission start, audio fallback, cover geometry, objectives and retry. Capture baseline frame timings and avoid per-frame work that scales with every guard or wall without measurement.
+2. **Finish the feel of movement and combat.** Review the updated lean with the player. Refine stance transitions, foot placement, weapon retention near obstacles, crouched exposure, door contact and sound cues. Preserve independent recoil and the laser contract.
+3. **Improve encounter variety.** Use replays to tune patrols, guard knowledge, sound reaction, cover choice and flanking. Add distinct spaces or another location once room and mission definitions are less tightly coupled. Keep multiple viable entry and extraction choices.
+4. **Improve production readiness.** Consider modular source and a reproducible standalone export, browser performance budgets, accessibility and input options, save migration tests and a documented asset provenance review before any paid release. Keep the playable site stable while iterating.
+
+## What to report at the next handoff
+
+Record the branch and commit, changed behavior, tests actually run, failures or unverified assumptions, preview or pull request link, and whether Pages changed. Keep proposed work distinct from implemented behavior. Leave a specific next action so a new cloud workspace can resume without the original chat or PC.
