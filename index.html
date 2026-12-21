@@ -401,7 +401,7 @@ function footsteps(o,pace,pan=0){
  play('cloth',strength*(own?.26+.09*kit[5]:.29),o,{delay:.067,pan:-pan,wet:.14})
 }
 function reportSound(o,own){
- let name=own?weapon.name:'Hostile',quiet=own&&weapon.quiet;
+ let name=own?weapon.name:o.loadout?.gun.name||'Hostile',quiet=own&&weapon.quiet;
  let power=own?({'MX-4':.96,Kite:.71,Forge:1.09,Atlas:1.12,'P-17':.69,Rook:1.04}[name]):1.09;
  let brake=own&&!slot&&kit[2]===2;
  play((quiet?'sub_':'')+name,power*(quiet?.38:brake?1.11:1),o,{wet:quiet?.32:brake?.94:.79});
@@ -506,7 +506,7 @@ let track=[],nextSample=0,replayAt=0,replaySpeed=2,returnTo,freezeReplay=false;
 function capture(force=false){
  if(!force&&time<nextSample)return;
  nextSample=time+.125;
- track.push({time,agents:[p,...enemies].map(o=>{let v=o===p?viewpoint():o;return [v.x,v.y,o.a,o.hp,o.alert]}),shots:stats.fired,doors:doors.map(d=>d.angle),goal:objective()});
+ track.push({time,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert]}),shots:stats.fired,doors:doors.map(d=>d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -660,13 +660,13 @@ function markers(){
 function coverHeight(r){
  return r.type==='desk'?38:r.type==='crate'?42:r.type==='wall'?98:r.type==='door'?84:r.type==='rack'?89:r.type==='plant'?74:r.type==='locker'?85:91
 }
-function gunHeight(o){return o===p?shoulder-22*(p.duck||0):shoulder}
-function viewpoint(){
- const s=p.peek||0;
- return {x:p.x+cos(p.a)*s,y:p.y+sin(p.a)*s,z:gunHeight(p)}
+function gunHeight(o){return shoulder-22*(o.duck||0)}
+function viewpoint(o=p){
+ const s=o.peek||0;
+ return {x:o.x+cos(o.a)*s,y:o.y+sin(o.a)*s,z:gunHeight(o)}
 }
 function sightLine(a,b){
- const u=a===p?viewpoint():a,v=b===p?viewpoint():b;
+ const u=a===p||a.peek?viewpoint(a):a,v=b===p||b.peek?viewpoint(b):b;
  let x=v.x-u.x,y=v.y-u.y,d=hypot(x,y),h=gunHeight(a);
  return d<.01||ray(u,x/d,y/d,d+.1,h,(gunHeight(b)-h)/d)>d
 }
@@ -674,9 +674,9 @@ function sightLine(a,b){
 // Sample inside the hit circle, perpendicular to the player's sight line.
 function guardVisible(e,x,y,d){
  if(sightLine(p,e))return true;
- const sideX=-y/d,sideY=x/d;
+ const v=viewpoint(e),sideX=-y/d,sideY=x/d;
  for(const offset of [-15,15,-8,8]){
-  if(sightLine(p,{x:e.x+sideX*offset,y:e.y+sideY*offset}))return true
+  if(sightLine(p,{x:v.x+sideX*offset,y:v.y+sideY*offset,duck:e.duck}))return true
  }
  return false
 }
@@ -798,10 +798,10 @@ function cornerPeek(b,t){
  // A clear barrel path is useless if the head cannot reach it safely.
  return leanLimit(side,lean)>=lean-.001?side*lean:0
 }
-function leanLimit(sign,distance){
- const x=sign*cos(p.a),y=sign*sin(p.a);
+function leanLimit(sign,distance,o=p){
+ const x=sign*cos(o.a),y=sign*sin(o.a);
  let len=distance+9;
- for(let i of [-8,0,8])len=ray({x:p.x-y*i,y:p.y+x*i},x,y,len);
+ for(let i of [-8,0,8])len=ray({x:o.x-y*i,y:o.y+x*i},x,y,len);
  return max(0,len-9)
 }
 function updatePosture(dt){
@@ -1215,7 +1215,7 @@ function contact(o,x,y,limit,own,slope=o.slope||0){
  let z=o.z??shoulder,distance=ray(o,x,y,limit,z,slope),body=null;
  for(let b of own?enemies:[p]){
   if(!b.hp)continue;
-  let center=b===p?viewpoint():b;
+  let center=b===p||b.peek?viewpoint(b):b;
   let u=center.x-o.x,v=center.y-o.y,along=u*x+v*y,side=u*y-v*x;
   // Paper targets have a flat face, so aim and impact meet on the printed rings.
   if(training){
@@ -1233,10 +1233,11 @@ function contact(o,x,y,limit,own,slope=o.slope||0){
 function launch(o,a,own,group=null,extra=false){
  let dx=sin(a),dy=-cos(a);
  // Pull the muzzle back at close cover so it cannot shoot through it.
- let start=own?weaponOrigin():o,slope=own?0:(gunHeight(p)-shoulder)/max(1,dist(o,viewpoint()));
- let offset=max(0,contact(start,dx,dy,own?barrel(start):50,own,slope).distance-.1);
+ const profile=o.loadout;
+ let start=own?weaponOrigin():viewpoint(o),slope=own?0:(gunHeight(p)-start.z)/max(1,dist(start,viewpoint()));
+ let offset=max(0,contact(start,dx,dy,own?barrel(start):profile.gun.len,own,slope).distance-.1);
  let x=start.x+dx*offset,y=start.y+dy*offset,z=gunHeight(o)+offset*slope;
- shots.push({x,y,z,slope,dx,dy,speed:own?weapon.speed:3100,own,travel:0,damage:own?weapon.damage:[12,20,32][difficulty],group});
+ shots.push({x,y,z,slope,dx,dy,speed:own?weapon.speed:profile.gun.speed,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
  if(extra)return;
  effects.push({x,y,z,a,life:own&&weapon.quiet?.012:.056,duration:.056,flash:true});
  if(own)stats.fired++;else o.kickback=7;
@@ -1410,10 +1411,21 @@ function rollSquad(){
  })
 }
 
+// Shared weapon models and sounds, with separate guard burst timing and damage.
+// Each patrol gets a mix regardless of the randomly selected spawn rooms.
+const guardKits=[
+ {gun:arsenal[0],reach:285,burst:2,spread:.17,power:.63,pause:.82,band:'#ff7856'},
+ {gun:arsenal[1],reach:170,burst:3,spread:.24,power:.40,pause:.77,band:'#ffbd56'},
+ {gun:arsenal[2],reach:135,burst:1,spread:.13,power:.22,pause:1.28,band:'#ffe4b2'},
+ {gun:arsenal[3],reach:440,burst:1,spread:.10,power:1.38,pause:1.35,band:'#a0ceff'}
+];
 let report=null;
 function prepareGuards(){
  report=null;
+ const roster=mix([0,0,0,0,1,1,2,2,3,3]);
  for(let [i,e] of enemies.entries()){
+  e.loadout=guardKits[roster[i%roster.length]];
+  e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
   e.id=i;e.home=pos(e);e.index=0;e.detour=0;
   e.lastSeen=-100;e.lastHeard=-100;e.memory=null;e.nextCover=0;e.shots=0;e.search=0;
   e.cover=null;e.action=null;e.listenUntil=0;e.threat=false;
@@ -1441,7 +1453,7 @@ function walkRoute(e,dt,speed,aim){
    let clear=true;
    for(let j=1;j<=n&&clear;j++){
     let x=e.x+dx*j/n,y=e.y+dy*j/n;
-    clear=!solid.some(r=>touches(x,y,r,16))&&!enemies.some(b=>b!==e&&b.hp&&hypot(x-b.x,y-b.y)<33)
+    clear=!(e.task==='cover'&&hypot(x-e.memory.x,y-e.memory.y)<72)&&!solid.some(r=>touches(x,y,r,16))&&!enemies.some(b=>b!==e&&b.hp&&hypot(x-b.x,y-b.y)<33)
    }
    if(clear){e.path.splice(0,i);break}
   }
@@ -1594,7 +1606,8 @@ function assignTeam(replan=false){
  let roster=enemies.filter(e=>e.hp&&e.role);
  if(!roster.length)return;
  let at=report.at;
- roster.sort((a,b)=>a.hearing-b.hearing);
+ // Prefer short-range weapons for entry when travel costs are similar.
+ roster.sort((a,b)=>a.hearing-b.hearing+.42*(a.loadout.reach-b.loadout.reach));
  let scout=roster.find(e=>e.role==='scout')||roster.find(e=>e.role!=='flank')||roster[0];
  let changed=new Set(roster.filter(e=>e.role==='pending'));
  if(scout.role!=='scout'){scout.role='scout';scout.post=scout.watch=scout.lane=null;changed.add(scout);replan=true}
@@ -1611,6 +1624,7 @@ function assignTeam(replan=false){
   for(let e of roster){
    if(e===scout||engaged(e))continue;
    let plan=flankPlan(e,at,report.axis,report.gate);
+   if(plan)plan.score+=e.loadout.reach*.28;
    if(plan&&(!best||plan.score<best.score)){runner=e;best=plan}
   }
   if(flanker&&flanker!==runner){flanker.role='pending';changed.add(flanker)}
@@ -1693,43 +1707,131 @@ function watchPost(e,dt){
  changeTask(e,'watch',null);
 }
 function occupied(e,a){
- return enemies.some(b=>b!==e&&b.hp&&(dist(b,a)<37||b.cover&&dist(b.cover.hide,a)<44))
+ return enemies.some(b=>b!==e&&b.hp&&(dist(b,a)<37||b.cover&&(dist(b.cover.hide,a)<44||dist(b.cover.peek,a)<35)))
 }
 // A useful cover pair needs a screened position and an exposed firing
 // position reachable without going through the obstacle.
 function screened(a,threat){
- let r=dist(a,threat),x=(a.y-threat.y)*18/r,y=(threat.x-a.x)*18/r;
- return !sightLine(a,threat)&&!sightLine(point(a.x+x,a.y+y),threat)&&!sightLine(point(a.x-x,a.y-y),threat)
+ let r=dist(a,threat)||1,x=(a.y-threat.y)*18/r,y=(threat.x-a.x)*18/r;
+ return !sightLine(a,threat)&&!sightLine({x:a.x+x,y:a.y+y,duck:a.duck},threat)&&!sightLine({x:a.x-x,y:a.y-y,duck:a.duck},threat)
+}
+// Test the same swept shoulder clearance as a player lean. Stop at the
+// first usable sightline and leave just enough margin for the weapon.
+function guardLean(a,at,sign){
+ const pose={x:a.x,y:a.y,a:atan2(at.x-a.x,a.y-at.y)};
+ const limit=leanLimit(sign,31,pose);
+ for(let n=3;n<=limit;n+=2){
+  pose.peek=sign*n;
+  if(sightLine(pose,at))return sign*min(limit,n+2)
+ }
+ return 0
 }
 function findCover(e,threat){
- let start=closestCell(e);if(!start)return null;
- let seen=new Set([start]),q=[start],best=null,score=Infinity;
+ const start=closestCell(e);if(!start)return null;
+ // Keep the route we actually evaluated. A nearby crate can be a long
+ // detour behind a partition or require charging through the contact.
+ const via=new Map([[start,null]]),q=[start],costs=[dist(e,start)],zone=room(e);
+ let best=null,score=Infinity;
  for(let i=0;i<q.length;i++){
-  let a=q[i],travel=dist(e,a);
-  if(travel>295)continue;
-  for(let b of a.links)if(!seen.has(b)&&!blocked(b)&&room(b)===room(e)){
-   seen.add(b);q.push(b)
+  const a=q[i],travel=costs[i];
+  if(travel>295||travel>score+35)continue;
+  for(const b of a.links)if(!via.has(b)&&!blocked(b)&&room(b)===zone){
+   if(dist(b,threat)<72||occupied(e,b))continue;
+   via.set(b,a);q.push(b);costs.push(travel+dist(a,b))
   }
-  if(travel<23||travel>score+65||dist(a,threat)<112||sightLine(a,threat)||occupied(e,a))continue;
-  let nearEdge=a.links.some(b=>sightLine(b,threat));
-  if(!nearEdge)continue;
-  for(let b of a.links){
-   if(blocked(b)||occupied(e,b)||!sightLine(b,threat)||room(b)!==room(e))continue;
-   let dx=a.x-b.x,dy=a.y-b.y;
-   let hide=a.links.find(n=>n.x===a.x+dx&&n.y===a.y+dy&&!blocked(n)&&!occupied(e,n)&&!sightLine(n,threat))||a;
-   if(!screened(hide,threat)||room(hide)!==room(e))continue;
-   let value=travel+Math.abs(dist(hide,threat)-280)*.24+(hide===a?42:0);
-   if(value<score){score=value;best={hide,peek:b}}
+  const range=dist(a,threat);
+  if(range<95||occupied(e,a)||time<e.avoidUntil&&dist(a,e.avoid)<70)continue;
+  const value=travel+Math.abs(range-e.loadout.reach)*.32;
+  if(value>=score)continue;
+  // Low cover requires a protected crouch and a clear standing shot.
+  if(sightLine(a,threat)){
+   if(a.low===undefined)a.low=props.some(r=>coverHeight(r)<shoulder&&touches(a.x,a.y,r,42));
+   if(a.low&&screened({x:a.x,y:a.y,duck:1},threat)){
+    score=value;best={hide:a,peek:a,low:true}
+   }
+   continue
   }
+  // Prefer a planted lean. Keep the step-out option for deep corners.
+  for(const b of a.links){
+   if(blocked(b)||room(b)!==zone||occupied(e,b)||!sightLine(b,threat))continue;
+   const dx=b.x-a.x,dy=b.y-a.y;
+   const hide=screened(a,threat)?a:a.links.find(n=>n.x===a.x-dx&&n.y===a.y-dy&&
+    room(n)===zone&&!blocked(n)&&!occupied(e,n)&&screened(n,threat));
+   if(!hide||!via.has(hide)||time<e.avoidUntil&&dist(hide,e.avoid)<70)continue;
+   const sign=Math.sign(dx*(hide.y-threat.y)+dy*(threat.x-hide.x));
+   const lean=sign&&guardLean(hide,threat,sign);
+   const cost=value+(lean?0:34);
+   if(cost<score){score=cost;best={hide,peek:lean?hide:b,lean}}
+  }
+ }
+ if(best){
+  const path=[];
+  for(let a=best.hide;a&&a!==start;a=via.get(a))path.push(a);
+  if(dist(e,start)>3)path.push(start);
+  best.path=path.reverse()
  }
  return best
 }
 function seekCover(e){
  e.nextCover=time+1.6;
- let pair=findCover(e,e.memory);
+ const pair=findCover(e,e.memory);
  if(!pair)return false;
- e.cover=pair;e.shots=0;
- changeTask(e,'cover',pair.hide,3.8);return true
+ e.cover=pair;e.volleys=0;
+ hideGuard(e);e.path=pair.path;return true
+}
+function hideGuard(e){
+ e.shots=0;
+ changeTask(e,'cover',e.cover.hide,3.8)
+}
+function guardPosture(e,dt){
+ const c=e.cover,exposed=e.task==='peek'||e.task==='fight';
+ if(!c&&!e.duck&&!e.peek)return;
+ const crouch=c?.low&&!exposed&&dist(e,c.hide)<32;
+ let lean=0;
+ if(c?.lean&&exposed&&e.stun<=0){
+  lean=Math.sign(c.lean)*leanLimit(Math.sign(c.lean),Math.abs(c.lean),e)
+ }
+ const ease=1-Math.exp(-19*dt);
+ e.peek+=(lean-e.peek)*ease;e.duck+=(Number(!!crouch)-e.duck)*ease;
+ if(Math.abs(e.peek)<.01)e.peek=0;
+ if(e.duck<.001)e.duck=0
+}
+function guardLoadTime(g){return g.load*(g.pellets?3:1)}
+function guardReload(e){
+ e.reload=guardLoadTime(e.loadout.gun);e.shots=0;
+ play('latch',.19,e,{rate:.84})
+}
+function guardFire(e,d){
+ const kit=e.loadout,g=kit.gun,origin=viewpoint(e),target=e.memory;
+ const aim=atan2(target.x-origin.x,origin.y-target.y);
+ const spread=kit.spread*(1+max(0,d-kit.reach)/450);
+ // Check the entire dispersion cone, including stragglers entering mid-burst.
+ const u=sin(aim),v=-cos(aim);
+ if(enemies.some(b=>{
+  if(b===e||!b.hp)return false;
+  const buddy=viewpoint(b),x=buddy.x-origin.x,y=buddy.y-origin.y,t=x*u+y*v;
+  return t>0&&t<d&&Math.abs(x*v-y*u)<18+t*spread*.5
+ })){
+  e.cd=.16;e.shots=0;
+  if(e.cover)hideGuard(e);else if(time>=e.nextCover)seekCover(e);
+  return
+ }
+ const pellets=g.pellets||1;
+ for(let i=0;i<pellets;i++)launch(e,aim+((i+Math.random())/pellets-.5)*spread,false,null,i>0);
+ e.rounds--;e.shots++;
+ if(e.rounds&&e.shots<kit.burst){e.cd=g.interval;return}
+ e.volleys++;e.shots=0;e.cd=kit.pause+Math.random()*.22;
+ if(e.cover&&d>85){
+  if(e.volleys>=3&&e.rounds){
+   e.avoid=pos(e.cover.hide);e.avoidUntil=time+3;
+   if(seekCover(e))return;
+   e.volleys=0
+  }
+  hideGuard(e)
+ }else if(d>95&&time>=e.nextCover){
+  seekCover(e)
+ }
+ if(!e.rounds&&e.task!=='cover')guardReload(e)
 }
 function searchArea(e){
  let angle=e.id*1.73+e.search*2.4;
@@ -1741,6 +1843,12 @@ function searchArea(e){
 }
 function guardThink(e,dt){
  e.stun-=dt;
+ guardPosture(e,dt);
+ e.cd=max(0,e.cd-dt);
+ if(e.reload>0){
+  e.reload=max(0,e.reload-dt);
+  if(!e.reload){e.rounds=e.loadout.gun.cap;play('seat',.2,e)}
+ }
  if(e.action&&(e.action.age+=dt)>e.action.span)e.action=null;
  if((e.forward*e.forward+e.right*e.right)>.045&&time>=(e.nextStep||0)){
   let gap=dist(e,p);
@@ -1750,10 +1858,10 @@ function guardThink(e,dt){
   e.nextStep=time+(e.task==='patrol'?.56:.36)
  }
  if(e.stun>0){e.alert=false;return}
- let seen=viewpoint(),d=dist(e,seen),was=e.alert,angle=atan2(seen.x-e.x,e.y-seen.y);
+ let seen=viewpoint(),eye=viewpoint(e),d=dist(eye,seen),was=e.alert,angle=atan2(seen.x-eye.x,eye.y-seen.y);
  e.alert=d<560&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
  if(e.alert){
-  e.memory=pos(seen);e.lastSeen=time;e.search=0;e.threat=true;e.listenUntil=0;
+  e.memory={...pos(seen),duck:p.duck};e.lastSeen=time;e.search=0;e.threat=true;e.listenUntil=0;
   if(!was||!report||time>=report.radio)signal(e.memory,'sight',e);
   detected=true;if(!was)e.cd=max(e.cd,e.task==='peek'?.23:[.88,.57,.36][difficulty]);
   if(!['cover','hold','peek','fight'].includes(e.task)){
@@ -1771,46 +1879,50 @@ function guardThink(e,dt){
   facePoint(e,point(e.x+sin(angle)*100,e.y-cos(angle)*100),dt,4);return
  }
  if(e.task==='fight'&&!e.alert){
+  e.shots=0;
   if(time-e.lastSeen<.55){facePoint(e,e.memory,dt);return}
   resumePost(e)
  }
- if(e.task==='fight'&&e.alert&&time>=e.nextCover&&d>105&&(e.shots>=1||e.hp===1||time-e.lastHeard<1.4))seekCover(e);
+ if(e.task==='fight'&&e.alert&&!e.cover&&!e.reload&&!e.shots&&time>=e.nextCover&&d>105&&
+    (e.hp<=1||time-e.lastHeard<1.4||e.loadout.reach>=400||!e.rounds))seekCover(e);
  if(e.task==='cover'){
   facePoint(e,e.memory,dt,6);
-  if(walkRoute(e,dt,146,true)||time>e.until){
-   if(e.alert){e.cover=null;changeTask(e,'fight',null);e.nextCover=time+1.1}
-   else changeTask(e,'hold',null,.54+e.id*.08)
+  if(walkRoute(e,dt,146*e.loadout.gun.move,true)||time>e.until){
+   if(dist(e,e.cover.hide)>8){resumePost(e);return}
+   if(!e.reload&&e.rounds<e.loadout.burst)guardReload(e);
+   changeTask(e,'hold',null,.42+Math.random()*.48)
   }
   return
  }
  if(e.task==='hold'){
   facePoint(e,e.memory,dt);
-  if(e.alert||time>=e.until)changeTask(e,'peek',e.cover.peek,1.75);
+  if(e.reload)return;
+  // Let the first guard finish rising before another breaks cover.
+  if(!e.alert&&time>=e.until&&time<e.until+.38&&enemies.some(b=>
+   b!==e&&b.hp&&b.task==='peek'&&dist(e,b)<250))return;
+  if((e.alert&&(!e.cover.low||e.duck>.93))||time>=e.until){
+   const c=e.cover;
+   if(c.lean){
+    c.lean=guardLean(e,e.memory,Math.sign(c.lean));
+    if(!c.lean&&!e.alert){resumePost(e);return}
+   }
+   changeTask(e,'peek',c.peek,1.45)
+  }
   return
  }
  if(e.task==='peek'){
   facePoint(e,e.memory,dt);
   if(!e.alert){
-   walkRoute(e,dt,92,true);
-   if(time>e.until){resumePost(e)}
+   if(!e.cover.low&&!e.cover.lean)walkRoute(e,dt,92,true);
+   if(time>e.until)resumePost(e);
    return
   }
-  changeTask(e,'fight',null);e.nextCover=time+1.38;e.shots=0
+  changeTask(e,'fight',null);e.shots=0
  }
  if(e.task==='fight'){
-  let aimed=facePoint(e,e.memory,dt,6);
-  if((e.cd-=dt)<=0&&aimed&&!e.action){
-   let u=sin(e.a),v=-cos(e.a);
-   let friendly=enemies.some(b=>{
-    if(b===e||!b.hp)return false;
-    let x=b.x-e.x,y=b.y-e.y,t=x*u+y*v;
-    return t>0&&t<d&&Math.abs(x*v-y*u)<20
-   });
-   if(!friendly){
-    launch(e,e.a+(Math.random()-.5)*.19,false);
-    e.cd=.68+Math.random()*.32;e.shots++
-   }else{e.shots=1;e.cd=.12}
-  }
+  const aimed=facePoint(e,e.memory,dt,6);
+  if(!e.rounds&&!e.reload)guardReload(e);
+  if(!e.cd&&aimed&&!e.action&&!e.reload&&e.duck<.1)guardFire(e,d);
   return
  }
  if(e.task==='investigate'){
@@ -2106,9 +2218,10 @@ function drawGuard(e,scenery,render=operator){
  render(e);
  c.restore();
  // Alert icons are HUD elements, so keep them readable above the cover.
- if(e.hp&&(e.alert||e.threat||e.stun>0))local(e.x,e.y,p.a,()=>{
+ const eye=viewpoint(e);
+ if(e.hp&&(e.alert||e.threat||e.stun>0))local(eye.x,eye.y,p.a,()=>{
   c.scale(1,1/pitch());
-  label(e.stun>0?'✦':e.alert?'!':'?',0,-76,17,e.stun>0?white:e.alert?'#ff7055':gold)
+  label(e.stun>0?'✦':e.reload?'↻':e.alert?'!':'?',0,-76+18*e.duck,17,e.stun>0?white:e.reload?gold:e.alert?'#ff7055':gold)
  })
 }
 // Articulate in operator space (right, forward, height), then project
@@ -2122,7 +2235,8 @@ function operator(o,origin){
  const cycle=progress<.28?.5*progress/.28:.5+.5*(progress-.28)/.72;
  const extend=action?sin(PI*cycle):0;
  const kick=action?.kick?extend:0,reach=action&&!action.kick?extend:0;
- const loading=own&&reload?1-reload/weapon.load:0;
+ const arm=o.loadout?.gun;
+ const loading=own?(reload?1-reload/weapon.load:0):o.reload?1-o.reload/guardLoadTime(arm):0;
  const tilt=min(1,loading*7,(1-loading)*6);
  const steady=own?gun.steady:0, recoil=own?gun.kick:o.kickback||0;
  const bob=stride*(1.6*Math.cos(2*phase)-1.6)+.8*breathe;
@@ -2131,9 +2245,9 @@ function operator(o,origin){
  const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
  const aim=own?gun.sway+gun.yaw:0;
- const reachLen=own?weaponReach()+2:52;
+ const reachLen=own?weaponReach()+2:arm.len+2;
  const tuck=own?origin.tuck:0;
- const clearance=own?origin.clearance:ray(o,sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
+ const clearance=own?origin.clearance:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
  const close=own?0:max(0,(reachLen-clearance)/(reachLen-12));
  const drop=max(tilt*1.06,extend*.94,close*.98,own&&swap?sin(PI*swap/swapLength)*1.4:0)+fall*.88;
  const gunAngle=aim+drop*(1-tuck);
@@ -2141,19 +2255,19 @@ function operator(o,origin){
  const eye=shoulder+bob*.48-2*steady-3*reaction;
  const cameraPitch=pitch();
  // Stagger the stance and rotate the ribcage over the supporting hip.
- const reachSide=own?p.peek||0:0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
+ const reachSide=o.peek||0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
  const rifleStance=own&&!slot?1-max(extend,tilt,fall,tuck):0;
  const roll=bank*.33+rifleStance*.12,pelvis=reachSide*.46;
  function joint(x,y,h,part='body'){
-  if(own){
+  if(own||o.duck||reachSide){
    if(part==='gun')x+=reachSide;
    else if(part==='body'){
     let spine=min(1,max(0,(h-25)/20));
     x+=pelvis+reachSide*.33*spine;
     h-=amount*(2+spine*2);
    }
-   if(part!=='gun')y+=p.duck*(h<21?5:h<30?-6:3);
-   h-=p.duck*min(22,max(0,(h-5)*.58))
+   if(part!=='gun')y+=o.duck*(h<21?5:h<30?-6:3);
+   h-=o.duck*min(22,max(0,(h-5)*.58))
   }
   if(fall>0){
    let angle=fall*1.54,d=h-24;
@@ -2177,6 +2291,7 @@ function operator(o,origin){
    d*=origin.reach/weaponReach();
    h-=tuck*6*max(0,1-n/weaponReach())
   }
+  if(!own)d*=min(1,max(11,clearance-2)/arm.len);
   return joint((own?origin.offset:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
    shoulder+h-drop*6-reaction*3,'gun')
  }
@@ -2283,10 +2398,18 @@ function operator(o,origin){
     }
     return
    }
-   limb(gunPoint(3),gunPoint(38),7,'#131b1f','#5b6868');
-   span(gunPoint(36),gunPoint(49),3.6,'#11191e');span(gunPoint(43),gunPoint(49),5,'#30393b');
-   for(let i=24;i<38;i+=3)span(gunPoint(i,-3,2),gunPoint(i,3,2),1,'#596060');
-   span(gunPoint(15,0,4),gunPoint(21,0,4),7,dark);dot(gunPoint(18,0,5),2,2,'#748688')
+   const n=arm.len;
+   limb(gunPoint(3),gunPoint(n-10),7,'#131b1f','#5b6868');
+   span(gunPoint(n-12),gunPoint(n),4,'#11191e');
+   span(gunPoint(n-5),gunPoint(n),5,'#30393b');
+   if(arm.pellets){
+    limb(gunPoint(23),gunPoint(38),9,'#66503c','#b58c65');
+    span(gunPoint(32,4),gunPoint(n-7,4),3,dark)
+   }else{
+    for(let i=24;i<n-10;i+=3)span(gunPoint(i,-3,2),gunPoint(i,3,2),1,'#596060');
+    span(gunPoint(13,0,4),gunPoint(arm.mode==='SEMI'?29:21,0,4),7,dark);
+    dot(gunPoint(16,0,5),2,2,'#748688')
+   }
   }
   function arms(){
    for(let k of [-1,1]){
@@ -2323,7 +2446,7 @@ function operator(o,origin){
     limb(shoulderPt,elbow,10,coat,edge);limb(elbow,hand,8,coat,'#737661');
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
     dot(shoulderPt,6,6,dark);dot(shoulderPt,5,5,coat);
-    span([shoulderPt[0]-3,shoulderPt[1]],[shoulderPt[0]+3,shoulderPt[1]],2,own?gold:'#ff6046')
+    span([shoulderPt[0]-3,shoulderPt[1]],[shoulderPt[0]+3,shoulderPt[1]],2,own?gold:o.loadout.band)
    }
   }
   function head(){
@@ -2494,7 +2617,7 @@ function scene({distance:d,body,origin}){
  }
  const scenery=drawArchitecture(origin);
  for(let e of enemies)if(e.hp||!(e.fall>=1)){
- let x=e.x-eyePos.x,y=e.y-eyePos.y,d=hypot(x,y);
+ let center=viewpoint(e),x=center.x-eyePos.x,y=center.y-eyePos.y,d=hypot(x,y);
  const inView=d<110||(x*sin(p.a)-y*cos(p.a))>.215*d;
  if(inView){
   // A narrow gap can admit the exact laser ray between the samples.
