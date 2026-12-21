@@ -661,22 +661,28 @@ function coverHeight(r){
  return r.type==='desk'?38:r.type==='crate'?42:r.type==='wall'?98:r.type==='door'?84:r.type==='rack'?89:r.type==='plant'?74:r.type==='locker'?85:91
 }
 function gunHeight(o){return shoulder-22*(o.duck||0)}
+function headHeight(o){return gunHeight(o)+11}
 function viewpoint(o=p){
  const s=o.peek||0;
  return {x:o.x+cos(o.a)*s,y:o.y+sin(o.a)*s,z:gunHeight(o)}
 }
-function sightLine(a,b){
+function sightLine(a,b,targetHeight=gunHeight(b)){
  const u=a===p||a.peek?viewpoint(a):a,v=b===p||b.peek?viewpoint(b):b;
  let x=v.x-u.x,y=v.y-u.y,d=hypot(x,y),h=gunHeight(a);
- return d<.01||ray(u,x/d,y/d,d+.1,h,(gunHeight(b)-h)/d)>d
+ return d<.01||ray(u,x/d,y/d,d+.1,h,(targetHeight-h)/d)>d
 }
 // A door can hide the center of a guard while leaving a shoulder exposed.
 // Sample inside the hit circle, perpendicular to the player's sight line.
 function guardVisible(e,x,y,d){
- if(sightLine(p,e))return true;
+ // The helmet remains exposed after the shoulders dip behind a desk.
+ // Sight of a helmet does not give the guard a clear firing line.
+ if(sightLine(p,e)||e.duck&&sightLine(p,e,headHeight(e)))return true;
  const v=viewpoint(e),sideX=-y/d,sideY=x/d;
  for(const offset of [-15,15,-8,8]){
   if(sightLine(p,{x:v.x+sideX*offset,y:v.y+sideY*offset,duck:e.duck}))return true
+ }
+ if(e.duck)for(const offset of [-7,7]){
+  if(sightLine(p,{x:v.x+sideX*offset,y:v.y+sideY*offset},headHeight(e)))return true
  }
  return false
 }
@@ -1205,13 +1211,33 @@ function weaponOrigin(dt){
   clearance=forward()
  }
  const reach=max(0,min(clearance-4,len-(len-10)*tuck));
+ origin.slope=shotSlope(origin,sin(a),-cos(a));
  return {...origin,offset,clearance,tuck,reach}
 }
 function weaponReach(){return weapon.len+(slot?14:0)}
 function barrel(origin){return max(0,origin.reach-gun.kick*origin.reach/weaponReach())}
+// The camera has no vertical aim input. Lower the bore only when the
+// existing horizontal ray crosses an exposed crouched target. Test the
+// descending segment against cover before applying it to laser and rounds.
+function shotSlope(o,x,y){
+ if(training||!enemies.some(g=>g.hp&&o.z>gunHeight(g)+13))return 0;
+ let nearest=Infinity,slope=0;
+ for(const g of enemies){
+  if(!g.hp)continue;
+  const v=viewpoint(g),dx=v.x-o.x,dy=v.y-o.y;
+  const side=dx*y-dy*x,along=dx*x+dy*y;
+  if(Math.abs(side)>16||along<=0)continue;
+  const entry=max(1,along-Math.sqrt(256-side*side));
+  if(entry>=nearest)continue;
+  // A closer standing guard takes precedence over a crouched one behind it.
+  const drop=o.z>gunHeight(g)+13?(headHeight(g)-o.z)/entry:0;
+  if(ray(o,x,y,entry+.1,o.z,drop)>entry){nearest=entry;slope=drop}
+ }
+ return slope
+}
 // Return first contact along a finite segment. Test cover before bodies.
 function contact(o,x,y,limit,own,slope=o.slope||0){
- if(o===p)o=weaponOrigin();
+ if(o===p){o=weaponOrigin();slope=shotSlope(o,x,y)}
  let z=o.z??shoulder,distance=ray(o,x,y,limit,z,slope),body=null;
  for(let b of own?enemies:[p]){
   if(!b.hp)continue;
@@ -1234,7 +1260,7 @@ function launch(o,a,own,group=null,extra=false){
  let dx=sin(a),dy=-cos(a);
  // Pull the muzzle back at close cover so it cannot shoot through it.
  const profile=o.loadout;
- let start=own?weaponOrigin():viewpoint(o),slope=own?0:(gunHeight(p)-start.z)/max(1,dist(start,viewpoint()));
+ let start=own?weaponOrigin():viewpoint(o),slope=own?start.slope:(gunHeight(p)-start.z)/max(1,dist(start,viewpoint()));
  let offset=max(0,contact(start,dx,dy,own?barrel(start):profile.gun.len,own,slope).distance-.1);
  let x=start.x+dx*offset,y=start.y+dy*offset,z=gunHeight(o)+offset*slope;
  shots.push({x,y,z,slope,dx,dy,speed:own?weapon.speed:profile.gun.speed,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
@@ -1268,6 +1294,7 @@ function advanceRounds(dt){
  effects=effects.filter(f=>(f.life-=dt)>0);
  shots=shots.filter(b=>{
   let range=b.speed*dt,{distance,body}=contact(b,b.dx,b.dy,range,b.own);
+  if(b.own&&!training)nearGuards(b,distance,body);
   if(!b.own&&!b.passed&&body!==p){
    let x=p.x-b.x,y=p.y-b.y,along=x*b.dx+y*b.dy,offset=x*b.dy-y*b.dx;
    if(along>=0&&along<distance&&Math.abs(offset)<90){
@@ -1285,7 +1312,9 @@ function advanceRounds(dt){
    if(training){
     rangeImpact(body,b)
    }else{
-   body.hp=max(0,body.hp-b.damage);body.reaction=1;hit=.14;body.stun=max(body.stun,.23);play('body',.39,body,{wet:.23})
+    body.hp=max(0,body.hp-b.damage);body.reaction=1;
+    if(body.hp)pressureGuard(body,1);
+    hit=.14;body.stun=max(body.stun,.23);play('body',.39,body,{wet:.23})
    }
   }
   if(!body){debris(b.x,b.y,b.dx,b.dy,11,'spark',b.z);impactAudio(b)}
@@ -1425,6 +1454,7 @@ function prepareGuards(){
  const roster=mix([0,0,0,0,1,1,2,2,3,3]);
  for(let [i,e] of enemies.entries()){
   e.loadout=guardKits[roster[i%roster.length]];
+  e.pressure=e.flinch=e.recoil=e.composure=0;e.track=null;e.braceUntil=0;
   e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
   e.id=i;e.home=pos(e);e.index=0;e.detour=0;
   e.lastSeen=-100;e.lastHeard=-100;e.memory=null;e.nextCover=0;e.shots=0;e.search=0;
@@ -1712,6 +1742,7 @@ function occupied(e,a){
 // A useful cover pair needs a screened position and an exposed firing
 // position reachable without going through the obstacle.
 function screened(a,threat){
+ if(a.duck&&sightLine(threat,a,headHeight(a)))return false;
  let r=dist(a,threat)||1,x=(a.y-threat.y)*18/r,y=(threat.x-a.x)*18/r;
  return !sightLine(a,threat)&&!sightLine({x:a.x+x,y:a.y+y,duck:a.duck},threat)&&!sightLine({x:a.x-x,y:a.y-y,duck:a.duck},threat)
 }
@@ -1726,11 +1757,18 @@ function guardLean(a,at,sign){
  }
  return 0
 }
+// A nearby teammate must actually be engaging the same contact before
+// a close-range guard will risk moving forward to a better position.
+function hasSupport(e,at){
+ return enemies.some(b=>b!==e&&b.hp&&b.alert&&b.task==='fight'&&!b.reload&&
+  b.stun<=0&&!b.flinch&&dist(e,b)<380&&b.memory&&dist(b.memory,at)<110)
+}
 function findCover(e,threat){
  const start=closestCell(e);if(!start)return null;
  // Keep the route we actually evaluated. A nearby crate can be a long
  // detour behind a partition or require charging through the contact.
  const via=new Map([[start,null]]),q=[start],costs=[dist(e,start)],zone=room(e);
+ const push=e.loadout.reach<200&&dist(e,threat)>270&&e.pressure<.35&&hasSupport(e,threat);
  let best=null,score=Infinity;
  for(let i=0;i<q.length;i++){
   const a=q[i],travel=costs[i];
@@ -1741,7 +1779,7 @@ function findCover(e,threat){
   }
   const range=dist(a,threat);
   if(range<95||occupied(e,a)||time<e.avoidUntil&&dist(a,e.avoid)<70)continue;
-  const value=travel+Math.abs(range-e.loadout.reach)*.32;
+  const value=travel+Math.abs(range-e.loadout.reach)*(push?1.55:.32);
   if(value>=score)continue;
   // Low cover requires a protected crouch and a clear standing shot.
   if(sightLine(a,threat)){
@@ -1785,8 +1823,9 @@ function hideGuard(e){
 }
 function guardPosture(e,dt){
  const c=e.cover,exposed=e.task==='peek'||e.task==='fight';
- if(!c&&!e.duck&&!e.peek)return;
- const crouch=c?.low&&!exposed&&dist(e,c.hide)<32;
+ const duckAway=!c&&e.pressure>.45&&e.flinch>0&&e.task==='fight';
+ if(!c&&!duckAway&&!e.duck&&!e.peek)return;
+ const crouch=duckAway||c?.low&&!exposed&&dist(e,c.hide)<32;
  let lean=0;
  if(c?.lean&&exposed&&e.stun<=0){
   lean=Math.sign(c.lean)*leanLimit(Math.sign(c.lean),Math.abs(c.lean),e)
@@ -1801,10 +1840,41 @@ function guardReload(e){
  e.reload=guardLoadTime(e.loadout.gun);e.shots=0;
  play('latch',.19,e,{rate:.84})
 }
+// A near miss is local. It cannot give the squad a sighting or a target
+// position. Count each muzzle report at most once per guard, even for pellets.
+function nearGuards(b,distance,body){
+ const group=b.group||b;
+ for(const e of enemies){
+  if(!e.hp||e===body||group.passedBy?.has(e))continue;
+  const v=viewpoint(e),x=v.x-b.x,y=v.y-b.y,t=x*b.dx+y*b.dy;
+  if(t<0||t>distance)continue;
+  const gap=Math.abs(x*b.dy-y*b.dx);
+  if(gap>65)continue;
+  const at={x:b.x+t*b.dx,y:b.y+t*b.dy};
+  if(!clearView(at,v))continue;
+  (group.passedBy??=new Set()).add(e);
+  pressureGuard(e,.62-.004*gap)
+ }
+}
+function pressureGuard(e,amount){
+ e.pressure=min(1,e.pressure+amount);
+ e.reaction=max(e.reaction||0,amount*.65);
+ if(e.flinch<=0&&time>=e.braceUntil){
+  e.flinch=.08+.17*amount;e.braceUntil=time+.72;
+  e.shots=0;e.composure*=.3;
+  e.cd=max(e.cd,e.flinch)
+ }
+ if(e.cover&&(e.task==='fight'||e.task==='peek')&&e.pressure>.55){
+  hideGuard(e)
+ }
+}
 function guardFire(e,d){
- const kit=e.loadout,g=kit.gun,origin=viewpoint(e),target=e.memory;
- const aim=atan2(target.x-origin.x,origin.y-target.y);
- const spread=kit.spread*(1+max(0,d-kit.reach)/450);
+ const kit=e.loadout,g=kit.gun,origin=viewpoint(e),target=e.track||e.memory;
+ const aim=atan2(target.x-origin.x,origin.y-target.y)+e.recoil;
+ const spread=kit.spread*(1+max(0,d-kit.reach)/450)*(
+  1.12-.38*e.composure+.54*e.pressure+.13*e.shots);
+ // Commit to a burst at the first shot. Distant contacts get shorter bursts.
+ if(!e.shots)e.burst=d>kit.reach*1.55?1:kit.burst;
  // Check the entire dispersion cone, including stragglers entering mid-burst.
  const u=sin(aim),v=-cos(aim);
  if(enemies.some(b=>{
@@ -1819,8 +1889,13 @@ function guardFire(e,d){
  const pellets=g.pellets||1;
  for(let i=0;i<pellets;i++)launch(e,aim+((i+Math.random())/pellets-.5)*spread,false,null,i>0);
  e.rounds--;e.shots++;
- if(e.rounds&&e.shots<kit.burst){e.cd=g.interval;return}
- e.volleys++;e.shots=0;e.cd=kit.pause+Math.random()*.22;
+ e.recoil+=e.dir*g.recoil*(.012+Math.random()*.023);
+ if(e.rounds&&e.shots<e.burst){e.cd=g.interval*(1+e.pressure*.45);return}
+ e.volleys++;e.shots=0;
+ e.cd=kit.pause*(.94+.18*Math.random())+.25*e.pressure+.12*min(2,d/kit.reach);
+ // Cover a teammate's move for one additional volley, then withdraw.
+ if(e.cover&&e.volleys===1&&e.rounds&&e.pressure<.25&&enemies.some(b=>
+   b!==e&&b.hp&&b.task==='cover'&&b.memory&&dist(b.memory,e.memory)<110&&dist(e,b)<380))return;
  if(e.cover&&d>85){
   if(e.volleys>=3&&e.rounds){
    e.avoid=pos(e.cover.hide);e.avoidUntil=time+3;
@@ -1843,6 +1918,10 @@ function searchArea(e){
 }
 function guardThink(e,dt){
  e.stun-=dt;
+ e.flinch=max(0,e.flinch-dt);
+ e.pressure=max(0,e.pressure-dt*.48);
+ e.recoil*=Math.exp(-dt*5);
+ if(!e.alert||e.reload||e.stun>0)e.composure=max(0,e.composure-3*dt);
  guardPosture(e,dt);
  e.cd=max(0,e.cd-dt);
  if(e.reload>0){
@@ -1857,13 +1936,21 @@ function guardThink(e,dt){
   }
   e.nextStep=time+(e.task==='patrol'?.56:.36)
  }
- if(e.stun>0){e.alert=false;return}
+ if(e.stun>0){e.alert=false;e.shots=0;return}
  let seen=viewpoint(),eye=viewpoint(e),d=dist(eye,seen),was=e.alert,angle=atan2(seen.x-eye.x,eye.y-seen.y);
  e.alert=d<560&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
  if(e.alert){
   e.memory={...pos(seen),duck:p.duck};e.lastSeen=time;e.search=0;e.threat=true;e.listenUntil=0;
+  // Aim follows confirmed movement with a small delay. No tracking through walls.
+  if(!was||!e.track)e.track=pos(seen);
+  const follow=1-Math.exp(-dt*(10+2*difficulty)/(1+e.pressure));
+  e.track.x+=(seen.x-e.track.x)*follow;e.track.y+=(seen.y-e.track.y)*follow;
   if(!was||!report||time>=report.radio)signal(e.memory,'sight',e);
-  detected=true;if(!was)e.cd=max(e.cd,e.task==='peek'?.23:[.88,.57,.36][difficulty]);
+  detected=true;
+  if(!was){
+   const delay=e.task==='peek'?.21:[.78,.49,.31][difficulty];
+   e.cd=max(e.cd,delay+.1*d/560+Math.random()*.12+.13*e.pressure)
+  }
   if(!['cover','hold','peek','fight'].includes(e.task)){
    e.shots=0;changeTask(e,'fight',null,1.2)
   }
@@ -1880,11 +1967,12 @@ function guardThink(e,dt){
  }
  if(e.task==='fight'&&!e.alert){
   e.shots=0;
+  if(e.cover&&time-e.lastSeen>.16){hideGuard(e);return}
   if(time-e.lastSeen<.55){facePoint(e,e.memory,dt);return}
   resumePost(e)
  }
  if(e.task==='fight'&&e.alert&&!e.cover&&!e.reload&&!e.shots&&time>=e.nextCover&&d>105&&
-    (e.hp<=1||time-e.lastHeard<1.4||e.loadout.reach>=400||!e.rounds))seekCover(e);
+    (e.hp<=1||e.pressure>.5||time-e.lastHeard<1.4||e.loadout.reach>=400||!e.rounds))seekCover(e);
  if(e.task==='cover'){
   facePoint(e,e.memory,dt,6);
   if(walkRoute(e,dt,146*e.loadout.gun.move,true)||time>e.until){
@@ -1897,6 +1985,12 @@ function guardThink(e,dt){
  if(e.task==='hold'){
   facePoint(e,e.memory,dt);
   if(e.reload)return;
+  // Stay down through a burst, but break contact if the position is flanked.
+  if(!e.alert&&e.pressure>.28&&time<e.until+1.1)return;
+  if(e.pressure>.64&&time>=e.nextCover&&dist(e,e.memory)>110){
+   e.avoid=pos(e.cover.hide);e.avoidUntil=time+2;
+   if(seekCover(e))return
+  }
   // Let the first guard finish rising before another breaks cover.
   if(!e.alert&&time>=e.until&&time<e.until+.38&&enemies.some(b=>
    b!==e&&b.hp&&b.task==='peek'&&dist(e,b)<250))return;
@@ -1920,9 +2014,13 @@ function guardThink(e,dt){
   changeTask(e,'fight',null);e.shots=0
  }
  if(e.task==='fight'){
-  const aimed=facePoint(e,e.memory,dt,6);
+  const aimed=facePoint(e,e.track,dt,6);
+  const moving=hypot(e.forward||0,e.right||0);
+  if(aimed&&!e.flinch&&!e.reload&&moving<.35)e.composure=min(1,e.composure+dt*2.6);
+  else e.composure=max(0,e.composure-3*dt);
   if(!e.rounds&&!e.reload)guardReload(e);
-  if(!e.cd&&aimed&&!e.action&&!e.reload&&e.duck<.1)guardFire(e,d);
+  if(!e.cd&&!e.flinch&&aimed&&!e.action&&!e.reload&&e.duck<.1&&
+     (e.shots||e.composure>=(e.loadout.gun.mode==='SEMI'?.58:.21)))guardFire(e,d);
   return
  }
  if(e.task==='investigate'){
@@ -1990,10 +2088,10 @@ function footLine(){return H*.69+panY}
 function frameAim(dt){
  // Project the unobstructed sight at 1x, then zoom about the actual contact.
  const base=H/590,a=bearing(),angle=a-p.a;
- const height=gunHeight(p)*Math.sqrt(2/3),forward=pitch()*cos(angle);
+ const origin=weaponOrigin(dt);
+ const height=origin.z*Math.sqrt(2/3),forward=pitch()*cos(angle)-origin.slope*Math.sqrt(2/3);
  const margin=min(94,H*.14);
  const reach=((H*.69-margin)/base-height)/forward;
- const origin=weaponOrigin(dt);
  const aim=contact(origin,sin(a),-cos(a),reach,true),d=aim.distance;
  aim.origin=origin;
  const extra=base*(zoom-1);
@@ -2244,7 +2342,7 @@ function operator(o,origin){
  const shift=1.8*rt+stride*sin(phase)*1.4-7*kick;
  const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
- const aim=own?gun.sway+gun.yaw:0;
+ const aim=own?gun.sway+gun.yaw:o.recoil||0;
  const reachLen=own?weaponReach()+2:arm.len+2;
  const tuck=own?origin.tuck:0;
  const clearance=own?origin.clearance:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
@@ -2653,9 +2751,11 @@ function drawPlayerAndFire(d,origin){
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
   if(training&&!course&&!downrange())return;
-  if(!swap&&!reload&&!p.action&&d>barrel(origin))line(0,-barrel(origin),0,-d,'#ff614b96',1.1);
+  const drop=origin.slope*d*Math.SQRT2;
+  const tx=-sin(p.a-a)*drop,ty=-d-cos(p.a-a)*drop;
+  if(!swap&&!reload&&!p.action&&d>barrel(origin))line(0,-barrel(origin),tx,ty,'#ff614b96',1.1);
   if(p.action||swap)return;
-  c.translate(0,-d);c.rotate(p.a-a);
+  c.translate(tx,ty);c.rotate(p.a-a);
   let size=min(1.4,max(.78,H/800))/z;c.scale(size,size/pitch());
   if(reload){
    c.beginPath();c.arc(0,0,12,-PI/2,tau*(1-reload/weapon.load)-PI/2);
