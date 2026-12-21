@@ -1077,10 +1077,19 @@ function weaponMotion(dt,dx,dy){
     +g.pace*(.029*sin(step)+.008*sin(2*step+.4))-.022*g.lean);
 }
 function bearing(){return p.a+gun.sway+gun.yaw}
-function barrel(){return weapon.len-gun.kick}
+// Keep the sight line and incoming hit target on the head/torso. Only
+// outgoing fire and weapon-mounted equipment use the shoulder offset.
+function weaponOrigin(){
+ const eye=viewpoint(),x=cos(p.a),y=sin(p.a);
+ const side=slot?3.5:10.5;
+ const offset=max(0,ray(eye,x,y,side+3,eye.z)-3);
+ return {x:eye.x+x*offset,y:eye.y+y*offset,z:eye.z,offset}
+}
+function weaponReach(){return weapon.len+(slot?14:0)}
+function barrel(){return weaponReach()-gun.kick}
 // Return first contact along a finite segment. Test cover before bodies.
 function contact(o,x,y,limit,own,slope=o.slope||0){
- if(o===p)o=viewpoint();
+ if(o===p)o=weaponOrigin();
  let z=o.z??shoulder,distance=ray(o,x,y,limit,z,slope),body=null;
  for(let b of own?enemies:[p]){
   if(!b.hp)continue;
@@ -1097,7 +1106,7 @@ function contact(o,x,y,limit,own,slope=o.slope||0){
 function launch(o,a,own,group=null,extra=false){
  let dx=sin(a),dy=-cos(a);
  // Pull the muzzle back at close cover so it cannot shoot through it.
- let start=own?viewpoint():o,slope=own?0:(gunHeight(p)-shoulder)/max(1,dist(o,viewpoint()));
+ let start=own?weaponOrigin():o,slope=own?0:(gunHeight(p)-shoulder)/max(1,dist(o,viewpoint()));
  let offset=max(0,contact(start,dx,dy,own?barrel():50,own,slope).distance-.1);
  let x=start.x+dx*offset,y=start.y+dy*offset,z=gunHeight(o)+offset*slope;
  shots.push({x,y,z,slope,dx,dy,speed:own?weapon.speed:3100,own,travel:0,damage:own?weapon.damage:[12,20,32][difficulty],group});
@@ -1735,11 +1744,13 @@ function frameAim(dt){
  const height=gunHeight(p)*Math.sqrt(2/3),forward=pitch()*cos(angle);
  const margin=min(94,H*.14);
  const reach=((H*.69-margin)/base-height)/forward;
- const aim=contact(p,sin(a),-cos(a),reach,true),d=aim.distance;
+ const origin=weaponOrigin();
+ const aim=contact(origin,sin(a),-cos(a),reach,true),d=aim.distance;
+ aim.origin=origin;
  const extra=base*(zoom-1);
  // Ease changes in depth at doorways. Keep recoil independent of the camera.
  const ease=zoom<1.001||!aimDepth?1:1-Math.exp(-18*dt);
- panX=-extra*p.peek;
+ panX=-extra*(p.peek+origin.offset);
  aimDepth+=(height+d*forward-aimDepth)*ease;
  panY=min(H*.27,extra*aimDepth);
  // When an obstruction clears, keep the dot visible while the view catches up.
@@ -1755,7 +1766,7 @@ for(let r of props){
  let w=r.w/(r.w>r.h?count:1),h=r.h/(r.h>=r.w?count:1);
  for(let i=0;i<count;i++)blocks.push({...r,w,h,x:r.x+(w<r.w?w*i:0),y:r.y+(h<r.h?h*i:0),source:r})
 }
-function structure(r){
+function structure(r,origin){
  let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
  let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
  let height=coverHeight(r);
@@ -1882,7 +1893,7 @@ function structure(r){
     glow(u,60,16,'#ffba4a');box(u-13,59,26,4,'#fff0b6')
    }
   }
-  if(lamp)lightFace(X,Y,dx,dy,len,height);
+  if(lamp)lightFace(X,Y,dx,dy,len,height,origin);
   c.restore()
  }
  if(door){
@@ -1908,7 +1919,7 @@ function structure(r){
  }
  c.restore();c.restore()
 }
-function drawArchitecture(){
+function drawArchitecture(origin){
  let sx=sin(p.a),cy=cos(p.a);
  let list=blocks.concat(doors);
  for(let r of list){
@@ -1916,11 +1927,11 @@ function drawArchitecture(){
   r.side=(r.x+r.w/2-p.x)*cy+(r.y+r.h/2-p.y)*sx
  }
  list.filter(r=>Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
- .sort((a,b)=>a.depth-b.depth).forEach(structure)
+ .sort((a,b)=>a.depth-b.depth).forEach(r=>structure(r,origin))
 }
 // Articulate in operator space (right, forward, height), then project
 // each joint through the same orthographic camera as the level.
-function operator(o){
+function operator(o,origin){
  const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
  const fw=o.forward||0,rt=o.right||0,pace=hypot(fw,rt),phase=o.phase||0;
  const breathe=sin(time*2.55+o.x*.01),stride=min(1,pace),reaction=own?max(0,hurt/.48)**3:o.reaction||0;
@@ -1938,8 +1949,8 @@ function operator(o){
  const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
  const aim=own?gun.sway+gun.yaw:0;
- const reachLen=own?weapon.len+2:52;
- const clearance=ray(own?viewpoint():o,sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
+ const reachLen=own?weaponReach()+2:52;
+ const clearance=ray(own?origin:o,sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
  const close=max(0,(reachLen-clearance)/(reachLen-12));
  const drop=max(tilt*1.06,extend*.94,close*.98,own&&swap?sin(PI*swap/swapLength)*1.4:0)+fall*.88;
  const gunAngle=aim+drop;
@@ -1948,7 +1959,8 @@ function operator(o){
  const cameraPitch=pitch();
  // Stagger the stance and rotate the ribcage over the supporting hip.
  const reachSide=own?p.peek||0:0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
- const roll=bank*.41,pelvis=reachSide*.46;
+ const rifleStance=own&&!slot?1-max(extend,tilt,fall):0;
+ const roll=bank*.41+rifleStance*.14,pelvis=reachSide*.46;
  function joint(x,y,h,part='body'){
   if(own){
    if(part==='gun')x+=reachSide;
@@ -1957,7 +1969,7 @@ function operator(o){
     x+=pelvis+reachSide*.33*spine;
     h-=amount*(2+spine*2);
    }
-   y+=p.duck*(h<21?5:h<30?-6:3);
+   if(part!=='gun')y+=p.duck*(h<21?5:h<30?-6:3);
    h-=p.duck*min(22,max(0,(h-5)*.58))
   }
   if(fall>0){
@@ -1977,7 +1989,7 @@ function operator(o){
  }
  function gunPoint(n,x=0,h=0){
   let d=n-rear*min(1,n/32);
-  return joint(sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
+  return joint((own?origin.offset:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
    shoulder+h-drop*6-reaction*3,'gun')
  }
  local(o.x,o.y,p.a,()=>{
@@ -2007,7 +2019,7 @@ function operator(o){
   for(let k of [-1,1]){
    let swing=k*sin(phase),liftFoot=max(0,k*cos(phase))*stride;
    let kickLeg=k>0?kick:0;
-   let x=k*8+rt*swing*7+kickLeg*6,y=fw*swing*13-k*3+kickLeg*min(38,clearance+1);
+   let x=k*8+rt*swing*7+kickLeg*6,y=fw*swing*13-k*(3+rifleStance*3*(1-stride))+kickLeg*min(38,clearance+1);
    if(kickLeg&&action){
     let D=action.door,dx=D.x+D.w/2-o.x,dy=D.y+D.h/2-o.y;
     x+=kickLeg*max(-24,min(24,dx*cos(o.a)+dy*sin(o.a)));
@@ -2057,8 +2069,12 @@ function operator(o){
   }
   function rifle(){
    if(own){
-    let n=weapon.len,tip=n-(weapon.quiet?8:0);
-    limb(gunPoint(slot?12:3),gunPoint(tip-7),slot?6:8,'#151d21','#69797a');
+    let n=weaponReach(),tip=n-(weapon.quiet?8:0);
+    if(!slot){
+     limb(gunPoint(-3),gunPoint(9),7,'#212b2c','#56615e');
+     span(gunPoint(-3,-4),gunPoint(-3,4),4,dark)
+    }
+    limb(gunPoint(slot?26:3),gunPoint(tip-7),slot?6:8,'#151d21','#69797a');
     span(gunPoint(tip-7),gunPoint(n),weapon.quiet?6:4,'#141c1f');
     if(!slot){
      for(let i=24;i<tip-8;i+=3)span(gunPoint(i,-3,2),gunPoint(i,3,2),1,'#606a68');
@@ -2074,10 +2090,13 @@ function operator(o){
   }
   function arms(){
    for(let k of [-1,1]){
-    let shoulderPt=joint(shift+k*15*cos(roll),lean-k*2,eye-1);
+    let shoulderPt=joint(shift+k*15*cos(roll),lean-k*(2+3*rifleStance),eye-1);
     shoulderPt[1]+=k*15*sin(roll);
-    let elbow=joint(shift+k*(18+tilt*4),9-k*3,eye-11+steady*5);
-    let hand=gunPoint(k===1?13:own&&slot?17:29,k*2,-1);
+    let elbow=joint(shift+k*(18+tilt*4)+(k<0?8:2)*rifleStance,
+     9-k*3+(k<0?8:-5)*rifleStance+(own&&slot?8:0),eye-11+steady*5);
+    let grip=k===1?13:29;
+    if(own)grip=slot?30-k:k===1?12:min(32,weapon.len-11);
+    let hand=gunPoint(grip,k*2,-1);
     if(k<0){
      let swap=sin(PI*loading)**2;
      hand=blend(hand,joint(-12,1,24),swap);
@@ -2098,7 +2117,7 @@ function operator(o){
    }
   }
   function head(){
-   let q=joint(shift*.65-1.7+steady*1.6,lean+2+steady*2,eye+11-reaction*3-tilt*4);
+   let q=joint(shift*.65-1.7+steady*1.6+rifleStance*(3+steady*2),lean+2+steady*2,eye+11-reaction*3-tilt*4);
    local(q[0]+reachSide*.21,q[1],delta+aim*.65+tilt*.29+roll*.47,()=>{
     oval(0,1,11.8,11.5,'#10171a');
     let shell=c.createRadialGradient(-4,-6,0,0,0,12);
@@ -2122,8 +2141,7 @@ function lampBearing(){
  let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
  return bearing()+hand+(reload?sin(PI*reload/weapon.load)*.92:0)
 }
-function beamPath(){
- let origin=viewpoint();
+function beamPath(origin){
  let a=lampBearing(),u=sin(a),v=-cos(a),angles=[-cone,cone];
  function corner(x,y){
   x-=origin.x;y-=origin.y;
@@ -2145,10 +2163,9 @@ function beamPath(){
   return {dx,dy,d:max(0,ray(origin,dx,dy,throwDist,origin.z)-.15)}
  })
 }
-function lightFloor(){
- let origin=viewpoint();
+function lightFloor(origin){
  c.save();c.beginPath();c.moveTo(origin.x,origin.y);
- for(let b of beamPath())c.lineTo(origin.x+b.dx*b.d,origin.y+b.dy*b.d);
+ for(let b of beamPath(origin))c.lineTo(origin.x+b.dx*b.d,origin.y+b.dy*b.d);
  c.closePath();c.clip();c.translate(origin.x,origin.y);c.rotate(lampBearing());
  c.globalCompositeOperation='lighter';
  // Feather the cone using overlapping pools entirely inside the visibility mask.
@@ -2157,8 +2174,7 @@ function lightFloor(){
  }
  c.restore()
 }
-function lightFace(X,Y,dx,dy,len,height){
- let origin=viewpoint();
+function lightFace(X,Y,dx,dy,len,height,origin){
  let u=sin(lampBearing()),v=-cos(lampBearing());
  let x=X-origin.x,y=Y-origin.y;
  let ax=x*u+y*v,ay=y*u-x*v,bx=dx*u+dy*v,by=dy*u-dx*v;
@@ -2232,7 +2248,7 @@ function objectiveStrip(){
 }
 
 
-function scene({distance:d,body}){
+function scene({distance:d,body,origin}){
  let eyePos=viewpoint();
  c.drawImage(map,0,0);stageLights();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
@@ -2261,13 +2277,13 @@ function scene({distance:d,body}){
  box(-2300,-2300,4600,4600,fog);c.restore();
  c.clip('evenodd');c.globalCompositeOperation='lighter';
  c.restore();
- if(lamp)lightFloor();
+ if(lamp)lightFloor(origin);
  if(outside(p.x,p.y))for(let i=0;i<210;i++){
   let x=40+(i*463.34)%(MW-80),y=40+(i*i*78.391)%(MH-80),t=(weather*.0013+i*.763)%1;
   if(!outside(x,y))continue;c.globalAlpha=(1-t)*.22;c.strokeStyle='#d9edff';c.lineWidth=.85;
   c.beginPath();c.arc(x,y,t*9,0,tau);c.stroke();c.globalAlpha=1
  }
- drawArchitecture();
+ drawArchitecture(origin);
  for(let e of enemies)if(e.hp||!(e.fall>=1)){
  let x=e.x-eyePos.x,y=e.y-eyePos.y,d=hypot(x,y);
  const inView=d<110||(x*sin(p.a)-y*cos(p.a))>.215*d;
@@ -2276,7 +2292,7 @@ function scene({distance:d,body}){
   if(e===body||guardVisible(e,x,y,d))operator(e)
  }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
  }
- operator(p);drawFX();renderGear();
+ operator(p,origin);drawFX();renderGear();
  c.save();
  for(let b of shots){
   c.save();lift(b.z??shoulder);
@@ -2300,7 +2316,7 @@ function scene({distance:d,body}){
  lift(eyePos.z);
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
- local(eyePos.x,eyePos.y,a,()=>{
+ local(origin.x,origin.y,a,()=>{
   if(!swap&&!reload&&!p.action&&d>barrel())line(0,-barrel(),0,-d,'#ff614b96',1.1);
   if(p.action||swap)return;
   c.translate(0,-d);c.rotate(p.a-a);
