@@ -68,11 +68,14 @@ git diff --stat
 
 ## What is playable
 
-Choose **Enter Hub** to walk between stations with WASD and use E, click a station, or press 1–3. Escape returns to the title screen. The campaign and mission shortcuts also remain available.
+Choose **Enter Hub** to walk the operations deck. WASD moves relative to your view, Shift runs, and the mouse or arrow keys turn the camera. Click to recapture the mouse. Hold Tab for a plan. Walk to a station and press E. Escape returns to the title screen. The campaign and mission shortcuts remain available.
 
-- **1 Mission table** previews the four operations on Dock 09. Pick an operation, difficulty and entry point. Deploy uses the equipped kit immediately.
-- **2 Armory** edits the seven kit slots. Enter saves to the current browser profile. Escape cancels edits. If storage is unavailable, saved changes last for the session.
-- **3 Shooting range** uses the equipped weapons against five practice targets. B opens the armory, P pauses or resets the range through the menu, and Escape exits. Training accuracy counts shots with at least one hit and never changes mission records.
+- The **mission table** in the center previews the four operations on Dock 09. Pick an operation, difficulty and entry point. Deploy uses the equipped kit immediately.
+- The **armory** through the left doorway edits the seven kit slots. Enter saves to the current browser profile. Escape cancels edits. If storage is unavailable, saved changes last for the session.
+- The **shooting range** through the right doorway offers free practice, Breakwater and local leaderboards. Training is separate from campaign records. P pauses and offers restart, range menu and hub options.
+- **Free practice** uses your equipped weapons. T cycles precision, moving plates and reaction drills. F resets the drill and its stats. Press Space near the left crate for low cover or walk into the tall barrier on the right. Hold right mouse to rise or peek at a corner. B opens the armory.
+- **Breakwater** starts the clock on movement or firing. Navigate five bays and crouch with C under the amber beam. Red plates retire as you pass each gate. Each missed red plate adds three seconds and each blue cross hit adds five. Cross the finish line to record a run. Paused time is excluded. Accuracy counts shots that hit at least one valid target, including multi-pellet shots only once.
+- The browser stores the top ten for each of adjusted time, targets hit and accuracy under `nightshift.breakwater.v1`. Use left and right to switch rankings. If storage fails, scores remain available for this session.
 
 A briefing leads to entry selection and deployment. Pause supports resume, replan, settings, manual and return to menu. Mission outcomes lead to a debrief, replay and retry or onward navigation. Direct selection allows replay in any order.
 

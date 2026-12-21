@@ -4,6 +4,12 @@
 
 The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
 
+## Operations deck
+
+Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hold Tab for the floor plan. Press E at the central mission table, the armory on the left, or the shooting range on the right. The armory saves your kit in this browser.
+
+At the range, choose **Free Practice** to test your kit or **Breakwater** to run a timed course. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
+
 ## Work with Codex Cloud
 
 In ChatGPT, choose **Work in → Cloud**, then select a cloud environment with GitHub access. Try this prompt and add your feature request.
