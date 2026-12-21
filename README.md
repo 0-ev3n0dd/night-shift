@@ -16,7 +16,7 @@ Open a Codespace above. Use a new branch in Source Control. The helper needs Nod
 
 1. Run `node dev.mjs edit` in the terminal. Open `night-shift.draft.html` and leave its two asset markers intact.
 2. Run `node dev.mjs preview`. In the Ports panel open port 8000 in a new browser tab. Keep the port private. Save edits and refresh the preview. Stop the server with Ctrl+C.
-3. Run `node dev.mjs check` for a syntax check. Play a mission and check the changes in the preview. Try a door, a crouched peek, both camera views, firing and pause/resume.
+3. Run `node dev.mjs check` for a syntax check. Play a mission and check the changes in the preview. Try a door, a crouched peek, reticle zoom at near and far targets, firing and pause/resume.
 4. Run `node dev.mjs pack` to write the draft back into `index.html` with artwork and sound. Review and commit `index.html`, then push your branch before switching computers. The draft stays in the workspace.
 5. Open a pull request. Merge into `main` when ready. Check [deployment status](https://github.com/0-ev3n0dd/night-shift/actions) before refreshing the live game.
 

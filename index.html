@@ -11,7 +11,7 @@ body.ready button{position:absolute;min-width:0;padding:0;left:var(--deployX);to
 body:not(.ready) main{display:none}</style>
 <body class="home"><canvas id="view" aria-label="Night Shift tactical shooter"></canvas>
 <main><h1></h1><button>LOADOUT &nbsp; ›</button>
-<p><b>WASD</b> Move &nbsp; <b>MOUSE</b> Turn &nbsp; <b>LMB</b> Fire &nbsp; <b>RMB</b> Focus &nbsp; <b>E</b> Door &nbsp; <b>F</b> Kick &nbsp; <b>R</b> Reload &nbsp; <b>V</b> View &nbsp; <b>L</b> Light &nbsp; <b>M</b> Mute &nbsp; <b>[ ]</b> Volume &nbsp; <b>TAB</b> Map &nbsp; <b>Q</b> Swap &nbsp; <b>G</b> Gear</p></main>
+<p><b>WASD</b> Move &nbsp; <b>MOUSE</b> Turn &nbsp; <b>LMB</b> Fire &nbsp; <b>RMB</b> Focus &nbsp; <b>E</b> Door &nbsp; <b>F</b> Kick &nbsp; <b>R</b> Reload &nbsp; <b>L</b> Light &nbsp; <b>M</b> Mute &nbsp; <b>[ ]</b> Volume &nbsp; <b>TAB</b> Map &nbsp; <b>Q</b> Swap &nbsp; <b>G</b> Gear</p></main>
 <script>
 'use strict';
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),button=document.querySelector('button');
@@ -247,6 +247,7 @@ for(let i=0;i<29000;i++){
  if(i%136===0)box(x,y,rand()*5,rand()*27,'#12090425')
 }
 c=ctx;
+let panX=0,panY=0,aimDepth=0;
 let p,enemies,solid,keys={},state='home',fire,focus,shots,time,hit,hurt,zoom,ammo,reload,cool,shake,ac,step,near,angleHit,sensitivity=.0037,notice='',ttl=0;
 let gun,effects,particles,marks,stats;
 // Little-endian PCM, embedded for offline file:// play. Decoded once per take.
@@ -487,7 +488,7 @@ let op=0,difficulty=1,guide=true,reduce=false,records={},stored=true,prior='home
 let targets=[],held=0,linkTime=0,fuse=0,exitZone=null,failure='',medal='',detected=false,channel=null,extracted=false;
 const teal='#70ebd1',difficulties=['Recruit','Operator','Veteran'];
 function persist(){
- try{localStorage.setItem('nightshift.ops.1',JSON.stringify({records,difficulty,guide,reduce,sensitivity,iso,muted,music}))}catch{stored=false}
+ try{localStorage.setItem('nightshift.ops.1',JSON.stringify({records,difficulty,guide,reduce,sensitivity,muted,music}))}catch{stored=false}
 }
 function readProfile(){
  try{
@@ -496,7 +497,7 @@ function readProfile(){
  if(difficulties[d.difficulty])difficulty=+d.difficulty;
  if(d.guide===false)guide=false;if(d.reduce)reduce=true;
  if(d.sensitivity>=.0008&&d.sensitivity<=.012)sensitivity=+d.sensitivity;
- if(d.iso===false)iso=false;music=d.music!==false;muted=!!d.muted
+ music=d.music!==false;muted=!!d.muted
  }catch{stored=false}
 }
 function clockText(t){return [Math.floor(t/60),Math.floor(t%60)].map(a=>String(a).padStart(2,'0')).join(':')}
@@ -641,10 +642,11 @@ function markers(){
  let list=linkTime&&!exitZone?targets:activeTargets();
  for(let t of list){
  let dx=t.x-p.x,dy=t.y-p.y,x=(cos(p.a)*dx+sin(p.a)*dy)*scaleView(),y=(cos(p.a)*dy-sin(p.a)*dx)*scaleView()*pitch();
- let k=min(1,W*.44/(Math.abs(x)||1),(y<0?footLine()-H*.22:H*.83-footLine())/(Math.abs(y)||1));
+ x+=panX;y+=panY;
+ let k=min(1,W*.44/(Math.abs(x)||1),(y<0?H*.47:H*.14)/(Math.abs(y)||1));
  if(!guide||inRange(t)||linkTime&&!exitZone&&dist(p,t)<=205)continue;
  let color=t===exitZone||t.done?teal:gold;
- local(W/2+x*k,footLine()+y*k,0,()=>{
+ local(W/2+x*k,H*.69+y*k,0,()=>{
  if(k<1)local(0,0,atan2(y,x),()=>{line(18,-5,23,0,color,2);line(18,5,23,0,color,2)});
  local(0,0,PI/4,()=>{box(-10,-10,20,20,color);box(-8,-8,16,16,'#07121a')});
  label(t.id,0,0,12,color);
@@ -759,7 +761,7 @@ function reset(){
  doors.forEach(d=>{
   Object.assign(d,{open:false,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
- });solid=props.concat(doors);shots=[];issueKit();zoom=1;near=null;
+ });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
  enemies=rollSquad();
  prepareGuards();
@@ -827,9 +829,8 @@ onkeydown=e=>{
  if(k==='KeyL'){lamp=!lamp; play('snap',.12)}
  if(k==='KeyM'){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:mixVolume,ac.currentTime,.025);notice=muted?'AUDIO OFF':'AUDIO ON';ttl=1.2}
  if(k==='BracketLeft'||k==='BracketRight')setLevel(mixVolume+(k==='BracketLeft'?-.05:.05));
- if(k==='KeyV'){iso=!iso;notice=iso?'ISOMETRIC':'OVERHEAD';ttl=1}
  if(k==='Minus'||k==='Equal'){sensitivity=max(.0008,min(.012,sensitivity*(k==='Minus'?.85:1/.85)));notice='SENSITIVITY  '+Math.round(sensitivity/.0037*100)+'%';ttl=1.2}
- if(['KeyM','KeyV','Minus','Equal','BracketLeft','BracketRight'].includes(k))persist();
+ if(['KeyM','Minus','Equal','BracketLeft','BracketRight'].includes(k))persist();
  if((k==='KeyE'&&!nearTask()||k==='KeyF')&&near){
  interact(near,k==='KeyF')
  }
@@ -1713,13 +1714,29 @@ function update(dt){
  for(let e of enemies)if(e.hp)guardThink(e,dt);
 }
 // Orthographic projection. Height travels opposite the camera's ground vector.
-let iso=true;readProfile();
+readProfile();
 const shoulder=47;
-function pitch(){return iso?1/Math.sqrt(3):1}
-function scaleView(){return H/(iso?590:720)*zoom}
-function footLine(){return H*(iso?.69:.62)}
+function pitch(){return 1/Math.sqrt(3)}
+function scaleView(){return H/590*zoom}
+function footLine(){return H*.69+panY}
+function frameAim(dt){
+ // Project the unobstructed sight at 1x, then zoom about the actual contact.
+ const base=H/590,a=bearing(),angle=a-p.a;
+ const height=gunHeight(p)*Math.sqrt(2/3),forward=pitch()*cos(angle);
+ const margin=min(94,H*.14);
+ const reach=((H*.69-margin)/base-height)/forward;
+ const d=contact(p,sin(a),-cos(a),reach,true).distance;
+ const extra=base*(zoom-1);
+ // Ease changes in depth at doorways. Keep recoil independent of the camera.
+ const ease=zoom<1.001||!aimDepth?1:1-Math.exp(-18*dt);
+ panX=-extra*p.peek;
+ aimDepth+=(height+d*forward-aimDepth)*ease;
+ panY=min(H*.27,extra*aimDepth);
+ // When an obstruction clears, keep the dot visible while the view catches up.
+ return min(d,((footLine()-margin)/scaleView()-height)/forward)
+}
 function lift(h){
- if(iso)c.translate(sin(p.a)*h*Math.SQRT2,-cos(p.a)*h*Math.SQRT2)
+ c.translate(sin(p.a)*h*Math.SQRT2,-cos(p.a)*h*Math.SQRT2)
 }
 const blocks=[];
 for(let r of props){
@@ -1893,7 +1910,7 @@ function drawArchitecture(){
 // Articulate in operator space (right, forward, height), then project
 // each joint through the same orthographic camera as the level.
 function operator(o){
- const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=iso?Math.sqrt(2/3):0;
+ const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
  const fw=o.forward||0,rt=o.right||0,pace=hypot(fw,rt),phase=o.phase||0;
  const breathe=sin(time*2.55+o.x*.01),stride=min(1,pace),reaction=own?max(0,hurt/.48)**3:o.reaction||0;
  const f=o.fall||0,fall=f*f*(3-2*f);
@@ -1920,7 +1937,7 @@ function operator(o){
  const cameraPitch=pitch();
  // Stagger the stance and rotate the ribcage over the supporting hip.
  const reachSide=own?p.peek||0:0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
- const roll=bank*(iso?.41:.17),pelvis=reachSide*.46;
+ const roll=bank*.41,pelvis=reachSide*.46;
  function joint(x,y,h,part='body'){
   if(own){
    if(part==='gun')x+=reachSide;
@@ -2013,8 +2030,8 @@ function operator(o){
   let front=cos(delta)<0;
   function vest(){
    let a=joint(shift,lean+(front?6:-7),eye-4);a[0]+=bank*1.7;
-   local(a[0],a[1],(iso?-rt*.07:delta)+roll,()=>{
-    let h=iso?17:12;
+   local(a[0],a[1],-rt*.07+roll,()=>{
+    let h=17;
     box(-12,-5,24,h+3,dark);box(-10,-4,20,h,pack);
     for(let k of [-1,1]){
      box(k*10-2,-5,4,h+2,'#151e20');box(k*10-1,-4,2,h-1,coat);
@@ -2084,7 +2101,7 @@ function operator(o){
    })
   }
   if(front){vest();head();arms();rifle()}else{rifle();arms();vest();head()}
-  if(!own&&o.hp&&(o.alert||o.threat||o.stun>0))label(o.stun>0?'✦':o.alert?'!':'?',0,-(iso?76:37),17,o.stun>0?white:o.alert?'#ff7055':gold)
+  if(!own&&o.hp&&(o.alert||o.threat||o.stun>0))label(o.stun>0?'✦':o.alert?'!':'?',0,-76,17,o.stun>0?white:o.alert?'#ff7055':gold)
  })
 }
 // Include both sides of each silhouette corner so a narrow doorway never
@@ -2204,7 +2221,7 @@ function objectiveStrip(){
 }
 
 
-function scene(){
+function scene(d){
  let eyePos=viewpoint();
  c.drawImage(map,0,0);stageLights();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
@@ -2239,7 +2256,7 @@ function scene(){
   if(!outside(x,y))continue;c.globalAlpha=(1-t)*.22;c.strokeStyle='#d9edff';c.lineWidth=.85;
   c.beginPath();c.arc(x,y,t*9,0,tau);c.stroke();c.globalAlpha=1
  }
- if(iso)drawArchitecture();
+ drawArchitecture();
  for(let e of enemies)if(e.hp||!(e.fall>=1)){
  let x=e.x-eyePos.x,y=e.y-eyePos.y,d=hypot(x,y);
  if(sightLine(p,e)){
@@ -2271,8 +2288,6 @@ function scene(){
  lift(eyePos.z);
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
- let reach=(footLine()-(iso?eyePos.z*z*Math.sqrt(2/3):0)-min(94,H*.14))/(z*pitch()*cos(a-p.a));
- let d=contact(p,sin(a),-cos(a),reach,true).distance;
  local(eyePos.x,eyePos.y,a,()=>{
   if(!swap&&!reload&&!p.action&&d>barrel())line(0,-barrel(),0,-d,'#ff614b96',1.1);
   if(p.action||swap)return;
@@ -2710,13 +2725,13 @@ function uiDraw(now){
  let n=(muted?0:mixVolume)+.05*v;if(n<.025){muted=true;if(master)master.gain.setTargetAtTime(0,ac.currentTime,.02)}else setLevel(n)
  });
  setting('MOUSE SENSITIVITY',Math.round(sensitivity/.0037*100)+'%',v=>sensitivity=min(.012,max(.0008,sensitivity+.00037*v)));
- setting('MUSIC',music?'ON':'OFF',()=>music=!music);setting('CAMERA',iso?'ISOMETRIC':'OVERHEAD',()=>iso=!iso);
+ setting('MUSIC',music?'ON':'OFF',()=>music=!music);
  setting('OBJECTIVE MARKERS',guide?'ON':'MAP ONLY',()=>guide=!guide);
  setting('REDUCED MOTION',reduce?'ON':'OFF',()=>reduce=!reduce);
  option('BACK',b+10,back,'',460)
  }else if(state==='manual'){
  big('FIELD MANUAL',134);
- let rows=[['W A S D   /   SHIFT','Move relative to aim. Hold Shift to sprint.'],['MOUSE   /   ← →','Turn the operator and camera together.'],['LMB   /   RMB','Fire  /  Focus to steady your aim.'],['E   /   F','Open a door quietly  /  Kick it in.'],['HOLD E','Interact with a marked objective or extract.'],['1   2   Q   /   R','Switch weapons  /  Reload.'],['G   /   L','Use equipment  /  Toggle flashlight.'],['TAB   /   V','Hold for map  /  Change camera.'],['M   [ ]   − +','Mute, volume and mouse sensitivity.'],['P   /   ESC','Pause and access settings.'],['C   /   Z   X','Toggle crouch. Hold Z or X to lean left or right.'],['SPACE','Attach to cover. Move along it. Space or sprint to leave.'],['RMB IN COVER','Rise over low cover or peek at a wall edge.']];
+ let rows=[['W A S D   /   SHIFT','Move relative to aim. Hold Shift to sprint.'],['MOUSE   /   ← →','Turn the operator and camera together.'],['LMB   /   RMB','Fire  /  Hold to zoom toward the reticle.'],['E   /   F','Open a door quietly  /  Kick it in.'],['HOLD E','Interact with a marked objective or extract.'],['1   2   Q   /   R','Switch weapons  /  Reload.'],['G   /   L','Use equipment  /  Toggle flashlight.'],['TAB','Hold for tactical map.'],['M   [ ]   − +','Mute, volume and mouse sensitivity.'],['P   /   ESC','Pause and access settings.'],['C   /   Z   X','Toggle crouch. Hold Z or X to lean left or right.'],['SPACE','Attach to cover. Move along it. Space or sprint to leave.'],['RMB IN COVER','Rise over low cover or peek at a wall edge.']];
  rows.forEach(([a,b],i)=>{mono(a,0,192+i*28,15,gold);txt(b,215,192+i*28,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{
@@ -2744,9 +2759,10 @@ function frame(now){
  c.setTransform(Z,0,0,Z,0,0);box(0,0,W,H,'#080e14');
  score();if(state==='review'){replayFrame(dt);requestAnimationFrame(frame);return}if(state!=='live'&&state!=='ready'){uiDraw(now);requestAnimationFrame(frame);return}
  if(state==='ready'){if(armory)drawGear();else deployment();requestAnimationFrame(frame);return}
- c.save();c.translate(W/2+(Math.random()-.5)*(reduce?0:shake),footLine()+(Math.random()-.5)*(reduce?0:shake));
+ const aimDistance=frameAim(dt);
+ c.save();c.translate(W/2+panX+(Math.random()-.5)*(reduce?0:shake),footLine()+(Math.random()-.5)*(reduce?0:shake));
  let z=scaleView();c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
- scene();c.restore();
+ scene(aimDistance);c.restore();
  if(outside(p.x,p.y))for(let i=0;i<246;i++){
  let x=(i*137.76+now*.052)%W,y=(i*i*79+now*.53)%H;line(x,y,x+1.5,y+8+i%13,i%4?'#bcdeff1f':'#c4dcff34')
  }

@@ -19,7 +19,7 @@ The reference Git blob for `index.html` is `f1e2c834b1d272fb08970f1d717c671a7d42
 
 The original pitch combined real-time room clearing, direct control of one operator and the situational awareness of an overhead game. Door Kickers 2 and Ready or Not were references for tactical pacing. Modern Warfare was a reference for weapon sound and impact. Develop an original game with its own setting, weapons, artwork and audio.
 
-- **Direct control comes first.** Move relative to aim. Turning rotates the world around the operator. The default evolved into a behind-the-operator isometric view. Keep the alternate overhead camera usable.
+- **Direct control comes first.** Move relative to aim. Turning rotates the world around the operator. Use the behind-the-operator isometric view. Focus zooms toward the laser contact while keeping the operator visible.
 - **The laser tells the truth.** Movement, stance, focus and recoil affect the point of aim. A close wall or door can cut the laser short. Recoil moves the weapon and reticle independently of camera heading. Existing damage and breach effects can still shake the view.
 - **Exposure has a cost.** Desks and wooden crates can be fired over while standing. Ducking behind one should break sight and intercept incoming rounds when the geometry permits. A lean must expose the operator to return fire. Closed doors, walls and tall fixtures must remain meaningful.
 - **Sound is part of play.** A kick, shot or decoy should give guards a reason to move. One guard can investigate while others hold lanes or approach from a flank. Avoid a simultaneous rush to one point.
@@ -32,7 +32,7 @@ Use the cloud workspace with `0-ev3n0dd/night-shift` on `main`. If starting in a
 
 ### Suggested first task
 
-> Read HANDOFF.md and README.md. Verify the checked-out revision and clean working tree. Use the Node draft workflow. Establish a no-change baseline and test deployment into Paper Trail, the Dispatch desk and the Dock 09 corner in both camera modes. Report actual results and any limitations. Do not change gameplay or publish a new build for this baseline. For later feature work, use a branch, pack the game and open a pull request.
+> Read HANDOFF.md and README.md. Verify the checked-out revision and clean working tree. Use the Node draft workflow. Establish a no-change baseline and test deployment into Paper Trail, the Dispatch desk and the Dock 09 corner with and without focus. Report actual results and any limitations. Do not change gameplay or publish a new build for this baseline. For later feature work, use a branch, pack the game and open a pull request.
 
 ### Working loop
 
@@ -91,7 +91,7 @@ A win starts at B. Finish with at least 60 HP for one upgrade and beat the time 
 | E · F | Operate a hinged door or kick it open. A blocked swing can be reversed. |
 | Hold E | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
 | 1 / 2 · Q · R · G | Select weapon, swap, reload, use equipment. |
-| L · V · hold Tab | Flashlight, change projection, tactical map. |
+| L · hold Tab | Flashlight, tactical map. |
 | M · [ ] · minus / equals | Mute, volume, mouse sensitivity. |
 | P / Escape | Pause. Losing focus or pointer lock also pauses play. |
 | Replay | Space toggles playback. Left/right seek five seconds. Up/down adjust speed. Escape returns to the debrief. |
@@ -102,7 +102,7 @@ A win starts at B. Finish with at least 60 HP for one upgrade and beat the time 
 - MX-4 is the balanced automatic carbine. Kite trades per-hit damage for rate and mobility. Forge fires eight pellets with an interruptible shell reload. Atlas is the slower, high-damage semi-auto. P-17 and Rook are the pistol and heavy revolver. Swapping retains magazine state. Reserve magazines are not tracked as finite inventory.
 - Primary attachments include standard muzzle, suppressor or brake, iron sights, reflex or scope, and standard, vertical or angled grip. These affect handling, sound range, zoom and recoil. Light, Patrol and Heavy armor give 0, 20 and 60 protection with different mobility. Pick two flashes, two medkits or three decoys.
 - Animated operators, weapon handling, moving door leaves, brass, smoke, impact debris, rain, emergency lighting, clipped flashlight and visibility shading provide feedback. Audio includes stereo positioning, obstruction filtering, room responses, weapon and equipment sounds, ambient beds, cues and a procedural music layer.
-- Settings include volume, music, sensitivity, camera, objective guidance and reduced motion. The map remains useful with HUD markers disabled. The replay is a sampled tactical overview of the current run, not a video or a complete deterministic simulation.
+- Settings include volume, music, sensitivity, objective guidance and reduced motion. The map remains useful with HUD markers disabled. The replay is a sampled tactical overview of the current run, not a video or a complete deterministic simulation.
 
 ## Code map and design constraints
 
@@ -118,7 +118,7 @@ Search these names in the draft. All runtime state lives in one script. There is
 | Aiming | `weaponMotion`, `bearing`, `barrel`, `buildGun`, `shoot` | Actual bearing adds sway and recoil to heading. Keep the laser endpoint, physical bullet path, muzzle obstruction and animation consistent. Player rounds are level. Enemy rounds can slope toward a crouched player. |
 | Doors and light | `interact`, `orient`, `animateDoors`, `beamPath`, `lightFloor`, `lightFace` | The rotating door leaf must agree across collision, lighting, aiming, sound and AI. The beam samples silhouette corners to avoid light leaking through openings. |
 | Guards | `rollSquad`, `prepareGuards`, `route`, `walkRoute`, `signal`, `assignTeam`, `teamTick`, `findCover`, `guardThink` | Navigation uses 20-unit cells. Hearing, shared reports and sight trigger scouting, anchoring, flanking, searching, watching and cover/peek states. Keep player cover lookup separate from guard cover lookup. |
-| Camera and art | `pitch`, `scaleView`, `footLine`, `lift`, `scene`, `drawArchitecture`, `operator` | Canvas 2D with orthographic height projection. Isometric pitch is 1/√3. World forward is (sin a, −cos a). Test both projections whenever height or aim changes. |
+| Camera and art | `pitch`, `scaleView`, `footLine`, `lift`, `scene`, `drawArchitecture`, `operator` | Canvas 2D with orthographic height projection. Isometric pitch is 1/√3. World forward is (sin a, −cos a). Test `frameAim` against nearby cover and distant targets when changing height or aim. |
 | Sound | `beginAudio`, `mixer`, `impulseFor`, `playVoice`, `spatial`, `audioUnavailable`, `score` | Audio starts on user input. Embedded PCM is decoded and cached. Convolver impulses must match the output device rate. Reverb or device failure should leave simulation running. |
 | Replay and saves | `capture`, `replayFrame`, `readProfile`, `persist`, `issueKit` | Replay samples about eight times per second with bounded history. Browser storage uses `nightshift.ops.1`, `nightshift.gear.v1` and `nightshift.volume`. Preserve existing schemas or migrate deliberately. |
 
