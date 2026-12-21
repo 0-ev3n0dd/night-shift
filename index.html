@@ -1926,8 +1926,52 @@ function drawArchitecture(origin){
   r.depth=((r.cy??r.y+r.h/2)-p.y)*cy-((r.cx??r.x+r.w/2)-p.x)*sx;
   r.side=(r.x+r.w/2-p.x)*cy+(r.y+r.h/2-p.y)*sx
  }
- list.filter(r=>Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
- .sort((a,b)=>a.depth-b.depth).forEach(r=>structure(r,origin))
+ const visible=list.filter(r=>Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
+ .sort((a,b)=>a.depth-b.depth);
+ for(let r of visible)structure(r,origin);
+ return visible
+}
+// Guards are projected onto a vertical plane through their feet. Only the
+// part of a structure on the camera side of that plane can cover the pose.
+function drawGuard(e,scenery){
+ const sx=sin(p.a),cy=cos(p.a);
+ const depth=(e.y-p.y)*cy-(e.x-p.x)*sx,side=(e.x-p.x)*cy+(e.y-p.y)*sx;
+ c.save();
+ for(const r of scenery){
+  const door=r.type==='door',u=door?r.u:1,v=door?r.v:0;
+  const w=door?45:r.w/2,h=door?8:r.h/2;
+  const x=door?(r.cx-e.x)*cy+(r.cy-e.y)*sx:r.side-side,y=r.depth-depth;
+  const a=u*cy+v*sx,b=v*cy-u*sx;
+  const extent=Math.abs(b)*w+Math.abs(a)*h,rise=coverHeight(r)*Math.SQRT2;
+  // Reject footprints outside the pose, including its weapon and shadow.
+  if(y+extent<=0||y-extent>rise+70||Math.abs(x)>70+Math.abs(a)*w+Math.abs(b)*h)continue;
+  const corners=[[x-a*w+b*h,y-b*w-a*h],[x+a*w+b*h,y+b*w-a*h],
+                 [x+a*w-b*h,y+b*w+a*h],[x-a*w-b*h,y-b*w+a*h]];
+  const front=[];
+  for(let i=0;i<4;i++){
+   const [X,Y]=corners[i],[xx,yy]=corners[(i+1)%4];
+   if(Y>=0)front.push([X,Y]);
+   if(Y*yy<0)front.push([X+(xx-X)*Y/(Y-yy),0])
+  }
+  // Extrude the clockwise footprint upwards. Cut each silhouette out
+  // separately so overlapping walls never cancel each other's mask.
+  c.save();c.translate(e.x,e.y);c.rotate(p.a);
+  c.beginPath();c.rect(-160,-200,320,360);
+  for(let i=0;i<front.length;i++){
+   const [X,Y]=front[i],[xx,yy]=front[(i+1)%front.length];
+   const lift=xx>X?rise:0;
+   if(i===0)c.moveTo(X,Y-lift);else c.lineTo(X,Y-lift);
+   c.lineTo(xx,yy-lift)
+  }
+  c.closePath();c.restore();c.clip('evenodd')
+ }
+ operator(e);
+ c.restore();
+ // Alert icons are HUD elements, so keep them readable above the cover.
+ if(e.hp&&(e.alert||e.threat||e.stun>0))local(e.x,e.y,p.a,()=>{
+  c.scale(1,1/pitch());
+  label(e.stun>0?'✦':e.alert?'!':'?',0,-76,17,e.stun>0?white:e.alert?'#ff7055':gold)
+ })
 }
 // Articulate in operator space (right, forward, height), then project
 // each joint through the same orthographic camera as the level.
@@ -2131,7 +2175,6 @@ function operator(o,origin){
    })
   }
   if(front){vest();head();arms();rifle()}else{rifle();arms();vest();head()}
-  if(!own&&o.hp&&(o.alert||o.threat||o.stun>0))label(o.stun>0?'✦':o.alert?'!':'?',0,-76,17,o.stun>0?white:o.alert?'#ff7055':gold)
  })
 }
 // Include both sides of each silhouette corner so a narrow doorway never
@@ -2283,13 +2326,13 @@ function scene({distance:d,body,origin}){
   if(!outside(x,y))continue;c.globalAlpha=(1-t)*.22;c.strokeStyle='#d9edff';c.lineWidth=.85;
   c.beginPath();c.arc(x,y,t*9,0,tau);c.stroke();c.globalAlpha=1
  }
- drawArchitecture(origin);
+ const scenery=drawArchitecture(origin);
  for(let e of enemies)if(e.hp||!(e.fall>=1)){
  let x=e.x-eyePos.x,y=e.y-eyePos.y,d=hypot(x,y);
  const inView=d<110||(x*sin(p.a)-y*cos(p.a))>.215*d;
  if(inView){
   // A narrow gap can admit the exact laser ray between the samples.
-  if(e===body||guardVisible(e,x,y,d))operator(e)
+  if(e===body||guardVisible(e,x,y,d))drawGuard(e,scenery)
  }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
  }
  operator(p,origin);drawFX();renderGear();
