@@ -841,7 +841,7 @@ function stanceHUD(w,h){
 
 let training=false;
 function reset(destination='mission'){
- training=destination==='range';
+ training=destination==='range'||destination==='hub';
  planOps();
  particles=[];marks=[];stats={fired:0,hits:0};
  gun={tuck:0,yaw:0,velocity:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
@@ -852,7 +852,6 @@ function reset(destination='mission'){
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
  if(training){setupRange();return}
- if(destination==='hub'){enemies=[];return}
  enemies=rollSquad();
  prepareGuards();
 }
@@ -903,6 +902,10 @@ onkeydown=e=>{
   e.preventDefault();keys[e.code]=true;
   if(!e.repeat){
    if(e.code==='Escape')mode('home');
+   if(['Digit1','Digit2','KeyQ'].includes(e.code))switchTo(e.code==='KeyQ'?1-slot:Number(e.code.at(-1))-1);
+   if(e.code==='KeyR')loadGun();
+   if(e.code==='KeyC')p.crouch=!p.crouch;
+   if(e.code==='ShiftLeft')p.crouch=false;
    if(['KeyE','Enter','Space'].includes(e.code))useStation(nearestStation());
    if(e.code==='KeyM'){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:mixVolume,ac.currentTime,.025);persist()}
   }
@@ -926,9 +929,9 @@ onkeydown=e=>{
  if(training&&k==='Escape'){mode('paused');return}
  if(training&&!course&&(k==='KeyT'||k==='KeyF')){
   if(k==='KeyT')rangeMode=(rangeMode+1)%3;
-  reset('range');return
+  resetPlates();return
  }
- if(training&&!course&&k==='KeyB'){enterHub(true,false);useStation(1);return}
+ if(training&&!course&&k==='KeyB'){useStation(1);return}
  if(training&&(course&&k==='Space'||['KeyG','KeyE','KeyF','Tab','KeyL'].includes(k)))return;
  if(k==='Escape'||k==='KeyP')mode('paused');
  if(k==='Space'){e.preventDefault();toggleCover()}
@@ -1242,7 +1245,7 @@ function launch(o,a,own,group=null,extra=false){
  reportSound(o,own)
 }
 function shoot(carry=0){
- if(cool>0||swap||p.action)return;
+ if(cool>0||swap||p.action||state==='hub'||(training&&!course&&!downrange()))return;
  if(reload&&weapon.pellets&&ammo){stopAudio('mag');reload=0}
  if(reload)return;
  if(!ammo){loadGun();return}
@@ -2027,7 +2030,7 @@ function structure(r,origin){
     glow(u,60,16,'#ffba4a');box(u-13,59,26,4,'#fff0b6')
    }
   }
-  if(training||state==='hub')annexFace(r,len,height);
+  if(training)annexFace(r,len,height);
   else if(lamp)lightFace(X,Y,dx,dy,len,height,origin);
   c.restore()
  }
@@ -2048,7 +2051,7 @@ function structure(r,origin){
  c.save();lift(height);
  if(door){box(x,y,w,h,'#442f20');box(x+2,y+2,w-4,h-4,'#eda940')}
  else {
-  if(training||state==='hub')annexTop(r);else c.drawImage(map,x,y,w,h,x,y,w,h);
+  if(training)annexTop(r);else c.drawImage(map,x,y,w,h,x,y,w,h);
   box(x,y,w,1,'#ffebbc50');box(x,y,1,h,'#afd5ff45');
   box(x,y+h-2,w,2,'#04080978');box(x+w-2,y,2,h,'#04080978')
  }
@@ -2249,7 +2252,18 @@ function operator(o,origin){
     for(let j=0;j<3;j++){box(-7,2+j*3,14,2,'#222b29');box(-7,2+j*3,14,.65,edge)}
     if(own){
      box(-8,-4,16,7,'#0d1419');label('01',0,-.5,7,'#ebdfbd');
-     box(12,-7,4,12,'#15191c');box(13,-16,1,13,'#15191c');box(13,-6,2,2,gold)
+     box(12,-7,4,12,'#15191c');box(13,-16,1,13,'#15191c');box(13,-6,2,2,gold);
+     if(training&&!course){
+      // Belt pouch and a slung primary when the sidearm is drawn.
+      box(-15,6,9,11,dark);box(-14,7,7,8,'#535e49');
+      box(-14,8,7,3,['#edb85d','#d75a46','#63dccc'][kit[6]]);
+      if(kit[6]===1)box(-12,6,2,7,white);
+      if(slot)local(1,4,-.75,()=>{
+       box(-3,-19,6,31,dark);box(-2,-15,3,18,'#536365');
+       box(-1,-(kit[2]===1?31:26),3,12,dark);box(-5,11,10,4,dark)
+      });
+      else{box(9,7,7,12,dark);box(10,8,5,8,'#424c42');box(13,6,6,3,dark)}
+     }
     }
    })
   }
@@ -2515,6 +2529,7 @@ function drawPlayerAndFire(d,origin){
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
+  if(training&&!course&&!downrange())return;
   if(!swap&&!reload&&!p.action&&d>barrel(origin))line(0,-barrel(origin),0,-d,'#ff614b96',1.1);
   if(p.action||swap)return;
   c.translate(0,-d);c.rotate(p.a-a);
@@ -2540,11 +2555,12 @@ const stations=[
 ];
 let kitBackup,hubMessage='',annex=null;
 function hubScale(){return min(W/1120,H/700)}
-function enterHub(atRange=false,look=true){
- reset('hub');armory=false;mode('hub');buildAnnex('hub');
+const bay={x:460,y:-540,door:-390,half:320};
+function enterHub(atRange=false){
+ course=false;reset('hub');armory=false;mode('hub');
  Object.assign(p,{x:atRange===true?460:0,y:atRange===true?-15:238,a:0});
  hubMessage='';
- if(look)lockView()
+ lockView()
 }
 function lockView(){
  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -2564,11 +2580,13 @@ function closeArmory(save){
   try{localStorage.setItem('nightshift.gear.v1',JSON.stringify(kit));hubMessage='KIT SAVED'}
   catch{hubMessage='SESSION KIT ONLY'}
  }else{kit=kitBackup;hubMessage='CHANGES DISCARDED'}
- issueKit();armory=false;mode('hub');ttl=2;button.blur();lockView()
+ const resume=insideRange();
+ if(save){issueKit();reload=cool=0}
+ armory=false;mode(resume?'live':'hub');ttl=2;button.blur();lockView()
 }
 function buildAnnex(kind){
- const hub=kind==='hub',run=kind==='course',half=hub?690:run?305:435;
- const top=hub?-390:run?-2290:-610,bottom=hub?405:160;
+ const hub=kind==='hub',half=hub?1090:305;
+ const top=hub?-1160:-2290,bottom=hub?670:160;
  const parts=[];
  const add=(x,y,w,h,type='wall',detail='')=>parts.push({x,y,w,h,type,detail});
  for(let x=-half;x<half;x+=110){
@@ -2586,7 +2604,7 @@ function buildAnnex(kind){
    const wall=s*265-13;
    add(wall,-390,26,172);add(wall,-218,26,178);
    add(wall,145,26,130);add(wall,275,26,130);
-   add(s*215-22,-379,44,133,'locker');
+   if(s>0)add(s*215-22,-379,44,133,'locker');
    add(s*215-25,294,50,103,'rack');
    add(s*120-51,333,102,45,'desk','supply');
    add(s*660-28,-280,56,210,'locker');
@@ -2597,21 +2615,39 @@ function buildAnnex(kind){
   add(-588,-366,251,48,'locker','weapons');
   add(-388,198,68,68,'crate');add(-458,198,68,68,'crate');
   add(303,-366,82,213,'locker');add(535,-366,82,213,'locker');
-  add(385,-370,150,28,'plant','range');
-  add(400,202,155,48,'desk','supply')
- }else if(run){
+  add(400,202,155,48,'desk','supply');
+  // One open threshold joins the ready room to the firing line.
+  for(let side of [-1,1]){
+   const edge=bay.x+side*bay.half;
+   for(let y=top;y<bay.door;y+=154)add(edge-(side<0?26:0),y,26,154);
+   add(side<0?edge-26:bay.x+75,bay.door,271,24,'wall','baffle');
+   add(bay.x+side*180-46,bay.y-97,92,46,side<0?'crate':'locker')
+  }
+  // Western service loop, storage cages and north workshop.
+  for(let y of [-365,120])add(-730,y,26,252);
+  for(let x of [-1048,-532,836])for(let y of [-1000,-766,-532])add(x,y,76,145,'rack');
+  for(let y of [-1100,-765])for(let x of [-872,-310]){
+   add(x,y,192,75,'cargo');add(x+12,y+85,64,62,'crate')
+  }
+
+  add(-1040,203,105,164,'cargo');
+  add(-1040,-390,205,25);add(-684,-390,406,25);add(-150,-390,264,25);
+  add(-86,-1090,198,54,'plant','command');
+  add(-90,-852,162,68,'desk','supply');
+  // An open south concourse links both outside aisles.
+  for(let side of [-1,1]){
+   add(side*875-77,400,154,78,'cargo');
+   add(side*907-74,-282,148,52,'desk','supply');
+   add(side*991-38,side>0?65:82,76,side>0?176:100,'locker');
+   for(let x of [205,480,755])add(side*x-87,580,174,63,'rack')
+  }
+ }else{
   for(let [i,g] of gates.entries()){
    const cut=g.x-82;
    add(-half,g.y-14,cut+half,28,'wall','baffle');
    add(cut+164,g.y-14,half-cut-164,28,'wall','baffle')
   }
   for(let [x,y] of [[-100,-152],[65,-620],[-89,-1074],[35,-1512],[-70,-1925]])add(x,y,78,66,'crate');
- }else{
-  for(let s of [-1,1]){
-   add(s*275-18,-62,36,165,'locker');
-   add(s*180-46,-97,92,46,s<0?'crate':'locker');
-   add(s*382-43,-468,86,335,'cargo')
-  }
  }
  solid=parts;
  annex={kind,half,top,bottom,parts};
@@ -2667,6 +2703,34 @@ function bakeAnnex(){
   }
   label('09',0,170,84,'#95adad4a','center','Arial Black');
   for(let x of [-178,178])box(x,122,3,172,'#ffcf6966')
+  for(let x of [-970,-610,-240,240,610,970]){
+   glow(x,500,210,'#ffbf6745');
+   for(let y of [428,551])box(x-94,y,188,3,'#eeb75c88')
+  }
+  for(let [x,y,name] of [[0,490,'SOUTH   /   LOGISTICS'],[-671,-858,'STORES'],[-5,-937,'WORKSHOP'],[-895,5,'SUPPLY'],[911,5,'ISSUE']]){
+   glow(x,y,272,'#75e7ff45');label(name,x,y,22,'#a7d1d2ab')
+  }
+  for(let x of [-958,-601,-364,928]){
+   for(let y of [-946,-673,-454])glow(x,y,175,'#ffa75554')
+  }
+  for(let y of [-300,-123,192,340])for(let x of [-814,814])box(x,y,3,96,'#cfb17394');
+  for(let y of [-310,-205])chevron(-202,y,0,'#77d6daaa');
+  hazard(-251,-390,94);
+  for(let y of [-316,-249,-182])chevron(bay.x,y,0,'#ff9963');
+  hazard(bay.x-75,bay.door,150);
+  label('LIVE FIRE',bay.x,bay.door+44,16,'#ffbe82');
+  local(bay.x,bay.y,0,()=>{
+  for(let x of [-240,-120,0,120,240]){
+   box(x-55,-610,2,510,'#aac3bf77');
+   box(x+55,-610,2,510,'#aac3bf77');
+   for(let y=-505;y<=-100;y+=100)box(x-48,y,96,2,'#b1cfcb66');
+   for(let y=-610;y<-105;y+=16)box(x-2,y,4,7,'#9eb3ad33');
+   glow(x,-355,205,'#84c6eb3d');
+   label('0'+(3+x/120),x,-158,30,'#b4e3e95e')
+  }
+  hazard(-273,-76,546);label('F I R I N G    L I N E',0,-98,15,gold);
+  for(let x of [-298,298])glow(x,-250,260,'#eda64444')
+  });
  }else if(kind==='course'){
   for(let [i,g] of [...gates,{x:0,y:finishY}].entries()){
    let y=g.y+218;
@@ -2682,17 +2746,6 @@ function bakeAnnex(){
    for(let x=-half;x<half;x+=24)for(let j=0;j<2;j++)box(x,y+j*12,24,12,((x+half)/24+j)%2?'#15242c':'#c6ece6');
    label(y===finishY?'FINISH':'START',0,y-25,26,white)
   }
- }else{
-  for(let x of [-240,-120,0,120,240]){
-   box(x-55,top,2,510,'#aac3bf77');
-   box(x+55,top,2,510,'#aac3bf77');
-   for(let y=-505;y<=-100;y+=100)box(x-48,y,96,2,'#b1cfcb66');
-   for(let y=top;y<-105;y+=16)box(x-2,y,4,7,'#9eb3ad33');
-   glow(x,-355,205,'#84c6eb3d');
-   label('0'+(3+x/120),x,-158,30,'#b4e3e95e')
-  }
-  hazard(-273,-76,546);label('F I R I N G    L I N E',0,-98,15,gold);
-  for(let x of [-390,390])glow(x,-250,260,'#eda64444')
  }
  // Centre a pool of work light on each firing lane and gate.
  if(kind!=='hub'){
@@ -2783,7 +2836,7 @@ function annexFace(r,len,height){
 function drawAnnex(){
  const {half,top,parts,floor}=annex;
  c.drawImage(floor,-half,top);
- if(annex.kind!=='hub')for(const t of enemies){
+ for(const t of enemies){
   const travel=course?t.swing:rangeMode===1?44:0;
   if(!travel)continue;
   const x=t.base-travel-14,w=travel*2+28;
@@ -2805,8 +2858,12 @@ function deckMap(w,h){
  c.save();c.translate(w/2,h/2-(top+bottom)*s/2);c.scale(s,s);
  box(-half,top,half*2,bottom-top,'#1a303b');
  for(const r of parts)box(r.x,r.y,r.w,r.h,r.type==='wall'?'#98aab1':'#415b68');
- if(state==='hub')for(const t of stations)label(t.name,t.x,t.y+107,15/s,t.color);
- else if(course){
+ if(!course){
+  for(const t of stations)label(t.name,t.x,t.y+124,14/s,t.color);
+  for(const t of enemies)oval(t.x,t.y,5/s,5/s,gold);
+  for(let [x,y,title] of [[bay.x,bay.y-90,'LIVE FIRE'],[-665,-682,'STORES'],[-53,-927,'WORKSHOP'],[0,491,'LOGISTICS']])label(title,x,y,13/s,white)
+ }
+ else{
   for(const g of gates)oval(g.x,g.y,6/s,6/s,teal);
   label('FINISH',0,finishY,14/s,teal)
  }
@@ -2814,29 +2871,28 @@ function deckMap(w,h){
  c.restore();label('TACTICAL PLAN     /     RELEASE TAB',w/2,36,15,white)
 }
 function drawHub(dt){
- dt=max(.001,dt);
- p.a+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*2.65;
- const x=(keys.KeyD||0)-(keys.KeyA||0),y=(keys.KeyS||0)-(keys.KeyW||0);
- const speed=dt*(keys.ShiftLeft?285:186)/max(1,hypot(x,y));
- move(p,(x*cos(p.a)-y*sin(p.a))*speed,(x*sin(p.a)+y*cos(p.a))*speed);
- motion(p,dt);time+=dt;ttl-=dt;
- const old=step;step+=hypot(p.mx,p.my)*.06;
- if(Math.floor(old/PI)!==Math.floor(step/PI))footsteps(p,.64);
- const s=hubScale(),z=min(W/836,H/525);
- c.save();c.translate(W/2,H*.62);c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
- drawAnnex();operator(p,{offset:3,reach:10,tuck:1,clearance:15});c.restore();vignette();
+ const s=hubScale(),z=scaleView();
+ panX=panY=aimDepth=0;
+ c.save();c.translate(W/2,footLine());c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
+ const visible=drawAnnex();
+ for(const t of enemies)drawGuard(t,visible,targetArt);
+ operator(p,weaponOrigin(dt));c.restore();vignette();
  c.save();c.scale(s,s);
  const w=W/s,h=H/s,near=nearestStation();
  box(0,0,w,63,'#061019ed');box(0,h-68,w,68,'#061019f5');
- label('09   /   OPERATIONS DECK',26,31,21,white,'left','Arial');
+ const area=p.y>400?'LOGISTICS':p.y>=bay.door?'OPERATIONS DECK':p.x<-340?'STORES':p.x>bay.x?'EAST AISLE':'WORKSHOP';
+ label('09   /   '+area,26,31,21,white,'left','Arial');
  label('TAB   PLAN      CLICK   LOOK      ESC   MENU',w-28,32,14,teal,'right');
  const markers=[];
  for(const [i,t] of stations.entries()){
   const dx=t.x-p.x,dy=t.y-p.y;
   const u=(dx*cos(p.a)+dy*sin(p.a))*z/s,v=(dy*cos(p.a)-dx*sin(p.a))*pitch()*z/s;
-  const X=w/2+u,Y=h*.62+v-98;
+  const X=w/2+u,Y=footLine()/s+v-98;
   const left=max(102,min(w-102,X));
   let top=max(98,min(h-151,Y));
+  // Keep offscreen markers clear of the operator and interaction prompt.
+  const feet=footLine()/s;
+  if(Math.abs(left-w/2)<120&&top>feet-120&&top<feet+34)top=feet-120;
   const stepY=top<h/2?40:-40;
   while(markers.some(m=>Math.abs(left-m.x)<176&&Math.abs(top-m.y)<38))top+=stepY;
   markers.push({x:left,y:top});
@@ -2850,11 +2906,12 @@ function drawHub(dt){
   box(left-82,top+15,164,2,t.color);
   label((active?'E   ':'')+t.name,left,top,14,active?'#071117':white);
  }
- label(kit.map((v,i)=>gearOptions[i][v+1]).join('  ·  '),26,h-34,14,white,'left');
+ label(weapon.name+'   '+ammo+' / '+weapon.cap+'    '+(swap?'SWITCHING':reload?'RELOADING':'SAFE'),26,h-34,17,teal,'left');
+ label('Q   '+buildGun(1-slot).name+'     '+gearOptions[5][kit[5]+1]+'   /   '+gearOptions[6][kit[6]+1],w/2,h-34,14,white);
  label('WASD   MOVE     E   USE     SHIFT   RUN',w-26,h-34,13,gold,'right');
  if(ttl>0||near>=0){
   box(w/2-177,h-125,354,39,'#051219ef');
-  label(ttl>0?hubMessage:'[ E ]   OPEN '+stations[near].name,w/2,h-105,16,gold)
+  label(ttl>0?hubMessage:near===2?'WALK IN   /   E   RANGE MENU':'[ E ]   OPEN '+stations[near].name,w/2,h-105,16,gold)
  }
  if(keys.Tab)deckMap(w,h);
  c.restore()
@@ -2906,18 +2963,25 @@ try{
 }catch{boardSaved=false}
 function trainingMenu(){mode('rangeDesk')}
 function startRange(timed=false){
- course=timed===true;reset('range');start()
+ if(!timed&&!course&&annex?.kind==='hub'){
+  releaseCover();Object.assign(p,{x:bay.x,y:bay.y,a:0});resetPlates()
+ }else{course=timed===true;reset('range')}
+ start()
 }
 function setupRange(){
- buildAnnex(course?'course':'practice');
- Object.assign(p,{x:0,y:0,a:0});
+ buildAnnex(course?'course':'hub');
+ Object.assign(p,{x:course?0:bay.x,y:course?0:bay.y,a:0});
+ resetPlates()
+}
+function resetPlates(){
+ stats={fired:0,hits:0};shots=[];effects=[];marks=[];fire=false;hit=0;
  run={stage:0,plates:0,faults:0,start:null,paused:null,splits:[],message:'',until:0};
  enemies=[];
  function plate(x,y,swing=0,safe=false,bay=0){
   enemies.push({x,y,base:x,swing,safe,bay,hp:bay===0?1:0,lit:0,holes:[],down:false})
  }
  if(course)lanes.forEach((list,i)=>list.forEach(([x,y,s,b])=>plate(x,y,s,b,i)));
- else for(let i=-2;i<=2;i++)plate(i*120+10,-[420,275,350,465,235][i+2])
+ else for(let i=-2;i<=2;i++)plate(bay.x+i*120+10,bay.y-[420,275,350,465,235][i+2])
 }
 function beginRun(){
  if(run.start===null){run.start=performance.now();play('latch',.35)}
@@ -2946,11 +3010,17 @@ function rangeImpact(t,b){
  }
  hit=.14;play('plate',.58,t,{rate:t.safe?.6:1.26});debris(b.x,b.y,b.dx,b.dy,6,'spark',b.z)
 }
+function downrange(){return cos(bearing())>=.24}
+function insideRange(){
+ return Math.abs(p.x-bay.x)<bay.half&&p.y<bay.door
+}
+// Crossing the painted threshold only changes the controls and HUD.
+// Keep the same operator, world, input, kit, magazines and shot record.
 function drillStep(dt,x,y,speed){
+ const dx=(x*cos(p.a)-y*sin(p.a))*speed,dy=(x*sin(p.a)+y*cos(p.a))*speed;
  if(course){
   if(x||y)beginRun();
   const g=gates[run.stage];
-  const dx=(x*cos(p.a)-y*sin(p.a))*speed,dy=(x*sin(p.a)+y*cos(p.a))*speed;
   move(p,dx,dy);
   if(g?.duck&&p.y<g.y+19&&p.duck<.88){
    p.y=g.y+19;p.my=0;run.message='C    /    CROUCH UNDER BEAM';run.until=time+.3
@@ -2962,11 +3032,18 @@ function drillStep(dt,x,y,speed){
    play('snap',.4)
   }
  }else{
-  p.a=max(-1.28,min(1.28,p.a));
   const oldY=p.y;
-  move(p,...slideCover(x*speed,y*speed,dt));
-  p.y=max(-38,min(100,p.y));p.my=p.y-oldY;
-  p.x=max(-238,min(238,p.x))
+  if(state==='hub')move(p,dx,dy);
+  else move(p,...slideCover(dx,dy,dt));
+  const live=insideRange();
+  if(live){
+   p.y=max(bay.y-38,p.y);p.my=p.y-oldY
+  }
+  if(live!==(state==='live')){
+   state=live?'live':'hub';document.body.className=state;
+   releaseCover();fire=focus=false;ttl=0;
+   play('latch',.22)
+  }
  }
  for(const t of enemies){
   t.lit=max(0,t.lit-dt);
@@ -3051,6 +3128,11 @@ function rangeHUD(){
    const hint=p.brace?(cover.low?'RMB   RISE':'RMB   PEEK')+'     SPACE   LEAVE':'SPACE   TAKE COVER';
    box(w/2-161,h-124,322,34,'#07151df0');label(hint,w/2,h-107,14,teal)
   }
+  if(!cover){
+   const a=atan2(bay.x-p.x,p.y-bay.door)-p.a;
+   local(39,100,a,()=>{for(let k of [-1,1])line(0,-12,k*9,9,teal,4)});
+   label(!downrange()?'SAFE   /   HUB':'HUB',63,101,14,teal,'left')
+  }
   // Recent spread on the last paper target, independent of camera rotation.
   const t=run.last;
   if(t){
@@ -3060,6 +3142,7 @@ function rangeHUD(){
    for(let [u,v] of t.holes)oval(x+u*2.5,y+(v+39)*1.55,3,3,teal);
    label('PLATE  0'+(enemies.indexOf(t)+1),x,y+58,12,white)
   }
+  if(keys.Tab)deckMap(w,h)
  }
  c.restore()
 }
@@ -3594,7 +3677,7 @@ let last=performance.now(),weather=0;
 function frame(now){
  weather=now;let dt=min(.05,(now-last)/1000);last=now;
  let steps=Math.ceil(dt*120);
- for(let i=0;i<steps&&state==='live';i++)update(dt/steps);
+ for(let i=0;i<steps&&(state==='live'||state==='hub');i++)update(dt/steps);
  c.setTransform(Z,0,0,Z,0,0);box(0,0,W,H,'#080e14');
  score();
  if(state==='hub'){drawHub(dt);requestAnimationFrame(frame);return}

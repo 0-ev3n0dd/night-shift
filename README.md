@@ -8,7 +8,7 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hold Tab for the floor plan. Press E at the central mission table, the armory on the left, or the shooting range on the right. The armory saves your kit in this browser.
 
-At the range, choose **Free Practice** to test your kit or **Breakwater** to run a timed course. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
+Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. Q swaps weapons and R reloads anywhere on the deck. Press E at the range entrance for the timed **Breakwater** course and leaderboards. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
 
 ## Work with Codex Cloud
 
