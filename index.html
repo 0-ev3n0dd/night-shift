@@ -2097,7 +2097,7 @@ function operator(o,origin){
  // Stagger the stance and rotate the ribcage over the supporting hip.
  const reachSide=own?p.peek||0:0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
  const rifleStance=own&&!slot?1-max(extend,tilt,fall,tuck):0;
- const roll=bank*.41+rifleStance*.14,pelvis=reachSide*.46;
+ const roll=bank*.33+rifleStance*.12,pelvis=reachSide*.46;
  function joint(x,y,h,part='body'){
   if(own){
    if(part==='gun')x+=reachSide;
@@ -2193,9 +2193,10 @@ function operator(o,origin){
    for(let k of [-1,1]){box(k*8-3,-4,6,8,dark);box(k*8-2,-3,4,6,coat);box(k*8-2,-2,4,1,edge)}
   });else span(joint(-11,-3,25+bob),joint(11,-3,25+bob),5,dark);
   let front=cos(delta)<0;
+  const vestCenter=joint(shift,lean+(front?6:-7),eye-4),vestAngle=roll-rt*.07;
+  vestCenter[0]+=bank*1.7;
   function vest(){
-   let a=joint(shift,lean+(front?6:-7),eye-4);a[0]+=bank*1.7;
-   local(a[0],a[1],-rt*.07+roll,()=>{
+   local(vestCenter[0],vestCenter[1],vestAngle,()=>{
     let h=17;
     box(-12,-5,24,h+3,dark);box(-10,-4,20,h,pack);
     for(let k of [-1,1]){
@@ -2232,12 +2233,17 @@ function operator(o,origin){
   }
   function arms(){
    for(let k of [-1,1]){
-    let shoulderPt=joint(shift+k*15*cos(roll),lean-k*(2+3*rifleStance),eye-1);
-    shoulderPt[1]+=k*15*sin(roll);
-    let elbow=joint(shift+k*(18+tilt*4-5*tuck)+(k<0?8:2)*rifleStance,
-     (9-k*3+(k<0?8:-5)*rifleStance+(own&&slot?8:0))*(1-tuck)-5*tuck,eye-11+steady*5-5*tuck);
+    // Rotate the shoulder sockets with the vest. The support shoulder
+    // rolls forward and in as the rifle moves across the chest.
+    let shoulderPt;
+    if(own){
+     const sx=k<0?-11.5+2*max(0,bank)*rifleStance:14;
+     const sy=k<0?-5-2*rifleStance:-2-3*max(0,bank);
+     shoulderPt=[vestCenter[0]+sx*cos(vestAngle)-sy*sin(vestAngle),
+                 vestCenter[1]+sx*sin(vestAngle)+sy*cos(vestAngle)]
+    }else shoulderPt=joint(shift+k*15,lean-k*2,eye-1);
     let grip=k===1?13:29;
-    if(own)grip=slot?30-k:k===1?12:min(32,weapon.len-11);
+    if(own)grip=slot?30-k:k===1?12:min(32,weapon.len-11)-6*max(0,bank);
     let hand=gunPoint(grip,k*2,-1);
     if(k<0){
      let swap=sin(PI*loading)**2;
@@ -2250,8 +2256,13 @@ function operator(o,origin){
       hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,38),reach)
      }
     }
-    elbow[1]+=k*8*sin(roll);
-    elbow=blend(elbow,blend(shoulderPt,hand,.52),.37+reach*.5);
+    let elbow;
+    const mid=blend(shoulderPt,hand,.52);
+    if(own){
+     // Follow both joints instead of leaving the elbow at the hip during a lean.
+     const bend=1-reach*.8;
+     elbow=[mid[0]+k*(k<0?5:5-2*max(0,bank))*bend,mid[1]+(7+4*tuck-2*steady)*bend]
+    }else elbow=blend(joint(shift+k*18,9-k*3,eye-11),mid,.37+reach*.5);
     limb(shoulderPt,elbow,10,coat,edge);limb(elbow,hand,8,coat,'#737661');
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
     dot(shoulderPt,6,6,dark);dot(shoulderPt,5,5,coat);
