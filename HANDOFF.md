@@ -85,9 +85,9 @@ A win starts at B. Finish with at least 60 HP for one upgrade and beat the time 
 | --- | --- |
 | WASD · Left Shift | Aim-relative movement and sprint. Sprint leaves cover and stands up. |
 | Mouse · Left/Right arrows | Turn the operator and camera. Arrows provide a fallback. |
-| Left mouse · Right mouse | Fire and focus. Hold focus to rise over attached low cover or peek near the end of a tall surface. |
+| Left mouse · Right mouse | Fire and focus. Hold focus to rise over attached low cover or peek near a corner. The lean adjusts to clear the sight line and weapon with a small margin for sway. Z and X override it. |
 | C · hold Z or X | Toggle crouch and lean left or right. |
-| Space | Take or release nearby cover. Move parallel to the face while attached. |
+| Space | Walk into tall cover to attach automatically. Space toggles cover, including desks and crates. Slide along the face or back away to leave. |
 | E · F | Operate a hinged door or kick it open. A blocked swing can be reversed. |
 | Hold E | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
 | 1 / 2 · Q · R · G | Select weapon, swap, reload, use equipment. |

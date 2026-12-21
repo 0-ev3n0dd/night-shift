@@ -678,13 +678,16 @@ function guardVisible(e,x,y,d){
  }
  return false
 }
-function findPlayerCover(){
+function findPlayerCover(dx=0,dy=0){
+ const speed=hypot(dx,dy);
  let best=null,score=Infinity;
  for(let r of props){
   if(p.x<r.x-52||p.x>r.x+r.w+52||p.y<r.y-52||p.y>r.y+r.h+52)continue;
   for(let [nx,ny,face,lo,hi] of [[0,1,r.y+r.h,r.x,r.x+r.w],[0,-1,r.y,r.x,r.x+r.w],[1,0,r.x+r.w,r.y,r.y+r.h],[-1,0,r.x,r.y,r.y+r.h]]){
    let t=nx?p.y:p.x,gap=((nx?p.x:p.y)-face)*(nx||ny);
    if(gap<14||gap>52||t<lo||t>hi||hi-lo<38)continue;
+   // Automatic attachment requires deliberate pressure into a tall face.
+   if(speed&&(gap>17+speed||coverHeight(r)<shoulder||dx*nx+dy*ny>-.45*speed))continue;
    let rank=gap+14*(nx*sin(p.a)-ny*cos(p.a));
    if(rank<score){score=rank;best={r,nx,ny,face,lo,hi,low:coverHeight(r)<shoulder}}
   }
@@ -696,9 +699,13 @@ function releaseCover(){
  p.brace=null
 }
 function toggleCover(){
- if(p.brace){releaseCover();return}
+ if(p.brace){p.detached=p.brace;releaseCover();return}
  let b=findPlayerCover();
  if(!b){notice='MOVE CLOSER TO COVER';ttl=1;return}
+ attachCover(b)
+}
+function attachCover(b){
+ p.detached=null;
  // Treat neighboring crates on the same face as one continuous ledge.
  if(b.r.type==='crate'){
   let more=true;
@@ -719,12 +726,81 @@ function toggleCover(){
 }
 function slideCover(x,y,dt){
  let b=p.brace;
+ const speed=hypot(x,y),off=p.detached;
+ if(off&&x*off.nx+y*off.ny>=-.45*speed)p.detached=null;
+ if(!b&&speed&&!keys.ShiftLeft&&!p.action&&!p.detached){
+  b=findPlayerCover(x,y);
+  if(b)attachCover(b)
+ }
  if(!b)return [x,y];
  let {nx,ny,lo,hi,face}=b,t=nx?p.y:p.x;
  let gap=((nx?p.x:p.y)-face)*(nx||ny);
- if(gap>53||gap<14||t<lo-1||t>hi+1){releaseCover();return [x,y]}
- let normal=max(-dt*154,min(dt*154,17-gap)),along=max(lo+6-t,min(hi-6-t,nx?y:x));
+ if(nx*x+ny*y>.45*speed||gap>53||gap<14||t<lo-1||t>hi+1){releaseCover();return [x,y]}
+ // Keep the 16-unit body radius inside tall cover before the player peeks.
+ const inset=b.low?6:16;
+ const normal=max(-dt*154,min(dt*154,17-gap));
+ const along=max(-dt*154,min(dt*154,max(lo+inset-t,min(hi-inset-t,nx?y:x))));
  return nx?[normal*nx,along]:[along,normal*ny]
+}
+function shoulderOffset(){return slot?3.5:10.5}
+function cornerSide(b,t){
+ const tangent=b.nx?sin(p.a):cos(p.a);
+ if(b.ny*cos(p.a)-b.nx*sin(p.a)<.5)return 0;
+ const end=t-b.lo<b.hi-t?-1:1;
+ return min(t-b.lo,b.hi-t)<=31?end*Math.sign(tangent):0
+}
+// Project nearby obstacles onto the lean axis. Clip their edges to the
+// forward corridor first, so an angled wall behind us cannot force a lean.
+function cornerPeek(b,t){
+ const side=cornerSide(b,t);
+ if(!side)return 0;
+ const x=cos(p.a),y=sin(p.a),offset=side*shoulderOffset();
+ const gap=Math.abs((b.nx?p.x:p.y)-b.face);
+ const range=max(weaponReach()+5,gap+(b.nx?b.r.w:b.r.h)+4);
+ const blocked=[];
+ for(const r of solid){
+  // A swinging door can extend 90 units outside its closed bounds.
+  if(!overlap(p.x,p.y,r,range+140)||coverHeight(r)<gunHeight(p))continue;
+  const door=r.type==='door',u=door?r.u:1,v=door?r.v:0;
+  const cx=(door?r.cx:r.x+r.w/2)-p.x,cy=(door?r.cy:r.y+r.h/2)-p.y;
+  const w=door?45:r.w/2,h=door?8:r.h/2;
+  const a=u*x+v*y,l=u*y-v*x;
+  const right=cx*x+cy*y,forward=cx*y-cy*x;
+  const span=Math.abs(l)*w+Math.abs(a)*h;
+  if(forward+span<0||forward-span>range)continue;
+  let lo=Infinity,hi=-Infinity;
+  function edge(s,z,ds,dz){
+   let start=0,end=1;
+   if(dz===0){if(z<0||z>range)return}
+   else{
+    const near=-z/dz,far=(range-z)/dz;
+    start=max(0,min(near,far));end=min(1,max(near,far));
+    if(start>end)return
+   }
+   const q=side*(s+ds*start),r=side*(s+ds*end);
+   lo=min(lo,q,r);hi=max(hi,q,r)
+  }
+  for(const sign of [-1,1]){
+   edge(right-a*w-sign*l*h,forward-l*w-sign*a*h,2*a*w,2*l*w);
+   edge(right+l*h+sign*a*w,forward+a*h+sign*l*w,-2*l*h,-2*a*h)
+  }
+  // Keep the eye and the full shoulder-to-bore width clear, with 2 units for sway.
+  if(lo<=hi)blocked.push([lo-max(0,offset)-2,hi-min(0,offset)+2])
+ }
+ let lean=0;
+ for(const [lo,hi] of blocked.sort((a,b)=>a[0]-b[0])){
+  if(lo>lean)break;
+  lean=max(lean,hi)
+ }
+ if(lean>31)return 0;
+ // A clear barrel path is useless if the head cannot reach it safely.
+ return leanLimit(side,lean)>=lean-.001?side*lean:0
+}
+function leanLimit(sign,distance){
+ const x=sign*cos(p.a),y=sign*sin(p.a);
+ let len=distance+9;
+ for(let i of [-8,0,8])len=ray({x:p.x-y*i,y:p.y+x*i},x,y,len);
+ return max(0,len-9)
 }
 function updatePosture(dt){
  p.peek??=0;p.duck??=0;
@@ -733,30 +809,28 @@ function updatePosture(dt){
  let target=p.crouch&&!pop?1:0;
  p.duck+=(target-p.duck)*(1-Math.exp(-18*dt));
  let side=Number(!!keys.KeyX)-Number(!!keys.KeyZ);
- if(!side&&b&&!b.low&&focus){
-  let tangent=b.nx?sin(p.a):cos(p.a);
-  if(Math.abs(tangent)>.55)side=(t-b.lo<19?-1:b.hi-t<19?1:0)*Math.sign(tangent)
- }
- if(p.action||keys.ShiftLeft||reload)side=0;
+ let goal=side*31;
+ if(!side&&b&&!b.low&&focus)goal=cornerPeek(b,t);
+ if(p.action||keys.ShiftLeft||reload)goal=0;
  // A critically damped weight transfer eases both the step and the recovery.
- let err=p.peek-side*31,rate=23,v=(p.leanSpeed||0)+rate*err,decay=Math.exp(-rate*dt);
- let s=side*31+(err+v*dt)*decay;
+ let err=p.peek-goal,rate=23,v=(p.leanSpeed||0)+rate*err,decay=Math.exp(-rate*dt);
+ let s=goal+(err+v*dt)*decay;
  p.leanSpeed=(v-rate*(err+v*dt))*decay;
  // Sweep three rays along the shoulder travel so the head cannot clip a door jamb.
  if(Math.abs(s)>.01){
-  let sign=Math.sign(s),x=sign*cos(p.a),y=sign*sin(p.a),len=Math.abs(s)+9;
-  for(let i of [-8,0,8])len=ray({x:p.x-y*i,y:p.y+x*i},x,y,len);
-  p.peek=sign*max(0,len-9);if(Math.abs(p.peek-s)>.001)p.leanSpeed=0
+  const sign=Math.sign(s);
+  p.peek=sign*leanLimit(sign,Math.abs(s));
+  if(Math.abs(p.peek-s)>.001)p.leanSpeed=0
  }else p.peek=0
 }
 function stanceHUD(w,h){
  let b=p.brace,s=p.peek,low=p.duck>.5,edge=b&&(b.nx?p.y:p.x);
- let mode=low?'CROUCHED':b?.low&&p.crouch?'PEEKING':'STANDING';
+ let mode=low?'CROUCHED':b&&focus&&(b.low?p.crouch:Math.abs(s)>1)?'PEEKING':'STANDING';
  let msg=b?(b.low?'LOW COVER':'HARD COVER')+'   /   '+mode:mode;
  if(Math.abs(s)>3)msg+=s<0?'   ‹ LEFT':'   RIGHT ›';
  let hint=b?'SPACE  LEAVE':findPlayerCover()?'SPACE  COVER':p.crouch?'C  STAND':'C  CROUCH';
  if(b&&b.low&&p.crouch)hint+='    RMB  RISE';
- else if(b&&!b.low&&(edge-b.lo<19||b.hi-edge<19))hint+='    RMB  PEEK';
+ else if(b&&!b.low&&cornerSide(b,edge))hint+='    RMB  PEEK';
  else hint+='    Z / X  LEAN';
  box(26,h-145,268,45,'#061019cb');box(26,h-145,3,45,b?teal:gold);
  label(msg,39,h-131,12,b?teal:white,'left');label(hint,39,h-112,11,'#b6cad5','left')
@@ -1083,7 +1157,7 @@ function bearing(){return p.a+gun.sway+gun.yaw}
 // repeatedly clear the obstruction and push the weapon back out.
 function weaponOrigin(dt){
  const eye=viewpoint(),x=cos(p.a),y=sin(p.a),a=bearing();
- const side=slot?3.5:10.5,len=weaponReach();
+ const side=shoulderOffset(),len=weaponReach();
  const wide=max(0,ray(eye,x,y,side+3,eye.z)-3);
  const origin={x:eye.x+x*wide,y:eye.y+y*wide,z:eye.z};
  const forward=()=>ray(origin,sin(a),-cos(a),len+5,eye.z);
@@ -2826,7 +2900,7 @@ function uiDraw(now){
  option('BACK',b+10,back,'',460)
  }else if(state==='manual'){
  big('FIELD MANUAL',134);
- let rows=[['W A S D   /   SHIFT','Move relative to aim. Hold Shift to sprint.'],['MOUSE   /   ← →','Turn the operator and camera together.'],['LMB   /   RMB','Fire  /  Hold to zoom toward the reticle.'],['E   /   F','Open a door quietly  /  Kick it in.'],['HOLD E','Interact with a marked objective or extract.'],['1   2   Q   /   R','Switch weapons  /  Reload.'],['G   /   L','Use equipment  /  Toggle flashlight.'],['TAB','Hold for tactical map.'],['M   [ ]   − +','Mute, volume and mouse sensitivity.'],['P   /   ESC','Pause and access settings.'],['C   /   Z   X','Toggle crouch. Hold Z or X to lean left or right.'],['SPACE','Attach to cover. Move along it. Space or sprint to leave.'],['RMB IN COVER','Rise over low cover or peek at a wall edge.']];
+ let rows=[['W A S D   /   SHIFT','Move relative to aim. Hold Shift to sprint.'],['MOUSE   /   ← →','Turn the operator and camera together.'],['LMB   /   RMB','Fire  /  Hold to zoom toward the reticle.'],['E   /   F','Open a door quietly  /  Kick it in.'],['HOLD E','Interact with a marked objective or extract.'],['1   2   Q   /   R','Switch weapons  /  Reload.'],['G   /   L','Use equipment  /  Toggle flashlight.'],['TAB','Hold for tactical map.'],['M   [ ]   − +','Mute, volume and mouse sensitivity.'],['P   /   ESC','Pause and access settings.'],['C   /   Z   X','Toggle crouch. Hold Z or X to lean left or right.'],['SPACE','Walk into walls to attach. Space toggles cover.'],['RMB IN COVER','Rise or peek just past a corner. Back away to leave.']];
  rows.forEach(([a,b],i)=>{mono(a,0,192+i*28,15,gold);txt(b,215,192+i*28,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{
