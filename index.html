@@ -668,6 +668,16 @@ function sightLine(a,b){
  let x=v.x-u.x,y=v.y-u.y,d=hypot(x,y),h=gunHeight(a);
  return d<.01||ray(u,x/d,y/d,d+.1,h,(gunHeight(b)-h)/d)>d
 }
+// A door can hide the center of a guard while leaving a shoulder exposed.
+// Sample inside the hit circle, perpendicular to the player's sight line.
+function guardVisible(e,x,y,d){
+ if(sightLine(p,e))return true;
+ const sideX=-y/d,sideY=x/d;
+ for(const offset of [-15,15,-8,8]){
+  if(sightLine(p,{x:e.x+sideX*offset,y:e.y+sideY*offset}))return true
+ }
+ return false
+}
 function findPlayerCover(){
  let best=null,score=Infinity;
  for(let r of props){
@@ -1725,7 +1735,7 @@ function frameAim(dt){
  const height=gunHeight(p)*Math.sqrt(2/3),forward=pitch()*cos(angle);
  const margin=min(94,H*.14);
  const reach=((H*.69-margin)/base-height)/forward;
- const d=contact(p,sin(a),-cos(a),reach,true).distance;
+ const aim=contact(p,sin(a),-cos(a),reach,true),d=aim.distance;
  const extra=base*(zoom-1);
  // Ease changes in depth at doorways. Keep recoil independent of the camera.
  const ease=zoom<1.001||!aimDepth?1:1-Math.exp(-18*dt);
@@ -1733,7 +1743,8 @@ function frameAim(dt){
  aimDepth+=(height+d*forward-aimDepth)*ease;
  panY=min(H*.27,extra*aimDepth);
  // When an obstruction clears, keep the dot visible while the view catches up.
- return min(d,((footLine()-margin)/scaleView()-height)/forward)
+ aim.distance=min(d,((footLine()-margin)/scaleView()-height)/forward);
+ return aim
 }
 function lift(h){
  c.translate(sin(p.a)*h*Math.SQRT2,-cos(p.a)*h*Math.SQRT2)
@@ -2221,7 +2232,7 @@ function objectiveStrip(){
 }
 
 
-function scene(d){
+function scene({distance:d,body}){
  let eyePos=viewpoint();
  c.drawImage(map,0,0);stageLights();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
@@ -2259,10 +2270,11 @@ function scene(d){
  drawArchitecture();
  for(let e of enemies)if(e.hp||!(e.fall>=1)){
  let x=e.x-eyePos.x,y=e.y-eyePos.y,d=hypot(x,y);
- if(sightLine(p,e)){
- if(d<110||(x*sin(p.a)-y*cos(p.a))>.215*d)operator(e);
- else if(e.alert)local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
- }
+ const inView=d<110||(x*sin(p.a)-y*cos(p.a))>.215*d;
+ if(inView){
+  // A narrow gap can admit the exact laser ray between the samples.
+  if(e===body||guardVisible(e,x,y,d))operator(e)
+ }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
  }
  operator(p);drawFX();renderGear();
  c.save();
@@ -2759,10 +2771,10 @@ function frame(now){
  c.setTransform(Z,0,0,Z,0,0);box(0,0,W,H,'#080e14');
  score();if(state==='review'){replayFrame(dt);requestAnimationFrame(frame);return}if(state!=='live'&&state!=='ready'){uiDraw(now);requestAnimationFrame(frame);return}
  if(state==='ready'){if(armory)drawGear();else deployment();requestAnimationFrame(frame);return}
- const aimDistance=frameAim(dt);
+ const aim=frameAim(dt);
  c.save();c.translate(W/2+panX+(Math.random()-.5)*(reduce?0:shake),footLine()+(Math.random()-.5)*(reduce?0:shake));
  let z=scaleView();c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
- scene(aimDistance);c.restore();
+ scene(aim);c.restore();
  if(outside(p.x,p.y))for(let i=0;i<246;i++){
  let x=(i*137.76+now*.052)%W,y=(i*i*79+now*.53)%H;line(x,y,x+1.5,y+8+i%13,i%4?'#bcdeff1f':'#c4dcff34')
  }
