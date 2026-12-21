@@ -81,12 +81,16 @@ A briefing leads to entry selection and deployment. Pause supports resume, repla
 
 | Operation | Objective and completion | S-rank time limit |
 | --- | --- | --- |
-| 01 Paper Trail | Hold E at the Admin case near (510, 530). Return to the original entry spawn and hold E to extract. | Under 2:00 |
-| 02 Short Fuse | Disarm Security (470, 1680) and Generator (2620, 510) in either order. Completing the first starts a 90-second fuse. Finish the second before detonation, then extract. | Under 3:20 |
-| 03 Open Channel | Link the relay at (1570, 1250) in Sorting. Accumulate 25 seconds inside Sorting and within 205 world units. Leaving pauses progress. The relay alerts guards. Extract after completion. | Under 2:45 |
+| 01 Paper Trail | Hold E to take the case in one of ten rooms. Hold E again at the marked exit, chosen from the three entrances farthest from the case. | Under 2:00 |
+| 02 Short Fuse | Disarm one of six possible pairs of charges in either order. Completing the first starts a 90-second fuse. Finish the second before detonation, then extract. | Under 3:20 |
+| 03 Open Channel | Link the relay in one of five rooms. Accumulate 25 seconds in that room within 205 world units of the relay. Leaving pauses progress. The relay alerts guards. Extract after completion. | Under 2:45 |
 | 04 Last Watch | Clear ten guards. The last two living contacts appear on the tactical map. Completion waits for their fall animations. No extraction required. | Under 5:00 |
 
 A win starts at B. Finish with at least 60 HP for one upgrade and beat the time limit for another. S needs both. Ghost records a winning run without visual detection. It is independent of rank. Best rank, fastest time and a Ghost clear are tracked separately per operation and difficulty. Recruit, Operator and Veteran change incoming damage (12, 20, 32) and initial reaction delay. Health starts at 100.
+
+Each plan closes seven interior doors, prioritizing routes near the objective. All rooms must remain connected without opening any of the seven. F breaches a yellow lock. A red × means a barricade that forces a detour. Hold Tab to check current access.
+
+One of ten guards monitors five sweeping cameras in Security. Sustained exposure for about 1.1 seconds costs Ghost and radios the three nearest available guards. Stunning the operator or drawing them away stops new reports. At the desk hold V for live tactical feeds. Time keeps running. Press E to shut down cameras and release remaining locks. Barricades stay in place.
 
 ### Controls
 
@@ -107,7 +111,7 @@ A win starts at B. Finish with at least 60 HP for one upgrade and beat the time 
 
 ### Map, equipment and presentation
 
-- Dock 09 is a 3200 × 2600 world with 15 interior sectors, exterior approaches, connected halls and alternate routes. Entry order is Security, West Hall, Receiving, East Hall, Parts Store, Dispatch, Generator, West Transfer and East Transfer. Press 1–9 during planning. Receiving is the default. The layout is fixed. Guard starts and patrols change on deployment.
+- Dock 09 is a 3200 × 2600 world with 15 interior sectors, exterior approaches, connected halls and alternate routes. Entry order is Security, West Hall, Receiving, East Hall, Parts Store, Dispatch, Generator, West Transfer and East Transfer. Press 1–9 during planning. Receiving is the default. The building stays fixed. Each deployment changes access, camera positions and patrols. The table, briefing and entry screen share a pending plan until deployment. Local storage keeps the previous objective selection per operation to prevent immediate repeats.
 - MX-4 is the balanced automatic carbine. Kite trades per-hit damage for rate and mobility. Forge fires eight pellets with an interruptible shell reload. Atlas is the slower, high-damage semi-auto. P-17 and Rook are the pistol and heavy revolver. Swapping retains magazine state. Reserve magazines are not tracked as finite inventory.
 - Primary attachments include standard muzzle, suppressor or brake, iron sights, reflex or scope, and standard, vertical or angled grip. These affect handling, sound range, zoom and recoil. Light, Patrol and Heavy armor give 0, 20 and 60 protection with different mobility. Pick two flashes, two medkits or three decoys.
 - Every ten-guard patrol shuffles four MX-4 carbines, two Kite SMGs, two Forge shotguns and two Atlas rifles. Shoulder bands are red, amber, cream and blue respectively. Guard damage and burst cadence are tuned separately from player weapons. A rotating arrow indicates reloading.
@@ -125,7 +129,7 @@ Search these names in the draft. All runtime state lives in one script. There is
 | --- | --- | --- |
 | World | `rooms`, `sector`, `partition`, `props`, `doors`, `entries`, `entryPoint` | The floor is baked onto a canvas. Navigation and extruded architecture are derived from geometry. Changing a room can affect sector IDs, objectives, AI, map labels, portals and sound. |
 | Lifecycle | `mode`, `start`, `reset`, `frame`, `update`, `uiDraw` | The live loop caps elapsed time at 50 ms and subdivides into steps no larger than 1/120 s. Keep menu, pause, retry and pointer lock transitions consistent. Initial reset runs during script initialization. Watch declaration order. |
-| Missions | `ops`, `planOps`, `tickOps`, `nearTask`, `finish` | The first three share extraction logic. A fuse loss must not also trigger a win. Sorting is hard-coded as room 10. |
+| Missions | `ops`, `planOps`, `tickOps`, `nearTask`, `finish` | The first three share extraction logic. A fuse loss must not also trigger a win. Relay progress uses the deployed target room. |
 | Movement and cover | `move`, `findPlayerCover`, `slideCover`, `updatePosture`, `viewpoint`, `gunHeight` | Feet remain the movement anchor. Viewpoint shifts laterally up to 31 units. A damped spring and three clearance rays limit lean through geometry. `operator` projects the joints separately. |
 | Visibility and shots | `ray`, `clearView`, `sightLine`, `contact`, `launch`, `advanceRounds` | Ground clearance and elevated sight are distinct. A desk is 38 units high, a crate 42, standing weapon 47 and fully crouched weapon 25. Shots travel at finite speed and segment intersections prevent skipping thin surfaces. |
 | Aiming | `weaponMotion`, `bearing`, `barrel`, `buildGun`, `shoot` | Actual bearing adds sway and recoil to heading. Keep the laser endpoint, physical bullet path, muzzle obstruction and animation consistent. Player rounds are level. Enemy rounds can slope toward a crouched player. |
@@ -153,6 +157,8 @@ After packing, run `python tests/guards.py` with Python Playwright and Chromium 
 Previous checks used a Node VM, a canvas implementation, scripted input and mocked audio. They covered all six weapons, attachment and armor effects, equipment, shotgun reload interruption, hinged doors from both sides, flashlight occlusion in both camera modes, and selected cover interactions. Campaign tests exercised success conditions, timeout, retry, pause, replay and routes from all nine entries to mission devices. They moved actors or set state directly for some scenarios. They do not establish that every mission has been completed naturally against live AI.
 
 ## Reproducible smoke test
+
+Run `python tests/missions.py` with Python Playwright and Chromium to check 80 deployments on the packed build, including indoor routes, objectives, extraction, camera alerts and access controls.
 
 1. **Cold start.** Open the preview, enter the hub, open the mission table, choose Paper Trail and Receiving, then deploy with the saved kit. Confirm title artwork, input, timer, movement, firing, sound and reload. Pause with P, resume and exit pointer lock. Check focus loss never leaves firing stuck.
 2. **Doorway.** At the south Receiving entrance near (1600, 1960), keep the door shut. Verify light, sight and rounds stop. Open it, move to the right jamb around (1652, 1998), face roughly north and lean left with Z. Compare standing, crouched and focus peeks. Repeat from the opposite side with X. A physical door leaf may still obstruct a sightline.
