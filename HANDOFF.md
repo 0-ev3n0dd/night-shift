@@ -68,7 +68,13 @@ git diff --stat
 
 ## What is playable
 
-The home menu offers campaign progress, direct mission selection, controls and settings. A briefing leads to entry selection, loadout and deployment. Pause supports resume, replan, settings, manual and return to menu. Mission outcomes lead to a debrief, replay and retry or onward navigation. Direct selection allows replay in any order.
+Choose **Enter Hub** to walk between stations with WASD and use E, click a station, or press 1–3. Escape returns to the title screen. The campaign and mission shortcuts also remain available.
+
+- **1 Mission table** previews the four operations on Dock 09. Pick an operation, difficulty and entry point. Deploy uses the equipped kit immediately.
+- **2 Armory** edits the seven kit slots. Enter saves to the current browser profile. Escape cancels edits. If storage is unavailable, saved changes last for the session.
+- **3 Shooting range** uses the equipped weapons against five practice targets. B opens the armory, P pauses or resets the range through the menu, and Escape exits. Training accuracy counts shots with at least one hit and never changes mission records.
+
+A briefing leads to entry selection and deployment. Pause supports resume, replan, settings, manual and return to menu. Mission outcomes lead to a debrief, replay and retry or onward navigation. Direct selection allows replay in any order.
 
 | Operation | Objective and completion | S-rank time limit |
 | --- | --- | --- |
@@ -139,7 +145,7 @@ Previous checks used a Node VM, a canvas implementation, scripted input and mock
 
 ## Reproducible smoke test
 
-1. **Cold start.** Open the preview, choose Paper Trail, Receiving, default gear, deploy. Confirm title artwork, input, timer, movement, firing, sound and reload. Pause with P, resume and exit pointer lock. Check focus loss never leaves firing stuck.
+1. **Cold start.** Open the preview, enter the hub, open the mission table, choose Paper Trail and Receiving, then deploy with the saved kit. Confirm title artwork, input, timer, movement, firing, sound and reload. Pause with P, resume and exit pointer lock. Check focus loss never leaves firing stuck.
 2. **Doorway.** At the south Receiving entrance near (1600, 1960), keep the door shut. Verify light, sight and rounds stop. Open it, move to the right jamb around (1652, 1998), face roughly north and lean left with Z. Compare standing, crouched and focus peeks. Repeat from the opposite side with X. A physical door leaf may still obstruct a sightline.
 3. **Desk.** In Dispatch use the desk spanning x=1000–1172 and y=578–644. The historical test placed the player at (1100, 661), facing north, with a guard at (1100, 455). Standing should allow sight and fire. Attach with Space, duck and verify protection. Hold right mouse to rise, release to hide. Repeat behind a crate near (1415, 1834). Scripted fixtures are useful because patrols vary.
 4. **Squad.** Try a quiet opening, then compare a kick, unsuppressed shot and decoy in fresh runs. Watch the replay. Look for a mix of investigation, held lanes and alternate approaches where routes exist. Test several seeds or runs before judging behavior.

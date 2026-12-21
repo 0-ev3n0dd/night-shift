@@ -10,7 +10,7 @@ body.ready p{display:none}
 body.ready button{position:absolute;min-width:0;padding:0;left:var(--deployX);top:var(--deployY);width:var(--deployW);height:var(--deployH);font-size:clamp(12px,1.2vw,17px)}
 body:not(.ready) main{display:none}</style>
 <body class="home"><canvas id="view" aria-label="Night Shift tactical shooter"></canvas>
-<main><h1></h1><button>LOADOUT &nbsp; ›</button>
+<main><h1></h1><button>DEPLOY</button>
 <p><b>WASD</b> Move &nbsp; <b>MOUSE</b> Turn &nbsp; <b>LMB</b> Fire &nbsp; <b>RMB</b> Focus &nbsp; <b>E</b> Door &nbsp; <b>F</b> Kick &nbsp; <b>R</b> Reload &nbsp; <b>L</b> Light &nbsp; <b>M</b> Mute &nbsp; <b>[ ]</b> Volume &nbsp; <b>TAB</b> Map &nbsp; <b>Q</b> Swap &nbsp; <b>G</b> Gear</p></main>
 <script>
 'use strict';
@@ -564,8 +564,9 @@ function score(){
  }catch{music=false}
 }
 
+const missionSites=[[[510,530,'TAKE CASE']],[[470,1680,'DISARM'],[2620,510,'DISARM']],[[1570,1250,'LINK RELAY']],[]];
 function planOps(){ track=[];nextSample=0;
- targets=[[[510,530,'TAKE CASE']],[[470,1680,'DISARM'],[2620,510,'DISARM']],[[1570,1250,'LINK RELAY']],[]][op].map(([x,y,action],i)=>({x,y,action,id:'AB'[i]}));
+ targets=missionSites[op].map(([x,y,action],i)=>({x,y,action,id:'AB'[i]}));
  held=linkTime=fuse=0;channel=exitZone=null;failure='';detected=extracted=false
 }
 function activeTargets(){return exitZone?[exitZone]:targets.filter(t=>!t.done)}
@@ -837,7 +838,9 @@ function stanceHUD(w,h){
 }
 
 
-function reset(){
+let training=false;
+function reset(destination='mission'){
+ training=destination==='range';
  planOps();
  particles=[];marks=[];stats={fired:0,hits:0};
  gun={tuck:0,yaw:0,velocity:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
@@ -847,6 +850,8 @@ function reset(){
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
+ if(training){setupRange();return}
+ if(destination==='hub'){enemies=[];return}
  enemies=rollSquad();
  prepareGuards();
 }
@@ -864,9 +869,8 @@ function mode(s){
 function start(){
  
  if(state==='ready'){
-  if(!armory){openGear(true);return}
-  try{localStorage.setItem('nightshift.gear.v1',JSON.stringify(kit))}catch{}
-  armory=false;reset()
+  if(armory){closeArmory(true);return}
+  reset()
  }
  mode('live');button.blur();
  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -874,13 +878,15 @@ function start(){
 }
 button.onclick=start;
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='live')mode('paused')};
-onblur=()=>{if(state==='live')mode('paused')};
+onblur=()=>{if(state==='live')mode('paused');else if(state==='hub')keys={}};
 onmousemove=e=>{
+ if(state==='hub'){hubHover=hubHit(e);canvas.style.cursor=hubHover>=0?'pointer':'';return}
  if(state!=='live'&&state!=='ready'){let i=uiHit(e);if(i>=0)selection=i;if(canvas.style)canvas.style.cursor=i>=0?'pointer':'';return}
  if(state==='ready'&&armory){gearHover=hitGear(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=gearHover>=0?'pointer':'';return}
  if(state==='ready'){hoverEntry=hitEntry(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=hoverEntry>=0?'pointer':'';return}
  if(state==='live'&&(document.pointerLockElement||Math.abs(e.movementX)<160))p.a+=e.movementX*sensitivity*(focus?.55:1)};
 canvas.onmousedown=e=>{
+ if(state==='hub'){if(!e.button)useStation(hubHit(e));return}
  if(state!=='live'&&state!=='ready'){
  if(state==='review'){if(e.clientY>H-46)replayKey('Escape');else if(e.clientY>H-96)replayAt=track[0].time+(track.at(-1).time-track[0].time)*max(0,min(1,(e.clientX-32)/(W-64)));else replayKey('Space');return}if(!ac)beginAudio();let b=buttons[uiHit(e)];if(b&&e.button===0)b.fn(e.clientX<b.x+b.w*.66&&b.value?-1:1);return
  }if(state!=='live'){if(state==='ready'&&e.button===0){if(armory)pickGear(hitGear(e.clientX,e.clientY));else chooseEntry(hitEntry(e.clientX,e.clientY))}return}if(keys.Tab)return;if(e.button===0){fire=weapon.mode==='AUTO';shoot()}if(e.button===2)focus=true};
@@ -888,11 +894,20 @@ onmouseup=e=>{if(!e.button)fire=false;if(e.button===2)focus=false};
 oncontextmenu=e=>e.preventDefault();
 onkeyup=e=>keys[e.code]=false;
 onkeydown=e=>{
+ if(state==='hub'){
+  e.preventDefault();keys[e.code]=true;
+  if(!e.repeat){
+   if(e.code==='Escape')mode('home');
+   if(['KeyE','Enter','Space'].includes(e.code))useStation(nearestStation());
+   if(/^Digit[123]$/.test(e.code))useStation(Number(e.code.slice(-1))-1)
+  }
+  return
+ }
  if(state==='review'){e.preventDefault();replayKey(e.code);return}if(state!=='live'&&state!=='ready'){if(!ac)beginAudio();uiKey(e);return}
  if(state==='ready'&&!armory&&['Escape','Backspace'].includes(e.code)){e.preventDefault();back();return}
  if(state!=='live'){
   if(state==='ready'&&armory){
-   if(e.code==='Escape'||e.code==='Backspace'){e.preventDefault();openGear(false);return}
+   if(e.code==='Escape'||e.code==='Backspace'){e.preventDefault();closeArmory(false);return}
    if(e.code.startsWith('Arrow')){e.preventDefault();gearKey(e.code);return}
   }else if(state==='ready'){
    if(/^(Digit|Numpad)[1-9]$/.test(e.code))chooseEntry(Number(e.code.slice(-1))-1);
@@ -903,6 +918,9 @@ onkeydown=e=>{
   return
  }
  let k=e.code;if(k==='Tab'){e.preventDefault();fire=false;focus=false}keys[k]=true;if(e.repeat)return;
+ if(training&&k==='Escape'){enterHub();return}
+ if(training&&k==='KeyB'){enterHub();useStation(1);return}
+ if(training&&['KeyG','KeyE','KeyF','Space','Tab','KeyL'].includes(k))return;
  if(k==='Escape'||k==='KeyP')mode('paused');
  if(k==='Space'){e.preventDefault();toggleCover()}
  if(k==='KeyC'){p.crouch=!p.crouch;if(p.brace)p.brace.before=p.crouch;play('cloth',.1)}
@@ -1187,6 +1205,11 @@ function contact(o,x,y,limit,own,slope=o.slope||0){
   if(!b.hp)continue;
   let center=b===p?viewpoint():b;
   let u=center.x-o.x,v=center.y-o.y,along=u*x+v*y,side=u*y-v*x;
+  // Paper targets have a flat face, so aim and impact meet on the printed rings.
+  if(training){
+   if(along>=0&&along<distance&&Math.abs(side)<=16&&z>=23&&z<=73){body=b;distance=along}
+   continue
+  }
   let disc=16*16-side*side;
   if(disc<0||along<0&&u*u+v*v>256)continue;
   let entry=max(0,along-Math.sqrt(disc));
@@ -1245,7 +1268,11 @@ function advanceRounds(dt){
    play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);let absorb=min(armor,b.damage);armor-=absorb;p.hp=max(0,p.hp-b.damage+absorb);hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
   }else if(body){
    if(!b.group?.hit){stats.hits++;if(b.group)b.group.hit=true}
+   if(training){
+    body.lit=.18;hit=.14;play('plate',.58,body);debris(b.x,b.y,b.dx,b.dy,6,'spark',b.z)
+   }else{
    body.hp=max(0,body.hp-b.damage);body.reaction=1;hit=.14;body.stun=max(body.stun,.23);play('body',.39,body,{wet:.23})
+   }
   }
   if(!body){debris(b.x,b.y,b.dx,b.dy,11,'spark',b.z);impactAudio(b)}
   effects.push({x:b.x,y:b.y,z:b.z,life:.105,duration:.105,body,dx:b.dx,dy:b.dy});
@@ -1613,6 +1640,7 @@ function signal(at,kind,actor){
  if(lead&&lead.task==='watch'&&dist(lead,report.at)>70)duties(lead)
 }
 function emitNoise(source,kind,actor){
+ if(training)return;
  if(actor!==p){
   if(actor.alert&&actor.memory)signal(actor.memory,'sight',actor);
   return
@@ -1798,7 +1826,8 @@ function guardThink(e,dt){
 reset();
 
 function update(dt){
- capture();time+=dt;animateDoors(dt);cool-=dt;ttl-=dt;hit-=dt;hurt-=dt;shake*=Math.exp(-22*dt);
+ if(!training){capture();animateDoors(dt)}
+ time+=dt;cool-=dt;ttl-=dt;hit-=dt;hurt-=dt;shake*=Math.exp(-22*dt);
  tickGear(dt);
  if(reload){
   reload=max(0,reload-dt);
@@ -1812,13 +1841,20 @@ function update(dt){
  let x=(keys.KeyD||0)-(keys.KeyA||0),y=(keys.KeyS||0)-(keys.KeyW||0),speed=dt*weapon.move*(focus?91:keys.ShiftLeft?265:177)/(hypot(x,y)||1);
  let oldX=p.x,oldY=p.y;
  speed*=p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1;
- move(p,...slideCover((x*cos(p.a)-y*sin(p.a))*speed,(x*sin(p.a)+y*cos(p.a))*speed,dt));
+ if(training){
+  p.a=max(-1.28,min(1.28,p.a));
+  p.x=max(-210,min(210,p.x+x*speed));p.y=max(-38,min(100,p.y+y*speed));
+  p.mx=p.x-oldX;p.my=p.y-oldY;
+  for(const target of enemies)target.lit=max(0,target.lit-dt);
+  if(marks.length>160)marks.splice(0,marks.length-160)
+ }else move(p,...slideCover((x*cos(p.a)-y*sin(p.a))*speed,(x*sin(p.a)+y*cos(p.a))*speed,dt));
  updatePosture(dt);
  motion(p,dt);weaponMotion(dt,p.x-oldX,p.y-oldY);if((outside(oldX,oldY))!==(outside(p.x,p.y)))ambience();
- near=doors.find(d=>overlap(p.x,p.y,d,53)||touches(p.x,p.y,d,46));
+ near=training?null:doors.find(d=>overlap(p.x,p.y,d,53)||touches(p.x,p.y,d,46));
  tickFX(dt);advanceRounds(dt);
  if(!p.hp){mode("lost");return}
  if(fire)shoot(cool<=0&&cool>=-dt?cool:0);
+ if(training)return;
  if(tickOps(dt)){if(state==='live')mode('won');return}
  teamTick();
  for(let guy of enemies)motion(guy,dt);
@@ -2444,6 +2480,9 @@ function scene({distance:d,body,origin}){
   if(e===body||guardVisible(e,x,y,d))drawGuard(e,scenery)
  }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
  }
+ drawPlayerAndFire(d,origin)
+}
+function drawPlayerAndFire(d,origin){
  operator(p,origin);drawFX();renderGear();
  c.save();
  for(let b of shots){
@@ -2465,7 +2504,7 @@ function scene({distance:d,body,origin}){
   }
   c.restore()
  }
- lift(eyePos.z);
+ lift(origin.z);
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
@@ -2486,11 +2525,212 @@ function scene({distance:d,body,origin}){
  });
  c.restore()
 }
+// The ready room uses a fixed camera. Screen-space stations stay clickable
+// even when the operator is on the other side of the room.
+const stations=[
+ {x:560,y:362,name:'MISSION TABLE',detail:'DOCK 09   /   04 OPS'},
+ {x:204,y:298,name:'ARMORY',detail:'PERSONAL KIT'},
+ {x:916,y:298,name:'SHOOTING RANGE',detail:'LIVE FIRE   /   05 TARGETS'}
+];
+let hubHover=-1,kitBackup,hubMessage='';
+function enterHub(){
+ reset('hub');armory=false;mode('hub');
+ Object.assign(p,{x:560,y:481,a:0});
+ hubHover=-1;hubMessage=''
+}
+function hubScale(){return min(W/1120,H/700)}
+function hubHit(event){
+ const s=hubScale(),x=(event.clientX-W/2)/s+560,y=(event.clientY-H/2)/s+350;
+ return stations.findIndex(t=>Math.abs(x-t.x)<145&&y>=125&&y<t.y+40)
+}
+function nearestStation(){
+ return stations.findIndex(t=>Math.abs(p.x-t.x)<153&&Math.abs(p.y-t.y)<195)
+}
+function useStation(i){
+ if(i===0)mode('missions');
+ if(i===1){kitBackup=kit.slice();mode('ready');openGear(true)}
+ if(i===2)startRange()
+}
+function closeArmory(save){
+ if(save){
+  try{localStorage.setItem('nightshift.gear.v1',JSON.stringify(kit));hubMessage='KIT SAVED'}
+  catch{hubMessage='KIT EQUIPPED FOR THIS SESSION ONLY'}
+ }else{kit=kitBackup;hubMessage='CHANGES DISCARDED'}
+ issueKit();armory=false;mode('hub');ttl=2;button.blur()
+}
+function drawHub(dt){
+ const dx=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft));
+ const dy=Number(!!(keys.KeyS||keys.ArrowDown))-Number(!!(keys.KeyW||keys.ArrowUp));
+ const speed=dt*(keys.ShiftLeft?385:240)/max(1,hypot(dx,dy));
+ const clear=(x,y)=>stations.every(t=>Math.abs(x-t.x)>154||y>t.y+104);
+ const x=max(72,min(1048,p.x+dx*speed)),y=max(255,min(495,p.y+dy*speed*.78));
+ if(dx||dy)hubHover=-1;
+ if(clear(x,p.y)){p.mx=x-p.x;p.x=x}
+ if(clear(p.x,y)){p.my=y-p.y;p.y=y}
+ motion(p,max(dt,.001));time+=dt;ttl-=dt;
+ const scale=hubScale(),near=nearestStation(),active=hubHover<0?near:hubHover;
+ c.save();c.translate(W/2,H/2);c.scale(scale,scale);c.translate(-560,-350);
+ box(0,0,1120,700,'#081119');
+ // Concrete bays, utility conduits and inset work lights.
+ for(let i=0;i<12;i++)for(let j=0;j<7;j++){
+  box(32+i*88,207+j*51,87,50,['#23303a','#25323a','#25343e'][(i*7+j*j)%3])
+ }
+ for(let i=0;i<24;i++){
+  let x=32+44*i;
+  box(x,86,43,128,'#1c2b35');box(x+3,94,36,110,'#14232c');
+  box(x,210,43,6,'#43505a')
+ }
+ for(let y of [106,113,120])box(32,y,1056,4,'#07141b');
+ for(let x of [32,354,744,1068]){
+  box(x,86,20,149,'#0c151b');box(x+3,86,11,142,'#384852');
+  for(let i=0;i<5;i++)box(x+3,164+i*12,11,5,'#b88746')
+ }
+ for(let t of stations){
+  const x=t.x;
+  glow(x,251,241,'#51979133');box(x-95,93,190,6,'#dbf6ff');
+  glow(x,96,106,'#b4edff2b');
+  for(let k of [-1,1])box(x+k*144,249,2,158,'#9ca99d55');
+  for(let y=412;y<520;y+=22)box(x-1,y,3,12,'#c9cdad55')
+ }
+ // Recessed floor channels and pools of light under each station.
+ for(let x of [58,337,756,1035]){
+  box(x,223,23,302,'#0e1b23');
+  for(let y=229;y<521;y+=9)box(x+3,y,17,4,'#30404a')
+ }
+ for(let {x,y} of stations){
+  oval(x,y+14,138,32,'#0209107a');
+  glow(x,y+44,163,'#5cb5bf34');
+  for(let k of [-1,1])for(let i=0;i<6;i++)line(x+k*(87+i*8),y+42,x+k*(92+i*8),y+34,'#e4b76280',4)
+ }
+ // Pegboard, equipment bench and storage drawers.
+ box(82,181,244,112,'#0c151b');
+ for(let x=92;x<320;x+=11)for(let y=190;y<268;y+=10)box(x,y,2,2,'#344752');
+ drawWeapon(buildGun(0),196,219,174);drawWeapon(buildGun(1),260,258,67);
+ box(75,272,258,44,'#111b22');box(75,272,258,9,'#65716f');
+ for(let i=0;i<4;i++){box(82+i*63,285,55,25,'#35454b');box(99+i*63,289,21,4,'#101a20')}
+ // Illuminated target lanes seen through the range entrance.
+ box(798,179,236,128,'#050c12');
+ for(let i=0;i<3;i++){
+  const x=842+i*74;
+  box(x-34,190,68,101,'#152832');box(x-25,192,50,3,'#e6ae67');
+  line(x,194,x,229,'#647981',2);box(x-17,221,34,45,'#b3b8ad');
+  for(let j=3;j>0;j--)oval(x,241,j*4,j*4,j===1?'#fc603d':j===2?'#d4d4c0':'#3d494c')
+ }
+ box(798,290,236,16,'#48525a');
+ for(let i=0;i<14;i++)line(801+i*16,305,809+i*16,291,'#e9ae4a',7);
+ // Light table with a scaled plan of the actual terminal.
+ oval(560,367,157,32,'#0007');box(431,270,258,106,'#0a1319');box(438,336,244,33,'#36444a');
+ for(let x of [443,654])box(x,346,22,34,'#131e25');
+ box(426,232,268,113,'#526467');box(432,237,256,103,'#0d2932');
+ for(let x=440;x<685;x+=12)box(x,240,1,97,'#25616a');
+ for(let y=242;y<339;y+=8)box(436,y,249,1,'#25616a');
+ for(const [x,y,u,v] of rooms){
+  const X=435+x*.078,Y=237+y*.042;
+  box(X,Y,(u-x)*.078-1,(v-y)*.042-1,'#326a71')
+ }
+ for(const r of props)box(435+r.x*.078,237+r.y*.042,max(1,r.w*.078),max(1,r.h*.042),r.type==='wall'?'#9dfdec':'#20424c');
+ for(const {x,y} of entries)oval(435+x*.078,237+y*.042,2,2,gold);
+ glow(560,288,151,'#46fff828');oval(475,259,5,5,gold);
+ for(let i=0;i<stations.length;i++){
+  let t=stations[i],on=active===i;
+  box(t.x-133,129,266,54,on?gold:'#071118');
+  box(t.x-133,129,3,54,on?white:teal);
+  label((i+1)+'   '+t.name,t.x,147,17,on?'#101922':white,'center','Arial');
+  label(t.detail,t.x,169,12,on?'#273332':teal)
+ }
+ // Render in the same projection as the mission operator.
+ c.save();c.translate(p.x,p.y);c.scale(1.55,1.55*pitch());c.translate(-p.x,-p.y);
+ operator(p,{offset:3,reach:10,tuck:1,clearance:15});c.restore();
+ label('NIGHT SHIFT    /    OPERATIONS HUB',34,44,23,white,'left','Arial');
+ label('ESC   MAIN MENU',1085,44,14,gold,'right');
+ box(32,555,1056,2,'#354750');
+ box(370,506,380,37,'#07151df2');
+ label(ttl>0?hubMessage:near>=0?'E    /    '+stations[near].name:'APPROACH A STATION',560,526,15,gold);
+ label('EQUIPPED',36,591,13,teal,'left');
+ label(kit.map((v,i)=>gearOptions[i][v+1]).join('   ·   '),36,618,16,white,'left');
+ label('WASD   MOVE       E   INTERACT       1–3   QUICK ACCESS       CLICK A STATION TO OPEN',560,666,14,'#b7c8d1');
+ c.restore()
+}
+
+function missionPreview(x,y,index){
+ c.save();c.translate(x,y);
+ box(0,0,426,414,'#07151cf5');box(0,0,426,2,teal);
+ label('DOCK 09    /    '+ops[index][0],17,28,15,white,'left');
+ c.save();c.translate(13,49);c.scale(400/MW,400/MW);
+ box(0,0,MW,MH,'#112530');
+ for(const [x,y,u,v] of rooms)box(x,y,u-x,v-y,index===3?'#2e514f':'#1c3744');
+ for(const r of props)box(r.x,r.y,r.w,r.h,r.type==='wall'?'#a0b7b9':'#405a65');
+ for(const entry of entries)oval(entry.x,entry.y,26,26,teal);
+ for(const [i,[u,v]] of missionSites[index].entries()){
+  glow(u,v,202,'#ffae3699');oval(u,v,95,95,'#101c21');oval(u,v,80,80,gold);
+  label('AB'[i],u,v,108,'#172128')
+ }
+ c.restore();
+ label(index===3?'CLEAR ALL SECTORS':'OBJECTIVES   /   '+missionSites[index].length,16,394,13,gold,'left');
+ label('09 ENTRIES',408,394,13,teal,'right');
+ c.restore()
+}
+function startRange(){reset('range');start()}
+function setupRange(){
+ Object.assign(p,{x:0,y:0,a:0});
+ solid=[{x:-500,y:-548,w:1000,h:28,type:'wall'}];
+ enemies=[[-166,-395],[-88,-235],[10,-324],[105,-409],[177,-215]].map(([x,y])=>({x,y,hp:1,lit:0}))
+}
+function drawRange({distance,origin}){
+ box(-1200,-1300,2400,2300,'#101b23');
+ for(let i=-5;i<5;i++){
+  const x=i*100;
+  box(x,-520,98,760,i%2?'#23323a':'#202f39');
+  for(let y=-480;y<200;y+=60)box(x,y,98,2,'#14222b')
+ }
+ for(let y of [-420,-320,-220]){
+  box(-500,y,1000,2,'#859a9b88');
+  for(let x=-300;x<=300;x+=100)box(x,y-3,2,8,'#bed0cf')
+ }
+ box(-500,-65,1000,6,gold);
+ for(let x=-480;x<500;x+=20)line(x,-59,x+9,-45,'#b4833e',5);
+ for(let x=-500;x<500;x+=40){
+  box(x,-675,39,155,'#0a1218');box(x+3,-666,33,141,'#29373c');
+  box(x,-540,40,6,'#cc8544')
+ }
+ for(let x of [-350,350]){
+  box(x,-520,8,800,'#805f37');
+  for(let y=-488;y<160;y+=38)box(x,y,8,18,gold)
+ }
+ for(let b of marks)box(b.x,b.y,4,2,b.color);
+ for(let [i,t] of enemies.entries()){
+  const color=t.lit?teal:'#dfd8bd';
+  glow(t.x,t.y,113,'#90cce626');
+  oval(t.x,t.y,27,9,'#060c11aa');
+  local(t.x,t.y,p.a,()=>{
+   c.scale(1,1/pitch());
+   box(-4,-48,8,48,'#0b141a');box(-18,-9,36,7,'#41535c');
+   box(-18,-62,36,43,'#0b141a');box(-16,-60,32,39,color);
+   for(let j=3;j>0;j--)oval(0,-39,j*4.5,j*4.5,j===1?'#d04227':j===2?color:'#202f32');
+   box(-14,-84,28,17,'#0a161f');label('0'+(i+1),0,-75,12,white);
+   if(t.lit)glow(0,-40,46,'#5bffdb99')
+  })
+ }
+ drawPlayerAndFire(distance,origin)
+}
+function rangeHUD(){
+ const s=hubScale();
+ c.save();c.scale(s,s);
+ const w=W/s,h=H/s;
+ box(0,0,w,69,'#061119ef');box(0,h-84,w,84,'#061119ef');
+ label('SHOOTING RANGE',26,34,21,gold,'left','Arial');
+ label(stats.hits+' HITS   /   '+stats.fired+' SHOTS     '+Math.round(100*stats.hits/max(1,stats.fired))+'%',w/2,34,17,teal);
+ label('B   ARMORY     ESC   HUB',w-26,34,15,white,'right');
+ label(weapon.name+'    '+ammo+' / '+weapon.cap,27,h-43,24,white,'left','Arial');
+ label(reload?'RELOADING':swap?'SWITCHING':!ammo?'R   RELOAD':'LMB   FIRE     RMB   FOCUS     R   RELOAD     Q   SWAP     P   PAUSE',w-26,h-43,16,gold,'right');
+ c.restore()
+}
+
 let gearRow=0;
 function openGear(value){
  armory=value;gearHover=-1;previewSlot=gearRow=0;hoverEntry=-1;gearAreas=[];
  if(canvas.style)canvas.style.cursor='';
- button.textContent=value?'▶   DEPLOY':'LOADOUT   ›'
+ button.textContent=value?'SAVE KIT   ›':'▶   DEPLOY'
 }
 function gearKey(code){
  if(code==='ArrowUp'||code==='ArrowDown')gearRow=(gearRow+(code==='ArrowDown'?1:6))%7;
@@ -2504,7 +2744,7 @@ function gearKey(code){
 function hitGear(x,y){return gearAreas.findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)}
 function pickGear(i){
  let a=gearAreas[i];if(!a)return;
- if(a.row<0){openGear(false);return}
+ if(a.row<0){closeArmory(false);return}
  gearRow=a.row;kit[a.row]=a.option;
  if(a.row<5)previewSlot=Number(a.row===1)
 }
@@ -2578,7 +2818,7 @@ function drawGear(){
  ];
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
  glow(810,220,620,'#19394caa');
- label('LOADOUT',0,20,27,white,'left','Arial');label('DOCK 09   /   ENTRY 0'+(entryIndex+1)+'   /   '+entryNames[entryIndex].toUpperCase(),1100,20,14,gold,'right');
+ label('ARMORY',0,20,27,white,'left','Arial');label('PERSONAL KIT   /   '+(stored?'LOCAL PROFILE':'SESSION ONLY'),1100,20,14,gold,'right');
  box(0,49,1100,1,'#334856');
  function area(x,y,width,height,row,option){
   let id=gearAreas.length;
@@ -2614,8 +2854,8 @@ function drawGear(){
  label('Primary attachments only. 100% kick & noise = stock MX-4.',left,530,13,dim,'left');
  label('1 / 2  Select weapon     Q  Swap     G  Equipment',left,558,14,mint,'left');
  let hover=area(0,609,190,41,-1,0);
- box(0,609,190,41,hover?'#344957':'#182933');label('‹   ENTRY MAP',95,630,15,white);
- label('Arrow keys to edit   /   Enter to deploy',214,630,13,dim,'left');
+ box(0,609,190,41,hover?'#344957':'#182933');label('‹   CANCEL',95,630,15,white);
+ label('Arrow keys to edit   /   Enter to save',214,630,13,dim,'left');
  if(button.style){
   for(let [key,v] of Object.entries({X:x0+left*s,Y:y0+598*s,W:482*s,H:52*s})){
    let prop='--deploy'+key,val=Math.round(v)+'px';
@@ -2664,7 +2904,7 @@ function deployment(){
    let prop='--deploy'+key,val=Math.round(v)+'px';
    if(button.style.getPropertyValue(prop)!==val)button.style.setProperty(prop,val)
   }
-  let caption='LOADOUT   ›';
+  let caption='▶  DEPLOY   /   0'+(entryIndex+1);
   if(button.textContent!==caption)button.textContent=caption
  }
  glow(W*.28,0,W*.65,'#143446a0');
@@ -2687,7 +2927,7 @@ function deployment(){
    label(name,px+57*s,mid,16*s,active?white:color,'left','Arial');
    label(['SOUTH','SOUTH','SOUTH','SOUTH','SOUTH','NORTH','NORTH','WEST','EAST'][i],px+pw-15*s,mid,12*s,color,'right')
   }
-  label('10 HOSTILES   /   RANDOM PATROLS',px,by-17*s,12*s,dim,'left');
+  label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
   label('N ↑',x,y-10*s,12*s,gold,'left');
   label('ESC  Briefing     WASD  Move     LMB  Fire     RMB  Focus     E  Open     F  Kick     TAB  Map',W/2,H-26*s,13*s,dim);
  }else{
@@ -2709,7 +2949,7 @@ function floorPlan(print=false,layout=null){
  for(let i=0;i<=MW;i+=100)box(i,0,1,MH,'#ffffff12');
  for(let i=0;i<=MH;i+=100)box(0,i,MW,1,'#ffffff12');
  for(let [i,[x,y,X,Y,title]] of rooms.entries()){
-  box(x,y,X-x,Y-y,[5,9,12].includes(i)?'#2a494d':i===sector(p.x,p.y)?'#295264':'#243746')
+  box(x,y,X-x,Y-y,[5,9,12].includes(i)?'#2a494d':!layout&&i===sector(p.x,p.y)?'#295264':'#243746')
  }
  for(let a of props){
   let wall=a.type==='wall';
@@ -2834,6 +3074,7 @@ function back(){
  if(state==='settings'||state==='manual')mode(prior);
  else if(state==='ready')brief(op);
  else if(state==='brief')mode('missions');
+ else if(state==='missions')enterHub();
  else if(state==='paused')start();
  else mode('home')
 }
@@ -2879,23 +3120,27 @@ function uiDraw(now){
  if(home){
  c.save();c.scale(.79,1);big('NIGHT',172,110);big('SHIFT',268,110);c.restore();
  mono('S I N G L E   P L A Y E R     /     '+difficulties[difficulty].toUpperCase(),3,341,13,gold);
- option(next===0&&!count?'START CAMPAIGN':next===-1?'REPLAY CAMPAIGN':'CONTINUE   /   '+ops[next][0],387,()=>brief(max(0,next)));
- option('MISSION SELECT',441,()=>mode('missions'));option('FIELD MANUAL',495,manual);option('SETTINGS',549,configure)
+ option('ENTER HUB',375,enterHub);
+ option(next===0&&!count?'START CAMPAIGN':next===-1?'REPLAY CAMPAIGN':'CONTINUE   /   '+ops[next][0],429,()=>brief(max(0,next)));
+ option('MISSION SELECT',483,()=>mode('missions'));option('FIELD MANUAL',537,manual);option('SETTINGS',591,configure)
  }else if(state==='missions'){
- big('OPERATIONS',133);mono('SELECT ANY MISSION    /    '+difficulties[difficulty].toUpperCase()+' RECORDS',1,190,14,gold);
+ big('MISSION TABLE',133);mono('DOCK 09   /   FREIGHT TERMINAL    /    '+difficulties[difficulty].toUpperCase()+' RECORDS',1,190,14,gold);
  ops.forEach(([name,code],i)=>{
  let r=rec(i);option('0'+(i+1)+'     '+name,238+i*72,()=>brief(i),r?['','B','A','S'][r.rank]+'   '+clockText(r.best)+(r.quiet?'   GHOST':''):code.slice(6),530)
  });
- option('BACK',556,back)
+ option('RETURN TO HUB',556,enterHub);
+ if(selection<ops.length)missionPreview(end-426,176,selection)
  }else if(state==='brief'){
  let m=ops[op];mono('OPERATION  '+m[1],0,121,15,gold);big(m[0],180);
  txt(m[2],1,247,17);txt(m[3],1,281,17,teal);
  mono(['HOLD E TO COLLECT   /   HOLD E TO EXTRACT','SECURITY + GENERATOR   /   HOLD E TO DISARM','HOLD E TO LINK   /   LEAVING THE ZONE PAUSES THE TRANSFER','USE COVER   /   LISTEN FOR MOVEMENT'][op],1,328,13);
  mono('S RANK    /    FINISH UNDER '+clockText([120,200,165,300][op])+' WITH 60+ HEALTH',1,374,13,gold);
  option('PLAN ENTRY',443,()=>{mode('ready');openGear(false)},'',460);diff(497);option('ALL MISSIONS',551,back,'',460)
+ }else if(state==='paused'&&training){
+ big('RANGE PAUSED',143);option('RESUME',257,start);option('RESET TARGETS',311,startRange);option('RETURN TO HUB',365,enterHub)
  }else if(state==='paused'){
  big('PAUSED',143);mono(ops[op][0]+'    /    '+objective(),0,206,16,gold);
- option('RESUME',257,start);option('REPLAN MISSION',311,()=>brief(op));option('FIELD MANUAL',365,manual);option('SETTINGS',419,configure);option('MAIN MENU',473,()=>mode('home'))
+ option('RESUME',257,start);option('REPLAN MISSION',311,()=>brief(op));option('FIELD MANUAL',365,manual);option('SETTINGS',419,configure);option('RETURN TO HUB',473,enterHub);option('MAIN MENU',527,()=>mode('home'))
  }else if(state==='settings'){
  big('SETTINGS',134);
  let b=182;
@@ -2925,7 +3170,7 @@ function uiDraw(now){
  mono(won?'PERSONAL BEST   '+clockText(rec(op).best)+(detected?'':'     /     GHOST'):'LAST OBJECTIVE   /   '+objective(),0,399,15,teal);
  if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
- option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('MAIN MENU',563,()=>mode('home'),'',160,220)
+ option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('HUB',563,enterHub,'',160,220)
  }
  mono('↑ ↓   NAVIGATE      ENTER   SELECT'+(home?'':'      ESC   BACK'),0,662,12);
  c.restore()
@@ -2937,11 +3182,16 @@ function frame(now){
  let steps=Math.ceil(dt*120);
  for(let i=0;i<steps&&state==='live';i++)update(dt/steps);
  c.setTransform(Z,0,0,Z,0,0);box(0,0,W,H,'#080e14');
- score();if(state==='review'){replayFrame(dt);requestAnimationFrame(frame);return}if(state!=='live'&&state!=='ready'){uiDraw(now);requestAnimationFrame(frame);return}
+ score();
+ if(state==='hub'){drawHub(dt);requestAnimationFrame(frame);return}
+ if(state==='review'){replayFrame(dt);requestAnimationFrame(frame);return}if(state!=='live'&&state!=='ready'){uiDraw(now);requestAnimationFrame(frame);return}
  if(state==='ready'){if(armory)drawGear();else deployment();requestAnimationFrame(frame);return}
  const aim=frameAim(dt);
  c.save();c.translate(W/2+panX+(Math.random()-.5)*(reduce?0:shake),footLine()+(Math.random()-.5)*(reduce?0:shake));
  let z=scaleView();c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
+ if(training){
+  drawRange(aim);c.restore();rangeHUD();requestAnimationFrame(frame);return
+ }
  scene(aim);c.restore();
  if(outside(p.x,p.y))for(let i=0;i<246;i++){
  let x=(i*137.76+now*.052)%W,y=(i*i*79+now*.53)%H;line(x,y,x+1.5,y+8+i%13,i%4?'#bcdeff1f':'#c4dcff34')
