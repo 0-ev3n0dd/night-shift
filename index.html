@@ -766,7 +766,7 @@ function stanceHUD(w,h){
 function reset(){
  planOps();
  particles=[];marks=[];stats={fired:0,hits:0};
- gun={yaw:0,velocity:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
+ gun={tuck:0,yaw:0,velocity:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
   Object.assign(d,{open:false,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
@@ -1079,14 +1079,32 @@ function weaponMotion(dt,dx,dy){
 function bearing(){return p.a+gun.sway+gun.yaw}
 // Keep the sight line and incoming hit target on the head/torso. Only
 // outgoing fire and weapon-mounted equipment use the shoulder offset.
-function weaponOrigin(){
- const eye=viewpoint(),x=cos(p.a),y=sin(p.a);
- const side=slot?3.5:10.5;
- const offset=max(0,ray(eye,x,y,side+3,eye.z)-3);
- return {x:eye.x+x*offset,y:eye.y+y*offset,z:eye.z,offset}
+// Probe the extended shoulder first so pulling in at a corner cannot
+// repeatedly clear the obstruction and push the weapon back out.
+function weaponOrigin(dt){
+ const eye=viewpoint(),x=cos(p.a),y=sin(p.a),a=bearing();
+ const side=slot?3.5:10.5,len=weaponReach();
+ const wide=max(0,ray(eye,x,y,side+3,eye.z)-3);
+ const origin={x:eye.x+x*wide,y:eye.y+y*wide,z:eye.z};
+ const forward=()=>ray(origin,sin(a),-cos(a),len+5,eye.z);
+ let clearance=forward();
+ const target=min(1,(len+5-clearance)/(len-9));
+ // Retract immediately to stay inside cover, ease back to full reach.
+ if(dt!==undefined){
+  gun.tuck=max(target,gun.tuck*Math.exp(-14*dt));
+  if(gun.tuck<.001)gun.tuck=0
+ }
+ const tuck=max(target,gun.tuck);
+ const offset=wide*(1-.68*tuck);
+ if(offset!==wide){
+  origin.x=eye.x+x*offset;origin.y=eye.y+y*offset;
+  clearance=forward()
+ }
+ const reach=max(0,min(clearance-4,len-(len-10)*tuck));
+ return {...origin,offset,clearance,tuck,reach}
 }
 function weaponReach(){return weapon.len+(slot?14:0)}
-function barrel(){return weaponReach()-gun.kick}
+function barrel(origin){return max(0,origin.reach-gun.kick*origin.reach/weaponReach())}
 // Return first contact along a finite segment. Test cover before bodies.
 function contact(o,x,y,limit,own,slope=o.slope||0){
  if(o===p)o=weaponOrigin();
@@ -1107,7 +1125,7 @@ function launch(o,a,own,group=null,extra=false){
  let dx=sin(a),dy=-cos(a);
  // Pull the muzzle back at close cover so it cannot shoot through it.
  let start=own?weaponOrigin():o,slope=own?0:(gunHeight(p)-shoulder)/max(1,dist(o,viewpoint()));
- let offset=max(0,contact(start,dx,dy,own?barrel():50,own,slope).distance-.1);
+ let offset=max(0,contact(start,dx,dy,own?barrel(start):50,own,slope).distance-.1);
  let x=start.x+dx*offset,y=start.y+dy*offset,z=gunHeight(o)+offset*slope;
  shots.push({x,y,z,slope,dx,dy,speed:own?weapon.speed:3100,own,travel:0,damage:own?weapon.damage:[12,20,32][difficulty],group});
  if(extra)return;
@@ -1744,7 +1762,7 @@ function frameAim(dt){
  const height=gunHeight(p)*Math.sqrt(2/3),forward=pitch()*cos(angle);
  const margin=min(94,H*.14);
  const reach=((H*.69-margin)/base-height)/forward;
- const origin=weaponOrigin();
+ const origin=weaponOrigin(dt);
  const aim=contact(origin,sin(a),-cos(a),reach,true),d=aim.distance;
  aim.origin=origin;
  const extra=base*(zoom-1);
@@ -1994,16 +2012,17 @@ function operator(o,origin){
  const pack=own?'#414d42':'#4a352f';
  const aim=own?gun.sway+gun.yaw:0;
  const reachLen=own?weaponReach()+2:52;
- const clearance=ray(own?origin:o,sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
- const close=max(0,(reachLen-clearance)/(reachLen-12));
+ const tuck=own?origin.tuck:0;
+ const clearance=own?origin.clearance:ray(o,sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
+ const close=own?0:max(0,(reachLen-clearance)/(reachLen-12));
  const drop=max(tilt*1.06,extend*.94,close*.98,own&&swap?sin(PI*swap/swapLength)*1.4:0)+fall*.88;
- const gunAngle=aim+drop;
+ const gunAngle=aim+drop*(1-tuck);
  const rear=recoil+max(tilt*8,extend*10,close*19);
  const eye=shoulder+bob*.48-2*steady-3*reaction;
  const cameraPitch=pitch();
  // Stagger the stance and rotate the ribcage over the supporting hip.
  const reachSide=own?p.peek||0:0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
- const rifleStance=own&&!slot?1-max(extend,tilt,fall):0;
+ const rifleStance=own&&!slot?1-max(extend,tilt,fall,tuck):0;
  const roll=bank*.41+rifleStance*.14,pelvis=reachSide*.46;
  function joint(x,y,h,part='body'){
   if(own){
@@ -2033,6 +2052,11 @@ function operator(o,origin){
  }
  function gunPoint(n,x=0,h=0){
   let d=n-rear*min(1,n/32);
+  if(own){
+   // Fold both grips back with the muzzle while the stock stays seated.
+   d*=origin.reach/weaponReach();
+   h-=tuck*6*max(0,1-n/weaponReach())
+  }
   return joint((own?origin.offset:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
    shoulder+h-drop*6-reaction*3,'gun')
  }
@@ -2136,8 +2160,8 @@ function operator(o,origin){
    for(let k of [-1,1]){
     let shoulderPt=joint(shift+k*15*cos(roll),lean-k*(2+3*rifleStance),eye-1);
     shoulderPt[1]+=k*15*sin(roll);
-    let elbow=joint(shift+k*(18+tilt*4)+(k<0?8:2)*rifleStance,
-     9-k*3+(k<0?8:-5)*rifleStance+(own&&slot?8:0),eye-11+steady*5);
+    let elbow=joint(shift+k*(18+tilt*4-5*tuck)+(k<0?8:2)*rifleStance,
+     (9-k*3+(k<0?8:-5)*rifleStance+(own&&slot?8:0))*(1-tuck)-5*tuck,eye-11+steady*5-5*tuck);
     let grip=k===1?13:29;
     if(own)grip=slot?30-k:k===1?12:min(32,weapon.len-11);
     let hand=gunPoint(grip,k*2,-1);
@@ -2360,7 +2384,7 @@ function scene({distance:d,body,origin}){
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
-  if(!swap&&!reload&&!p.action&&d>barrel())line(0,-barrel(),0,-d,'#ff614b96',1.1);
+  if(!swap&&!reload&&!p.action&&d>barrel(origin))line(0,-barrel(origin),0,-d,'#ff614b96',1.1);
   if(p.action||swap)return;
   c.translate(0,-d);c.rotate(p.a-a);
   let size=min(1.4,max(.78,H/800))/z;c.scale(size,size/pitch());
