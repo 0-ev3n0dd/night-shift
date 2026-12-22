@@ -39,9 +39,9 @@ with sync_playwright() as runner:
       play=(name,level,o,opts)=>events.push({name,level,o});
       function gait(speed,actor=p){
         events.length=0;actor.paceEnergy=0;
-        let phase=0;
+        actor.phase=0;actor.gait=null;
         for(let i=0;i<240;i++){
-          footContact(actor,speed/120,1/120,phase);phase+=speed/120*.06
+          actor.mx=speed/120;motion(actor,1/120)
         }
         return events.filter(v=>v.name==='floor'&&v.o===actor).map(v=>v.level)
       }

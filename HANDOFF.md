@@ -95,6 +95,7 @@ Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate 
 | WASD · Left Shift | Aim-relative movement and sprint. Sprint leaves cover and stands up. |
 | Mouse · Left/Right arrows | Turn the operator and camera. Arrows provide a fallback. |
 | Left mouse · Right mouse | Fire and focus. Hold focus to rise over attached low cover or peek near a corner. The lean adjusts to clear the sight line and weapon with a small margin for sway. Q and E override it. |
+| Z | Switch primary shoulder. The firing hand stays on the grip. The sidearm uses the right side. |
 | Ctrl · hold Q or E | Toggle crouch and lean left or right. |
 | Space | Walk into tall cover to attach automatically. Space toggles cover, including desks and crates. Slide along the face or back away to leave. |
 | F · hold F | Tap to open or close a door. Hold for 0.35 s to kick a closed door. A blocked swing can be reversed. |
@@ -159,7 +160,9 @@ Previous checks used a Node VM, a canvas implementation, scripted input and mock
 
 ## Reproducible smoke test
 
-Run `python tests/footwork.py` for planted support, reversals, pivots, cover and equipment settling. `motion` calls `updateFeet` once per simulation step. `bootPose` projects the ground anchors into body coordinates for rendering and casing contact. Tight pivots and peeks can adjust the final stance. Footstep audio retains its existing distance cadence.
+Run `python tests/shoulders.py` for mirrored cover, shoulder clearance, sight and shot alignment, weapon swaps and binding migration. `shoulderStep` advances before posture. Both `cornerPeek` and `weaponOrigin` use the signed `shoulderOffset`. Keep the head and incoming hit target at `viewpoint`. The model suite samples both shoulder positions.
+
+Run `python tests/footwork.py` for planted support, reversals, pivots, cover and equipment settling. `motion` calls `updateFeet` once per simulation step. `bootPose` projects the ground anchors into body coordinates for rendering and casing contact. Tight pivots and peeks can adjust the final stance. One half cycle of `o.phase` represents one step. `stepRate` converts actual travel speed into steps per second. Use the same phase for footfalls, guard hearing, body motion and weapon sway. The boot locks to the ground during midstance. Outside that interval the animation limits leg reach to preserve game speed. Check timing at 1× playback.
 
 Run `python tests/exertion.py` to compare armor loads on the same Receiving shuttle and verify collision, recovery, breath samples and vertical sight motion. `carriedMass` uses gameplay weights in kg for both loaded weapons and remaining equipment. `exertionStep` reads actual displacement after collision. Fatigue belongs to the operator and survives swaps and pauses. Breathing uses local audio without AI noise events.
 

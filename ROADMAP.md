@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 1, Physical simulation\
-**Next milestone** — Physical simulation, step 5, shoulder switching and advanced cover (1C)\
-**Last gameplay release** — [#14](https://github.com/0-ev3n0dd/night-shift/pull/14) added stamina, breathing and kit weight. Pages confirmed at `82d2120`.\
-**In review** — `feature/footwork` implements step 4. Playtest the footwork and equipment motion on Breakwater and at tight corners.
+**Next milestone** — Physical simulation, step 5, connected cover transitions (1C)\
+**Last gameplay release** — [#15](https://github.com/0-ev3n0dd/night-shift/pull/15) added foot placement and equipment motion. Pages confirmed at `ba8087f`.\
+**In review** — `feature/shoulder-switch` adds primary shoulder switching and shoulder-aware peeks. It also revises step cadence after feedback on #15. Playtest the revised movement at normal speed and try Z at both sides of the Receiving doorway.
 
-Next, prototype switching the primary weapon between shoulders. Compare left and right peeks at the same doorway. Keep muzzle, laser, flashlight and shots aligned with the active shoulder. Check wall clearance, automatic cover, reloads and swaps on both sides.
+Next, allow deliberate movement around connected cover faces while keeping the operator attached. Check inside and outside corners, blocked paths, release by backing away and minimum exposure with either shoulder. Keep weapon support and vaulting separate until traversal is stable.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -45,12 +45,13 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Weapon inertia, armor speed modifiers and carried weight for weapons, attachments, armor and remaining equipment. Revisit magazine weight in 4A.
 - [ ] **Partial** — Sprint-to-fire transitions follow weapon weight. Refine stance blending during simultaneous turns and crouches.
 - [x] Link player stamina, recovery, breathing, aim stability and audible exertion.
-- [x] Plant player and guard boots in world space. Animate belt pouches, holster, sling and slung weapon during movement.
+- [x] Plant player and guard boots during midstance and synchronize their steps with sound. Animate belt pouches, holster, sling and slung weapon during movement.
 
 ### 1C. Weapon handling and cover
 
 - [x] Player high ready near walls, low ready during sprints and weapon inertia during rapid turns.
-- [ ] **Partial** — Add shoulder switching, connected cover transitions, weapon support and vaulting. Preserve automatic cover and minimum-exposure peeks.
+- [x] Switch primary shoulders with a rebindable key. Adjust automatic peeks for the selected shoulder.
+- [ ] Add connected cover transitions, weapon support and vaulting. Preserve automatic cover and minimum-exposure peeks.
 - [ ] **Partial** — Refine procedural arm placement and contextual transitions for players and guards.
 - [ ] **Partial** — Preserve interrupted reload stages and distinguish tactical and emergency reloads. Connect magazine accounting in 4A.
 
@@ -72,8 +73,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 1. Movement, acceleration and momentum (deployed).
 2. Weapon inertia and ready positions (deployed).
 3. Stamina, breathing and equipment weight (deployed).
-4. Foot placement and equipment animation (implemented on branch).
-5. Shoulder switching and advanced cover.
+4. Foot placement and equipment animation (deployed).
+5. Shoulder switching (implemented on branch) and advanced cover (in progress).
 6. Door physics and contextual interactions.
 7. Body dragging and environmental interactions.
 8. Remaining ballistics and destruction.
@@ -178,6 +179,8 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#12](https://github.com/0-ev3n0dd/night-shift/pull/12) | 1B step 1 — World-space momentum, braking, weight transfer and cover response | 14 Chromium suites passed, including simulated 30/60/120/144 FPS. Scripted Receiving clip reviewed. Human playtesting pending. Pages confirmed. Workspace proxy blocked direct verification with HTTP 403. |
 | [#13](https://github.com/0-ev3n0dd/night-shift/pull/13) | 1B and 1C step 2 — Weighted turn response, automatic ready positions and trigger transitions | 15 Chromium suites passed. Reviewed scripted Receiving clip and three weapon poses. Human timing feedback pending. Pages confirmed. Proxy blocked direct verification with HTTP 403. |
 | [#14](https://github.com/0-ev3n0dd/night-shift/pull/14) | 1B step 3 — Player stamina, load, recovery, breathing and sight motion | 16 Chromium suites passed. Checked armory and HUD. Six seconds of Receiving shuttles left 51% stamina with light armor and 27% with heavy armor. Breathing is player feedback only. Human audio and timing review pending. Pages confirmed. Direct verification blocked by HTTP 403. |
-| `feature/footwork` | 1B step 4 — Planted boots and equipment follow-through | 17 Chromium suites passed. Reviewed scripted player footage and guard reload poses. Tight pivots and leans can still shift a planted boot to limit leg reach. Human playtesting pending. Not deployed. Next up is shoulder switching and advanced cover. |
+| [#15](https://github.com/0-ev3n0dd/night-shift/pull/15) | 1B step 4 — Planted boots and equipment follow-through | 17 Chromium suites passed. Reviewed scripted player footage and guard reload poses. Tight pivots and leans can still shift a planted boot to limit leg reach. Human playtesting pending. Pages confirmed. Direct verification blocked by HTTP 403. |
+| `feature/shoulder-switch` | 1C step 5 — Primary shoulder transfer, mirrored cover and focused HUD | 18 Chromium suites passed. Reviewed Receiving clip. Matching the left corner reduced lateral lean from 28.5 to 18 units. Right-hand firing grip and sidearm retained. Human playtesting pending. Not deployed. Next up is connected cover transitions. |
+| [#16](https://github.com/0-ev3n0dd/night-shift/pull/16) | 1B step 4 revision — Slower gait and synchronized footfalls for players and guards | 18 Chromium suites passed. At 177 units/s, forward and lateral cadence now average 2.4 steps/s, previously 7.1 and 10.9. Reviewed 1× side-by-side Receiving footage. Ground lock covers midstance only, so fast strafes may still slide. Human timing feedback pending. Not deployed. Next up is connected cover. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

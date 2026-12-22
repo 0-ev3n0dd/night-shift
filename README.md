@@ -22,11 +22,13 @@ Aim at the center of a plate and hold fire. The operator corrects the initial ki
 
 ## Movement and cover
 
+Press **Z** to switch the primary weapon between shoulders. Hold focus near a corner and try the shoulder nearest the opening to expose less of your body. The HUD shows the active shoulder. Drawing a sidearm preserves your primary shoulder choice. Change the key in **Settings → Keybindings**.
+
 The operator builds speed when starting and brakes on release. Turning leaves a brief carry in the previous direction. Hold right mouse for slower steps, including in the hub. Walk into a tall wall to attach, move along it to a corner and hold focus to peek. Move away to detach. Sprinting bypasses automatic attachment.
 
 Your weapon lowers during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
 
-Players and guards plant one boot while stepping with the other. Direction changes and braking shift belt pouches. The holster and slung weapon settle as you stop. Boots use the same positions for drawing and contact with loose casings.
+Players and guards take longer strides as they pick up speed. Side steps follow the same rhythm as forward steps at a given speed. Each footfall lines up with a boot landing. Direction changes and braking shift belt pouches. The holster and slung weapon settle as you stop. Boots use the same positions for drawing and contact with loose casings.
 
 ## Stamina and kit weight
 

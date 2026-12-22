@@ -36,8 +36,8 @@ with sync_playwright() as runner:
           check(helmet,'missing helmet');
           return helmet
         }
-        for(let i=0;i<4;i++){
-          kit[0]=i;kit[1]=i%2;issueKit();
+        for(const side of [0,1])for(let i=0;i<4;i++){
+          gun.transfer=side;kit[0]=i;kit[1]=i%2;issueKit();
           const rest=headPose();
           for(const target of [1,0]){
             switchTo(target);
@@ -83,7 +83,8 @@ with sync_playwright() as runner:
           samples++;
           return elbow
         };
-        for(let i=0;i<4;i++)for(let j=0;j<2;j++)for(const duck of [0,1]){
+        for(const side of [0,1])for(let i=0;i<4;i++)for(let j=0;j<2;j++)for(const duck of [0,1]){
+          gun.transfer=side;
           kit[0]=i;kit[1]=j;kit[4]=i%3;issueKit();
           p.duck=duck;
           for(const target of [1,0]){
@@ -101,7 +102,7 @@ with sync_playwright() as runner:
             swap=0
           }
         }
-        check(samples===4*2*2*2*48*2,'missing arm samples');
+        check(samples===2*4*2*2*2*48*2,'missing arm samples');
         swapElbow=solve;visibleElbow=project;
         // Feet also use outline strokes. The last four are the two arms.
         line=function(x,y,u,v,color,width){
@@ -140,7 +141,7 @@ with sync_playwright() as runner:
             }
           }
         }
-        guard.reload=guard.duck=0;
+        gun.transfer=0;guard.reload=guard.duck=0;
         line=stroke;
         p.duck=0;
         guard.a=p.a+2.2;

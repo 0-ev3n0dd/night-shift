@@ -30,27 +30,67 @@ with sync_playwright() as runner:
         Object.assign(o,{x:1600,y:2300,a:0,gait:null,peek:0,right:0,forward:0});
         for(const [vx,vy] of [[0,-177],[130,0],[-130,0],[0,210]]){
           let locked=0,peak=0;
-          const lifted=new Set();
+          const lifted=new Set(),previous=[false,false];
           for(let i=0;i<hz;i++){
             const before=[floor(o,-1),floor(o,1)];
             travel(o,vx,vy,hz);
             const drift=o.gait.feet.map((f,j)=>dist(floor(o,f.k),before[j]));
-            if(min(...drift)<.001)locked++;
+            for(const [j,f] of o.gait.feet.entries()){
+              if(f.planted&&previous[j]){
+                check(drift[j]<.001,'support slipped '+[vx,vy,i,j,drift[j],f.x-o.x,f.y-o.y]);locked++
+              }
+              previous[j]=f.planted
+            }
             for(const f of o.gait.feet)if(f.lift>.3)lifted.add(f.k);
             peak=max(peak,hypot(o.gait.side,o.gait.push));
             check(o.gait.feet.some(f=>!f.lift),'no support')
           }
           check(lifted.size===2&&peak>.05,'stride and equipment');
-          check(locked>hz*.75,'locked frames '+[vx,vy,locked,hz])
+          check(locked>hz*.05,'midstance contact '+[vx,vy,locked,hz])
         }
         o.a=PI/2;
         for(let i=0;i<hz;i++)travel(o,0,0,hz);
-        check(!o.gait.moving&&hypot(o.gait.side,o.gait.push)<.002,'settled');
+        check(!o.gait.pivot&&hypot(o.gait.side,o.gait.push)<.002,'settled');
         const feet=[floor(o,-1),floor(o,1)];
         for(let i=0;i<hz;i++)travel(o,0,0,hz);
         check(o.gait.feet.every((f,j)=>dist(feet[j],floor(o,f.k))<.001),'idle drift');
         o.x+=300;travel(o,0,0,hz);
         check(o.gait.feet.every(f=>dist(o,f)<12),'relocation')
+      }
+      // Count actual lift cycles and compare them with audible landings.
+      const hits=[];
+      play=(name,level,actor,opts)=>{if(opts?.wet===.38)hits.push(actor)};
+      for(const o of [p,guard])for(const hz of [120,144]){
+        for(const [speed,rate] of [[91,1.62],[177,2.394],[265,3.45]]){
+          for(const angle of [0,PI/4,PI/2]){
+            Object.assign(o,{x:1600,y:2300,a:0,phase:0,gait:null,right:0,forward:0});
+            hits.length=0;
+            let lifted=0,last=0,count=0,contact=0,plants=0;
+            for(let i=0;i<4*hz;i++){
+              // Keep the guard within audible range of the listener.
+              if(o===guard){p.x=o.x+100;p.y=o.y}
+              travel(o,speed*sin(angle),-speed*cos(angle),hz);
+              // Every complete step must contain a consecutive locked
+              // interval, including the shorter sideways support phase.
+              if(o.gait.feet.some(f=>f.planted))contact++;
+              else if(contact){
+                const minTime=(angle===0?16:angle===PI/4?12:7)/Math.max(speed,130);
+                check(contact>=Math.floor(hz*minTime),'plant too short '+[contact,hz,speed,angle]);
+                plants++;contact=0
+              }
+              const now=o.gait.feet.find(f=>f.lift>.12)?.k||0;
+              if(now&&!lifted){
+                check(last!==now,'feet failed to alternate');
+                last=now;count++
+              }
+              lifted=now;
+              check(count>=hits.length&&count-hits.length<=1,'sound out of sync')
+            }
+            check(plants>=Math.floor(4*rate),'skipped plant');
+            check(Math.abs(count-4*rate)<1,'cadence '+[speed,angle,count]);
+            check(hits.length===Math.floor(4*rate),'audible landings')
+          }
+        }
       }
       reset();mode('live');enemies=[];
       Object.assign(p,{x:1710,y:1994,a:0});
@@ -58,7 +98,7 @@ with sync_playwright() as runner:
       keys={KeyA:true};for(let i=0;i<40;i++)update(1/120);
       check(p.brace&&p.x<1700&&p.gait,'cover slide');
       keys={};for(let i=0;i<120;i++)update(1/120);
-      check(!p.gait.moving,'cover stop');
+      check(!p.gait.pivot&&p.gait.feet.every(f=>!f.lift),'cover stop');
     }""")
     browser.close()
 print("Player and guard support, reversal, pivot, cover, equipment and idle checks passed.")

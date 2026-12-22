@@ -462,13 +462,18 @@ function playVoice(name,level,o,options){
 function footSurface(o){
  return training?'grid':room(o)>=15?'wet':[3,4,13].includes(room(o))?'grid':[0,1,6,7].includes(room(o))?'soft':'floor'
 }
-function footContact(o,travel,dt,phase){
+// Steps per second. Quiet movement shortens the stride, then faster
+// movement lengthens it before the operator breaks into a run.
+function stepRate(speed){
+ return min(speed/56,1.62+.009*(speed-91)+.003*max(0,speed-177),3.9)
+}
+function footContact(o,travel,dt,side){
  const speed=min(2,travel/(177*dt));
  o.paceEnergy=((o.paceEnergy||0)-speed*speed)*Math.exp(-dt/.11)+speed*speed;
- if(!travel||Math.floor(phase/PI)===Math.floor((phase+travel*.06)/PI))return;
+ if(!travel||!side)return;
  const own=o===p;
  if(!own&&(!o.hp||dist(o,p)>780))return;
- const pace=Math.sqrt(o.paceEnergy),side=sin(phase)>0?1:-1;
+ const pace=Math.sqrt(o.paceEnergy);
  const surface=footSurface(o);
  const weight=own?[.91,1,1.16][kit[5]]:1;
  const force=min(2.35,pace**1.45)*weight*(1-.32*(o.duck||0))*({grid:1.12,soft:.73,wet:1.04,floor:1}[surface]);
@@ -1468,7 +1473,23 @@ function slideCover(x,y,dt,intentX=x,intentY=y){
  const along=max(-dt*154,min(dt*154,max(lo+inset-t,min(hi-inset-t,nx?y:x))));
  return nx?[normal*nx,along]:[along,normal*ny]
 }
-function shoulderOffset(){return 10.5}
+// Transfer the stock across the chest without changing the firing hand.
+// Blend back to the right as the rifle leaves the hands for the sling.
+function drawProgress(){return slot?1-swap/swapLength:swap/swapLength}
+function shoulderSide(){
+ return 1-2*ramp(gun.transfer,0,1)*(1-ramp(drawProgress(),.04,.45))
+}
+function shoulderOffset(){return 10.5*shoulderSide()}
+function shoulderStep(dt){
+ if(swap||slot)return;
+ const change=dt/(.255*swingWeight());
+ gun.transfer=gun.left?min(1,gun.transfer+change):max(0,gun.transfer-change)
+}
+function shoulderHUD(w,y){
+ if(slot||swap)return;
+ const side=gun.transfer>0&&gun.transfer<1?'SHIFTING':gun.left?'LEFT':'RIGHT';
+ label('['+bindLabel('KeyZ')+']  '+side+' SHOULDER',w-32,y,12,gun.left?teal:'#b6cad5','right')
+}
 function cornerSide(b,t){
  const tangent=b.nx?sin(p.a):cos(p.a);
  if(b.ny*cos(p.a)-b.nx*sin(p.a)<.5)return 0;
@@ -1749,7 +1770,7 @@ function reset(destination='mission'){
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.type==="crate"){r.ruined=false;r.wear=0}
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
- gun={trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
+ gun={left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
   Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
@@ -1772,7 +1793,7 @@ const bindingGroups=[
  ['WEAPONS & GEAR',[
   ['Mouse0','Fire'],['Mouse2','Focus aim'],['KeyR','Reload'],['KeyX','Swap weapons'],
   ['Digit1','Primary weapon'],['Digit2','Sidearm'],['KeyG','Use equipment'],['KeyL','Flashlight'],
-  ['KeyT','Cycle range drill'],['KeyB','Range armory']
+  ['KeyT','Cycle range drill'],['KeyB','Range armory'],['KeyZ','Switch shoulder']
  ]],
  ['VIEW & SYSTEM',[
   ['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Tab','Map'],['KeyV','Camera feeds'],
@@ -1794,6 +1815,12 @@ const keyName=k=>keyNames[k]||k.replace(/^(Key|Digit)/,'').replace('Numpad','NUM
 let bindings=defaultBindings(),capturing='',bindingStatus='',sessionBindings=false;
 try{
  const saved=JSON.parse(localStorage.getItem(bindingStore));
+ // Profiles saved before shoulder switching may already use Z.
+ if(saved&&!Object.hasOwn(saved,'KeyZ')){
+  const used=new Set(Object.values(saved));
+  saved.KeyZ=['KeyZ',...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
+   ...actions].find(code=>!used.has(code))
+ }
  if(saved&&actions.every(k=>bindable(saved[k]))&&new Set(actions.map(k=>saved[k])).size===actions.length)
   for(const k of actions)bindings[k]=saved[k]
 }catch{sessionBindings=true}
@@ -1932,6 +1959,12 @@ function gameplayInput(e,physical){
  if(state==='hub'&&physical==='Enter'){useStation(nearestStation());return}
  if(!k)return;
  keys[k]=true;
+ if(k==='KeyZ'){
+  if(!slot&&!swap&&!reload&&!primed&&!p.action&&!keys.Tab&&!keys.KeyV){
+   gun.left=!gun.left;play('cloth',.12)
+  }
+  return
+ }
  if(state==='hub'){
   if(k==='Mouse2')focus=true;
   if(['Digit1','Digit2','KeyX'].includes(k))switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
@@ -2067,8 +2100,6 @@ function motion(o,dt){
  let rate=1-Math.exp(-dt*16);
  o.right=(o.right||0)*(1-rate)+rate*(dx*cos(o.a)+dy*sin(o.a))/(dt*177);
  o.forward=(o.forward||0)*(1-rate)+rate*(dx*sin(o.a)-dy*cos(o.a))/(dt*177);
- if(o!==p&&o.hp)footContact(o,hypot(dx,dy),dt,o.phase||0);
- o.phase=(o.phase||0)+hypot(dx,dy)*.06;
  if(o.hp)updateFeet(o,dt,dx,dy);
  o.mx=o.my=0;
  o.reaction=(o.reaction||0)*Math.exp(-11*dt);
@@ -2356,8 +2387,7 @@ function loadGun(continuing=false){
 // Weapon motion is independent of the heading used for movement and the camera.
 function weaponMotion(dt,dx,dy){
  let g=gun, pace=hypot(dx,dy)/(177*dt);
- footContact(p,hypot(dx,dy),dt,step);
- step+=hypot(dx,dy)*.06;
+ step=p.phase||0;
  g.pace+=(pace-g.pace)*(1-Math.exp(-10*dt));
  g.lean+=((dx*cos(p.a)+dy*sin(p.a))/(177*dt)-g.lean)*(1-Math.exp(-12*dt));
  g.steady+=((Number(focus))-g.steady)*(1-Math.exp(-weapon.aim*dt));
@@ -2417,7 +2447,8 @@ function bearing(){return p.a+gun.sway+gun.yaw+gun.trail}
 function weaponOrigin(dt,len=weaponReach(),geometryOnly=false){
  const eye=viewpoint(),x=cos(p.a),y=sin(p.a),a=bearing();
  const side=shoulderOffset();
- const wide=max(0,ray(eye,x,y,side+3,eye.z)-3);
+ const sign=Math.sign(side);
+ const wide=sign*max(0,ray(eye,x*sign,y*sign,Math.abs(side)+3,eye.z)-3);
  const origin={x:eye.x+x*wide,y:eye.y+y*wide,z:eye.z};
  const forward=()=>ray(origin,sin(a),-cos(a),len+5,eye.z);
  let clearance=forward();
@@ -3450,7 +3481,7 @@ reset('boot');
 function stopMovement(){
  if(gun){gun.pending=false;gun.ready=gun.present=gun.trail=0}
  p.vx=p.vy=p.loadX=p.loadY=0;
- p.gait=null;p.right=p.forward=p.paceEnergy=0
+ p.gait=null;p.phase=0;p.right=p.forward=p.paceEnergy=0
 }
 // Balance values in kg for loaded weapons, fittings, armor and remaining gear.
 // Both weapons stay on the operator, even during a swap.
@@ -3545,7 +3576,7 @@ function update(dt){
  turnOperator(((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*(focus?1.25:2.8));
  const oldX=p.x,oldY=p.y;
  movePlayer(dt);
- updatePosture(dt);
+ shoulderStep(dt);updatePosture(dt);
  motion(p,dt);weaponMotion(dt,p.x-oldX,p.y-oldY);if((outside(oldX,oldY))!==(outside(p.x,p.y)))ambience();
  near=training?null:doors.find(d=>!d.ruined&&(overlap(p.x,p.y,d,53)||touches(p.x,p.y,d,46)));
  tickFX(dt);advanceRounds(dt);
@@ -3932,7 +3963,7 @@ function updateFeet(o,dt,dx,dy){
  let gait=o.gait;
  if(!gait||hypot(o.x-gait.x,o.y-gait.y)>35){
   const foot=k=>({k,x:o.x-dx+k*(8*c-stagger*s),y:o.y-dy+k*(8*s+stagger*c),lift:0});
-  gait=o.gait={feet:[foot(-1),foot(1)],moving:null,vx:0,vy:0}
+  gait=o.gait={feet:[foot(-1),foot(1)],vx:0,vy:0}
  }
  gait.x=o.x;gait.y=o.y;
  // Delayed velocity in world space gives loose equipment a small follow-through.
@@ -3940,34 +3971,63 @@ function updateFeet(o,dt,dx,dy){
  gait.vx+=(dx/dt-gait.vx)*decay;gait.vy+=(dy/dt-gait.vy)*decay;
  const rx=(gait.vx*c+gait.vy*s)/177-o.right,ry=(gait.vx*s-gait.vy*c)/177-o.forward;
  gait.side=max(-1,min(1,rx*2));gait.push=max(-1,min(1,ry*2));
- const walking=speed>4;
- const length=25-10*min(1,Math.abs(dx*c+dy*s)/(distance||1));
- // Shorten the landing as the operator slows. Ease changes of direction
- // during the swing so reversing cannot teleport the advancing foot.
- const advance=walking?length*.5/max(distance,dt*125):0;
- let candidate=null,worst=walking?2:3;
- for(const foot of gait.feet){
-  const k=foot.k;
-  foot.tx=o.x+k*(width*c-stagger*s);
-  foot.ty=o.y+k*(width*s+stagger*c);
-  const error=hypot(foot.tx-foot.x,foot.ty-foot.y);
-  if(error>worst){candidate=foot;worst=error}
+ // Phase advances by pi per landing. Changing direction or gear does
+ // not restart a swing. Both the sound and the pose use this crossing.
+ const cadence=stepRate(speed),before=o.phase||0;
+ o.phase=before+PI*cadence*dt;
+ const landed=Math.floor(o.phase/PI)!==Math.floor(before/PI);
+ const swingSide=Math.floor(o.phase/PI)%2?1:-1;
+ footContact(o,distance,dt,landed?-swingSide:0);
+ const t=o.phase/PI%1;
+ const drive=hypot(o.right,o.forward),weight=min(1,drive/.72);
+ const along=o.forward/max(.72,drive),across=o.right/max(.72,drive);
+ // At rest, small aim adjustments leave both soles on the ground.
+ // A larger pivot moves one boot at a time, without generating steps.
+ if(speed<1&&drive<.012){
+  let pivoting=false;
+  for(const f of gait.feet){
+   const x=o.x+f.k*(8*c-stagger*s),y=o.y+f.k*(8*s+stagger*c);
+   if(!gait.pivot&&!pivoting&&hypot(x-f.x,y-f.y)>3){
+    gait.pivot=f;f.startX=f.x;f.startY=f.y;f.turn=0
+   }
+   f.lift=f.roll=0;f.planted=gait.pivot!==f;
+   if(gait.pivot===f){
+    pivoting=true;f.turn=min(1,f.turn+dt/.26);
+    const u=ramp(f.turn,0,1);
+    f.x=f.startX+(x-f.startX)*u;f.y=f.startY+(y-f.startY)*u;
+    f.lift=.26*sin(PI*f.turn);
+    if(f.turn===1)gait.pivot=null
+   }
+  }
+  return
  }
- if(!gait.moving&&candidate){
-  gait.moving=candidate;
-  candidate.aheadX=advance*dx;candidate.aheadY=advance*dy;
-  candidate.fromX=candidate.x;candidate.fromY=candidate.y;candidate.t=0
+ gait.pivot=null;
+ const reach=12+3*pace;
+ const span=hypot(along*reach,across*7);
+ const center=Math.abs(t-.5);
+ const strideLength=max(56,speed/max(.01,cadence));
+ const lock=.58*span/strideLength;
+ // Ease from heel strike into a world-fixed midstance, then roll off
+ // the toe. Shorten lateral reach without speeding up the step.
+ const u=center*strideLength/max(.01,span);
+ const roll=u<.58?u:.58+.42*(1-Math.exp((.58-u)/.42));
+ for(const f of gait.feet){
+  const swing=f.k===swingSide;
+  // A sudden reversal can carry the body across the planted foot.
+  // Release it before the knee would have to cross the other leg.
+  const ox=f.x-o.x,oy=f.y-o.y,side=f.k*(ox*c+oy*s);
+  const reachable=side>=3&&side<=19&&Math.abs(ox*s-oy*c)<=18;
+  const planted=!swing&&speed>4&&center<=lock&&reachable;
+  if(!planted||!f.planted){
+   const stride=swing?-cos(PI*t):Math.sign(.5-t)*roll;
+   const x=f.k*width+7*across*stride;
+   const y=-f.k*stagger+reach*along*stride;
+   f.x=o.x+c*x+s*y;f.y=o.y+s*x-c*y
+  }
+  f.planted=planted;
+  f.lift=swing?sin(PI*t)**2*weight*(.48+.46*pace)*(1-.33*(o.duck||0)):0;
+  f.roll=swing?sin(tau*t)*weight:0
  }
- const f=gait.moving;
- if(!f)return;
- f.t=min(1,f.t+max(dt/.16,distance/length));
- const t=ramp(f.t,0,1),response=1-Math.exp(-dt*25);
- f.aheadX+=(advance*dx-f.aheadX)*response;
- f.aheadY+=(advance*dy-f.aheadY)*response;
- f.x=f.fromX+(f.tx+f.aheadX-f.fromX)*t;
- f.y=f.fromY+(f.ty+f.aheadY-f.fromY)*t;
- f.lift=sin(PI*f.t)*(.36+.64*pace);
- if(f.t===1){f.lift=0;gait.moving=null}
 }
 // Shared ankle position for drawing and physical contact.
 function bootPose(o,k){
@@ -3985,12 +4045,12 @@ function bootPose(o,k){
   const scale=min(1,max(0,ray(o,(x*c+y*s)/d,(x*s-y*c)/d,d+5)-5)/d);
   x*=scale;y*=scale
  }
- return {x,y,liftFoot,lead,trail}
+ return {x,y,liftFoot,lead,trail,roll:foot?.roll||0}
 }
 function operator(o,origin){
  const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
  // Follow the weapon still in hand until it passes onto the sling or belt.
- const draw=own?(slot?1-swap/swapLength:swap/swapLength):0;
+ const draw=own?drawProgress():0;
  const sidearm=own&&draw>=.5;
  const model=own?equipped[Number(sidearm)]:o.loadout.gun;
  const length=model.len+(sidearm?14:0);
@@ -4013,7 +4073,7 @@ function operator(o,origin){
  const pose=reloadPose(cycleTime,model,own?ammo:more?0:model.cap,sidearm,continuing);
  const tilt=pose.lift;
  const steady=own?gun.steady:0, recoil=own?gun.kick:o.kickback||0;
- const bob=stride*(1.6*Math.cos(2*phase)-1.6)+.8*breathe-(own?2.6*hypot(o.loadX,o.loadY):0);
+ const bob=stride*(.95*cos(2*phase)-.95)+.8*breathe-(own?2.6*hypot(o.loadX,o.loadY):0);
  const load=own?(p.brace?.28:1)*(1-.45*steady)*(1-.3*o.duck):0;
  const sideLoad=own?load*(o.loadX*cos(o.a)+o.loadY*sin(o.a)):0;
  const push=own?load*(o.loadX*sin(o.a)-o.loadY*cos(o.a)):0;
@@ -4036,6 +4096,7 @@ function operator(o,origin){
  // Stagger the stance and rotate the ribcage over the supporting hip.
  const reachSide=o.peek||0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
  const readyStance=own?1-max(extend,fall,tuck):0;
+ const stock=own?shoulderSide():1;
  const roll=bank*.33+readyStance*.12,pelvis=reachSide*.46;
  function joint(x,y,h,part='body'){
   if(own||o.duck||reachSide){
@@ -4073,7 +4134,7 @@ function operator(o,origin){
    // points as the barrel. Limit the dip when the operator crouches.
    h+=d*origin.slope*(1-Math.abs(ready))-tuck*6*max(0,1-n/length);
    h+=(along-9)*(.79*highReady-(.68-.29*o.duck)*lowReady);
-   x+=highReady*4
+   x+=highReady*4*stock
   }
   if(!own)d*=min(1,max(11,clearance-2)/arm.len);
   // Raise the receiver into view while keeping the firing hand attached.
@@ -4108,7 +4169,7 @@ function operator(o,origin){
    c.globalAlpha=1-fade
   }
   for(let k of [-1,1]){
-   let {x,y,liftFoot,lead,trail}=bootPose(o,k);
+   let {x,y,liftFoot,lead,trail,roll:footRoll}=bootPose(o,k);
    let kickLeg=k>0?kick:0;
    x+=kickLeg*6;y+=kickLeg*min(38,clearance+1);
    if(kickLeg&&action){
@@ -4117,8 +4178,8 @@ function operator(o,origin){
     y+=kickLeg*min(0,(dx*sin(o.a)-dy*cos(o.a))*.75)
    }
    let plant=sin(lead*PI)*3;
-   let ankle=joint(x,y,5+liftFoot*7+kickLeg*25+plant,'boot');
-   let toe=joint(x+k*(1.8+amount*2),y+8,3+liftFoot*8+kickLeg*31+plant,'boot');
+   let ankle=joint(x,y,5+liftFoot*6+max(0,footRoll)*2+kickLeg*25+plant,'boot');
+   let toe=joint(x+k*(1.8+amount*2),y+8,3+liftFoot*6+max(0,-footRoll)*2+kickLeg*31+plant,'boot');
    let hip=joint(k*7+shift*.4,-3,25+bob*.55);
    let knee=joint(k*9+(x-k*8)*.48+kickLeg*3+k*(lead*7-trail*6),4+y*.52+liftFoot*5+lead*3,16+liftFoot*5+kickLeg*17-amount*2,'leg');
    dot(joint(x,y,0,'boot'),7,3,'#05081080');
@@ -4146,7 +4207,7 @@ function operator(o,origin){
    }
   }
   let front=cos(delta)<0;
-  const vestCenter=joint(shift,lean+(front?6:-7),eye-4),vestAngle=roll-rt*.07-.08*sideLoad;
+  const vestCenter=joint(shift,lean+(front?6:-7),eye-4),collarAngle=roll-rt*.07-.08*sideLoad,vestAngle=collarAngle+readyStance*.12*(stock-1);
   vestCenter[0]+=bank*1.7;
   // A single reversible timeline. Zero is primary ready, one is sidearm ready.
   const sling=ramp(draw,.025,.49),unseat=ramp(draw,.44,.64),present=ramp(draw,.61,1);
@@ -4337,7 +4398,8 @@ function operator(o,origin){
   function primaryHand(point,k){
    if(k>0)return point(12,2,-1);
    const grip=primary.grip;
-   const hold=grip?primaryProfile.start+primaryProfile.unit*227-4*max(0,bank):min(32,primary.len-11)-6*max(0,bank);
+   const stretch=max(0,bank*stock);
+   const hold=grip?primaryProfile.start+primaryProfile.unit*227-4*stretch:min(32,primary.len-11)-6*stretch;
    return point(hold,-2,grip===1?-5:grip===2?-3:-1)
   }
   function swapHand(k){
@@ -4371,8 +4433,9 @@ function operator(o,origin){
     // rolls forward and in as the rifle moves across the chest.
     let shoulderPt;
     if(own){
-     const sx=k<0?-11.5+2*max(0,bank)*readyStance:14;
-     const sy=k<0?-5-2*readyStance:-2-3*max(0,bank);
+     const cross=(1-stock)*.5*readyStance;
+     const sx=k<0?-11.5+2*max(0,bank)*readyStance-2*cross:14-3*cross;
+     const sy=k<0?-5-2*readyStance+4*cross:-2-3*max(0,bank)-5*cross;
      shoulderPt=[vestCenter[0]+sx*cos(vestAngle)-sy*sin(vestAngle),
                  vestCenter[1]+sx*sin(vestAngle)+sy*cos(vestAngle)]
     }else shoulderPt=joint(shift+k*15,lean-k*2,eye-1);
@@ -4431,7 +4494,7 @@ function operator(o,origin){
    if(own){
     // The neck pivots at the midpoint of the shoulder line. Keep the
     // helmet seated in the collar even when the vest turns or leans.
-    const neck=[vestCenter[0]+sin(vestAngle)*4,vestCenter[1]-4*cos(vestAngle)];
+    const neck=[vestCenter[0]+sin(collarAngle)*4,vestCenter[1]-4*cos(collarAngle)];
     q=[neck[0]+bank*3+steady*.65,neck[1]-7];
     dot(neck,8,6,dark);dot(neck,6.5,5,coat)
    }else q=joint(shift*.65-1.7,lean+2,eye+11-reaction*3);
@@ -5084,7 +5147,7 @@ function drawHub(dt){
   box(left-82,top+15,164,2,t.color);
   label((active?`${bindLabel('KeyF')}   `:'')+t.name,left,top,14,active?'#071117':white);
  }
- staminaHUD(h-96);
+ staminaHUD(h-96);shoulderHUD(w,h-85);
  label(weapon.name+'   '+ammo+' / '+weapon.cap+'    '+(swap?'SWITCHING':reload?'RELOADING':'SAFE'),26,h-34,17,teal,'left');
  label(`${bindLabel('KeyX')}   `+buildGun(1-slot).name+'     '+gearOptions[5][kit[5]+1]+'   /   '+gearOptions[6][kit[6]+1],w/2,h-34,14,white);
  label(`${movementLabel()}   MOVE     ${bindLabel('KeyF')}   USE     ${bindLabel('ShiftLeft')}   RUN`,w-26,h-34,13,gold,'right');
@@ -5283,7 +5346,7 @@ function rangeHUD(){
  const s=hubScale(),w=W/s,h=H/s;
  c.save();c.scale(s,s);
  box(0,0,w,66,'#061119ed');box(0,h-70,w,70,'#061119ed');
- staminaHUD(h-96);
+ staminaHUD(h-96);shoulderHUD(w,h-85);
  label(course?'BREAKWATER   /   0'+(run.stage+1):['PRECISION','MOVING PLATES','REACTION'][rangeMode],26,33,20,gold,'left','Arial');
  label((course?run.plates+' / '+goalCount+' TARGETS':stats.hits+' HITS    '+stats.fired+' SHOTS')+'     '+Math.round(100*accuracy(stats))+'%',w/2,33,17,teal);
  label(course?duration(elapsed()):`${bindLabel('KeyT')}   DRILL     ${bindLabel('KeyF')}   RESET`,w-26,34,course?24:15,white,'right');
@@ -5782,6 +5845,7 @@ function hud(){
  box(32,y-8,21,7,gold);box(39,y-15,7,21,gold);label(p.hp,64,y-5,28,white,'left','Arial');
  for(let i=0;i<5;i++)box(33+i*31,y+18,28,5,i<p.hp/20?(p.hp<=40?'#ff614f':white):'#596066');
  label('ARMOR '+armor+'   /   '+['LIGHT','PATROL','HEAVY'][kit[5]],32,y-36,12,'#95cfe9','left');
+ shoulderHUD(w,y-55);
  let low=ammo<=max(1,weapon.cap*.2);
  label(String(ammo).padStart(2,'0'),w-76,y-3,39,low?gold:white,'right','Arial');
  label('/ '+weapon.cap,w-31,y+2,16,'#c5ced2','right');
@@ -5789,7 +5853,7 @@ function hud(){
  label(`[${bindLabel('KeyX')}]  `+buildGun(1-slot).name.toUpperCase()+'   '+magazines[1-slot],w-32,y-36,12,'#b6cad5','right');
  for(let j=0;j<weapon.cap;j++)box(w-235+j*89/weapon.cap,y+18,max(1,89/weapon.cap-1),7,j<ammo?low?gold:'#dae2e2':'#414a4e');
  drawWeapon(weapon,w-195,y-5,95,true);
- label((kit[6]===1?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
+ if(gun.steady<.35)label((kit[6]===1?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
  let msg=swap?'SWITCHING':reload?'RELOADING':ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
  let task=nearTask();
  if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':`LOCKED   /   HOLD ${bindLabel('KeyF')}   BREACH`;
@@ -5803,10 +5867,12 @@ function hud(){
  if(task&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyF')}    /    `+task.action;
  if(primed)msg=`RELEASE ${bindLabel('KeyG')} THROW   /   ${bindLabel('Mouse2')} SHORT   /   ${bindLabel('Mouse0')} CANCEL`;
  if(msg&&state==='live'){
- let l=msg.length*8+32;box(m-l/2,h*.765,l,31,'#081014dc');label(msg,m,h*.765+16,13,gold);
- if(p.doorPress)box(m-l/2,h*.765+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
- if(held)box(m-l/2,h*.765+30,l*held,3,teal);
- if(reload)box(m-l/2,h*.765+30,l*(1-reload/weapon.load),2,gold)
+ const l=msg.length*8+32,aiming=gun.steady>=.35;
+ const cx=aiming?w-32-l/2:m,top=aiming?h-147:h*.765;
+ box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
+ if(p.doorPress)box(cx-l/2,top+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
+ if(held)box(cx-l/2,top+30,l*held,3,teal);
+ if(reload)box(cx-l/2,top+30,l*(1-reload/weapon.load),2,gold)
  }
  if(hurt>0)local(m,h*.62,angleHit-p.a,()=>{c.beginPath();c.arc(0,0,83,-1.96,-1.18);c.strokeStyle='#ff4935';c.lineWidth=5;c.stroke()});
  c.restore()
@@ -5834,7 +5900,11 @@ function uiKey(e){
  if(k==='Escape'||k==='Backspace'){e.preventDefault();back();return}
  if(state==='paused'&&actionFor(k)==='KeyP'&&!['ArrowUp','ArrowDown','Space','Tab'].includes(k)){start();return}
  if(state==='bindings'&&selection<actions.length&&(k==='ArrowLeft'||k==='ArrowRight')){
-  e.preventDefault();selection=(selection+actions.length+(k==='ArrowRight'?10:-10))%actions.length;return
+  e.preventDefault();
+  const column=bindingGroups.findIndex(([,items])=>items.some(([id])=>id===actions[selection]));
+  const row=bindingGroups[column][1].findIndex(([id])=>id===actions[selection]);
+  const next=bindingGroups[(column+(k==='ArrowRight'?1:2))%3][1];
+  selection=actions.indexOf(next[min(row,next.length-1)][0]);return
  }
  if(state==='boards'&&(k==='ArrowLeft'||k==='ArrowRight')){
   selection=sortBy=(sortBy+(k==='ArrowRight'?1:2))%3;return
@@ -5997,7 +6067,7 @@ function uiDraw(now){
   const a=i*(width+18);
   mono(heading,a,174,14,gold);
   for(const [row,[action,name]] of items.entries()){
-   const b=194+row*39,n=buttons.length,waiting=capturing===action;
+   const b=191+row*36,n=buttons.length,waiting=capturing===action;
    const selected=capturing?waiting:selection===n,changed=bindings[action]!==action;
    buttons.push({x:(x+a)*scale,y:(y+b)*scale,w:width*scale,h:35*scale,
     fn:()=>{selection=n;capturing=action;bindingStatus=''}});
@@ -6032,7 +6102,7 @@ function uiDraw(now){
   [group('KeyM','BracketLeft','BracketRight','Minus','Equal'),'Mute, volume and mouse sensitivity.'],
   [bindLabel('KeyP')+' / ESC','Pause and access settings.'],
   [group('ControlLeft','KeyQ','KeyE'),'Toggle crouch / Lean left / Lean right.'],
-  [bindLabel('Space'),'Toggle cover or walk into a wall to attach.'],
+  [group('Space','KeyZ'),'Toggle cover / Switch primary shoulder.'],
   [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
  ];
  rows.forEach(([a,b],i)=>{mono(a,0,192+i*28,min(15,495/a.length),gold);txt(b,324,192+i*28,16)});
