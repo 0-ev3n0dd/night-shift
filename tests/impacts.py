@@ -25,6 +25,47 @@ with sync_playwright() as runner:
         check(shots.length===1&&Math.abs(start-b.y-w.mps*36/120)<.001,w.name+' speed');
         check(b.speed>10000&&b.speed<34000,w.name+' velocity');
       }
+      for(const w of arsenal){
+        weapon=w;
+        for(let n=1;n<=w.cap;n++){
+          ammo=w.cap-n+1;shots=[];
+          launch(p,0,true);
+          const expected=['MX-4','Kite','Atlas'].includes(w.name)&&n%5===0;
+          check(shots[0].tracer===expected,w.name+' tracer '+n)
+        }
+      }
+      reset();mode('live');
+      const guard=enemies[0];
+      guard.loadout=guardKits[0];guard.rounds=guard.loadout.gun.cap-4;
+      launch(guard,0,false);
+      check(shots[0].tracer,'guard cadence');
+      enemies=[];solid=[];weapon=arsenal[0];ammo=weapon.cap-4;
+      Object.assign(p,{x:1600,y:2237,a:0});
+      for(const hz of [30,60,120]){
+        shots=[];effects=[];
+        const r={x:1500,y:2000,w:200,h:2,type:'wall'};
+        solid=[r];launch(p,0,true);
+        for(let i=0;i<Math.ceil(hz/120);i++)advanceRounds(1/hz);
+        const exposure=effects.find(f=>f.trace);
+        check(!shots.length&&exposure?.trace.y===2002,'trace endpoint '+hz);
+        const lines=[],original=line;
+        line=(...args)=>lines.push(args);
+        drawTracer(exposure.trace,1);
+        check(lines.length>0&&lines.every(l=>l[3]>l[1]),'missing taper');
+        lines.length=0;
+        solid.push({...r,y:2100});
+        drawTracer(exposure.trace,1);
+        check(lines.length>0&&lines.every(l=>l[1]+47*Math.SQRT2>=2102),'partial cover');
+        lines.length=0;solid.push({...r,y:2160});
+        drawTracer(exposure.trace,1);
+        check(!lines.length,'trace visible through wall');
+        line=original;
+        advanceRounds(.05);
+        check(!effects.some(f=>f.trace),'lingering streak')
+      }
+      solid=[{x:1500,y:2160,w:200,h:2,type:'wall'}];
+      launch(p,0,true);advanceRounds(1/120);
+      check(!effects.some(f=>f.trace),'ignition at close cover');
       const round=(x,y,z=30,slope=0)=>({x,y,z,slope,dx:0,dy:-1,travel:0,own:true,speed:30600});
       function strike(b){
         particles=[];shots=[b];effects=[];sounds.length=0;
