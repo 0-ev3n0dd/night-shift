@@ -41,8 +41,8 @@ with sync_playwright() as runner:
             keys={};frames(hz,hz/6);
             check(nearValue(p.x-moving,top*top/7200)&&p.vx===0,'braking '+place+gait+hz);
             check(nearValue(p.x-start.x,top*(.5-top/3500+top/7200)),'frame rate '+hz);
-            check(steps.length===Math.floor((p.x-start.x)*.06/PI),'step count '+gait);
-            if(steps.length)check(nearValue(steps[0].x-start.x,PI/.06,2.3),'foot timing');
+            check(steps.length===Math.floor(p.phase/PI),'step count '+gait);
+            if(steps.length)check(steps[0].x-start.x>54&&steps[0].x-start.x<80,'foot timing');
             Object.assign(p,start);stopMovement()
           }
         }
