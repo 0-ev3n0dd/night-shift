@@ -54,6 +54,21 @@ with sync_playwright() as runner:
           reload=weapon.load*.32;
           check(render(p)!==closed,'missing reload pose')
         }
+        for(let i=0;i<2;i++){
+          kit[1]=i;reset('range');mode('live');
+          const shoulder=weaponOrigin().offset;
+          switchTo(1);swap=0;
+          const aim=frameAim(.01);
+          check(aim.origin.offset===shoulder&&aim.body===enemies[2],'sidearm alignment');
+          shoot();
+          const round=shots[0];
+          check(round.x===aim.origin.x,'muzzle / laser mismatch');
+          for(let j=0;j<30;j++)advanceRounds(1/120);
+          check(aim.body.holes.length===1,'missed aimed plate');
+          solid.push({x:p.x+8,y:p.y-40,w:22,h:60,type:'wall'});
+          const tucked=weaponOrigin(.01);
+          check(tucked.offset<=5&&tucked.x<p.x+8,'sidearm crossed wall')
+        }
       }finally{c=original}
     }""")
     browser.close()

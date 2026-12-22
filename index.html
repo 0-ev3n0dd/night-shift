@@ -981,7 +981,7 @@ function slideCover(x,y,dt){
  const along=max(-dt*154,min(dt*154,max(lo+inset-t,min(hi-inset-t,nx?y:x))));
  return nx?[normal*nx,along]:[along,normal*ny]
 }
-function shoulderOffset(){return slot?3.5:10.5}
+function shoulderOffset(){return 10.5}
 function cornerSide(b,t){
  const tangent=b.nx?sin(p.a):cos(p.a);
  if(b.ny*cos(p.a)-b.nx*sin(p.a)<.5)return 0;
@@ -2680,8 +2680,8 @@ function operator(o,origin){
  const cameraPitch=pitch();
  // Stagger the stance and rotate the ribcage over the supporting hip.
  const reachSide=o.peek||0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
- const rifleStance=own&&!slot?1-max(extend,tilt,fall,tuck):0;
- const roll=bank*.33+rifleStance*.12,pelvis=reachSide*.46;
+ const readyStance=own?1-max(extend,tilt,fall,tuck):0;
+ const roll=bank*.33+readyStance*.12,pelvis=reachSide*.46;
  function joint(x,y,h,part='body'){
   if(own||o.duck||reachSide){
    if(part==='gun')x+=reachSide;
@@ -2719,7 +2719,8 @@ function operator(o,origin){
   // Raise the receiver into view while keeping the firing hand attached.
   h+=tilt*(3+.14*d);
   if(rook)h+=tilt*(1+.05*d);
-  return joint((own?origin.offset:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
+  // Bring the sidearm back toward the sternum for the reload.
+  return joint((own?origin.offset:0)-(sidearm?6*tilt:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
    shoulder+h-drop*6-reaction*3,'gun')
  }
  local(o.x,o.y,p.a,()=>{
@@ -2749,7 +2750,7 @@ function operator(o,origin){
   for(let k of [-1,1]){
    let swing=k*sin(phase),liftFoot=max(0,k*cos(phase))*stride;
    let kickLeg=k>0?kick:0;
-   let x=k*8+rt*swing*7+kickLeg*6,y=fw*swing*13-k*(3+rifleStance*3*(1-stride))+kickLeg*min(38,clearance+1);
+   let x=k*8+rt*swing*7+kickLeg*6,y=fw*swing*13-k*(3+readyStance*3*(1-stride))+kickLeg*min(38,clearance+1);
    if(kickLeg&&action){
     let D=action.door,dx=D.x+D.w/2-o.x,dy=D.y+D.h/2-o.y;
     x+=kickLeg*max(-24,min(24,dx*cos(o.a)+dy*sin(o.a)));
@@ -2800,14 +2801,15 @@ function operator(o,origin){
       box(-15,6,9,11,dark);box(-14,7,7,8,'#535e49');
       box(-14,8,7,3,['#edb85d','#d75a46','#63dccc'][kit[6]]);
       if(kit[6]===1)box(-12,6,2,7,white);
-      if(slot)local(1,4,.82,()=>{
+      if(slot)local(-13,11,1.28,()=>{
        const sling=buildGun(0),profile=weaponProfile(sling);
-       const scale=43/(profile.end*profile.unit);
+       const scale=45/(profile.end*profile.unit);
        c.scale(scale,scale);
-       const pivot=(n,x,z)=>[n-profile.start-21.5/scale,x*.75-z*.6];
+       const pivot=(n,x,z)=>[n-profile.start-22.5/scale,x*.75-z*.6];
+       line(-9,-2,-15,-10,dark,3);line(-9,-2,-15,-10,coat,1.5);
        c.shadowColor='#000a';c.shadowOffsetY=1;c.shadowBlur=2;
        line(-19,1,14,1,dark,5);c.shadowBlur=c.shadowOffsetY=0;
-       heldWeapon(sling,profile,pivot,PI/2,0);
+       c.globalAlpha*=.82;heldWeapon(sling,profile,pivot,PI/2,0);
        line(-6,-4,-4,4,'#111b1b',4);line(-6,-4,-4,4,'#596350',2)
       });
       else{box(9,7,7,12,dark);box(10,8,5,8,'#424c42');box(13,6,6,3,dark)}
@@ -2818,29 +2820,39 @@ function operator(o,origin){
   // Swing the yoke out from under the barrel. Both the cylinder and
   // support hand use the same pivot, including when the gun is tucked.
   const swing=rook?ramp(loading,.07,.18)*(1-ramp(loading,.73,.82)):0;
-  const drum=()=>gunPoint(33,-10*swing,2+2*swing);
+  const drum=()=>gunPoint(33,-10*swing,1+3*swing);
   function revolver(){
-   const steel='#778992',edge='#c4d0cf',blue='#33434f';
+   const steel='#647984',edge='#99adb3',blue='#30424e';
    const g=gunPoint;
-   // Grip, backstrap, hammer and a shrouded barrel with a raised sight rib.
-   limb(g(25,0,-8),g(30,0,1),6,'#674631','#ad8053');
-   limb(g(26,0,1),g(39,0,1),8,blue,steel);
-   span(g(26,0,1),g(24,0,4),3,dark);
-   limb(g(37),g(47),5,blue,steel);
-   span(g(38,-2,2),g(47,-2,2),1,edge);
-   span(g(38,0,2),g(47,0,2),1.8,dark);
-   span(g(48,-2.6),g(48,2.6),1.7,dark);
-   span(g(45,0,3),g(47,0,3),1.6,'#ff9353');
+   // Project the flat planes of the frame and barrel shroud. Keep the
+   // front sight just behind the muzzle, even when tucked against cover.
+   function panel(from,to,width,h,color){
+    const corners=[g(from,-width,h),g(to,-width,h),g(to,width,h),g(from,width,h)];
+    c.beginPath();for(const pt of corners)c.lineTo(...pt);
+    c.closePath();c.fillStyle=color;c.fill()
+   }
+   limb(g(24,0,-8),g(29,0,1),5,'#714f36','#a07b55');
+   panel(24,39,4,0,dark);panel(25,38,3,1,blue);
+   span(g(27,0,1),g(24,0,4),2.5,dark);
+   panel(35,48,3.35,0,dark);
+   panel(36,48,2.75,1,blue);
+   panel(36,48,2.4,2,steel);
+   panel(36,48,1.4,2.4,blue);
+   span(g(37,-2,2),g(47,-2,2),.7,edge);
+   panel(46,48,2.7,2,dark);
+   panel(44,46,1,3,'#e5a25b');
    // A closed cylinder presents a fluted steel shell. Cartridge heads
    // are only visible on the exposed rear face during the reload.
    const hub=drum();
    if(swing>0)limb(g(38,0,-1),hub,2.4,steel);
    const face=ramp(swing,.48,.97);
    local(...hub,gunAngle,()=>{
-    const r=4.8;
-    oval(0,0,r+1,5.3,dark);oval(0,-.2,r,4.3,steel);
-    for(let i of [-3,0,3]){
-     line(i,-2.6,i,2.2,blue,1.8);line(i-.85,-2.4,i-.85,1.4,edge,.55)
+    // Broad fluted sides when latched, circular rear face when swung out.
+    c.beginPath();c.roundRect(-4.8,-4.3,9.6,8.6,2);c.fillStyle=dark;c.fill();
+    box(-3.9,-3.4,7.8,6.8,steel);
+    for(const i of [-3,3]){
+     box(i-.65,-2.6,1.35,5.2,blue);
+     box(i-.9,-2.5,.45,4.5,edge)
     }
     if(face){
      c.scale(1,.45+.55*face);
@@ -2855,8 +2867,9 @@ function operator(o,origin){
      oval(0,0,1.3,1.3,blue)
     }
    });
-   limb(g(28,0,4),g(39,0,4),2.4,steel,edge);
-   span(g(28,-2,4),g(28,2,4),2,dark)
+   panel(27,39,2.2,3,dark);panel(27,39,1.5,3.4,steel);
+   panel(27,29,2.9,4,dark);
+   panel(27,29,.65,4,edge)
   }
   function rifle(){
    if(rook){revolver();return}
@@ -2909,15 +2922,15 @@ function operator(o,origin){
     // rolls forward and in as the rifle moves across the chest.
     let shoulderPt;
     if(own){
-     const sx=k<0?-11.5+2*max(0,bank)*rifleStance:14;
-     const sy=k<0?-5-2*rifleStance:-2-3*max(0,bank);
+     const sx=k<0?-11.5+2*max(0,bank)*readyStance:14;
+     const sy=k<0?-5-2*readyStance:-2-3*max(0,bank);
      shoulderPt=[vestCenter[0]+sx*cos(vestAngle)-sy*sin(vestAngle),
                  vestCenter[1]+sx*sin(vestAngle)+sy*cos(vestAngle)]
     }else shoulderPt=joint(shift+k*15,lean-k*2,eye-1);
     let grip=sidearm?30-k:k===1?12:min(32,model.len-11)-6*max(0,bank);
     const foregrip=k<0&&model.grip;
     if(foregrip)grip=profile.start+profile.unit*227-4*max(0,bank);
-    let hand=gunPoint(grip,k*2,foregrip===1?-5:foregrip===2?-3:-1);
+    let hand=gunPoint(grip,k*2,sidearm?-5:foregrip===1?-5:foregrip===2?-3:-1);
     if(k<0){
      if(loading||tilt)hand=service(hand);
      if(reach){
@@ -2941,7 +2954,7 @@ function operator(o,origin){
    }
   }
   function head(){
-   let q=joint(shift*.65-1.7-(sidearm?4:0)-tilt*4+steady*1.6-rifleStance*.8,lean+2+steady*2,eye+11-reaction*3-tilt*4);
+   let q=joint(shift*.65-1.7-tilt*1.5+steady*1.6-readyStance*.8,lean+2+steady*2,eye+11-reaction*3-tilt*4);
    local(q[0]+reachSide*.21,q[1],delta+aim*.65+tilt*.16+roll*.47,()=>{
     oval(0,1,11.8,11.5,'#10171a');
     let shell=c.createRadialGradient(-4,-6,0,0,0,12);
@@ -2958,7 +2971,7 @@ function operator(o,origin){
    const nearSide=sin(delta)>0?1:-1;
    arms(-nearSide);vest();if(front)head();rifle();arms(nearSide);if(!front)head()
   }else if(front){vest();head();arms();rifle()}
-  else if(own&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
+  else if(own&&!sidearm&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
   else{rifle();arms();vest();head()}
  })
 }
