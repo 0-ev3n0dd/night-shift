@@ -424,16 +424,17 @@ function play(name,level,o=null,options={}){
  try{playVoice(name,level,o,options)}catch(error){audioUnavailable(error)}
 }
 function playVoice(name,level,o,options){
- if(!master||muted||(state!=='live'&&state!=='hub')||!audioBank[name])return;
+ const foley=name==='caseStep'||name==='caseRoll'||name==='caseTap';
+ if(!master||muted||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
  const source=o&&o!==p?pos(o):null;
  const spot=source?spatial(source,options.impact,options.height):null;
  let strength=level*(spot?.level??1);
  if(strength<.0035||activeSounds.size>=120||activeSounds.size>80&&strength<.1)return;
- let count=audioBank[name].length,index=Math.floor(Math.random()*count);
+ let count=foley?4:audioBank[name].length,index=Math.floor(Math.random()*count);
  if(index===lastTake.get(name))index=(index+1)%count;
  lastTake.set(name,index);
  let src=ac.createBufferSource(),g=ac.createGain(),pan=ac.createStereoPanner();
- src.buffer=sample(name,index);
+ src.buffer=foley?caseSample(name,index):sample(name,index);
  src.playbackRate.value=(options.rate??1)*(.973+Math.random()*.054);
  let delay=(options.delay||0)+(spot?.delay||0);
  g.gain.value=strength;
@@ -458,6 +459,9 @@ function playVoice(name,level,o,options){
 }
 // Contact energy follows recent ground speed, independent of held keys.
 // A short integration window carries momentum across a change in gait.
+function footSurface(o){
+ return training?'grid':room(o)>=15?'wet':[3,4,13].includes(room(o))?'grid':[0,1,6,7].includes(room(o))?'soft':'floor'
+}
 function footContact(o,travel,dt,phase){
  const speed=min(2,travel/(177*dt));
  o.paceEnergy=((o.paceEnergy||0)-speed*speed)*Math.exp(-dt/.11)+speed*speed;
@@ -465,7 +469,7 @@ function footContact(o,travel,dt,phase){
  const own=o===p;
  if(!own&&(!o.hp||dist(o,p)>780))return;
  const pace=Math.sqrt(o.paceEnergy),side=sin(phase)>0?1:-1;
- const surface=training?'grid':room(o)>=15?'wet':[3,4,13].includes(room(o))?'grid':[0,1,6,7].includes(room(o))?'soft':'floor';
+ const surface=footSurface(o);
  const weight=own?[.91,1,1.16][kit[5]]:1;
  const force=min(2.35,pace**1.45)*weight*(1-.32*(o.duck||0))*({grid:1.12,soft:.73,wet:1.04,floor:1}[surface]);
  if(own&&!training)hearStep(force);
@@ -519,7 +523,12 @@ function reloadAudio(o,before,after){
  hit('release',.27,.12,.16,small);hit('cloth',.17,.18,-.25);hit('latch',.12,.26,-.22,small);
  hit('cloth',.13,.39,-.16);
  if(arm.name==='Rook'){
-  for(let i=0;i<5;i++)hit('brass',.067,.19+i*.035,-.19+i*.071);
+  // Drop only spent cases as the cylinder opens. Keep the count on
+  // the equipped weapon so interrupting a reload cannot duplicate them.
+  if(before<.19&&after>=.19){
+   for(let i=0;i<(arm.spent||0);i++)spawnCase(o,arm,o.a+.29,weaponOrigin());
+   arm.spent=0
+  }
   hit('shell',.29,.58,.23);hit('seat',.28,.81,.12)
  }else{
   hit('seat',.38,.6,.02,small);hit('bolt',.29,.83,.2,small);hit('snap',.14,.91,.12)
@@ -612,10 +621,217 @@ function surfaceImpact(b,material,r){
  }
 }
 
-function eject(o,a){
- let u=cos(a),v=sin(a);
- particles.push({kind:'brass',x:o.x+v*21,y:o.y-u*21,h:o.z??shoulder,vx:u*122+v*18,vy:v*122-u*18,vz:75,life:1.25,age:0,bounce:0});
- for(let j=0;j<3;j++)particles.push({kind:'smoke',x:o.x+v*48,y:o.y-u*48,h:o.z??shoulder,vx:rand()*30-15+v*21,vy:rand()*30-15-u*21,vz:22+rand()*18,life:.42+rand()*.24,age:0})
+// Spent cases stay physical after coming to rest. Sleeping cases only
+// wake for a boot, a moving door or contact with another moving case.
+let casings,pendingShells,caseVoices;
+const caseLimit=144;
+function clearCases(){
+ casings=[];pendingShells=[];caseVoices=7
+}
+function caseSound(b,event,speed,material='stone'){
+ if(speed<12||caseVoices<1||b.age<b.quietUntil||hypot(b.x-p.x,b.y-p.y)>760)return;
+ const step=event==='step',roll=event==='roll',pair=event==='pair';
+ const dull=material==='wood'||material==='soft',metal=material==='metal'||material==='grid';
+ const rate=b.pitch*(.9+rand()*.2)*(metal?1.09:dull?.81:1);
+ const level=(step?.19:roll?.069:pair?.092:.123)*min(1,Math.sqrt(speed/185))*(dull?.64:1);
+ const name=step?'caseStep':roll?'caseRoll':pair?'caseTap':b.shell?'shell':'brass';
+ play(name,level,b,{rate,cutoff:dull?2900:metal?15800:8900,wet:metal?.48:.27,height:b.h});
+ b.quietUntil=b.age+(roll?.12:.043);
+ caseVoices--
+}
+// Three short Foley textures. A boot crunch includes a scrape and a
+// cluster of ticks. A rolling rim slows between successive contacts.
+function caseSample(name,index){
+ const key=name+index;
+ if(audioCache.has(key))return audioCache.get(key);
+ const hz=24000,step=name==='caseStep',roll=name==='caseRoll';
+ const buf=ac.createBuffer(1,Math.floor(hz*(roll?.17:step?.14:.085)),hz);
+ const data=buf.getChannelData(0);
+ const beats=roll?[0,.018,.045,.082,.127]:step?[0,.013,.026,.058]:[0,.006];
+ for(let j=0;j<beats.length;j++){
+  const start=Math.floor(beats[j]*hz),frequency=(step?1820:roll?2420:3260)*(1+index*.063+j*.041);
+  for(let i=start;i<data.length;i++){
+   const t=(i-start)/hz,a=t*tau*frequency;
+   const tick=.34*sin(a)+.21*sin(a*1.762)+.3*(rand()-.5);
+   data[i]+=tick*Math.exp(-t*(roll?255:step?138:85))/(1+j*.44)
+  }
+ }
+ if(step)for(let i=0;i<data.length;i++){
+  const t=i/hz;
+  data[i]+=(.35*(rand()-.5)+.2*sin(970*t))*Math.exp(-t*29)
+ }
+ audioCache.set(key,buf);return buf
+}
+function spawnCase(o,arm,a,origin){
+ const shell=!!arm.pellets,rook=arm.name==='Rook',pistol=arm.name==='P-17';
+ const x=cos(a),y=sin(a),r=shell?2.35:pistol?1.48:1.78;
+ // Limit the port to the near side of any cover, including a tucked gun.
+ const h=origin.z??gunHeight(o);
+ const reach=max(0,min(rook?21:pistol?30:18,origin.reach??arm.len,ray(origin,y,-x,36,h)-r));
+ const side=rook?-6:2;
+ const right=rook?-18-rand()*43:(shell?76:100)+rand()*92;
+ const ahead=rook?-48+rand()*35:rand()*124-84;
+ const lateral=(o.right||0)*177,forward=(o.forward||0)*177;
+ const vx=cos(o.a)*lateral+sin(o.a)*forward,vy=sin(o.a)*lateral-cos(o.a)*forward;
+ const b={x:origin.x+y*reach+x*side,y:origin.y-x*reach+y*side,h:h+(rook?3:0),
+  vx:vx+x*right+y*ahead,vy:vy+y*right-x*ahead,vz:rook?rand()*35-20:44+rand()*81,
+  angle:rand()*tau,spin:(rand()<.5?-1:1)*(16+rand()*31),roll:rand()*tau,
+  pitch:(shell?.84:pistol||arm.name==='Kite'?1.22:arm.name==='Atlas'?.86:1)*(.92+.16*rand()),
+  length:shell?9:pistol||arm.name==='Kite'?4.6:arm.name==='Atlas'?7.4:6,
+  r,shell,age:0,quietUntil:0,stepUntil:0,rollAt:0,asleep:false};
+ if(casings.length>=caseLimit){
+  const old=casings.findIndex(v=>v.asleep);
+  casings.splice(max(0,old),1)
+ }
+ casings.push(b);
+ return b
+}
+function eject(o,a,arm,origin,muzzle){
+ if(arm.pellets)pendingShells.push({o,arm,delay:.29});
+ else if(arm.name!=='Rook')spawnCase(o,arm,a,origin);
+ for(let j=0;j<3;j++)particles.push({kind:'smoke',x:muzzle.x,y:muzzle.y,h:muzzle.z,
+  vx:rand()*30-15+sin(a)*21,vy:rand()*30-15-cos(a)*21,vz:22+rand()*18,life:.42+rand()*.24,age:0})
+}
+function deflectCase(b,nx,ny,depth,material,push=0){
+ b.x+=nx*depth;b.y+=ny*depth;
+ const approach=push-b.vx*nx-b.vy*ny;
+ if(approach<=0)return;
+ const impulse=approach*(material==='wood'||b.shell?1.27:1.51);
+ b.vx+=nx*impulse;b.vy+=ny*impulse;
+ b.spin=b.spin*-.54+(rand()-.5)*approach*.22;
+ b.asleep=false;
+ caseSound(b,'hit',approach,material)
+}
+// Work in the local axes of a hinged leaf or an axis-aligned solid.
+// Return the supporting object when a falling case lands on its top.
+function caseSolid(b,r,previous){
+ const door=r.type==='door',u=door?r.u:1,v=door?r.v:0;
+ const w=door?45:r.w/2,h=door?8:r.h/2;
+ const dx=b.x-(door?r.cx:r.x+w),dy=b.y-(door?r.cy:r.y+h);
+ const x=dx*u+dy*v,y=dy*u-dx*v;
+ const ex=w+b.r-Math.abs(x),ey=h+b.r-Math.abs(y);
+ if(ex<=0||ey<=0)return;
+ const top=coverHeight(r);
+ if(previous>=top-.001&&Math.abs(x)<=w&&Math.abs(y)<=h)return r;
+ if(b.h>=top||previous>=top-.001)return;
+ const side=ex<ey,sign=(side?x:y)<0?-1:1;
+ // Only a face moving toward this case transfers door momentum.
+ const speed=door&&!side?min(148,(r.angularSpeed||0)*sign*(x+45)):0;
+ deflectCase(b,sign*(side?u:-v),sign*(side?v:u),min(ex,ey),surfaceKind(r),max(0,speed))
+}
+function casePair(a,b){
+ const r=a.r+b.r,x=b.x-a.x,y=b.y-a.y,z=b.h-a.h;
+ if(Math.abs(x)>=r||Math.abs(y)>=r||Math.abs(z)>=r)return;
+ const d=hypot(x,y,z);
+ if(d>=r-.001)return;
+ const nx=d?x/d:1,ny=d?y/d:0,nz=d?z/d:0;
+ const speed=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny+(a.vz-b.vz)*nz;
+ const shift=(r-d)*.5;
+ a.x-=shift*nx;a.y-=shift*ny;a.h=max(0,a.h-shift*nz);
+ b.x+=shift*nx;b.y+=shift*ny;b.h+=shift*nz;
+ a.asleep=b.asleep=false;
+ if(speed<=0)return;
+ const impulse=speed*((a.shell||b.shell)?.61:.74);
+ a.vx-=nx*impulse;a.vy-=ny*impulse;a.vz-=nz*impulse;
+ b.vx+=nx*impulse;b.vy+=ny*impulse;b.vz+=nz*impulse;
+ a.spin+=impulse*.11;b.spin-=impulse*.11;
+ caseSound(a.quietUntil>a.age?b:a,'pair',speed,'metal')
+}
+function caseActor(b,o){
+ const dx=b.x-o.x,dy=b.y-o.y;
+ if(!o.hp||Math.abs(dx)>36||Math.abs(dy)>36||b.h>gunHeight(o)+10)return;
+ const u=cos(o.a),v=sin(o.a),rt=o.right||0,fw=o.forward||0;
+ if(b.h>8){
+  const d=hypot(dx,dy),radius=(b.h>gunHeight(o)?7:11)+b.r;
+  if(d<radius){
+   const nx=d?dx/d:1,ny=d?dy/d:0;
+   const push=177*((rt*u+fw*v)*nx+(rt*v-fw*u)*ny);
+   deflectCase(b,nx,ny,radius-d,'soft',max(0,push))
+  }
+  return
+ }
+ if(b.age<b.stepUntil)return;
+ const speed=hypot(rt,fw);
+ if(speed<.055)return;
+ const x=dx*u+dy*v,y=dx*v-dy*u;
+ for(const k of [-1,1]){
+  const foot=bootPose(o,k);
+  if((k>0&&o.action?.kick)||foot.liftFoot>.44||Math.abs(x-foot.x)>5+b.r||Math.abs(y-foot.y-4)>7+b.r)continue;
+  const side=rt*89+k*(15+rand()*30),ahead=fw*94+rand()*40-20;
+  b.vx=side*u+ahead*v;b.vy=side*v-ahead*u;
+  b.vz=(15+rand()*48)*min(1.4,speed);b.spin=k*(8+rand()*23);
+  b.asleep=false;b.stepUntil=b.age+.18;b.quietUntil=0;
+  caseSound(b,'step',speed*165);
+  return
+ }
+}
+function tickCases(dt){
+ caseVoices=min(7,caseVoices+dt*38);
+ for(let i=pendingShells.length-1;i>=0;i--){
+  const e=pendingShells[i];
+  if((e.delay-=dt)>0)continue;
+  pendingShells.splice(i,1);
+  if(e.o.hp)spawnCase(e.o,e.arm,e.o.a,e.o===p?weaponOrigin():viewpoint(e.o))
+ }
+ if(!casings.length)return;
+ const moving=training?[]:doors.filter(d=>d.moving||d.angularSpeed);
+ const actors=training?[p]:[p,...enemies];
+ for(const b of casings){
+  b.age+=dt;
+  for(const o of actors)caseActor(b,o);
+  if(b.asleep){
+   for(const d of moving)if(touches(b.x,b.y,d,b.r))caseSolid(b,d,b.h);
+   if(b.asleep)continue
+  }
+  const previous=b.h;
+  b.x+=b.vx*dt;b.y+=b.vy*dt;b.h+=b.vz*dt;b.vz-=dt*690;
+  b.angle+=dt*b.spin;
+  let support;
+  for(const r of solid){
+   if(!touches(b.x,b.y,r,b.r))continue;
+   const top=caseSolid(b,r,previous);
+   if(top)support=top
+  }
+  const ground=support?coverHeight(support):0;
+  b.floor=ground;
+  if(b.h<=ground&&b.vz<=0){
+   const material=support?surfaceKind(support):footSurface(b);
+   const soft=material==='soft'||material==='wood';
+   b.h=ground;
+   if(b.vz< -24){
+    caseSound(b,'hit',-b.vz,material);
+    b.vz*=-(((b.shell||soft)?.21:.36)+rand()*.12);
+    const friction=.49+rand()*.27;
+    b.vx*=friction;b.vy*=friction;b.spin*=.57
+   }else{
+    b.vz=0;
+    const speed=hypot(b.vx,b.vy);
+    const drag=max(0,1-dt*(soft?144:b.shell?104:64)/(speed||1));
+    b.vx*=drag;b.vy*=drag;b.spin*=Math.exp(-dt*9);
+    b.roll+=speed*dt/b.r;
+    if(speed>22&&b.age>=b.rollAt&&b.age>b.quietUntil){
+     caseSound(b,'roll',speed,material);b.rollAt=b.age+.17
+    }
+    if(speed<2){b.vx=b.vy=b.spin=0;b.asleep=true}
+   }
+  }else b.roll+=dt*b.spin*.73
+ }
+ // Sleeping pairs cost nothing until one is disturbed.
+ for(let i=0;i<casings.length;i++){
+  const a=casings[i];if(a.asleep)continue;
+  for(let j=0;j<casings.length;j++)if(j!==i&&(j>i||casings[j].asleep))casePair(a,casings[j])
+ }
+}
+function drawCase(b){
+ c.save();lift(b.h);c.translate(b.x,b.y);c.rotate(b.angle);
+ const w=b.length*(b.h>(b.floor||0)?.8+.2*cos(b.roll):1),h=b.shell?3.9:2.55;
+ box(-w/2-.4,-h/2-.4,w+.8,h+.8,'#10100ead');
+ box(-w/2,-h/2,w,h,b.shell?'#b33521':'#bf8537');
+ box(-w/2,-h/2,w,.78,b.shell?'#ff7352':'#ffe29c');
+ box(-w/2-.25,-h/2-.25,b.shell?2.4:1,h+.5,'#f3bf68');
+ box(w/2-.87,-h/2,.87,h,'#523719');
+ if(cos(b.roll)>.3)box(-w/2,0,w*.72,.63,'#fff7c9');
+ c.restore()
 }
 function debris(x,y,dx,dy,count,kind,z=shoulder){
  for(let i=0;i<count;i++){
@@ -624,6 +840,7 @@ function debris(x,y,dx,dy,count,kind,z=shoulder){
  }
 }
 function tickFX(dt){
+ tickCases(dt);
  particles=particles.filter(b=>{
   b.age+=dt;b.x+=dt*b.vx;b.y+=dt*b.vy;b.h+=b.vz*dt;
   if(b.kind==='dust'){
@@ -633,13 +850,8 @@ function tickFX(dt){
   }
   if(b.kind!=='smoke')b.vz-=dt*690;
   if(b.h<=0){
-   if(b.kind==='brass'&&b.bounce++<2){
-    b.h=0;b.vz*=-.36;b.vx*=.49;b.vy*=.49;
-    play('brass',.049/b.bounce,b,{wet:.36,rate:b.bounce===1?1:.91})
-   }else{
-    if(b.kind!=='spark')marks.push({x:b.x,y:b.y,angle:b.age*29,color:b.kind==='brass'?'#e2b460':b.kind==='grit'?'#878783':'#a98056'});
-    return false
-   }
+   if(b.kind!=='spark')marks.push({x:b.x,y:b.y,angle:b.age*29,color:b.kind==='grit'?'#878783':'#a98056'});
+   return false
   }
   return b.age<b.life
  });
@@ -661,8 +873,7 @@ function drawFX(){
   }else{
    c.rotate(b.age*28);
    const k=b.size||1;
-   if(b.kind==='brass'){box(-3,-1.5,6,3,'#ffcd65');box(1,-1,1,2,'#fff5c6')}
-   else if(b.kind==='grit'){box(-k,-k,2*k,2*k,'#817f78');box(-k,-k,k,k,'#d3d0c2')}
+   if(b.kind==='grit'){box(-k,-k,2*k,2*k,'#817f78');box(-k,-k,k,k,'#d3d0c2')}
    else{box(-3*k,-.85,6*k,1.8,'#a27147');box(-2*k,-.85,4*k,.8,'#f6cb8e')}
   }
   c.restore()
@@ -1271,7 +1482,7 @@ let training=false;
 function reset(destination='mission'){
  training=destination==='range'||destination==='hub';
  planOps();
- particles=[];marks=[];scars=new WeakMap();stats={fired:0,hits:0};
+ particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
  gun={tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
@@ -1443,6 +1654,7 @@ function interact(d,kick,actor=p){
 }
 function animateDoors(dt){
  if(p.action&&(p.action.age+=dt)>p.action.span)p.action=null;
+ for(const d of doors)d.angularSpeed=0;
  for(let d of doors)if(d.moving){
   d.clock+=dt;
   if(d.clock<d.delay)continue;
@@ -1465,6 +1677,7 @@ function animateDoors(dt){
    }else{d.clock-=dt;d.blocked=true}
    continue
   }
+  d.angularSpeed=(d.turn-old)/dt;
   d.blocked=false;
   if(t===1){
    d.moving=false;
@@ -1742,7 +1955,8 @@ function launch(o,a,own,group=null,extra=false,spreadZ=0){
  effects.push({x,y,z,a,life:own&&weapon.quiet?.012:.056,duration:.056,flash:true});
  if(own)stats.fired++;else o.kickback=7;
  emitNoise(o,'shot',o);
- if(!own||weapon.name!=="Rook")eject(start,a);
+ if(gunUsed.name==='Rook')gunUsed.spent=(gunUsed.spent||0)+1;
+ eject(o,a,gunUsed,start,{x,y,z});
  reportSound(o,own)
 }
 function shoot(carry=0){
@@ -2792,7 +3006,17 @@ function drawArchitecture(origin,parts){
  }
  const visible=list.filter(r=>Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
  .sort((a,b)=>a.depth-b.depth);
+ // Ground cases belong under walls and boots. Airborne cases and
+ // cases on furniture need the same foreground clipping as characters.
+ for(const b of casings){
+  if(!b.floor){
+   const offset=min(5,b.h*.08);
+   oval(b.x+offset,b.y+1+offset,b.length*.63,1.75,b.h<10?'#08080888':'#09090944')
+  }
+  if(b.h===0)drawCase(b)
+ }
  for(let r of visible)structure(r,origin);
+ for(const b of casings)if(b.h>0)drawOccluded(b,visible,drawCase);
  return visible
 }
 // Guards are projected onto a vertical plane through their feet. Only the
@@ -2882,6 +3106,16 @@ function visibleElbow(shoulder,hand,elbow,weight){
  const bend=.56*Math.tanh((dx*ey-dy*ex)/(.56*span+24));
  return [elbow[0]+weight*(along*dx-bend*dy-ex),
          elbow[1]+weight*(along*dy+bend*dx-ey)]
+}
+// Shared ankle position for drawing and physical contact.
+function bootPose(o,k,ready=o===p?1:0){
+ const fw=o.forward||0,rt=o.right||0,phase=o.phase||0;
+ const stride=min(1,hypot(fw,rt)),bank=(o.peek||0)/31;
+ const swing=k*sin(phase),liftFoot=max(0,k*cos(phase))*stride;
+ const lead=max(0,k*bank),trail=max(0,-k*bank);
+ const x=k*8+rt*swing*7+k*(lead*15-trail*2);
+ const y=fw*swing*13-k*(3+ready*3*(1-stride))+lead*2-trail*10;
+ return {x,y,swing,liftFoot,lead,trail}
 }
 function operator(o,origin){
  const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
@@ -2994,17 +3228,14 @@ function operator(o,origin){
    c.globalAlpha=1-fade
   }
   for(let k of [-1,1]){
-   let swing=k*sin(phase),liftFoot=max(0,k*cos(phase))*stride;
+   let {x,y,swing,liftFoot,lead,trail}=bootPose(o,k,readyStance);
    let kickLeg=k>0?kick:0;
-   let x=k*8+rt*swing*7+kickLeg*6,y=fw*swing*13-k*(3+readyStance*3*(1-stride))+kickLeg*min(38,clearance+1);
+   x+=kickLeg*6;y+=kickLeg*min(38,clearance+1);
    if(kickLeg&&action){
     let D=action.door,dx=D.x+D.w/2-o.x,dy=D.y+D.h/2-o.y;
     x+=kickLeg*max(-24,min(24,dx*cos(o.a)+dy*sin(o.a)));
     y+=kickLeg*min(0,(dx*sin(o.a)-dy*cos(o.a))*.75)
    }
-   let lead=max(0,k*bank),trail=max(0,-k*bank);
-   x+=k*(lead*15-trail*2);
-   y+=lead*2-trail*10;
    if(own&&amount>.01){
     let dx=x*cos(p.a)+y*sin(p.a),dy=x*sin(p.a)-y*cos(p.a),d=hypot(dx,dy)||1;
     let scale=min(1,max(0,ray(p,dx/d,dy/d,d+5)-5)/d);
@@ -4024,7 +4255,7 @@ function setupRange(){
  resetPlates()
 }
 function resetPlates(){
- stats={fired:0,hits:0};shots=[];effects=[];marks=[];scars=new WeakMap();fire=false;hit=0;
+ stats={fired:0,hits:0};shots=[];effects=[];marks=[];scars=new WeakMap();clearCases();fire=false;hit=0;
  run={stage:0,plates:0,faults:0,start:null,paused:null,splits:[],message:'',until:0};
  enemies=[];
  function plate(x,y,swing=0,safe=false,bay=0){
