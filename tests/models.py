@@ -23,6 +23,87 @@ with sync_playwright() as runner:
       }
       function check(ok,msg){if(!ok)throw Error(msg)}
       try{
+        // Capture the helmet transform while keeping breathing and posture fixed.
+        const gradient=c.createRadialGradient;
+        let helmet;
+        c.createRadialGradient=function(...args){
+          if(args[5]===12)helmet=this.getTransform().toString();
+          return gradient.apply(this,args)
+        };
+        function headPose(){
+          helmet=null;
+          operator(p,weaponOrigin());
+          check(helmet,'missing helmet');
+          return helmet
+        }
+        for(let i=0;i<4;i++){
+          kit[0]=i;kit[1]=i%2;issueKit();
+          const rest=headPose();
+          for(const target of [1,0]){
+            switchTo(target);
+            for(const phase of [.15,.5,.85,1]){
+              swap=swapLength*(1-phase);
+              check(headPose()===rest,'helmet shifted during swap')
+            }
+            for(const phase of [.1,.4,.75,1]){
+              reload=weapon.load*(1-phase);
+              check(headPose()===rest,'helmet shifted during reload')
+            }
+          }
+        }
+        c.createRadialGradient=gradient;
+        // Sample both arms during the handoff between sling and holster.
+        const solve=swapElbow;
+        const project=visibleElbow;
+        // The outline strokes capture actual paint order, including the
+        // elbow overlap that cannot be checked from joint angles alone.
+        const stroke=line;
+        const outlines=[];
+        let joint;
+        line=function(x,y,u,v,color,width){
+          if(joint&&color==='#090f12'&&((width===10&&x===joint[0]&&y===joint[1])||
+             (width===12&&u===joint[0]&&v===joint[1])))outlines.push(width);
+          stroke(...arguments)
+        };
+        let samples=0;
+        swapElbow=(shoulder,hand,side,depth)=>{
+          const elbow=solve(shoulder,hand,side,depth);
+          check(side*(elbow[0]-shoulder[0])>=1.49,'elbow folded into vest');
+          check(elbow.every(Number.isFinite)&&hand.every(Number.isFinite),'invalid swap pose');
+          return elbow
+        };
+        visibleElbow=(shoulder,hand,pose,weight)=>{
+          const elbow=project(shoulder,hand,pose,weight);
+          joint=elbow;
+          // Measure the visible angle at the elbow on both sides.
+          const ax=shoulder[0]-elbow[0],ay=shoulder[1]-elbow[1];
+          const bx=hand[0]-elbow[0],by=hand[1]-elbow[1];
+          const cosine=(ax*bx+ay*by)/(Math.hypot(ax,ay)*Math.hypot(bx,by));
+          check(weight<1||cosine<=.5,'folded forearm '+[cosine,shoulder,hand,elbow,swap/swapLength]);
+          samples++;
+          return elbow
+        };
+        for(let i=0;i<4;i++)for(let j=0;j<2;j++)for(const duck of [0,1]){
+          kit[0]=i;kit[1]=j;kit[4]=i%3;issueKit();
+          p.duck=duck;
+          for(const target of [1,0]){
+            switchTo(target);
+            for(let frame=0;frame<48;frame++){
+              swap=swapLength*(1-frame/48);
+              joint=null;outlines.length=0;
+              operator(p,weaponOrigin());
+              const draw=target?frame/48:1-frame/48;
+              if(draw>=.15&&draw<=.78)
+                check(outlines.join()==='10,12,10,12','forearm over sleeve during reach');
+              if(draw<.08||draw>.85)
+                check(outlines.join()==='12,10,12,10','wrong arm order in ready pose')
+            }
+            swap=0
+          }
+        }
+        check(samples===4*2*2*2*48*2,'missing arm samples');
+        line=stroke;swapElbow=solve;visibleElbow=project;
+        p.duck=0;
         guard.a=p.a+2.2;
         const reference=render(guard);
         for(let i=0;i<4;i++){
