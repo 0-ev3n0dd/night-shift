@@ -424,7 +424,7 @@ function play(name,level,o=null,options={}){
  try{playVoice(name,level,o,options)}catch(error){audioUnavailable(error)}
 }
 function playVoice(name,level,o,options){
- const foley=name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
+ const foley=name==='smokeVent'||name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
  if(!master||muted||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
  const source=o&&o!==p?pos(o):null;
  const spot=source?spatial(source,options.impact,options.height):null;
@@ -668,6 +668,16 @@ function caseSample(name,index){
  const key=name+index;
  if(audioCache.has(key))return audioCache.get(key);
  const hz=24000,step=name==='caseStep',roll=name==='caseRoll';
+ if(name==='smokeVent'){
+  const buf=ac.createBuffer(1,hz*4,hz),data=buf.getChannelData(0);
+  let lo=0,hi=0;
+  for(let j=0;j<data.length;j++){
+   const t=j/hz,n=Math.random()*2-1;
+   lo+=.09*(n-lo);hi+=.68*(n-hi);
+   data[j]=(hi-lo)*(.7*Math.exp(-t*13)+.39*(1-t/4)**1.3*(1+.15*sin(14*t)))
+  }
+  audioCache.set(key,buf);return buf
+ }
  const glass=name==='shatter';
  const buf=ac.createBuffer(1,Math.floor(hz*(glass?.48:roll?.17:step?.18:.085)),hz);
  const data=buf.getChannelData(0);
@@ -953,7 +963,9 @@ let track=[],nextSample=0,replayAt=0,replaySpeed=2,returnTo,freezeReplay=false;
 function capture(force=false){
  if(!force&&time<nextSample)return;
  nextSample=time+.125;
- track.push({time,event:intel.event,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ // Each rim is replaced on refresh, so snapshots can share its coordinates.
+ const smoke=clouds.map(({x,y,opacity,rim})=>({x,y,opacity,rim}));
+ track.push({time,smoke,event:intel.event,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -970,6 +982,10 @@ function replayFrame(dt){
  label('AFTER ACTION   /   '+ops[op][0],32,32,16,gold,'left');label(a.goal,W-32,32,14,white,'right');
  c.save();c.translate(x,y);c.scale(z,z);
  c.drawImage(map,0,0);box(0,0,MW,MH,'#031321a6');
+ for(const plume of a.smoke){
+  c.save();traceRim(plume,plume.rim);c.globalAlpha=plume.opacity;
+  c.fillStyle='#a1c9db77';c.fill();c.lineWidth=6;c.strokeStyle='#cdf5ffbb';c.stroke();c.restore()
+ }
  for(let [j,d] of doors.entries())if(a.doors[j]!==null)local(d.hx,d.hy,a.doors[j],()=>box(0,-8,90,16,gold));
  for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
  c.beginPath();for(let j=max(0,i-70);j<=i;j++)c.lineTo(...track[j].agents[0].slice(0,2));
@@ -1127,7 +1143,7 @@ function cutSecurity(){
 const sweepAngle=.45,cameraRange=375;
 function cameraSees(cam,eye){
  const dx=eye.x-cam.x,dy=eye.y-cam.y,r=hypot(dx,dy);
- return r<cameraRange&&(r<1||(dx*sin(cam.a)-dy*cos(cam.a)>r*cos(sweepAngle)&&
+ return r<cameraRange&&!obscured(cam,eye)&&(r<1||(dx*sin(cam.a)-dy*cos(cam.a)>r*cos(sweepAngle)&&
   ray(cam,dx/r,dy/r,r+.1,lensHeight,(eye.z-lensHeight)/r)>r))
 }
 function tickSecurity(dt){
@@ -1196,7 +1212,7 @@ function cameraFan(cam,height,col){
    c.beginPath();c.moveTo(cam.x,cam.y);
    for(let i=-16;i<=16;i++){
     const a=cam.a+i*sweepAngle/16,u=sin(a),v=-cos(a);
-    const r=ray(cam,u,v,cameraRange,lensHeight,(height-lensHeight)/cameraRange);
+    const r=smokeLimit(cam,u,v,ray(cam,u,v,cameraRange,lensHeight,(height-lensHeight)/cameraRange));
     c.lineTo(cam.x+r*u,cam.y+r*v)
    }
    c.closePath();c.fillStyle=col+'22';c.fill();c.strokeStyle=col+'80';c.lineWidth=1.6;c.stroke()
@@ -1218,7 +1234,7 @@ function feedDisplay(){
    c.scale(.49,.49);c.rotate(-cam.a);c.translate(-cam.x,-cam.y);
    c.drawImage(map,0,0);box(0,0,MW,MH,'#000815ac');
    for(const d of doors)if(!d.ruined)local(d.hx,d.hy,d.angle,()=>box(0,-8,90,16,d.access?'#ff7952':'#6d9999'));
-   cameraFan(cam,shoulder,teal);
+   drawClouds(true);cameraFan(cam,shoulder,teal);
    for(const actor of [p,...enemies]){
     const v=viewpoint(actor);
     if(!actor.hp||!cameraSees(cam,v))continue;
@@ -1358,7 +1374,7 @@ function viewpoint(o=p){
 function sightLine(a,b,targetHeight=gunHeight(b)){
  const u=a===p||a.peek?viewpoint(a):a,v=b===p||b.peek?viewpoint(b):b;
  let x=v.x-u.x,y=v.y-u.y,d=hypot(x,y),h=gunHeight(a);
- return d<.01||ray(u,x/d,y/d,d+.1,h,(targetHeight-h)/d)>d
+ return d<.01||!obscured(u,v)&&ray(u,x/d,y/d,d+.1,h,(targetHeight-h)/d)>d
 }
 // A door can hide the center of a guard while leaving a shoulder exposed.
 // Sample inside the hit circle, perpendicular to the player's sight line.
@@ -1634,9 +1650,9 @@ function fixtureAim(o,x,y){
   const u=f.x-o.x,v=f.y-o.y,d=u*x+v*y;
   if(d<35||d>=best||Math.abs(u*y-v*x)>f.r)continue;
   const slope=(f.z-o.z)/d;
-  if(ray(o,x,y,d+.01,o.z,slope)<=d)continue;
+  if(obscured(o,f)||ray(o,x,y,d+.01,o.z,slope)<=d)continue;
   if(enemies.some(g=>{
-   if(!g.hp)return false;
+   if(!g.hp||obscured(o,g))return false;
    const a=viewpoint(g),dx=a.x-o.x,dy=a.y-o.y,t=dx*x+dy*y;
    return t>0&&t<d&&Math.abs(dx*y-dy*x)<16&&ray(o,x,y,t+.1,o.z,(a.z-o.z)/t)>t
   }))continue;
@@ -1799,11 +1815,16 @@ function releaseInput(code){
  const k=actionFor(code);
  if(!k)return;
  if(k==='KeyF')doorInput(true);
+ if(k==='KeyG'&&primed){
+  primed=false;
+  if(state==='live'&&!training&&!keys.Tab&&!keys.KeyV)useGear()
+ }
  if(k==='Mouse0')fire=false;
  if(k==='Mouse2')focus=false;
  keys[k]=false
 }
 function mode(s){
+ primed=false;
  capturing="";
  p.doorPress=null;
  if(training&&course&&run&&run.start!==null){
@@ -1906,6 +1927,8 @@ function gameplayInput(e,physical){
   if(k==='KeyM'){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:mixVolume,ac.currentTime,.025);persist()}
   return
  }
+ if(primed&&k==='Mouse0'){primed=false;return}
+ if(['KeyR','KeyX','Digit1','Digit2','KeyF','Tab','KeyV'].includes(k))primed=false;
  if(k==='Mouse0'||k==='Mouse2'){
   if(keys.Tab||keys.KeyV&&atConsole())return;
   if(k==='Mouse0'){fire=weapon.mode==='AUTO';shoot()}else focus=true;
@@ -1925,7 +1948,10 @@ function gameplayInput(e,physical){
  if(k==='ShiftLeft'){releaseCover();p.crouch=false}
  if(k==='KeyR')loadGun();
  if(k==='Digit1'||k==='Digit2'||k==='KeyX')switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
- if(k==='KeyG')useGear();
+ if(k==='KeyG'&&!keys.Tab&&!keys.KeyV){
+  if(kit[6]===1||!charges)useGear();
+  else if(!gearDelay&&!p.action&&!reload&&!swap){primed=true;fire=false}
+ }
  if(k==='KeyL'){lamp=!lamp; play('snap',.12)}
  if(k==='KeyM'){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:mixVolume,ac.currentTime,.025);notice=muted?'AUDIO OFF':'AUDIO ON';ttl=1.2}
  if(k==='BracketLeft'||k==='BracketRight')setLevel(mixVolume+(k==='BracketLeft'?-.05:.05));
@@ -2081,7 +2107,7 @@ const arsenal=[
 const gearOptions=[
  ['Primary',...arsenal.slice(0,4).map(g=>g.name)],['Secondary','P-17','Rook'],
  ['Muzzle','Standard','Suppressor','Brake'],['Sight','Iron','Reflex','Scope'],
- ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3']
+ ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2']
 ];
 let kit=[0,0,0,1,0,1,0],armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
 try{
@@ -2106,7 +2132,7 @@ function buildGun(which){
 function issueKit(){
  equipped=[buildGun(0),buildGun(1)];slot=0;weapon=equipped[0];magazines=equipped.map(w=>w.cap);ammo=weapon.cap;
  armor=armorMax=[0,20,60][kit[5]];charges=kit[6]===2?3:2;
- swap=gearDelay=0;swapLength=.3;tosses=[]
+ swap=gearDelay=0;swapLength=.3;tosses=[];clouds=[];primed=false
 }
 function switchTo(i){
  if(i===slot||swap||p.action)return;
@@ -2117,6 +2143,134 @@ function switchTo(i){
  play('latch',.17,null,{delay:swap*(i?.48:.52),rate:i?1.3:.96});
  play('cloth',.12,null,{delay:swap*.75})
 }
+// Smoke affects optical paths only. Sample a shared, wall-clipped footprint
+// for rendering, guard vision, laser reach and the live security feeds.
+let clouds=[],primed=false;
+const plumeRadius=155,plumeRays=96,smokeLife=9;
+function footprint(t,radius){
+ const rim=[];
+ for(let i=0;i<plumeRays;i++){
+  const a=i*tau/plumeRays;
+  rim.push(ray(t,cos(a),sin(a),radius,47))
+ }
+ return rim
+}
+function traceRim(t,rim){
+ c.beginPath();
+ for(let i=0;i<rim.length;i++){
+  const a=i*tau/rim.length;
+  c.lineTo(t.x+cos(a)*rim[i],t.y+sin(a)*rim[i])
+ }
+ c.closePath()
+}
+function tickSmoke(dt){
+ clouds=clouds.filter(t=>{
+  t.elapsed+=dt;
+  if(t.elapsed>=smokeLife)return false;
+  t.opacity=min(1,t.elapsed/.8,(smokeLife-t.elapsed)/2.2);
+  if(t.elapsed>=t.refresh){
+   t.refresh=t.elapsed+.08;
+   t.radius=plumeRadius*(.13+.87*min(1,t.elapsed/1.55)**.72);
+   t.rim=footprint(t,t.radius)
+  }
+  return true
+ })
+}
+function smokeLimit(o,x,y,limit){
+ if(!clouds.length)return limit;
+ let start=limit,end=0;
+ for(const t of clouds){
+  const dx=t.x-o.x,dy=t.y-o.y,along=x*dx+y*dy;
+  if(Math.abs(x*dy-y*dx)>t.radius)continue;
+  start=min(start,max(0,along-t.radius));end=max(end,min(limit,along+t.radius))
+ }
+ let opacity=0;
+ for(let s=start;s<end;s+=8){
+  const step=min(8,end-s),u=o.x+x*(s+step*.5),v=o.y+y*(s+step*.5);
+  for(const t of clouds){
+   const dx=u-t.x,dy=v-t.y,d2=dx*dx+dy*dy;
+   if(d2>=t.radius*t.radius)continue;
+   const i=Math.round(atan2(dy,dx)*plumeRays/tau+plumeRays)%plumeRays;
+   if(d2<t.rim[i]**2)opacity+=step*t.opacity*min(1,3*(1-d2/(t.radius*t.radius)))
+  }
+  if(opacity>=54)return s
+ }
+ return limit
+}
+function obscured(a,b){
+ if(!clouds.length)return false;
+ const d=dist(a,b);
+ return d>0&&smokeLimit(a,(b.x-a.x)/d,(b.y-a.y)/d,d)<d
+}
+// Bake turbulent density once. The render layers then drift independently
+// without rebuilding texture pixels or touching the gameplay random stream.
+let mist;
+function smokeTexture(){
+ if(mist)return mist;
+ const n=224;
+ mist=document.createElement('canvas');mist.width=mist.height=n;
+ const ctx=mist.getContext('2d'),pixels=ctx.createImageData(n,n);
+ const field=new Float32Array(n*n);
+ let seed=574;
+ const smooth=v=>v*v*(3-2*v);
+ for(let size=4;size<=128;size*=2){
+  const pitch=size+1,grid=new Float32Array(pitch*pitch);
+  for(let i=0;i<grid.length;i++)grid[i]=(seed=seed*16807%2147483647)/2147483647-.5;
+  for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i++){
+   const u=x*size/n,v=y*size/n,j=Math.floor(u)+pitch*Math.floor(v);
+   const a=smooth(u%1),b=smooth(v%1);
+   field[i]+=((grid[j]*(1-a)+grid[j+1]*a)*(1-b)+(grid[j+pitch]*(1-a)+grid[j+pitch+1]*a)*b)/Math.sqrt(size)
+  }
+ }
+ const data=pixels.data;
+ for(let i=0;i<field.length;i++){
+  const r=hypot(i%n-n/2,Math.floor(i/n)-n/2)*2/n;
+  const v=field[i],shade=133+v*200+((field[i+n]||0)-v)*420;
+  data[4*i]=shade-12;data[4*i+1]=shade;data[4*i+2]=shade+11;
+  data[4*i+3]=210*smooth(max(0,min(1,(1-r+v*.45)*2.15)))*(.77+v)
+ }
+ ctx.putImageData(pixels,0,0);return mist
+}
+function drawClouds(feed=false){
+ for(const t of clouds){
+  if(!t.opacity)continue;
+  const r=t.radius,age=reduce?0:t.elapsed;
+  for(let j=0;j<(feed?1:5);j++){
+   c.save();
+   if(!feed)lift(j*13*min(1,t.elapsed/1.4));
+   traceRim(t,t.rim);c.clip();
+   c.globalAlpha=t.opacity*(feed?1:.89);
+   c.translate(t.x,t.y);c.rotate(j*2.4+age*(j%2?.12:-.17));
+   const w=r*(1.1-j*.053+.06*sin(j+age));
+   c.drawImage(smokeTexture(),-w,-w,2*w,2*w);
+   c.restore()
+  }
+ }
+}
+function throwPlan(){
+ const dx=sin(p.a),dy=-cos(p.a),reach=focus?135:330;
+ const d=max(0,ray(p,dx,dy,reach)-7);
+ return {dx,dy,d,x:p.x+dx*d,y:p.y+dy*d}
+}
+function arcHeight(t,h=gunHeight(p)){return h*(1-t)+112*t*(1-t)}
+function throwGuide(){
+ const target=throwPlan(),col=kit[6]===3?teal:gold;
+ c.save();
+ for(let j=1;j<17;j++){
+  const f=j/17;
+  c.save();lift(arcHeight(f));oval(p.x+target.dx*target.d*f,p.y+target.dy*target.d*f,2,3,col);c.restore()
+ }
+ if(kit[6]===3){
+  traceRim(target,footprint(target,plumeRadius));
+  c.fillStyle='#7ae8dc15';c.fill();c.strokeStyle='#7ae8dc92';c.lineWidth=1.5;c.setLineDash([7,6]);c.stroke();c.setLineDash([])
+ }
+ c.beginPath();c.arc(target.x,target.y,15,0,tau);c.strokeStyle=col;c.lineWidth=2;c.stroke();
+ local(target.x,target.y,p.a,()=>{
+  c.scale(1,1/pitch());box(-31,-37,62,19,'#061422e8');
+  label((target.d/unitsPerMetre).toFixed(1)+' m',0,-27,12,col)
+ });
+ c.restore()
+}
 function useGear(){
  if(!charges){notice='EQUIPMENT EMPTY';ttl=.8;return}
  if(gearDelay||p.action||reload||swap)return;
@@ -2124,13 +2278,14 @@ function useGear(){
   if(p.hp===100){notice='FULL HEALTH';ttl=.85;return}
   let restored=min(100-p.hp,40);p.hp+=restored;notice='+'+restored+' HP';ttl=.8;play('cloth',.23);play('snap',.19,null,{delay:.15})
  }else{
-  let dx=sin(p.a),dy=-cos(p.a),d=max(0,ray(p,dx,dy,330)-7);
-  tosses.push({x:p.x,y:p.y,dx,dy,left:d,age:0,decoy:kit[6]===2,pulses:0,burst:0});
+  const {dx,dy,d}=throwPlan();
+  tosses.push({x:p.x,y:p.y,dx,dy,left:d,distance:d,height:gunHeight(p),age:0,smoke:kit[6]===3,decoy:kit[6]===2,pulses:0,burst:0});
   play('release',.22);play('cloth',.14,null,{delay:.053})
  }
  charges--;gearDelay=.78
 }
 function tickGear(dt){
+ if(clouds.length)tickSmoke(dt);
  swap=max(0,swap-dt);gearDelay=max(0,gearDelay-dt);
  tosses=tosses.filter(t=>{
   t.age+=dt;t.burst=max(0,t.burst-dt);
@@ -2140,6 +2295,12 @@ function tickGear(dt){
    t.x+=t.dx*travel;t.y+=t.dy*travel;t.left=travel<step-.01?0:max(0,t.left-travel)
   }
   if(t.age>=.62+1.12*t.pulses&&t.pulses<(t.decoy?3:1)){
+   if(t.smoke){
+    clouds.push({...pos(t),elapsed:0,opacity:0,radius:0,refresh:0,rim:[]});
+    play('smokeVent',.46,t,{wet:.38,height:5});
+    disturb(t,270);
+    return false
+   }
    t.pulses++;t.burst=.23;
    signal(pos(t),t.decoy?'decoy':'flash',p);
    if(!t.decoy){
@@ -2153,7 +2314,7 @@ function tickGear(dt){
 }
 function renderGear(){
  for(let t of tosses){
-  if(!clearView(p,t))continue;
+  if(!clearView(p,t)||obscured(p,t))continue;
   c.save();
   if(t.burst&&!t.decoy){
    c.beginPath();
@@ -2164,8 +2325,8 @@ function renderGear(){
    c.closePath();c.clip();c.globalCompositeOperation='lighter';c.globalAlpha=t.burst/.23;glow(t.x,t.y,220,'#fffed9')
   }
   c.restore();c.save();
-  if(t.left>0)lift(shoulder*(1-t.age/.5)+sin(t.age*PI*2)*30);
-  oval(t.x,t.y,6,6,'#0d1a22');oval(t.x,t.y,4,4,t.decoy?gold:white);
+  if(t.left>0)lift(arcHeight(1-t.left/t.distance,t.height));
+  oval(t.x,t.y,6,6,'#0d1a22');oval(t.x,t.y,4,4,t.smoke?teal:t.decoy?gold:white);
   if(t.burst)glow(t.x,t.y,25,t.decoy?'#ffbd4e':'#fff');
   c.restore()
  }
@@ -2243,7 +2404,7 @@ function shotSlope(o,x,y){
   const side=dx*y-dy*x,along=dx*x+dy*y;
   if(Math.abs(side)>16||along<=0)continue;
   const entry=max(1,along-Math.sqrt(256-side*side));
-  if(entry>=nearest)continue;
+  if(entry>=nearest||obscured(o,v))continue;
   // A closer standing guard takes precedence over a crouched one behind it.
   const drop=o.z>gunHeight(g)+13?(headHeight(g)-o.z)/entry:0;
   if(ray(o,x,y,entry+.1,o.z,drop)>entry){nearest=entry;slope=drop}
@@ -3022,7 +3183,7 @@ function inspectScene(e){
   const x=item.x-eye.x,y=item.y-eye.y,d=hypot(x,y);
   if(d<1||d>(kind==='body'?355:245)*(1-.6*darkness(room(item))))return false;
   if(d>48&&x*sin(e.a)-y*cos(e.a)<d*.42)return false;
-  if(ray(eye,x/d,y/d,d+.1,eye.z,(z-eye.z)/d)<=d)return false;
+  if(obscured(eye,item)||ray(eye,x/d,y/d,d+.1,eye.z,(z-eye.z)/d)<=d)return false;
   beginCall(e,kind,item,item);
   e.memory=pos(item);e.search=1;e.listenUntil=time+.5;
   changeTask(e,'investigate',item,6);
@@ -3274,7 +3435,7 @@ function frameAim(dt){
  // Limit the laser only after projection so focus can acquire distant hits.
  const margin=min(94,H*.14);
  const reach=((footLine()-margin)/scaleView()-height)/forward;
- const aim=contact(origin,dx,dy,reach,true);
+ const aim=contact(origin,dx,dy,smokeLimit(origin,dx,dy,reach),true);
  aim.origin=origin;
  return aim
 }
@@ -3823,7 +3984,7 @@ function operator(o,origin){
      if(training&&!course){
       // Range equipment pouch.
       box(-15,6,9,11,dark);box(-14,7,7,8,'#535e49');
-      box(-14,8,7,3,['#edb85d','#d75a46','#63dccc'][kit[6]]);
+      box(-14,8,7,3,['#edb85d','#d75a46','#63dccc','#b2c4d5'][kit[6]]);
       if(kit[6]===1)box(-12,6,2,7,white);
      }
     }
@@ -4094,7 +4255,7 @@ function beamPath(origin){
  for(let j=1;j<80;j++)angles.push(cone*(j/40-1));
  return angles.sort((x,y)=>x-y).map(b=>{
   let dx=sin(a+b),dy=-cos(a+b);
-  return {dx,dy,d:max(0,ray(origin,dx,dy,throwDist,origin.z)-.15)}
+  return {dx,dy,d:smokeLimit(origin,dx,dy,max(0,ray(origin,dx,dy,throwDist,origin.z)-.15))}
  })
 }
 function lightFloor(origin){
@@ -4121,7 +4282,7 @@ function lightFace(X,Y,dx,dy,len,height,origin){
   let t=(i+.5)*delta,A=ax+t*bx,B=ay+t*by;
   if(A<0||Math.abs(B)>.44*A)continue;
   let rx=x+t*dx,ry=y+t*dy,r=hypot(rx,ry);
-  if(r>throwDist||ray(origin,rx/r,ry/r,r,origin.z)<r-.02)continue;
+  if(r>throwDist||smokeLimit(origin,rx/r,ry/r,r)<r||ray(origin,rx/r,ry/r,r,origin.z)<r-.02)continue;
   lo=min(lo,i*delta);hi=max(hi,(i+1)*delta);
   c.rect(i*delta,0,delta,height)
  }
@@ -4199,7 +4360,7 @@ function scene({distance:d,body,origin}){
    box(1,-7,88,14,'#a56a33');box(4,-5,82,9,'#6c4327');box(5,5,80,2,gold);box(69,-4,11,8,'#171719');box(71,-2,12,3,white)
   })
  }
- for(let e of enemies)if(!e.hp&&e.fall>=1)operator(e);
+ for(let e of enemies)if(!e.hp&&e.fall>=1&&!obscured(eyePos,e))operator(e);
  c.save();c.translate(eyePos.x,eyePos.y);c.rotate(p.a);
  c.beginPath();
  for(let i=0;i<=480;i++){
@@ -4218,17 +4379,19 @@ function scene({distance:d,body,origin}){
   if(!outside(x,y))continue;c.globalAlpha=(1-t)*.22;c.strokeStyle='#d9edff';c.lineWidth=.85;
   c.beginPath();c.arc(x,y,t*9,0,tau);c.stroke();c.globalAlpha=1
  }
+ drawClouds();
+ if(primed)throwGuide();
  const scenery=drawArchitecture(origin);
- for(const f of fixtures)if(!f.exterior&&(f.kind==='light'||f.kind==='breaker')&&dist(f,p)<1150)
+ for(const f of fixtures)if(!f.exterior&&(f.kind==='light'||f.kind==='breaker')&&dist(f,p)<1150&&!obscured(eyePos,f))
   drawOccluded(f,scenery,drawFixture);
- for(const cam of security.cameras)if(dist(cam,p)<1150)
+ for(const cam of security.cameras)if(dist(cam,p)<1150&&!obscured(eyePos,cam))
   drawOccluded(cam,scenery,drawCamera);
  for(let e of enemies)if(e.hp||!(e.fall>=1)){
  let center=viewpoint(e),x=center.x-eyePos.x,y=center.y-eyePos.y,d=hypot(x,y);
  const inView=d<110||(x*sin(p.a)-y*cos(p.a))>.215*d;
  if(inView){
   // A narrow gap can admit the exact laser ray between the samples.
-  if(e===body||guardVisible(e,x,y,d))drawGuard(e,scenery)
+  if(!obscured(eyePos,center)&&(e===body||guardVisible(e,x,y,d)))drawGuard(e,scenery)
  }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
  }
  drawPlayerAndFire(d,origin)
@@ -4290,6 +4453,7 @@ function drawPlayerAndFire(d,origin){
  for(const b of shots)if(b.tracer)drawTracer(b,1);
  for(let f of effects){
   if(f.trace){drawTracer(f.trace,(f.life/f.duration)**1.6);continue}
+  if(clouds.length&&obscured(p,f))continue;
   c.save();lift(f.z??shoulder);c.globalAlpha=f.life/f.duration;
   if(f.flash)local(f.x,f.y,f.a,()=>{
    c.globalCompositeOperation='lighter';oval(0,-8,5,16,'#ffb135');oval(0,-3,14,2,'#fff4b2');glow(0,-9,28,'#ffbd45')
@@ -4310,7 +4474,7 @@ function drawPlayerAndFire(d,origin){
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
-  if(training&&!course&&!downrange())return;
+  if(primed||training&&!course&&!downrange())return;
   const drop=origin.slope*d*Math.SQRT2;
   const tx=-sin(p.a-a)*drop,ty=-d-cos(p.a-a)*drop;
   const muzzle=barrel(origin);
@@ -5157,7 +5321,7 @@ function drawGear(){
   ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim'][kit[3]],
   ['Standard handling','25% faster recovery • slower movement','32% less sway • more recoil'][kit[4]],
   ['No protection • +9% speed','20 armor • standard speed','60 armor • −16% speed'][kit[5]],
-  ['Stuns exposed guards for 2.7 seconds','Restores up to 40 health per use','Three audible pulses draw guards'][kit[6]]
+  ['Stuns exposed guards for 2.7 seconds','Restores up to 40 health per use','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s'][kit[6]]
  ];
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
  glow(810,220,620,'#19394caa');
@@ -5399,7 +5563,7 @@ function hud(){
  label(`[${bindLabel('KeyX')}]  `+buildGun(1-slot).name.toUpperCase()+'   '+magazines[1-slot],w-32,y-36,12,'#b6cad5','right');
  for(let j=0;j<weapon.cap;j++)box(w-235+j*89/weapon.cap,y+18,max(1,89/weapon.cap-1),7,j<ammo?low?gold:'#dae2e2':'#414a4e');
  drawWeapon(weapon,w-195,y-5,95,true);
- label(`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
+ label((kit[6]===1?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
  let msg=swap?'SWITCHING':reload?'RELOADING':ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
  let task=nearTask();
  if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':`LOCKED   /   HOLD ${bindLabel('KeyF')}   BREACH`;
@@ -5411,6 +5575,7 @@ function hud(){
   label(security.alarm>time?'CCTV   /   REPORTED':'CCTV   /   TRACKING',m,y+15,14,gold)
  }
  if(task&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyF')}    /    `+task.action;
+ if(primed)msg=`RELEASE ${bindLabel('KeyG')} THROW   /   ${bindLabel('Mouse2')} SHORT   /   ${bindLabel('Mouse0')} CANCEL`;
  if(msg&&state==='live'){
  let l=msg.length*8+32;box(m-l/2,h*.765,l,31,'#081014dc');label(msg,m,h*.765+16,13,gold);
  if(p.doorPress)box(m-l/2,h*.765+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
@@ -5636,7 +5801,7 @@ function uiDraw(now){
   [bindLabel('KeyF'),'Interact or open quietly. Hold to kick a closed door.'],
   ['HOLD '+bindLabel('KeyF'),'Complete a marked objective or extract.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
-  [group('KeyG','KeyL'),'Use equipment / Toggle flashlight.'],
+  [group('KeyG','KeyL'),'Hold to aim throw or use medkit / Flashlight.'],
   [group('Tab','KeyV'),'Hold for tactical map / View feeds at the security desk.'],
   [group('KeyM','BracketLeft','BracketRight','Minus','Equal'),'Mute, volume and mouse sensitivity.'],
   [bindLabel('KeyP')+' / ESC','Pause and access settings.'],

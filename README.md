@@ -22,6 +22,12 @@ Holding the right mouse button while walking slows you down and softens each foo
 
 Stereo headphones help you locate footsteps and reloads. Open doors let more sound through. Muting the game with M leaves guard hearing unchanged.
 
+## Throwing equipment
+
+Pick **Smoke ×2** in the armory to carry two smoke grenades. Tap G for a quick throw. Hold G to preview a throw, turn to aim and release G to throw. Hold right mouse for a shorter throw. Left mouse cancels the preview without firing. Flash grenades and decoys use the same controls. Medkits still activate immediately.
+
+The dotted arc shows the landing point and distance. For smoke, the outlined area estimates the full spread with the doors in their current positions. Smoke builds over about 1.5 seconds, then fades away by 9 seconds after ignition. Thick smoke interrupts guard and CCTV vision, including your own view through the camera feeds. It can hide a fallen guard from a patrol. Close silhouettes can still be visible. Shots and sound pass through, and a nearby guard may investigate the hiss. Smoke cannot undo a confirmed sighting or cancel a radio call.
+
 ## Guard awareness
 
 With your flashlight off (L), distant guards need time to recognize you. Crouching, moving slowly and cutting the lights give you more time. A clear view at close range or with your flashlight on gives you away immediately.
