@@ -1,0 +1,179 @@
+# Night Shift — Simulation roadmap
+
+> A single mission should be playable 50 times and still produce interesting situations.
+
+Deepen the original isometric game before expanding the campaign. Give objects a purpose, let actions have consequences, and reward players for understanding the facility. Keep the experimental 3D build shelved.
+
+## Resume here
+
+**Active phase** — 1, Physical simulation\
+**Next milestone** — 1B, Physical movement, step 1\
+**Last gameplay release** — [#10](https://github.com/0-ev3n0dd/night-shift/pull/10) added smoke, aimed throws and centered recoil.\
+**First task** — Add acceleration, braking, directional momentum and visible weight transfer. Preserve responsive starts, precise stops and automatic cover.
+
+Test starts, stops, reversals and diagonal movement at different frame rates. Compare walking, sprinting, crouching and focus in the hub, range and Paper Trail. Check wall contact, corner peeks, footstep timing and laser alignment. Record what still needs human playtesting.
+
+Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
+
+## Five phases and ten systems
+
+| Phase | Priority | Original systems | Current state |
+| --- | --- | --- | --- |
+| 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | In progress |
+| 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Partially implemented |
+| 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
+| 4. Equipment simulation | High | 8 Inventory and equipment management | Foundation established |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Early foundation |
+
+Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
+
+## Phase 1 — Physical simulation
+
+**Goal** — Movement, weapons, projectiles and objects obey consistent physical rules.
+
+### 1A. Ballistics and destruction
+
+- [x] Ammunition-specific velocities, material impacts, tracers and physical casings.
+- [x] Wooden door and crate penetration, breakable glass, shootable lighting and electronics.
+- [x] Progressive door and crate damage, persistent fragments, debris sounds and guard reactions.
+- [x] Centered recoil, increasing sustained spread and tighter focused fire.
+- [ ] **Partial** — Extend penetration to thin partitions and more furniture. Finish remaining material work in 1E.
+
+### 1B. Physical movement
+
+- [ ] Acceleration, deceleration, directional momentum, weight transfer and planted stops.
+- [ ] **Partial** — Build on weapon and armor speed modifiers with carried weight and weapon inertia.
+- [ ] **Partial** — Blend stance changes and sprint-to-fire transitions. Keep upper and lower body movement independent.
+- [ ] **Partial** — Link stamina, recovery, breathing, aim stability and audible exertion.
+- [ ] **Partial** — Improve foot placement to reduce sliding. Animate slings, pouches, holsters and carried weapons with the body.
+
+### 1C. Weapon handling and cover
+
+- [ ] **Partial** — Extend close-wall weapon retention with high and low ready positions and inertia during rapid turns.
+- [ ] **Partial** — Add shoulder switching, connected cover transitions, weapon support and vaulting. Preserve automatic cover and minimum-exposure peeks.
+- [ ] **Partial** — Refine procedural arm placement and contextual transitions for players and guards.
+- [ ] **Partial** — Preserve interrupted reload stages and distinguish tactical and emergency reloads. Connect magazine accounting in 4A.
+
+### 1D. Doors and interactions
+
+- [ ] **Partial** — Extend hinged doors with slow opening and closing, controlled gaps, peeking, physical pushing, resistance, momentum and obstruction handling.
+- [ ] **Partial** — Expand electronic locks and observation panels. Add keycards, lockpicking and wedges.
+- [ ] Let guards open, close, lock and secure doors as appropriate. Animate hand contact for both sides.
+- [ ] Move or overturn furniture and account for its position in collision, cover and navigation.
+
+### 1E. Remaining physical interactions
+
+- [ ] Finish penetration coverage, material and angle-dependent ricochets, ammunition tradeoffs and expanded destructible materials.
+- [ ] Drag and conceal bodies, search for equipment and intelligence, and connect discoveries to guard searches.
+- [ ] Review collision, animation, performance and interactions across the hub, training and missions.
+
+### Recommended order from here
+
+1. Movement, acceleration and momentum.
+2. Weapon inertia and ready positions.
+3. Stamina, breathing and equipment weight.
+4. Foot placement and equipment animation.
+5. Shoulder switching and advanced cover.
+6. Door physics and contextual interactions.
+7. Body dragging and environmental interactions.
+8. Remaining ballistics and destruction.
+9. Phase 1 integration, regression testing and optimization.
+10. Begin the remaining Phase 2 work.
+
+## Phase 2 — Sensory simulation
+
+**Goal** — Players can read and influence the facility through sight and sound.
+
+### 2A. Lighting
+
+- [x] Shootable fixtures, room breakers, player flashlight and reduced detection in darkness.
+- [ ] Enemy flashlights, moving shadows, light beneath doors and gradual adaptation to darkness.
+- [ ] **Partial** — Connect emergency lighting, backup generation and outage investigations to patrol behavior.
+- [ ] Night vision with visual and equipment tradeoffs.
+
+### 2B. Acoustics
+
+- [x] Spatial weapon sounds, speed and surface-dependent footsteps, casing and glass disturbances, and door-dependent propagation.
+- [ ] **Partial** — Extend equipment rattle, water footsteps and directional reflections.
+- [ ] Ventilation paths, machinery masking, temporary hearing impairment and alert-dependent ambience.
+
+### 2C. Stealth integration
+
+- [ ] Combine illumination, movement, smoke, sound and evidence in detection. Test a generator outage that darkens a corridor while making nearby movement easier to hear.
+
+## Phase 3 — Human simulation
+
+**Goal** — Individuals act on limited knowledge, personal condition and self-preservation.
+
+### 3A. Individual guards
+
+- [x] Gradual recognition, last-known-position searches, evidence discovery, cover, varied kits and suppression reactions.
+- [ ] Personality, morale, confidence, aggression, experience, stress, hesitation, panic, retreat and surrender.
+- [ ] Remember previous searches and adapt to wounded teammates and disabled equipment.
+
+### 3B. Coordination
+
+- [x] Interruptible radio calls, coordinated investigation and flanking, monitored CCTV and replay feedback.
+- [ ] **Partial** — Refine information sharing, audible communication, coordinated room searches and radio disruptions.
+- [ ] Missing patrol checks, reinforcements arriving from real locations and assistance for wounded teammates.
+
+### 3C. Injuries and treatment
+
+- [ ] **Partial** — Extend health, armor and medkits with localized injuries for players and guards.
+- [ ] Arm instability, leg mobility loss, torso stamina and breathing effects, armor disorientation, bleeding and severe impairment.
+- [ ] Treatment animations and guard decisions to fight, retreat, call for help or surrender.
+
+## Phase 4 — Equipment simulation
+
+**Goal** — Each carried item has a physical presence, purpose and tradeoff.
+
+### 4A. Physical inventory
+
+- [ ] Individual magazines, persistent ammunition counts, inspection, retention, recoverable dropped magazines and chamber state.
+- [ ] Vest and belt slots, weight distribution, weapon recovery, medical supplies and inventory animations.
+
+### 4B. Equipment
+
+- [x] Flash grenades, smoke, decoys, aimed throws, cancellation and basic medkits.
+- [ ] Expand medical equipment and add wedges, lockpicking tools, observation gear, night vision and non-lethal options.
+
+### 4C. Armory
+
+- [x] Walkable hub, saved kit, weapon attachments and connected training range.
+- [ ] Multiple presets, interactive workbench, weapon inspection, attachment models, ammunition selection and physical kit preparation.
+
+## Phase 5 — Living environments
+
+**Goal** — The facility operates independently, and player actions disrupt its routines.
+
+### 5A. Civilians and non-lethal play
+
+- [ ] Independent civilians, commands, compliance, restraints, escorting and hostage rescue.
+- [ ] Non-lethal alternatives, rules of engagement and conduct-based scoring.
+
+### 5B. Facility routines
+
+- [ ] **Partial** — Extend guard patrols and staffed security into scheduled rounds, breaks, inspections and shift changes.
+- [ ] Freight workers, machinery, maintenance responses, vehicle arrivals and departures, and facility lockdowns.
+
+### 5C. Mission variability
+
+- [x] Variable objective sites, randomized access restrictions, patrols and extraction choices on Dock 09.
+- [ ] Moving objectives, optional intelligence, complications, changing conditions and consequences lasting through extraction.
+- [ ] Playtest repeated Paper Trail deployments across routine shifts, maintenance outages, deliveries, supervisor movements and civilian occupancy. Track repeated solutions and which decisions changed across 50 runs.
+
+## Work across every phase
+
+Profile performance, improve animation blending, add tools for inspecting perception and collisions, and maintain regression tests. Preserve visual consistency, accessible controls, existing saves and standalone HTML distribution while gradually separating source modules. Use [HANDOFF.md](HANDOFF.md) for technical details and [README.md](README.md) for the build workflow.
+
+## Progress log
+
+Append a row for each meaningful milestone or handoff. Update the relevant checklist and **Resume here** in the same change. Record what was actually tested and any unresolved issues. Mark a release deployed only after GitHub confirms it.
+
+| Reference | Change | Verification and release |
+| --- | --- | --- |
+| [#8](https://github.com/0-ev3n0dd/night-shift/pull/8) | 1A, 2A and 3A — Environmental destruction and guard responses | 11 suites passed. Pages confirmed. |
+| [#9](https://github.com/0-ev3n0dd/night-shift/pull/9) | 3A and 3B — Recognition, discoveries and interruptible reports | Pages confirmed. Patrol test setup stabilized in #10. |
+| [#10](https://github.com/0-ev3n0dd/night-shift/pull/10) | 1A, 2C and 4B — Centered recoil, smoke and aimed throws | 13 suites passed. Pages confirmed. Live browser verification remained blocked by the workspace network. |
+
+For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
