@@ -55,6 +55,16 @@ with sync_playwright() as runner:
         // Sample both arms during the handoff between sling and holster.
         const solve=swapElbow;
         const project=visibleElbow;
+        // The outline strokes capture actual paint order, including the
+        // elbow overlap that cannot be checked from joint angles alone.
+        const stroke=line;
+        const outlines=[];
+        let joint;
+        line=function(x,y,u,v,color,width){
+          if(joint&&color==='#090f12'&&((width===10&&x===joint[0]&&y===joint[1])||
+             (width===12&&u===joint[0]&&v===joint[1])))outlines.push(width);
+          stroke(...arguments)
+        };
         let samples=0;
         swapElbow=(shoulder,hand,side,depth)=>{
           const elbow=solve(shoulder,hand,side,depth);
@@ -64,6 +74,7 @@ with sync_playwright() as runner:
         };
         visibleElbow=(shoulder,hand,pose,weight)=>{
           const elbow=project(shoulder,hand,pose,weight);
+          joint=elbow;
           // Measure the visible angle at the elbow on both sides.
           const ax=shoulder[0]-elbow[0],ay=shoulder[1]-elbow[1];
           const bx=hand[0]-elbow[0],by=hand[1]-elbow[1];
@@ -79,13 +90,19 @@ with sync_playwright() as runner:
             switchTo(target);
             for(let frame=0;frame<48;frame++){
               swap=swapLength*(1-frame/48);
-              operator(p,weaponOrigin())
+              joint=null;outlines.length=0;
+              operator(p,weaponOrigin());
+              const draw=target?frame/48:1-frame/48;
+              if(draw>=.15&&draw<=.78)
+                check(outlines.join()==='10,12,10,12','forearm over sleeve during reach');
+              if(draw<.08||draw>.85)
+                check(outlines.join()==='12,10,12,10','wrong arm order in ready pose')
             }
             swap=0
           }
         }
         check(samples===4*2*2*2*48*2,'missing arm samples');
-        swapElbow=solve;visibleElbow=project;
+        line=stroke;swapElbow=solve;visibleElbow=project;
         p.duck=0;
         guard.a=p.a+2.2;
         const reference=render(guard);

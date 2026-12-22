@@ -3069,9 +3069,14 @@ function operator(o,origin){
       elbow=visibleElbow(shoulderPt,hand,blend(elbow,bent,weight),ramp(draw,0,.1)*(1-ramp(draw,.9,1)))
      }
     }else elbow=blend(joint(shift+k*18,9-k*3,eye-11),mid,.37+reach*.5);
-    limb(shoulderPt,elbow,10,coat,edge);limb(elbow,hand,8,coat,'#737661');
+    // The camera sees the back of the sleeve while reaching toward
+    // the sling or holster. Cover the glove as well as the forearm.
+    const reachingBack=own&&swap&&draw>=.11&&draw<(k<0?.79:.81);
+    if(!reachingBack)limb(shoulderPt,elbow,10,coat,edge);
+    limb(elbow,hand,8,coat,'#737661');
     if(k<0&&loading)heldAmmo(hand);
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
+    if(reachingBack)limb(shoulderPt,elbow,10,coat,edge);
     dot(shoulderPt,6,6,dark);dot(shoulderPt,5,5,coat);
     span([shoulderPt[0]-3,shoulderPt[1]],[shoulderPt[0]+3,shoulderPt[1]],2,own?gold:o.loadout.band)
    }
