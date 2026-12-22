@@ -17,9 +17,9 @@ with sync_playwright() as runner:
       let g,ally;
       function setup(){
         reset();mode('live');lamp=false;difficulty=1;
-        [g,ally]=enemies;enemies=[g,ally];
+        [g,ally]=enemies.filter(e=>e!==security.operator);enemies=[g,ally];
         Object.assign(p,{x:1600,y:1840,a:0});
-        Object.assign(g,{x:1600,y:1510,a:PI,cd:10,until:12,checkAt:0});
+        Object.assign(g,{x:1600,y:1510,a:PI,cd:10,nextCover:20,until:12,checkAt:0});
         Object.assign(ally,{x:1500,y:1600,a:0,until:12});
       }
       function step(count){
