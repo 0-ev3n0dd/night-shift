@@ -6,15 +6,17 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 ## Operations deck
 
-Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hold Tab for the floor plan. Press E at the central mission table, the armory on the left, or the shooting range on the right. The armory saves your kit in this browser.
+Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hold Tab for the floor plan. Press F at the central mission table, the armory on the left, or the shooting range on the right. The armory saves your kit in this browser.
 
-Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. Q swaps weapons and R reloads anywhere on the deck. Press E at the range entrance for the timed **Breakwater** course and leaderboards. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
+Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. X swaps weapons and R reloads anywhere on the deck. Press F at the range entrance for the timed **Breakwater** course and leaderboards. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
 
 ## Planning a mission
 
 Check the briefing before choosing an entrance. Paper Trail moves the case between ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
 
-Hold Tab to check the map. Breach a yellow lock with F or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or press E to disable surveillance and release the locks.
+Hold Q or E to lean left or right. Ctrl toggles crouch. Tap F to open or close a door and hold F for 0.35 seconds to kick it. Hold F at objectives and extraction.
+
+Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or press F to disable surveillance and release the locks.
 
 ## Work with Codex Cloud
 

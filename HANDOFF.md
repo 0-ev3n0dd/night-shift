@@ -68,29 +68,29 @@ git diff --stat
 
 ## What is playable
 
-Choose **Enter Hub** to walk the operations deck. WASD moves relative to your view, Shift runs, and the mouse or arrow keys turn the camera. Click to recapture the mouse. Hold Tab for a plan. Walk to a station and press E. Follow the teal arrows west of the mission table to the workshop, or take the southern logistics route around the deck. Q or 1/2 switches weapons, R reloads and C toggles crouch. Weapons stay on safe outside the firing lanes. Escape returns to the title screen. The campaign and mission shortcuts remain available.
+Choose **Enter Hub** to walk the operations deck. WASD moves relative to your view, Shift runs, and the mouse or arrow keys turn the camera. Click to recapture the mouse. Hold Tab for a plan. Walk to a station and press F. Follow the teal arrows west of the mission table to the workshop, or take the southern logistics route around the deck. X or 1/2 switches weapons, R reloads and Ctrl toggles crouch. Weapons stay on safe outside the firing lanes. Escape returns to the title screen. The campaign and mission shortcuts remain available.
 
 - The **mission table** in the center previews the four operations on Dock 09. Pick an operation, difficulty and entry point. Deploy uses the equipped kit immediately.
 - The **armory** through the left doorway edits the seven kit slots. Enter saves to the current browser profile. Escape cancels edits. If storage is unavailable, saved changes last for the session.
-- The **shooting range** shares the hub map. Follow the orange arrows north through the striped doorway in the right wing. The HUD switches to practice automatically. Turn toward the targets to fire and walk south through the doorway to exit. Crossing the threshold preserves your weapon, ammo and practice stats. Press E at the range station for a shortcut to the line, Breakwater and local leaderboards. Training is separate from campaign records. P pauses and offers restart, range menu and hub options.
+- The **shooting range** shares the hub map. Follow the orange arrows north through the striped doorway in the right wing. The HUD switches to practice automatically. Turn toward the targets to fire and walk south through the doorway to exit. Crossing the threshold preserves your weapon, ammo and practice stats. Press F at the range station for a shortcut to the line, Breakwater and local leaderboards. Training is separate from campaign records. P pauses and offers restart, range menu and hub options.
 - **Free practice** uses your equipped weapons. T cycles precision, moving plates and reaction drills. F resets the drill and its stats. Press Space near the left crate for low cover or walk into the tall barrier on the right. Hold right mouse to rise or peek at a corner. B opens the armory and returns you to your position on the line.
-- **Breakwater** starts the clock on movement or firing. Navigate five bays and crouch with C under the amber beam. Red plates retire as you pass each gate. Each missed red plate adds three seconds and each blue cross hit adds five. Cross the finish line to record a run. Paused time is excluded. Accuracy counts shots that hit at least one valid target, including multi-pellet shots only once.
+- **Breakwater** starts the clock on movement or firing. Navigate five bays and crouch with Ctrl under the amber beam. Red plates retire as you pass each gate. Each missed red plate adds three seconds and each blue cross hit adds five. Cross the finish line to record a run. Paused time is excluded. Accuracy counts shots that hit at least one valid target, including multi-pellet shots only once.
 - The browser stores the top ten for each of adjusted time, targets hit and accuracy under `nightshift.breakwater.v1`. Use left and right to switch rankings. If storage fails, scores remain available for this session.
 
 A briefing leads to entry selection and deployment. Pause supports resume, replan, settings, manual and return to menu. Mission outcomes lead to a debrief, replay and retry or onward navigation. Direct selection allows replay in any order.
 
 | Operation | Objective and completion | S-rank time limit |
 | --- | --- | --- |
-| 01 Paper Trail | Hold E to take the case in one of ten rooms. Hold E again at the marked exit, chosen from the three entrances farthest from the case. | Under 2:00 |
+| 01 Paper Trail | Hold F to take the case in one of ten rooms. Hold F again at the marked exit, chosen from the three entrances farthest from the case. | Under 2:00 |
 | 02 Short Fuse | Disarm one of six possible pairs of charges in either order. Completing the first starts a 90-second fuse. Finish the second before detonation, then extract. | Under 3:20 |
 | 03 Open Channel | Link the relay in one of five rooms. Accumulate 25 seconds in that room within 205 world units of the relay. Leaving pauses progress. The relay alerts guards. Extract after completion. | Under 2:45 |
 | 04 Last Watch | Clear ten guards. The last two living contacts appear on the tactical map. Completion waits for their fall animations. No extraction required. | Under 5:00 |
 
 A win starts at B. Finish with at least 60 HP for one upgrade and beat the time limit for another. S needs both. Ghost records a winning run without visual detection. It is independent of rank. Best rank, fastest time and a Ghost clear are tracked separately per operation and difficulty. Recruit, Operator and Veteran change incoming damage (12, 20, 32) and initial reaction delay. Health starts at 100.
 
-Each plan closes seven interior doors, prioritizing routes near the objective. All rooms must remain connected without opening any of the seven. F breaches a yellow lock. A red × means a barricade that forces a detour. Hold Tab to check current access.
+Each plan closes seven interior doors, prioritizing routes near the objective. All rooms must remain connected without opening any of the seven. Holding F breaches a yellow lock. A red × means a barricade that forces a detour. Hold Tab to check current access.
 
-One of ten guards monitors five sweeping cameras in Security. Sustained exposure for about 1.1 seconds costs Ghost and radios the three nearest available guards. Stunning the operator or drawing them away stops new reports. At the desk hold V for live tactical feeds. Time keeps running. Press E to shut down cameras and release remaining locks. Barricades stay in place.
+One of ten guards monitors five sweeping cameras in Security. Sustained exposure for about 1.1 seconds costs Ghost and radios the three nearest available guards. Stunning the operator or drawing them away stops new reports. At the desk hold V for live tactical feeds. Time keeps running. Press F to shut down cameras and release remaining locks. Barricades stay in place.
 
 ### Controls
 
@@ -98,12 +98,12 @@ One of ten guards monitors five sweeping cameras in Security. Sustained exposure
 | --- | --- |
 | WASD · Left Shift | Aim-relative movement and sprint. Sprint leaves cover and stands up. |
 | Mouse · Left/Right arrows | Turn the operator and camera. Arrows provide a fallback. |
-| Left mouse · Right mouse | Fire and focus. Hold focus to rise over attached low cover or peek near a corner. The lean adjusts to clear the sight line and weapon with a small margin for sway. Z and X override it. |
-| C · hold Z or X | Toggle crouch and lean left or right. |
+| Left mouse · Right mouse | Fire and focus. Hold focus to rise over attached low cover or peek near a corner. The lean adjusts to clear the sight line and weapon with a small margin for sway. Q and E override it. |
+| Ctrl · hold Q or E | Toggle crouch and lean left or right. |
 | Space | Walk into tall cover to attach automatically. Space toggles cover, including desks and crates. Slide along the face or back away to leave. |
-| E · F | Operate a hinged door or kick it open. A blocked swing can be reversed. |
-| Hold E | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
-| 1 / 2 · Q · R · G | Select weapon, swap, reload, use equipment. |
+| F · hold F | Tap to open or close a door. Hold for 0.35 s to kick a closed door. A blocked swing can be reversed. |
+| Hold F | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
+| 1 / 2 · X · R · G | Select weapon, swap, reload, use equipment. |
 | L · hold Tab | Flashlight, tactical map. |
 | M · [ ] · minus / equals | Mute, volume, mouse sensitivity. |
 | P / Escape | Pause. Losing focus or pointer lock also pauses play. |
@@ -162,7 +162,7 @@ Previous checks used a Node VM, a canvas implementation, scripted input and mock
 Run `python tests/missions.py` with Python Playwright and Chromium to check 80 deployments on the packed build, including indoor routes, objectives, extraction, camera alerts and access controls.
 
 1. **Cold start.** Open the preview, enter the hub, open the mission table, choose Paper Trail and Receiving, then deploy with the saved kit. Confirm title artwork, input, timer, movement, firing, sound and reload. Pause with P, resume and exit pointer lock. Check focus loss never leaves firing stuck.
-2. **Doorway.** At the south Receiving entrance near (1600, 1960), keep the door shut. Verify light, sight and rounds stop. Open it, move to the right jamb around (1652, 1998), face roughly north and lean left with Z. Compare standing, crouched and focus peeks. Repeat from the opposite side with X. A physical door leaf may still obstruct a sightline.
+2. **Doorway.** At the south Receiving entrance near (1600, 1960), keep the door shut. Verify light, sight and rounds stop. Open it, move to the right jamb around (1652, 1998), face roughly north and lean left with Q. Compare standing, crouched and focus peeks. Repeat from the opposite side with E. A physical door leaf may still obstruct a sightline.
 3. **Desk.** In Dispatch use the desk spanning x=1000–1172 and y=578–644. The historical test placed the player at (1100, 661), facing north, with a guard at (1100, 455). Standing should allow sight and fire. Attach with Space, duck and verify protection. Hold right mouse to rise, release to hide. Repeat behind a crate near (1415, 1834). Scripted fixtures are useful because patrols vary.
 4. **Squad.** Try a quiet opening, then compare a kick, unsuppressed shot and decoy in fresh runs. Watch the replay. Look for a mix of investigation, held lanes and alternate approaches where routes exist. Test several seeds or runs before judging behavior.
 5. **Objectives.** Extract the case, test both charge orders and a timeout, leave and return to the relay zone, then clear the final operation. Verify replay, retry with current kit, replan and a browser refresh after a win. Check records on two difficulties.

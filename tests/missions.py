@@ -46,7 +46,7 @@ with sync_playwright() as runner:
           check(reachable.has(closestCell(t)),'trapped '+JSON.stringify(pos(t)))
         }
         if(op===3)continue;
-        keys.KeyE=true;
+        keys.KeyF=true;
         for(const t of targets){
           check(!solid.some(r=>touches(t.x,t.y,r,23)),'objective inside scenery');
           Object.assign(p,pos(t));
