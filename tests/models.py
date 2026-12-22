@@ -54,17 +54,27 @@ with sync_playwright() as runner:
         c.createRadialGradient=gradient;
         // Sample both arms during the handoff between sling and holster.
         const solve=swapElbow;
+        const project=visibleElbow;
         let samples=0;
         swapElbow=(shoulder,hand,side,depth)=>{
           const elbow=solve(shoulder,hand,side,depth);
           check(side*(elbow[0]-shoulder[0])>=1.49,'elbow folded into vest');
           check(elbow.every(Number.isFinite)&&hand.every(Number.isFinite),'invalid swap pose');
+          return elbow
+        };
+        visibleElbow=(shoulder,hand,pose,weight)=>{
+          const elbow=project(shoulder,hand,pose,weight);
+          // Measure the visible angle at the elbow on both sides.
+          const ax=shoulder[0]-elbow[0],ay=shoulder[1]-elbow[1];
+          const bx=hand[0]-elbow[0],by=hand[1]-elbow[1];
+          const cosine=(ax*bx+ay*by)/(Math.hypot(ax,ay)*Math.hypot(bx,by));
+          check(weight<1||cosine<=.5,'folded forearm '+[cosine,shoulder,hand,elbow,swap/swapLength]);
           samples++;
           return elbow
         };
-        for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+        for(let i=0;i<4;i++)for(let j=0;j<2;j++)for(const duck of [0,1]){
           kit[0]=i;kit[1]=j;kit[4]=i%3;issueKit();
-          p.duck=j;
+          p.duck=duck;
           for(const target of [1,0]){
             switchTo(target);
             for(let frame=0;frame<48;frame++){
@@ -74,8 +84,8 @@ with sync_playwright() as runner:
             swap=0
           }
         }
-        check(samples===4*2*2*48*2,'missing arm samples');
-        swapElbow=solve;
+        check(samples===4*2*2*2*48*2,'missing arm samples');
+        swapElbow=solve;visibleElbow=project;
         p.duck=0;
         guard.a=p.a+2.2;
         const reference=render(guard);

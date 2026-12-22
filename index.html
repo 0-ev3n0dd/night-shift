@@ -2665,6 +2665,17 @@ function swapElbow(shoulder,hand,side,depth){
  const lateral=side*(along*ux+x*scale);
  return [shoulder[0]+side*max(1.5,lateral),shoulder[1]+along*uy+y*scale]
 }
+// Foreshortening can put the wrist directly over the upper arm. Bound
+// both the position along the projected reach and the perpendicular bend.
+function visibleElbow(shoulder,hand,elbow,weight){
+ const dx=hand[0]-shoulder[0],dy=hand[1]-shoulder[1];
+ const ex=elbow[0]-shoulder[0],ey=elbow[1]-shoulder[1];
+ const span=max(.001,dx*dx+dy*dy);
+ const along=max(.36,min(.64,(dx*ex+dy*ey)/span));
+ const bend=.56*Math.tanh((dx*ey-dy*ex)/(.56*span+24));
+ return [elbow[0]+weight*(along*dx-bend*dy-ex),
+         elbow[1]+weight*(along*dy+bend*dx-ey)]
+}
 function operator(o,origin){
  const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
  // Follow the weapon still in hand until it passes onto the sling or belt.
@@ -2841,7 +2852,8 @@ function operator(o,origin){
    primaryPoint=transition(gunPoint,swing,ramp(draw,.02,.23))
   }
   if(own&&present<1){
-   const grip=[beltPt[0]+7*unseat-5*present,beltPt[1]-17*unseat-5*present];
+   const outward=unseat*(1-ramp(draw,.69,.96));
+   const grip=[beltPt[0]+12*outward+3*sin(PI*unseat),beltPt[1]-17*unseat-13*present];
    const raised=carry(29,grip,pistolYaw,1.48*(1-present));
    pistolPoint=transition(raised,gunPoint,ramp(draw,.81,1))
   }
@@ -2996,19 +3008,23 @@ function operator(o,origin){
     // Release before the rifle crosses the sternum. Pass outside the
     // right plate edge, then settle on the grip before the draw begins.
     const release=ramp(draw,.055,.23),lower=ramp(draw,.19,.43);
-    const outside=[vestCenter[0]+19,vestCenter[1]-5];
-    return blend(blend(from,outside,release),to,lower)
+    const outside=[vestCenter[0]+27,vestCenter[1]-6];
+    const wrist=blend(blend(from,outside,release),to,lower);
+    wrist[0]+=4*sin(PI*lower);
+    return wrist
    }
    // Guide the fore-end down, bring the empty hand back up on the
    // left, and join the other hand only once the pistol points forward.
    // Slide back toward the receiver as the muzzle dips, so the wrist
    // stays above the elbow until the sling takes the weight.
-   const guide=blend(from,primaryPoint(16,-3,-2),ramp(draw,.12,.32));
-   const clear=[vestCenter[0]-16,vestCenter[1]-6];
-   const ready=[vestCenter[0]-7,vestCenter[1]-13];
+   const guide=blend(from,primaryPoint(20,-5,-2),ramp(draw,.12,.32));
+   const clear=[vestCenter[0]-23,vestCenter[1]-6];
+   const ready=[vestCenter[0]-9,vestCenter[1]-18];
    const free=blend(guide,clear,ramp(draw,.34,.54));
-   const waiting=blend(free,ready,ramp(draw,.51,.72));
-   return blend(waiting,to,ramp(draw,.73,.99))
+   const raise=ramp(draw,.51,.72);
+   const waiting=blend(free,ready,raise);
+   waiting[0]-=3*sin(PI*raise);
+   return blend(waiting,to,ramp(draw,.79,.99))
   }
   function arms(only=0){
    for(let k of [-1,1]){
@@ -3050,7 +3066,7 @@ function operator(o,origin){
                      :23-7*ramp(draw,.12,.34)+6*ramp(draw,.42,.85);
       const bent=swapElbow(shoulderPt,hand,k,depth);
       const weight=ramp(draw,0,.21)*(1-ramp(draw,.8,1));
-      elbow=blend(elbow,bent,weight)
+      elbow=visibleElbow(shoulderPt,hand,blend(elbow,bent,weight),ramp(draw,0,.1)*(1-ramp(draw,.9,1)))
      }
     }else elbow=blend(joint(shift+k*18,9-k*3,eye-11),mid,.37+reach*.5);
     limb(shoulderPt,elbow,10,coat,edge);limb(elbow,hand,8,coat,'#737661');
