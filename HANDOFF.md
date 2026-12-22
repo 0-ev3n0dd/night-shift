@@ -2,16 +2,14 @@
 
 **Start here.** [Play Dock 09](https://0-ev3n0dd.github.io/night-shift/) · [Repository](https://github.com/0-ev3n0dd/night-shift) · [Development guide](README.md) · [Deployments](https://github.com/0-ev3n0dd/night-shift/actions)
 
-Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one freight terminal map. The project is at the point of moving development from one Windows machine into GitHub-backed cloud workspaces. The immediate goal is to prove that a fresh workspace can preview, change, test and deliver the game without the original PC.
+Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one freight terminal map. Use the [simulation roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
-## Where development stopped
+## Original project history
 
 | Milestone | State |
 | --- | --- |
 | [8c4e533](https://github.com/0-ev3n0dd/night-shift/commit/8c4e53375e19036fc2168eb26422b7fc851c3403) | First public game commit. Includes the campaign, revised audio, cover and the second iteration of leaning. GitHub Pages deployed successfully and the public title screen was visually verified. |
 | [c41ed9d](https://github.com/0-ev3n0dd/night-shift/commit/c41ed9de4b41461442d0e46eb4b90c64939bc80c) | Added `dev.mjs`, `README.md` and `.gitignore`. Game content stayed identical. This is the baseline immediately before this document. |
-| Last gameplay feedback | The first lean looked like a sideways torso sliding away from planted legs. The revised pose steps into the lean, bends the knees, shifts the pelvis and banks the shoulders, vest and helmet. Get a human judgment on the new motion before declaring it finished. |
-| Current task | Move the development context to the cloud. No further gameplay feature was chosen after the lean revision. Do a baseline smoke test before redesigning anything. |
 
 The reference Git blob for `index.html` is `f1e2c834b1d272fb08970f1d717c671a7d4236da`. This identifies the original game file at handoff, not a required hash for later versions. Follow the latest `main` when it advances.
 
@@ -26,13 +24,9 @@ The original pitch combined real-time room clearing, direct control of one opera
 - **Readable before decorative.** Lighting, animation and sound should help a player understand exposure, material, distance, threat and weapon state. The ambition is commercial-quality polish. This build still needs content variety, real-device validation and playtesting.
 - **Keep distribution simple.** The game is a standalone browser file with no service dependency. Preserve the existing Pages address, offline capability and player settings when changing the architecture.
 
-## Continue from Codex Cloud
+## Continue development
 
-Use the cloud workspace with `0-ev3n0dd/night-shift` on `main`. If starting in a default workspace, ask Codex to check out that repository. Check the working directory before running commands. A separate option is [GitHub Codespaces](https://codespaces.new/0-ev3n0dd/night-shift). Avoid editing the same branch independently on two machines.
-
-### Suggested first task
-
-> Read HANDOFF.md and README.md. Verify the checked-out revision and clean working tree. Use the Node draft workflow. Establish a no-change baseline and test deployment into Paper Trail, the Dispatch desk and the Dock 09 corner with and without focus. Report actual results and any limitations. Do not change gameplay or publish a new build for this baseline. For later feature work, use a branch, pack the game and open a pull request.
+Start with [Resume here](ROADMAP.md#resume-here). Check the working tree and current branch before editing. Update the roadmap alongside each phase change.
 
 ### Working loop
 
@@ -184,15 +178,6 @@ Run `python tests/missions.py` with Python Playwright and Chromium to check 80 d
 5. **Objectives.** Extract the case, test both charge orders and a timeout, leave and return to the relay zone, then clear the final operation. Verify replay, retry with current kit, replan and a browser refresh after a win. Check records on two difficulties.
 6. **Release.** Confirm the intended pack is committed and the draft is absent. After Pages completes, open the live URL in a fresh tab and repeat the basic deployment check. Do not report a live pass based solely on a successful build.
 
-## Suggested priorities
-
-These are proposals derived from the project direction. There is no approved schedule or commitment to all items.
-
-1. **Reliability first.** Make the browser smoke test repeatable. Add a small regression suite for mission start, audio fallback, cover geometry, objectives and retry. Capture baseline frame timings and avoid per-frame work that scales with every guard or wall without measurement.
-2. **Finish the feel of movement and combat.** Review the updated lean with the player. Refine stance transitions, foot placement, weapon retention near obstacles, crouched exposure, door contact and sound cues. Preserve independent recoil and the laser contract.
-3. **Improve encounter variety.** Use replays to tune patrols, guard knowledge, sound reaction, cover choice and flanking. Add distinct spaces or another location once room and mission definitions are less tightly coupled. Keep multiple viable entry and extraction choices.
-4. **Improve production readiness.** Consider modular source and a reproducible standalone export, browser performance budgets, accessibility and input options, save migration tests and a documented asset provenance review before any paid release. Keep the playable site stable while iterating.
-
 ## What to report at the next handoff
 
-Record the branch and commit, changed behavior, tests actually run, failures or unverified assumptions, preview or pull request link, and whether Pages changed. Keep proposed work distinct from implemented behavior. Leave a specific next action so a new cloud workspace can resume without the original chat or PC.
+Update [ROADMAP.md](ROADMAP.md) with the branch and commit, changed behavior, tests actually run, failures or unverified assumptions, preview or pull request link, and whether Pages changed. Keep proposed work distinct from implemented behavior. Leave a specific next action so a new cloud workspace can resume without the original chat or PC.

@@ -1,6 +1,6 @@
 # Night Shift
 
-[Play Dock 09](https://0-ev3n0dd.github.io/night-shift/) · [Create a Codespace](https://codespaces.new/0-ev3n0dd/night-shift) · [Resume a Codespace](https://github.com/codespaces)
+[Play Dock 09](https://0-ev3n0dd.github.io/night-shift/) · [Roadmap](ROADMAP.md) · [Development handoff](HANDOFF.md)
 
 The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
 
@@ -61,18 +61,16 @@ Hold Q or E to lean left or right. Ctrl toggles crouch. Tap F to open or close a
 
 Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or press F to disable surveillance and release the locks.
 
-## Work with Codex Cloud
+## Continue development
 
-In ChatGPT, choose **Work in → Cloud**, then select a cloud environment with GitHub access. Try this prompt and add your feature request.
-
-> Check out 0-ev3n0dd/night-shift from main. Read README.md and use the draft workflow. Test your changes, pack the game and open a pull request for review.
+Read [the current milestone](ROADMAP.md#resume-here) and [technical handoff](HANDOFF.md). Keep the checklist, progress log and next task current with each phase.
 
 ## Edit and preview in a browser
 
-Open a Codespace above. Use a new branch in Source Control. The helper needs Node.js 18 or newer and no packages.
+Use a development branch in the existing workspace. The helper needs Node.js 18 or newer and no packages.
 
 1. Run `node dev.mjs edit` in the terminal. Open `night-shift.draft.html` and leave its two asset markers intact.
-2. Run `node dev.mjs preview`. In the Ports panel open port 8000 in a new browser tab. Keep the port private. Save edits and refresh the preview. Stop the server with Ctrl+C.
+2. Run `node dev.mjs preview`. Use the private preview for port 8000. Keep the port private. Save edits and refresh the preview. Stop the server with Ctrl+C.
 3. Run `node dev.mjs check` for a syntax check. Play a mission and check the changes in the preview. Try a door, a crouched peek, reticle zoom at near and far targets, firing and pause/resume.
 4. Run `node dev.mjs pack` to write the draft back into `index.html` with artwork and sound. Review and commit `index.html`, then push your branch before switching computers. The draft stays in the workspace.
 5. Open a pull request. Merge into `main` when ready. Check [deployment status](https://github.com/0-ev3n0dd/night-shift/actions) before refreshing the live game.
