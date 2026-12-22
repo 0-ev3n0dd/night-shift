@@ -1540,6 +1540,7 @@ function updatePosture(dt){
 function stanceHUD(w,h){
  let b=p.brace,s=p.peek,low=p.duck>.5,edge=b&&(b.nx?p.y:p.x);
  let mode=low?'CROUCHED':b&&focus&&(b.low?p.crouch:Math.abs(s)>1)?'PEEKING':'STANDING';
+ if(Math.abs(gun.ready)>.55&&!reload&&!swap)mode=gun.ready>0?'HIGH READY':'LOW READY';
  let msg=b?(b.low?'LOW COVER':'HARD COVER')+'   /   '+mode:mode;
  if(Math.abs(s)>3)msg+=s<0?'   ‹ LEFT':'   RIGHT ›';
  let hint=b?`${bindLabel('Space')}  LEAVE`:findPlayerCover()?`${bindLabel('Space')}  COVER`:p.crouch?`${bindLabel('ControlLeft')}  STAND`:`${bindLabel('ControlLeft')}  CROUCH`;
@@ -1736,7 +1737,7 @@ function reset(destination='mission'){
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.type==="crate"){r.ruined=false;r.wear=0}
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
- gun={tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
+ gun={trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
   Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
@@ -1857,11 +1858,11 @@ document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='live
 onblur=()=>{capturing=bindingStatus='';if(state==='live')mode('paused');else if(state==='hub'){keys={};focus=false;stopMovement()}};
 onmousemove=e=>{
  if(capturing)return;
- if(state==='hub'){if(document.pointerLockElement)p.a+=e.movementX*sensitivity;return}
+ if(state==='hub'){if(document.pointerLockElement)turnOperator(e.movementX*sensitivity*(focus?.55:1));return}
  if(state!=='live'&&state!=='ready'){let i=uiHit(e);if(i>=0)selection=i;if(canvas.style)canvas.style.cursor=i>=0?'pointer':'';return}
  if(state==='ready'&&armory){gearHover=hitGear(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=gearHover>=0?'pointer':'';return}
  if(state==='ready'){hoverEntry=hitEntry(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=hoverEntry>=0?'pointer':'';return}
- if(state==='live'&&(document.pointerLockElement||Math.abs(e.movementX)<160))p.a+=e.movementX*sensitivity*(focus?.55:1)};
+ if(state==='live'&&(document.pointerLockElement||Math.abs(e.movementX)<160))turnOperator(e.movementX*sensitivity*(focus?.55:1))};
 canvas.onmousedown=e=>{
  if(capturing){e.preventDefault();captureBinding('Mouse'+e.button);return}
  if(state==='hub'||state==='live'){
@@ -2140,6 +2141,7 @@ function switchTo(i){
  if(i===slot||swap||p.action)return;
  magazines[slot]=ammo;slot=i;weapon=equipped[i];ammo=magazines[i];
  swap=swapLength=i?.88:1.04;fire=false;reload=0;focus=false;
+ gun.pending=false;gun.ready=gun.present=gun.trail=0;
  gun.heat=gun.yaw=gun.velocity=gun.rise=gun.riseSpeed=gun.liftPeak=gun.liftTime=gun.bob=gun.kick=0;cool=0;
  stopAudio('mag');play('cloth',.21);
  play('latch',.17,null,{delay:swap*(i?.48:.52),rate:i?1.3:.96});
@@ -2362,12 +2364,44 @@ function weaponMotion(dt,dx,dy){
  g.sway=sway*(.005*sin(time*2.2)+.002*sin(time*4.9)
     +g.pace*(.029*sin(step)+.008*sin(2*step+.4))-.022*g.lean);
 }
-function bearing(){return p.a+gun.sway+gun.yaw}
+// Relative handling weights for the six weapon profiles. Camera input is
+// immediate. Only the weapon, sight and weapon-mounted light trail the turn.
+const handling={'MX-4':1,Kite:.75,Forge:1.19,Atlas:1.36,'P-17':.57,Rook:.8};
+function swingWeight(){
+ return handling[weapon.name]+(weapon.quiet?.12:0)+(weapon.sight===2?.04:0)
+}
+function turnOperator(delta){
+ p.a+=delta;
+ if(!delta||swap)return;
+ const weight=swingWeight(),gain=weight*(1-.54*gun.steady);
+ const cap=.105*gain;
+ gun.trail=max(-cap,min(cap,gun.trail-delta*.32*gain))
+}
+function handlingStep(dt){
+ const g=gun,weight=swingWeight();
+ g.trail*=Math.exp(-(19+9*g.steady)*dt/weight);
+ if(Math.abs(g.trail)<.00001)g.trail=0;
+ g.present=max(0,g.present-dt);
+ if(swap||reload||primed||p.action||keys.Tab||keys.KeyV||state!=='live'||training&&!course&&!downrange()){
+  g.pending=false
+ }
+ // Positive pitch lifts the muzzle against a wall. Negative pitch lowers
+ // it at a run. Focus and the trigger take priority over either posture.
+ let target=0;
+ if(!focus&&!fire&&!g.pending&&!g.present&&!swap&&!reload&&!primed&&!p.action){
+  const tuck=weaponOrigin(undefined,weaponReach(),true).tuck;
+  if(tuck>.32)target=min(1,(tuck-.32)*2.4);
+  else if(keys.ShiftLeft&&!p.crouch&&g.pace>.48)target=-min(1,(g.pace-.48)*1.6)
+ }
+ const rate=(target===0?9:6.4)/weight;
+ g.ready+=max(-rate*dt,min(rate*dt,target-g.ready))
+}
+function bearing(){return p.a+gun.sway+gun.yaw+gun.trail}
 // Keep the sight line and incoming hit target on the head/torso. Only
 // outgoing fire and weapon-mounted equipment use the shoulder offset.
 // Probe the extended shoulder first so pulling in at a corner cannot
 // repeatedly clear the obstruction and push the weapon back out.
-function weaponOrigin(dt,len=weaponReach()){
+function weaponOrigin(dt,len=weaponReach(),geometryOnly=false){
  const eye=viewpoint(),x=cos(p.a),y=sin(p.a),a=bearing();
  const side=shoulderOffset();
  const wide=max(0,ray(eye,x,y,side+3,eye.z)-3);
@@ -2381,6 +2415,7 @@ function weaponOrigin(dt,len=weaponReach()){
   if(gun.tuck<.001)gun.tuck=0
  }
  const tuck=max(target,gun.tuck);
+ if(geometryOnly)return {tuck};
  const offset=wide*(1-.68*tuck);
  if(offset!==wide){
   origin.x=eye.x+x*offset;origin.y=eye.y+y*offset;
@@ -2472,6 +2507,8 @@ function shoot(carry=0){
  if(reload&&weapon.pellets&&ammo){stopAudio('mag');reload=0}
  if(reload)return;
  if(!ammo){loadGun();return}
+ if(gun.ready){gun.pending=true;return}
+ gun.present=.28;
  if(training&&course)beginRun();
  let group={hit:false};
  launch(p,bearing(),true,group);
@@ -3398,12 +3435,13 @@ reset('boot');
 // World-space velocity keeps the feet moving along the original path when
 // the view turns. Integrate the ramp and any time at full speed separately.
 function stopMovement(){
+ if(gun){gun.pending=false;gun.ready=gun.present=gun.trail=0}
  p.vx=p.vy=p.loadX=p.loadY=0;
  p.right=p.forward=p.paceEnergy=0
 }
 function movePlayer(dt){
  const x=Number(!!keys.KeyD)-Number(!!keys.KeyA),y=Number(!!keys.KeyS)-Number(!!keys.KeyW);
- const speed=weapon.move*(focus?91:keys.ShiftLeft?265:177)*
+ const speed=weapon.move*(focus?91:keys.ShiftLeft&&!fire&&!gun.pending&&!gun.present?265:177)*
   (p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1)/(hypot(x,y)||1);
  const tx=(x*cos(p.a)-y*sin(p.a))*speed,ty=(x*sin(p.a)+y*cos(p.a))*speed;
  const vx=p.vx,vy=p.vy;
@@ -3450,7 +3488,7 @@ function update(dt){
    if(weapon.pellets&&ammo<weapon.cap)loadGun(true)
   }
  }
- p.a+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*(focus?1.25:2.8);
+ turnOperator(((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*(focus?1.25:2.8));
  const oldX=p.x,oldY=p.y;
  movePlayer(dt);
  updatePosture(dt);
@@ -3458,7 +3496,11 @@ function update(dt){
  near=training?null:doors.find(d=>!d.ruined&&(overlap(p.x,p.y,d,53)||touches(p.x,p.y,d,46)));
  tickFX(dt);advanceRounds(dt);
  if(!p.hp){mode("lost");return}
- if(fire)shoot(cool<=0&&cool>=-dt?cool:0);
+ handlingStep(dt);
+ if(fire||gun.pending&&!gun.ready){
+  gun.pending=false;
+  shoot(cool<=0&&cool>=-dt?cool:0)
+ }
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
@@ -3871,13 +3913,15 @@ function operator(o,origin){
  const shift=1.8*rt+3.2*sideLoad+stride*sin(phase)*1.4-7*kick;
  const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
- const aim=own?gun.sway+gun.yaw:o.recoil||0;
+ const aim=own?bearing()-p.a:o.recoil||0;
  const reachLen=own?weaponReach()+2:arm.len+2;
  const tuck=own?origin.tuck:0;
  const clearance=own?origin.clearance:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
  const close=own?0:max(0,(reachLen-clearance)/(reachLen-12));
  const drop=max(extend*.94,close*.98)+fall*.88;
- const gunAngle=aim+(drop+pose.angle)*(1-tuck);
+ const ready=own?gun.ready:0;
+ const lowReady=max(0,-ready),highReady=max(0,ready);
+ const gunAngle=aim+(drop+pose.angle)*(1-tuck)+.64*lowReady+.18*highReady;
  const rear=recoil+max(pose.pull,extend*10,close*19);
  const eye=shoulder+bob*.48-2*steady-3*reaction;
  const cameraPitch=pitch();
@@ -3915,8 +3959,13 @@ function operator(o,origin){
   let d=n-rear*min(1,n/32);
   if(own){
    // Fold both grips back with the muzzle while the stock stays seated.
-   d*=origin.reach/length;
-   h+=d*origin.slope-tuck*6*max(0,1-n/length)
+   const along=d;
+   d*=origin.reach/length*cos(lowReady*.88);
+   // Rotate about the firing grip. The support hand follows the same
+   // points as the barrel. Limit the dip when the operator crouches.
+   h+=d*origin.slope*(1-Math.abs(ready))-tuck*6*max(0,1-n/length);
+   h+=(along-9)*(.79*highReady-(.68-.29*o.duck)*lowReady);
+   x+=highReady*4
   }
   if(!own)d*=min(1,max(11,clearance-2)/arm.len);
   // Raise the receiver into view while keeping the firing hand attached.
@@ -4292,16 +4341,18 @@ function operator(o,origin){
 // Include both sides of each silhouette corner so a narrow doorway never
 // joins two unrelated light hits across a blind spot.
 const cone=.415,throwDist=610;
+function lampReach(){return throwDist*(1-.82*Math.abs(gun.ready))}
 function lampBearing(){
  let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
- return bearing()+hand+(reload?reloadPose(1-reload/weapon.load,weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
+ return bearing()+hand+.64*max(0,-gun.ready)+.18*max(0,gun.ready)+(reload?reloadPose(1-reload/weapon.load,weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
 }
 function beamPath(origin){
+ const reach=lampReach();
  let a=lampBearing(),u=sin(a),v=-cos(a),angles=[-cone,cone];
  function corner(x,y){
   x-=origin.x;y-=origin.y;
   let along=x*u+y*v,across=y*u-x*v;
-  if(along<=0||along>throwDist+3||Math.abs(across)>along*.45)return;
+  if(along<=0||along>reach+3||Math.abs(across)>along*.45)return;
   let b=atan2(across,along);
   if(Math.abs(b)<cone)angles.push(b-.00001,b,b+.00001)
  }
@@ -4315,7 +4366,7 @@ function beamPath(origin){
  for(let j=1;j<80;j++)angles.push(cone*(j/40-1));
  return angles.sort((x,y)=>x-y).map(b=>{
   let dx=sin(a+b),dy=-cos(a+b);
-  return {dx,dy,d:smokeLimit(origin,dx,dy,max(0,ray(origin,dx,dy,throwDist,origin.z)-.15))}
+  return {dx,dy,d:smokeLimit(origin,dx,dy,max(0,ray(origin,dx,dy,reach,origin.z)-.15))}
  })
 }
 function lightFloor(origin){
@@ -4333,7 +4384,7 @@ function lightFace(X,Y,dx,dy,len,height,origin){
  let u=sin(lampBearing()),v=-cos(lampBearing());
  let x=X-origin.x,y=Y-origin.y;
  let ax=x*u+y*v,ay=y*u-x*v,bx=dx*u+dy*v,by=dy*u-dx*v;
- if(max(ax,ax+len*bx)<=0||min(ax,ax+len*bx)>throwDist)return;
+ if(max(ax,ax+len*bx)<=0||min(ax,ax+len*bx)>lampReach())return;
  if(Math.abs(ay+by*len*.5)>len*.5+.45*max(ax,ax+len*bx))return;
  let n=Math.ceil(len/2),delta=len/n;
  let lo=len,hi=0;
@@ -4342,7 +4393,7 @@ function lightFace(X,Y,dx,dy,len,height,origin){
   let t=(i+.5)*delta,A=ax+t*bx,B=ay+t*by;
   if(A<0||Math.abs(B)>.44*A)continue;
   let rx=x+t*dx,ry=y+t*dy,r=hypot(rx,ry);
-  if(r>throwDist||smokeLimit(origin,rx/r,ry/r,r)<r||ray(origin,rx/r,ry/r,r,origin.z)<r-.02)continue;
+  if(r>lampReach()||smokeLimit(origin,rx/r,ry/r,r)<r||ray(origin,rx/r,ry/r,r,origin.z)<r-.02)continue;
   lo=min(lo,i*delta);hi=max(hi,(i+1)*delta);
   c.rect(i*delta,0,delta,height)
  }
@@ -4350,7 +4401,7 @@ function lightFace(X,Y,dx,dy,len,height,origin){
   c.clip();let mid=(hi+lo)*.5,d=max(0,ax+mid*bx),w=18+.32*d;
   let center=Math.abs(by)>.08?max(lo-w,min(hi+w,-ay/by)):mid;
   c.translate(center,origin.z);c.scale(1,.85*min(1,Math.abs(by)+.32));
-  c.globalCompositeOperation='lighter';c.globalAlpha*=.83*(1-d/throwDist);
+  c.globalCompositeOperation='lighter';c.globalAlpha*=.83*(1-d/lampReach());
   glow(0,0,w,'#ffecc298');glow(0,0,w*.58,'#fffbd46a')
  }
  c.restore()
@@ -4534,7 +4585,7 @@ function drawPlayerAndFire(d,origin){
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
-  if(primed||training&&!course&&!downrange())return;
+  if(gun.ready||primed||training&&!course&&!downrange())return;
   const drop=origin.slope*d*Math.SQRT2;
   const tx=-sin(p.a-a)*drop,ty=-d-cos(p.a-a)*drop;
   const muzzle=barrel(origin);
@@ -4985,6 +5036,7 @@ function setupRange(){
  resetPlates()
 }
 function resetPlates(){
+ gun.pending=false;
  stats={fired:0,hits:0};shots=[];effects=[];marks=[];scars=new WeakMap();clearCases();fire=false;hit=0;
  run={stage:0,plates:0,faults:0,start:null,paused:null,splits:[],message:'',until:0};
  enemies=[];
@@ -5047,7 +5099,7 @@ function drillStep(dt,walking){
   }
   if(live!==(state==='live')){
    state=live?'live':'hub';document.body.className=state;
-   releaseCover();fire=false;focus=!!keys.Mouse2;ttl=0;
+   releaseCover();fire=gun.pending=false;focus=!!keys.Mouse2;ttl=0;
    play('latch',.22)
   }
  }
