@@ -23,6 +23,35 @@ with sync_playwright() as runner:
       }
       function check(ok,msg){if(!ok)throw Error(msg)}
       try{
+        // Capture the helmet transform while keeping breathing and posture fixed.
+        const gradient=c.createRadialGradient;
+        let helmet;
+        c.createRadialGradient=function(...args){
+          if(args[5]===12)helmet=this.getTransform().toString();
+          return gradient.apply(this,args)
+        };
+        function headPose(){
+          helmet=null;
+          operator(p,weaponOrigin());
+          check(helmet,'missing helmet');
+          return helmet
+        }
+        for(let i=0;i<4;i++){
+          kit[0]=i;kit[1]=i%2;issueKit();
+          const rest=headPose();
+          for(const target of [1,0]){
+            switchTo(target);
+            for(const phase of [.15,.5,.85,1]){
+              swap=swapLength*(1-phase);
+              check(headPose()===rest,'helmet shifted during swap')
+            }
+            for(const phase of [.1,.4,.75,1]){
+              reload=weapon.load*(1-phase);
+              check(headPose()===rest,'helmet shifted during reload')
+            }
+          }
+        }
+        c.createRadialGradient=gradient;
         guard.a=p.a+2.2;
         const reference=render(guard);
         for(let i=0;i<4;i++){

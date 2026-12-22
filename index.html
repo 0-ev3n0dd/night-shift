@@ -2687,7 +2687,7 @@ function operator(o,origin){
  const cameraPitch=pitch();
  // Stagger the stance and rotate the ribcage over the supporting hip.
  const reachSide=o.peek||0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
- const readyStance=own?1-max(extend,tilt,fall,tuck):0;
+ const readyStance=own?1-max(extend,fall,tuck):0;
  const roll=bank*.33+readyStance*.12,pelvis=reachSide*.46;
  function joint(x,y,h,part='body'){
   if(own||o.duck||reachSide){
@@ -3021,16 +3021,15 @@ function operator(o,origin){
    }
   }
   function head(){
-   let q=joint(shift*.65-1.7-tilt*1.5+steady*1.6-readyStance*.8,lean+2+steady*2,eye+11-reaction*3-tilt*4);
+   let q;
    if(own){
     // The neck pivots at the midpoint of the shoulder line. Keep the
     // helmet seated in the collar even when the vest turns or leans.
     const neck=[vestCenter[0]+sin(vestAngle)*4,vestCenter[1]-4*cos(vestAngle)];
-    const look=swap?sin(PI*draw):0;
-    q=[neck[0]+bank*3+steady*.65,neck[1]-7+tilt*1.8+look*1.5];
+    q=[neck[0]+bank*3+steady*.65,neck[1]-7];
     dot(neck,8,6,dark);dot(neck,6.5,5,coat)
-   }
-   local(q[0]+(own?0:reachSide*.21),q[1],delta+aim*.65+tilt*.16+roll*.47,()=>{
+   }else q=joint(shift*.65-1.7,lean+2,eye+11-reaction*3);
+   local(q[0]+(own?0:reachSide*.21),q[1],delta+aim*.65+roll*.47,()=>{
     oval(0,1,11.8,11.5,'#10171a');
     let shell=c.createRadialGradient(-4,-6,0,0,0,12);
     shell.addColorStop(0,edge);shell.addColorStop(.48,coat);shell.addColorStop(1,'#192022');
