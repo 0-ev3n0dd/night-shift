@@ -2304,7 +2304,6 @@ function update(dt){
    if(weapon.pellets&&ammo<weapon.cap)loadGun()
   }
  }
- zoom+=((focus?weapon.zoom:1)-zoom)*(1-Math.exp(-weapon.aim*dt));
  p.a+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*(focus?1.25:2.8);
  let x=(keys.KeyD||0)-(keys.KeyA||0),y=(keys.KeyS||0)-(keys.KeyW||0),speed=dt*weapon.move*(focus?91:keys.ShiftLeft?265:177)/(hypot(x,y)||1);
  let oldX=p.x,oldY=p.y;
@@ -2332,22 +2331,26 @@ function pitch(){return 1/Math.sqrt(3)}
 function scaleView(){return H/590*zoom}
 function footLine(){return H*.69+panY}
 function frameAim(dt){
- // Project the unobstructed sight at 1x, then zoom about the actual contact.
- const base=H/590,a=bearing(),angle=a-p.a;
- const origin=weaponOrigin(dt);
+ const base=H/590,a=bearing(),angle=a-p.a,steady=gun.steady;
+ const origin=weaponOrigin(dt),dx=sin(a),dy=-cos(a);
  const height=origin.z*Math.sqrt(2/3),forward=pitch()*cos(angle)-origin.slope*Math.sqrt(2/3);
+ // Frame the lane, so crossing a guard or plate never yanks the camera back.
+ // Smooth changes in available space when turning past a doorway.
+ const lane=steady>0?ray(origin,sin(p.a),-cos(p.a),480,origin.z):0;
+ const ease=steady<.001||!aimDepth?1:1-Math.exp(-10*dt);
+ aimDepth+=(lane-aimDepth)*ease;
+ const t=max(0,min(1,(aimDepth-80)/400)),open=t*t*(3-2*t);
+ // Spend more of the screen on ground ahead as the lane opens up.
+ // Leave room for the range footer and retain full sight power up close.
+ zoom=1+steady*(weapon.zoom-1)*(1-.78*open);
+ panX=-base*(zoom-1)*(p.peek+origin.offset);
+ const anchor=base*(zoom-1)*(height+aimDepth*pitch());
+ panY=anchor*(1-open)+H*(training?.21:.265)*steady*open;
+ // Limit the laser only after projection so focus can acquire distant hits.
  const margin=min(94,H*.14);
- const reach=((H*.69-margin)/base-height)/forward;
- const aim=contact(origin,sin(a),-cos(a),reach,true),d=aim.distance;
+ const reach=((footLine()-margin)/scaleView()-height)/forward;
+ const aim=contact(origin,dx,dy,reach,true);
  aim.origin=origin;
- const extra=base*(zoom-1);
- // Ease changes in depth at doorways. Keep recoil independent of the camera.
- const ease=zoom<1.001||!aimDepth?1:1-Math.exp(-18*dt);
- panX=-extra*(p.peek+origin.offset);
- aimDepth+=(height+d*forward-aimDepth)*ease;
- panY=min(H*.27,extra*aimDepth);
- // When an obstruction clears, keep the dot visible while the view catches up.
- aim.distance=min(d,((footLine()-margin)/scaleView()-height)/forward);
  return aim
 }
 function lift(h){
@@ -3367,6 +3370,7 @@ function deckMap(w,h){
  c.restore();label('TACTICAL PLAN     /     RELEASE TAB',w/2,36,15,white)
 }
 function drawHub(dt){
+ zoom=1;
  const s=hubScale(),z=scaleView();
  panX=panY=aimDepth=0;
  c.save();c.translate(W/2,footLine());c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
@@ -3728,7 +3732,7 @@ function drawGear(){
   arsenal[kit[0]].kind+'   /   '+arsenal[kit[0]].mode,
   arsenal[kit[1]+4].kind+'   /   SEMI',
   ['Standard sound and recoil','52% less hearing range • longer barrel','26% less kick • louder report'][kit[2]],
-  ['1.12× focus','1.22× focus • fast aim','1.47× focus • slower aim'][kit[3]],
+  ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim'][kit[3]],
   ['Standard handling','25% faster recovery • slower movement','32% less sway • more recoil'][kit[4]],
   ['No protection • +9% speed','20 armor • standard speed','60 armor • −16% speed'][kit[5]],
   ['Stuns exposed guards for 2.7 seconds','Restores up to 40 health per use','Three audible pulses draw guards'][kit[6]]
@@ -4164,7 +4168,7 @@ function uiDraw(now){
  option('BACK',b+10,back,'',460)
  }else if(state==='manual'){
  big('FIELD MANUAL',134);
- let rows=[['W A S D   /   SHIFT','Move relative to aim. Hold Shift to sprint.'],['MOUSE   /   ← →','Turn the operator and camera together.'],['LMB   /   RMB','Fire  /  Hold to zoom toward the reticle.'],['E   /   F','Open a door quietly  /  Kick it in.'],['HOLD E','Interact with a marked objective or extract.'],['1   2   Q   /   R','Switch weapons  /  Reload.'],['G   /   L','Use equipment  /  Toggle flashlight.'],['TAB','Hold for tactical map.'],['M   [ ]   − +','Mute, volume and mouse sensitivity.'],['P   /   ESC','Pause and access settings.'],['C   /   Z   X','Toggle crouch. Hold Z or X to lean left or right.'],['SPACE','Walk into walls to attach. Space toggles cover.'],['RMB IN COVER','Rise or peek just past a corner. Back away to leave.']];
+ let rows=[['W A S D   /   SHIFT','Move relative to aim. Hold Shift to sprint.'],['MOUSE   /   ← →','Turn the operator and camera together.'],['LMB   /   RMB','Fire  /  Hold to look farther downrange.'],['E   /   F','Open a door quietly  /  Kick it in.'],['HOLD E','Interact with a marked objective or extract.'],['1   2   Q   /   R','Switch weapons  /  Reload.'],['G   /   L','Use equipment  /  Toggle flashlight.'],['TAB','Hold for tactical map.'],['M   [ ]   − +','Mute, volume and mouse sensitivity.'],['P   /   ESC','Pause and access settings.'],['C   /   Z   X','Toggle crouch. Hold Z or X to lean left or right.'],['SPACE','Walk into walls to attach. Space toggles cover.'],['RMB IN COVER','Rise or peek just past a corner. Back away to leave.']];
  rows.forEach(([a,b],i)=>{mono(a,0,192+i*28,15,gold);txt(b,215,192+i*28,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{

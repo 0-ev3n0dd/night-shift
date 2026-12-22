@@ -19,7 +19,7 @@ The reference Git blob for `index.html` is `f1e2c834b1d272fb08970f1d717c671a7d42
 
 The original pitch combined real-time room clearing, direct control of one operator and the situational awareness of an overhead game. Door Kickers 2 and Ready or Not were references for tactical pacing. Modern Warfare was a reference for weapon sound and impact. Develop an original game with its own setting, weapons, artwork and audio.
 
-- **Direct control comes first.** Move relative to aim. Turning rotates the world around the operator. Use the behind-the-operator isometric view. Focus zooms toward the laser contact while keeping the operator visible.
+- **Direct control comes first.** Move relative to aim. Turning rotates the world around the operator. Use the behind-the-operator isometric view. Focus pans downrange as the sightline opens, easing magnification to keep the operator and distant targets in view. The laser uses the visible reach after framing.
 - **The laser tells the truth.** Movement, stance, focus and recoil affect the point of aim. A close wall or door can cut the laser short. Recoil moves the weapon and reticle independently of camera heading. Existing damage and breach effects can still shake the view.
 - **Exposure has a cost.** Desks and wooden crates can be fired over while standing. Ducking behind one should break sight and intercept incoming rounds when the geometry permits. A lean must expose the operator to return fire. Closed doors, walls and tall fixtures must remain meaningful.
 - **Sound is part of play.** A kick, shot or decoy should give guards a reason to move. One guard can investigate while others hold lanes or approach from a flank. Avoid a simultaneous rush to one point.
