@@ -16,11 +16,21 @@ Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hol
 
 Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. X swaps weapons and R reloads anywhere on the deck. Press F at the range entrance for the timed **Breakwater** course and leaderboards. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
 
+## Controlling bursts
+
+Aim at the center of a plate and hold fire. The operator corrects the initial kick in both firing modes. Longer bursts spread around your aim point. Hold right mouse for a tighter group or pause between bursts to recover. The laser follows the muzzle throughout.
+
 ## Moving quietly
 
 Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
 
 Stereo headphones help you locate footsteps and reloads. Open doors let more sound through. Muting the game with M leaves guard hearing unchanged.
+
+## Throwing equipment
+
+Pick **Smoke ×2** in the armory to carry two smoke grenades. Tap G for a quick throw. Hold G to preview a throw, turn to aim and release G to throw. Hold right mouse for a shorter throw. Left mouse cancels the preview without firing. Flash grenades and decoys use the same controls. Medkits still activate immediately.
+
+The dotted arc shows the landing point and distance. For smoke, the outlined area estimates the full spread with the doors in their current positions. Smoke builds over about 1.5 seconds, then fades away by 9 seconds after ignition. Thick smoke interrupts guard and CCTV vision, including your own view through the camera feeds. It can hide a fallen guard from a patrol. Close silhouettes can still be visible. Shots and sound pass through, and a nearby guard may investigate the hiss. Smoke cannot undo a confirmed sighting or cancel a radio call.
 
 ## Guard awareness
 
