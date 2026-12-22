@@ -102,7 +102,28 @@ with sync_playwright() as runner:
           }
         }
         check(samples===4*2*2*2*48*2,'missing arm samples');
-        line=stroke;swapElbow=solve;visibleElbow=project;
+        swapElbow=solve;visibleElbow=project;
+        // Feet also use outline strokes. The last four are the two arms.
+        line=function(x,y,u,v,color,width){
+          if(color==='#090f12'&&(width===10||width===12))outlines.push(width);
+          stroke(...arguments)
+        };
+        for(let i=0;i<4;i++)for(const duck of [0,1]){
+          kit[0]=i;kit[1]=i%2;issueKit();p.duck=duck;
+          for(const target of [1,0]){
+            switchTo(target);swap=0;
+            for(const phase of [.06,.28,.37,.41,.57,.8]){
+              reload=weapon.load*(1-phase);
+              outlines.length=0;
+              operator(p,weaponOrigin());
+              const pickup=phase>=.28&&phase<=.41;
+              check(outlines.slice(-4).join()===(pickup?'10,12,12,10':'12,10,12,10'),
+                    weapon.name+' reload sleeve order at '+phase)
+            }
+            reload=0
+          }
+        }
+        line=stroke;
         p.duck=0;
         guard.a=p.a+2.2;
         const reference=render(guard);

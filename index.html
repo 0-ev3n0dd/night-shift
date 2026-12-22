@@ -2958,6 +2958,7 @@ function operator(o,origin){
   }
   // Keyframes follow the receiver as the weapon moves. The support hand
   // removes the spent magazine, visits the belt, seats and works the action.
+  let atBelt=false;
   function service(hand){
    const t=cycleTime;
    const pouch=joint(-18,4,26),out=joint(-19,13,40);
@@ -2972,7 +2973,13 @@ function operator(o,origin){
      [.66,gunPoint(sidearm?30:19,-4,0)],[.76,bolt],[.83,gunPoint(sidearm?25:10,-4,4)],[.91,bolt],[1,hand]];
    for(let i=1;i<path.length;i++){
     const [end,to]=path[i],[start,from]=path[i-1];
-    if(t<=end)return blend(from,to,ramp(t,start,end))
+    if(t<=end){
+     const progress=ramp(t,start,end);
+     // The shell pickup starts directly at the gun. Let the hand
+     // leave the receiver before it passes behind the sleeve.
+     atBelt=from===pouch||(to===pouch&&(!tube||progress>.25));
+     return blend(from,to,progress)
+    }
    }
    return hand
   }
@@ -3069,9 +3076,9 @@ function operator(o,origin){
       elbow=visibleElbow(shoulderPt,hand,blend(elbow,bent,weight),ramp(draw,0,.1)*(1-ramp(draw,.9,1)))
      }
     }else elbow=blend(joint(shift+k*18,9-k*3,eye-11),mid,.37+reach*.5);
-    // The camera sees the back of the sleeve while reaching toward
-    // the sling or holster. Cover the glove as well as the forearm.
-    const reachingBack=own&&swap&&draw>=.11&&draw<(k<0?.79:.81);
+    // The upper sleeve covers the forearm, glove and carried ammo
+    // while reaching back to the belt, sling or holster.
+    const reachingBack=own&&((k<0&&atBelt)||(swap&&draw>=.11&&draw<(k<0?.79:.81)));
     if(!reachingBack)limb(shoulderPt,elbow,10,coat,edge);
     limb(elbow,hand,8,coat,'#737661');
     if(k<0&&loading)heldAmmo(hand);
