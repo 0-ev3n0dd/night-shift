@@ -165,6 +165,8 @@ Previous checks used a Node VM, a canvas implementation, scripted input and mock
 
 ## Reproducible smoke test
 
+Run `python tests/awareness.py` for distant recognition, lost contact, radio interruptions, visual evidence and replay. `recognize` uses the existing line of sight and adjusts recognition time for movement, posture, difficulty and darkness. `inspectScene` staggers checks for fallen guards and damaged fixtures. `radioTick` resolves transmissions after guards update. Keep Ghost tied to confirmed sightings and CCTV alarms. Local hearing and evidence searches can happen without a sighting. The debrief counts guard transmissions separately from CCTV.
+
 Run `python tests/environment.py` for penetration across simulation steps, window sightlines, door and crate damage, guard hearing, lighting, surveillance and resets. `installFixtures` builds the room circuits after layout selection. `fixtureAim` assists elevation during focus. `ray` checks both faces of a door window and reports slab thickness. `strikeCover` charges the projectile once per object. A destroyed door leaves the solid list while a collapsed crate keeps its footprint for navigation. Breakable panes use the door hinge frame for both rendering and collision. Training skips mission fixtures and damage.
 
 Run `python tests/casings.py` to check ejection, moving door contacts, impacts between cases, boot interactions, settling, pump and revolver timing, and rendered sound. The simulation retains up to 144 cases and fragments combined, recycling settled ones first. Movement and impacts use the spatial audio mixer. Resetting the drill clears the floor.
