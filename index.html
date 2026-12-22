@@ -1081,7 +1081,7 @@ function reset(destination='mission'){
  training=destination==='range'||destination==='hub';
  planOps();
  particles=[];marks=[];stats={fired:0,hits:0};
- gun={tuck:0,yaw:0,velocity:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
+ gun={tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
   Object.assign(d,{open:false,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
@@ -1346,7 +1346,7 @@ function switchTo(i){
  if(i===slot||swap||p.action)return;
  magazines[slot]=ammo;slot=i;weapon=buildGun(i);ammo=magazines[i];
  swap=swapLength=i?.24:.39;fire=false;reload=0;focus=false;
- gun.heat=gun.yaw=gun.velocity=gun.kick=0;cool=0;
+ gun.heat=gun.yaw=gun.velocity=gun.rise=gun.riseSpeed=gun.bob=gun.kick=0;cool=0;
  stopAudio('mag');play('cloth',.21);play('latch',.2,null,{delay:swap*.78,rate:i?1.3:.96})
 }
 function useGear(){
@@ -1420,11 +1420,16 @@ function weaponMotion(dt,dx,dy){
  g.steady+=((Number(focus))-g.steady)*(1-Math.exp(-weapon.aim*dt));
  g.heat=max(0,g.heat-1.55*dt);
  g.kick*=Math.exp(-23*dt);
- // Critically damped angular spring, integrated analytically.
+ // Independent damped springs. Muzzle climb settles a little later than yaw.
  let w=weapon.recovery+4*g.steady, impulse=g.velocity+w*g.yaw, decay=Math.exp(-w*dt);
  g.yaw=(g.yaw+impulse*dt)*decay;
  g.velocity=(g.velocity-w*impulse*dt)*decay;
- g.sway=weapon.sway*(1-.22*p.duck)*(p.brace?.83:1)*(1-.64*g.steady)*(.005*sin(time*2.2)+.002*sin(time*4.9)
+ const recovery=w*.88,up=g.riseSpeed+recovery*g.rise,settle=Math.exp(-recovery*dt);
+ g.rise=(g.rise+up*dt)*settle;
+ g.riseSpeed=(g.riseSpeed-recovery*up*dt)*settle;
+ const sway=weapon.sway*(1-.22*p.duck)*(p.brace?.83:1)*(1-.64*g.steady);
+ g.bob=sway*(.006*sin(time*1.65)+.0018*sin(time*4.3)+g.pace*(.016*sin(2*step)+.005*sin(step)));
+ g.sway=sway*(.005*sin(time*2.2)+.002*sin(time*4.9)
     +g.pace*(.029*sin(step)+.008*sin(2*step+.4))-.022*g.lean);
 }
 function bearing(){return p.a+gun.sway+gun.yaw}
@@ -1457,11 +1462,11 @@ function weaponOrigin(dt){
 }
 function weaponReach(){return weapon.len+(slot?14:0)}
 function barrel(origin){return max(0,origin.reach-gun.kick*origin.reach/weaponReach())}
-// The camera has no vertical aim input. Lower the bore only when the
-// existing horizontal ray crosses an exposed crouched target. Test the
-// descending segment against cover before applying it to laser and rounds.
+// Apply movement and recoil after establishing a baseline for exposed
+// crouched guards. The laser and each projectile use the resulting slope.
 function shotSlope(o,x,y){
- if(training||!enemies.some(g=>g.hp&&o.z>gunHeight(g)+13))return 0;
+ const elevation=gun.bob+gun.rise;
+ if(training||!enemies.some(g=>g.hp&&o.z>gunHeight(g)+13))return elevation;
  let nearest=Infinity,slope=0;
  for(const g of enemies){
   if(!g.hp)continue;
@@ -1474,19 +1479,22 @@ function shotSlope(o,x,y){
   const drop=o.z>gunHeight(g)+13?(headHeight(g)-o.z)/entry:0;
   if(ray(o,x,y,entry+.1,o.z,drop)>entry){nearest=entry;slope=drop}
  }
- return slope
+ return slope+elevation
 }
 // Return first contact along a finite segment. Test cover before bodies.
 function contact(o,x,y,limit,own,slope=o.slope||0){
  if(o===p){o=weaponOrigin();slope=shotSlope(o,x,y)}
- let z=o.z??shoulder,distance=ray(o,x,y,limit,z,slope),body=null;
+ const z=o.z??shoulder;
+ if(slope<0)limit=min(limit,max(0,-z/slope));
+ let distance=ray(o,x,y,limit,z,slope),body=null;
  for(let b of own?enemies:[p]){
   if(!b.hp)continue;
   let center=b===p||b.peek?viewpoint(b):b;
   let u=center.x-o.x,v=center.y-o.y,along=u*x+v*y,side=u*y-v*x;
   // Paper targets have a flat face, so aim and impact meet on the printed rings.
   if(training){
-   if(along>=0&&along<distance&&Math.abs(side)<=16&&z>=23&&z<=73){body=b;distance=along}
+   const h=z+along*slope;
+   if(along>=0&&along<distance&&Math.abs(side)<=16&&h>=23&&h<=73){body=b;distance=along}
    continue
   }
   let disc=16*16-side*side;
@@ -1497,11 +1505,11 @@ function contact(o,x,y,limit,own,slope=o.slope||0){
  }
  return {distance,body}
 }
-function launch(o,a,own,group=null,extra=false){
+function launch(o,a,own,group=null,extra=false,spreadZ=0){
  let dx=sin(a),dy=-cos(a);
  // Pull the muzzle back at close cover so it cannot shoot through it.
  const profile=o.loadout;
- let start=own?weaponOrigin():viewpoint(o),slope=own?start.slope:(gunHeight(p)-start.z)/max(1,dist(start,viewpoint()));
+ let start=own?weaponOrigin():viewpoint(o),slope=own?start.slope+spreadZ:(gunHeight(p)-start.z)/max(1,dist(start,viewpoint()));
  let offset=max(0,contact(start,dx,dy,own?barrel(start):profile.gun.len,own,slope).distance-.1);
  let x=start.x+dx*offset,y=start.y+dy*offset,z=gunHeight(o)+offset*slope;
  shots.push({x,y,z,slope,dx,dy,speed:own?weapon.speed:profile.gun.speed,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
@@ -1522,12 +1530,18 @@ function shoot(carry=0){
  launch(p,bearing(),true,group);
  if(weapon.pellets){
   let arc=.154-.055*gun.steady;
-  for(let i=1;i<weapon.pellets;i++)launch(p,bearing()+arc*((i-4+(Math.random()-.5)*.9)/3.5),true,group,true);
+  // Keep the first pellet on the laser, distribute the rest over a cone.
+  const phase=Math.random()*tau;
+  for(let i=1;i<weapon.pellets;i++){
+   const angle=phase+i*2.4,radius=arc*Math.sqrt((i-1+Math.random())/(weapon.pellets-1));
+   launch(p,bearing()+radius*cos(angle),true,group,true,radius*sin(angle))
+  }
   play('bolt',.34,null,{delay:.29,rate:.77,pan:.11});play('seat',.36,null,{delay:.46,rate:.78,pan:.15})
  }
  cool=weapon.interval+carry;ammo--;
  let g=gun,force=weapon.recoil*(1-.15*p.duck)*(p.brace?.87:1)*(1-.48*g.steady)*(1+.25*g.pace+.6*g.heat);
- g.velocity+=force*(.98+(Math.random()-.5)*(1.1+1.7*g.heat));
+ g.velocity+=force*(.28+(Math.random()-.5)*(1.1+1.3*g.heat));
+ g.riseSpeed+=force*(1.14+(Math.random()-.5)*(.38+.76*g.heat));
  g.kick=min(11,g.kick+7*force);
  g.heat=min(1,g.heat+.29);
 }
@@ -2661,7 +2675,7 @@ function operator(o,origin){
   if(own){
    // Fold both grips back with the muzzle while the stock stays seated.
    d*=origin.reach/weaponReach();
-   h-=tuck*6*max(0,1-n/weaponReach())
+   h+=d*origin.slope-tuck*6*max(0,1-n/weaponReach())
   }
   if(!own)d*=min(1,max(11,clearance-2)/arm.len);
   return joint((own?origin.offset:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
@@ -3006,7 +3020,8 @@ function drawPlayerAndFire(d,origin){
  for(let b of shots){
   c.save();lift(b.z??shoulder);
   let tail=min(b.travel,32);
-  line(b.x-b.dx*tail,b.y-b.dy*tail,b.x,b.y,b.own?'#ffdb89bd':'#ff7956cf',1.6);
+  const dz=tail*(b.slope||0)*Math.SQRT2;
+  line(b.x-b.dx*tail-sin(p.a)*dz,b.y-b.dy*tail+cos(p.a)*dz,b.x,b.y,b.own?'#ffdb89bd':'#ff7956cf',1.6);
   oval(b.x,b.y,1.8,1.8,'#fff4cf');c.restore()
  }
  for(let f of effects){
@@ -3029,7 +3044,8 @@ function drawPlayerAndFire(d,origin){
   if(training&&!course&&!downrange())return;
   const drop=origin.slope*d*Math.SQRT2;
   const tx=-sin(p.a-a)*drop,ty=-d-cos(p.a-a)*drop;
-  if(!swap&&!reload&&!p.action&&d>barrel(origin))line(0,-barrel(origin),tx,ty,'#ff614b96',1.1);
+  const muzzle=barrel(origin);
+  if(!swap&&!reload&&!p.action&&d>muzzle)line(tx*muzzle/d,ty*muzzle/d,tx,ty,'#ff614b96',1.1);
   if(p.action||swap)return;
   c.translate(tx,ty);c.rotate(p.a-a);
   let size=min(1.4,max(.78,H/800))/z;c.scale(size,size/pitch());
@@ -3640,7 +3656,7 @@ function rangeHUD(){
    const x=w-87,y=151;
    box(x-60,y-70,120,145,'#06121de8');
    for(let r of [42,31,20,9])oval(x,y,r,r,r===9?'#be5a35':r===31?'#25323f':'#455666');
-   for(let [u,v] of t.holes)oval(x+u*2.5,y+(v+39)*1.55,3,3,teal);
+   for(let [u,v] of t.holes)oval(x+u*2.5,y+(v+39)*2.5,3,3,teal);
    label('PLATE  0'+(enemies.indexOf(t)+1),x,y+58,12,white)
   }
   if(keys.Tab)deckMap(w,h)
