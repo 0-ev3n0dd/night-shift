@@ -159,6 +159,8 @@ Previous checks used a Node VM, a canvas implementation, scripted input and mock
 
 ## Reproducible smoke test
 
+Run `python tests/footwork.py` for planted support, reversals, pivots, cover and equipment settling. `motion` calls `updateFeet` once per simulation step. `bootPose` projects the ground anchors into body coordinates for rendering and casing contact. Tight pivots and peeks can adjust the final stance. Footstep audio retains its existing distance cadence.
+
 Run `python tests/exertion.py` to compare armor loads on the same Receiving shuttle and verify collision, recovery, breath samples and vertical sight motion. `carriedMass` uses gameplay weights in kg for both loaded weapons and remaining equipment. `exertionStep` reads actual displacement after collision. Fatigue belongs to the operator and survives swaps and pauses. Breathing uses local audio without AI noise events.
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.

@@ -2069,6 +2069,7 @@ function motion(o,dt){
  o.forward=(o.forward||0)*(1-rate)+rate*(dx*sin(o.a)-dy*cos(o.a))/(dt*177);
  if(o!==p&&o.hp)footContact(o,hypot(dx,dy),dt,o.phase||0);
  o.phase=(o.phase||0)+hypot(dx,dy)*.06;
+ if(o.hp)updateFeet(o,dt,dx,dy);
  o.mx=o.my=0;
  o.reaction=(o.reaction||0)*Math.exp(-11*dt);
  o.kickback=(o.kickback||0)*Math.exp(-22*dt);
@@ -3449,7 +3450,7 @@ reset('boot');
 function stopMovement(){
  if(gun){gun.pending=false;gun.ready=gun.present=gun.trail=0}
  p.vx=p.vy=p.loadX=p.loadY=0;
- p.right=p.forward=p.paceEnergy=0
+ p.gait=null;p.right=p.forward=p.paceEnergy=0
 }
 // Balance values in kg for loaded weapons, fittings, armor and remaining gear.
 // Both weapons stay on the operator, even during a swap.
@@ -3922,15 +3923,69 @@ function visibleElbow(shoulder,hand,elbow,weight){
  return [elbow[0]+weight*(along*dx-bend*dy-ex),
          elbow[1]+weight*(along*dy+bend*dx-ey)]
 }
+// One boot supports the body while the other advances. Store ground
+// coordinates so neither camera turns nor braking drag the support foot.
+function updateFeet(o,dt,dx,dy){
+ const c=cos(o.a),s=sin(o.a),distance=hypot(dx,dy),speed=distance/dt;
+ const lateral=Math.abs(o.right||0),pace=min(1,hypot(o.right,o.forward));
+ const width=8+3*min(1,lateral),stagger=3+(o===p?3*(1-pace):0);
+ let gait=o.gait;
+ if(!gait||hypot(o.x-gait.x,o.y-gait.y)>35){
+  const foot=k=>({k,x:o.x-dx+k*(8*c-stagger*s),y:o.y-dy+k*(8*s+stagger*c),lift:0});
+  gait=o.gait={feet:[foot(-1),foot(1)],moving:null,vx:0,vy:0}
+ }
+ gait.x=o.x;gait.y=o.y;
+ // Delayed velocity in world space gives loose equipment a small follow-through.
+ const decay=1-Math.exp(-dt*9);
+ gait.vx+=(dx/dt-gait.vx)*decay;gait.vy+=(dy/dt-gait.vy)*decay;
+ const rx=(gait.vx*c+gait.vy*s)/177-o.right,ry=(gait.vx*s-gait.vy*c)/177-o.forward;
+ gait.side=max(-1,min(1,rx*2));gait.push=max(-1,min(1,ry*2));
+ const walking=speed>4;
+ const length=25-10*min(1,Math.abs(dx*c+dy*s)/(distance||1));
+ // Shorten the landing as the operator slows. Ease changes of direction
+ // during the swing so reversing cannot teleport the advancing foot.
+ const advance=walking?length*.5/max(distance,dt*125):0;
+ let candidate=null,worst=walking?2:3;
+ for(const foot of gait.feet){
+  const k=foot.k;
+  foot.tx=o.x+k*(width*c-stagger*s);
+  foot.ty=o.y+k*(width*s+stagger*c);
+  const error=hypot(foot.tx-foot.x,foot.ty-foot.y);
+  if(error>worst){candidate=foot;worst=error}
+ }
+ if(!gait.moving&&candidate){
+  gait.moving=candidate;
+  candidate.aheadX=advance*dx;candidate.aheadY=advance*dy;
+  candidate.fromX=candidate.x;candidate.fromY=candidate.y;candidate.t=0
+ }
+ const f=gait.moving;
+ if(!f)return;
+ f.t=min(1,f.t+max(dt/.16,distance/length));
+ const t=ramp(f.t,0,1),response=1-Math.exp(-dt*25);
+ f.aheadX+=(advance*dx-f.aheadX)*response;
+ f.aheadY+=(advance*dy-f.aheadY)*response;
+ f.x=f.fromX+(f.tx+f.aheadX-f.fromX)*t;
+ f.y=f.fromY+(f.ty+f.aheadY-f.fromY)*t;
+ f.lift=sin(PI*f.t)*(.36+.64*pace);
+ if(f.t===1){f.lift=0;gait.moving=null}
+}
 // Shared ankle position for drawing and physical contact.
-function bootPose(o,k,ready=o===p?1:0){
- const fw=o.forward||0,rt=o.right||0,phase=o.phase||0;
- const stride=min(1,hypot(fw,rt)),bank=(o.peek||0)/31;
- const swing=k*sin(phase),liftFoot=max(0,k*cos(phase))*stride;
+function bootPose(o,k){
+ const c=cos(o.a),s=sin(o.a),bank=(o.peek||0)/31;
  const lead=max(0,k*bank),trail=max(0,-k*bank);
- const x=k*8+rt*swing*7+k*(lead*15-trail*2);
- const y=fw*swing*13-k*(3+ready*3*(1-stride))+lead*2-trail*10;
- return {x,y,swing,liftFoot,lead,trail}
+ const foot=o.gait?.feet[k>0?1:0];
+ const dx=foot?foot.x-o.x:0,dy=foot?foot.y-o.y:0;
+ // Bound exceptional reaches during abrupt reversals and tight pivots.
+ let x=foot?k*max(3,min(19,k*(dx*c+dy*s))):k*8;
+ let y=foot?max(-18,min(18,dx*s-dy*c)):-k*(o===p?6:3);
+ const liftFoot=foot?.lift||0;
+ x+=k*(lead*15-trail*2);y+=lead*2-trail*10;
+ if(o===p&&bank){
+  const d=hypot(x,y)||1;
+  const scale=min(1,max(0,ray(o,(x*c+y*s)/d,(x*s-y*c)/d,d+5)-5)/d);
+  x*=scale;y*=scale
+ }
+ return {x,y,liftFoot,lead,trail}
 }
 function operator(o,origin){
  const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
@@ -3990,7 +4045,7 @@ function operator(o,origin){
     x+=pelvis+reachSide*.33*spine;
     h-=amount*(2+spine*2);
    }
-   if(part!=='gun')y+=o.duck*(h<21?5:h<30?-6:3);
+   if(part!=='gun'&&part!=='boot')y+=o.duck*(h<21?5:h<30?-6:3);
    h-=o.duck*min(22,max(0,(h-5)*.58))
   }
   if(fall>0){
@@ -4053,7 +4108,7 @@ function operator(o,origin){
    c.globalAlpha=1-fade
   }
   for(let k of [-1,1]){
-   let {x,y,swing,liftFoot,lead,trail}=bootPose(o,k,readyStance);
+   let {x,y,liftFoot,lead,trail}=bootPose(o,k);
    let kickLeg=k>0?kick:0;
    x+=kickLeg*6;y+=kickLeg*min(38,clearance+1);
    if(kickLeg&&action){
@@ -4061,17 +4116,12 @@ function operator(o,origin){
     x+=kickLeg*max(-24,min(24,dx*cos(o.a)+dy*sin(o.a)));
     y+=kickLeg*min(0,(dx*sin(o.a)-dy*cos(o.a))*.75)
    }
-   if(own&&amount>.01){
-    let dx=x*cos(p.a)+y*sin(p.a),dy=x*sin(p.a)-y*cos(p.a),d=hypot(dx,dy)||1;
-    let scale=min(1,max(0,ray(p,dx/d,dy/d,d+5)-5)/d);
-    x*=scale;y*=scale
-   }
    let plant=sin(lead*PI)*3;
-   let ankle=joint(x,y,5+liftFoot*7+kickLeg*25+plant,'leg');
-   let toe=joint(x+k*(1.8+amount*2),y+8,3+liftFoot*8+kickLeg*31+plant,'leg');
+   let ankle=joint(x,y,5+liftFoot*7+kickLeg*25+plant,'boot');
+   let toe=joint(x+k*(1.8+amount*2),y+8,3+liftFoot*8+kickLeg*31+plant,'boot');
    let hip=joint(k*7+shift*.4,-3,25+bob*.55);
-   let knee=joint(k*9+rt*swing*4+kickLeg*6+k*(lead*15-trail*7),4+y*.52+liftFoot*5+lead*3,16+liftFoot*5+kickLeg*17-amount*2,'leg');
-   dot(joint(x,y,0,'leg'),7,3,'#05081080');
+   let knee=joint(k*9+(x-k*8)*.48+kickLeg*3+k*(lead*7-trail*6),4+y*.52+liftFoot*5+lead*3,16+liftFoot*5+kickLeg*17-amount*2,'leg');
+   dot(joint(x,y,0,'boot'),7,3,'#05081080');
    limb(ankle,toe,8,'#161c1e','#39403e');
    limb(ankle,knee,9,'#29322e','#434d41');
    limb(hip,knee,11,own?'#434d3e':'#443c37','#606652');
@@ -4079,10 +4129,22 @@ function operator(o,origin){
   }
   let hips=joint(shift*.4,-3,26+bob*.55),chest=joint(shift,lean,eye-3);
   limb(hips,chest,own?20:25,belt,pack);
+  const drift=(o.gait?.side||0)*(1-amount*.7),lag=o.gait?.push||0;
+  const sway=sin(phase)*stride;
+  const beltSwing=1.8*drift+.65*sway,beltDrop=1.35*lag+.6*stride*cos(phase*2);
   if(own)local(hips[0],hips[1],roll*.42,()=>{
    box(-10,-1,20,7,'#202a28');box(-8,2,16,3,'#364038');box(-12,-4,24,7,dark);box(-11,-3,22,4,'#36403b');
-   for(let k of [-1,1]){box(k*8-3,-4,6,8,dark);box(k*8-2,-3,4,6,coat);box(k*8-2,-2,4,1,edge)}
-  });else span(joint(-11,-3,25+bob),joint(11,-3,25+bob),5,dark);
+   for(let k of [-1,1])local(k*8+beltSwing,-4+beltDrop,-beltSwing*.06,()=>{
+    box(-3,0,6,8,dark);box(-2,1,4,6,coat);box(-2,2,4,1,edge)
+   })
+  });else{
+   span(joint(-11,-3,25+bob),joint(11,-3,25+bob),5,dark);
+   for(const k of [-1,1]){
+    const top=joint(k*12,-2,26+bob);
+    const bottom=joint(k*13+beltSwing,-2,18+bob-beltDrop);
+    limb(top,bottom,6,pack,edge);span(top,blend(top,bottom,.22),5,coat)
+   }
+  }
   let front=cos(delta)<0;
   const vestCenter=joint(shift,lean+(front?6:-7),eye-4),vestAngle=roll-rt*.07-.08*sideLoad;
   vestCenter[0]+=bank*1.7;
@@ -4090,7 +4152,7 @@ function operator(o,origin){
   const sling=ramp(draw,.025,.49),unseat=ramp(draw,.44,.64),present=ramp(draw,.61,1);
   const primary=equipped[0],secondary=equipped[1];
   const primaryProfile=own?weaponProfile(primary):null;
-  const beltPt=joint(16,-4,24);
+  const beltPt=joint(16+beltSwing,-4,24-beltDrop);
   // Rigid rotation around a grip. Pitch lowers the muzzle toward the floor,
   // yaw sweeps it past the body. Both hands sample the same moving weapon.
   function carry(pivot,anchor,yaw,dip){
@@ -4105,10 +4167,9 @@ function operator(o,origin){
    if(!t)return rest;
    return (...args)=>blend(rest(...args),point(...args),t)
   }
-  const sway=sin(phase)*stride;
   const settle=slot&&draw>.46?sin((draw-.46)*24)*Math.exp(-10*(draw-.46)):0;
-  const slingPt=[vestCenter[0]-18+sway-2*settle,vestCenter[1]+2+2*sway+settle];
-  const rifleYaw=-1.12*sin(PI*sling)-(.22+.54*o.duck)*sling;
+  const slingPt=[vestCenter[0]-18+sway-2*settle+2*drift,vestCenter[1]+2+2*sway+settle+2*lag];
+  const rifleYaw=-1.12*sin(PI*sling)-(.22+.54*o.duck+.11*drift+.05*sway)*sling;
   const pistolYaw=1.18*sin(PI*present)+.14*(1-present);
   let primaryPoint=gunPoint,pistolPoint=gunPoint;
   if(own&&sling){
@@ -4210,7 +4271,10 @@ function operator(o,origin){
    if(!own){heldWeapon(model,profile,gunPoint,delta+gunAngle,loading);return}
    const buckle=primaryPoint(9,0,1);
    const strap=[vestCenter[0]-9,vestCenter[1]-6];
-   limb(strap,buckle,2.4,'#475043','#81836b');
+   const bend=blend(strap,buckle,.5);
+   bend[0]+=drift; bend[1]+=1.4+lag;
+   limb(strap,bend,2.4,'#475043','#81836b');
+   limb(bend,buckle,2.4,'#475043','#81836b');
    if(sling>.15){
     const loop=primaryPoint(30,0,1);
     const hip=[vestCenter[0]-10,vestCenter[1]+10];
@@ -4227,7 +4291,7 @@ function operator(o,origin){
   let atBelt=false,beltReach=0;
   function service(hand){
    const t=cycleTime;
-   const pouch=joint(own?-18:-20,4,26),out=joint(own?-19:-22,13,40);
+   const pouch=joint((own?-18:-20)+beltSwing,4,26-beltDrop),out=joint(own?-19:-22,13,40);
    const well=rook?drum():gunPoint(sidearm?30:19,-5,-3);
    const bolt=gunPoint(sidearm?32:15,-4,4);
    const path=rook?
