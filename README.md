@@ -24,6 +24,8 @@ Aim at the center of a plate and hold fire. The operator corrects the initial ki
 
 The operator builds speed when starting and brakes on release. Turning leaves a brief carry in the previous direction. Hold right mouse for slower steps, including in the hub. Walk into a tall wall to attach, move along it to a corner and hold focus to peek. Move away to detach. Sprinting bypasses automatic attachment.
 
+Your weapon lowers during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
+
 ## Moving quietly
 
 Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
