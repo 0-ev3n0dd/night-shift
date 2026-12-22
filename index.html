@@ -953,7 +953,7 @@ let track=[],nextSample=0,replayAt=0,replaySpeed=2,returnTo,freezeReplay=false;
 function capture(force=false){
  if(!force&&time<nextSample)return;
  nextSample=time+.125;
- track.push({time,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert]}),shots:stats.fired,doors:doors.map(d=>d.angle),goal:objective()});
+ track.push({time,event:intel.event,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -970,7 +970,7 @@ function replayFrame(dt){
  label('AFTER ACTION   /   '+ops[op][0],32,32,16,gold,'left');label(a.goal,W-32,32,14,white,'right');
  c.save();c.translate(x,y);c.scale(z,z);
  c.drawImage(map,0,0);box(0,0,MW,MH,'#031321a6');
- for(let [j,d] of doors.entries())local(d.hx,d.hy,a.doors[j],()=>box(0,-8,90,16,gold));
+ for(let [j,d] of doors.entries())if(a.doors[j]!==null)local(d.hx,d.hy,a.doors[j],()=>box(0,-8,90,16,gold));
  for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
  c.beginPath();for(let j=max(0,i-70);j<=i;j++)c.lineTo(...track[j].agents[0].slice(0,2));
  c.strokeStyle=teal;c.lineWidth=9;c.stroke();
@@ -982,7 +982,13 @@ function replayFrame(dt){
  oval(0,0,35,35,'#03141c');oval(0,0,26,26,col);line(0,-8,0,-56,col,10)
  })
  }
+ const event=a.event&&replayAt-a.event.time<2.5?a.event:null;
+ if(event){
+  c.beginPath();c.arc(event.at.x,event.at.y,65+22*(replayAt-event.time),0,tau);
+  c.strokeStyle=gold;c.lineWidth=5;c.stroke()
+ }
  c.restore();
+ if(event&&W>700)label(event.text,W/2,H-75,14,gold);
  label('HP  '+a.agents[0][3]+'     /     SHOTS  '+a.shots,32,H-75,13,teal,'left');
  label(clockText(replayAt)+'   /   '+clockText(end),W-32,H-75,14,white,'right');
  box(32,H-57,W-64,4,'#203340');box(32,H-57,(W-64)*(replayAt-start)/max(end-start,.001),4,gold);
@@ -1083,7 +1089,7 @@ function rollLayout(index){
 function previewFor(i){return pending[i]??=rollLayout(i)}
 function siteNames(plan){return plan.zones.map(z=>rooms[z][4]).join(' + ')}
 function planOps(){
- track=[];nextSample=0;
+ track=[];nextSample=0;intel={event:null,contacts:0,discoveries:0,interrupted:0};
  layoutPlan=previewFor(op);
  targets=layoutPlan.sites.map(([x,y],i)=>({x,y,action:['TAKE CASE','DISARM','LINK RELAY'][op],id:'AB'[i]}));
  held=linkTime=fuse=0;channel=exitZone=null;failure='';detected=extracted=false
@@ -1134,6 +1140,7 @@ function tickSecurity(dt){
  }
  security.exposure=active?max(0,min(1,security.exposure+dt*(watched?.92:-1.6))):0;
  if(watched&&security.exposure>=1&&time>=security.alarm){
+  logIntel('CCTV REPORT',eye);
   detected=true;security.alarm=time+6;notice='CCTV   /   POSITION REPORTED';ttl=2;
   signal(eye,'camera',security.operator);cue([740,590,740])
  }
@@ -1640,7 +1647,7 @@ function fixtureAim(o,x,y){
 function disturb(at,radius){
  const hear=acousticField(at);
  for(const e of enemies){
-  if(!e.hp||e.stun>0||e.alert||e.role||engaged(e))continue;
+  if(!e.hp||e.stun>0||e.alert||e.role||e.call||engaged(e))continue;
   if((e.task==='monitor'&&room(at)!==7)||hear(e)>radius)continue;
   e.memory=pos(at);e.lastHeard=time;e.listenUntil=time+.22;e.search=2;
   changeTask(e,'investigate',e.memory,5)
@@ -2507,6 +2514,7 @@ function prepareGuards(){
   e.loadout=guardKits[roster[i%roster.length]];
   e.pressure=e.flinch=e.recoil=e.composure=0;e.track=null;e.braceUntil=0;
   e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
+  e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
   e.id=i;e.home=pos(e);e.index=0;e.detour=0;
   e.lastSeen=-100;e.lastHeard=-100;e.memory=null;e.nextCover=0;e.shots=0;e.search=0;
   e.cover=null;e.action=null;e.listenUntil=0;e.threat=false;
@@ -2726,7 +2734,10 @@ function signal(at,kind,actor){
  if(report&&time<report.next&&!sight&&kind!=='decoy'){report.expire=time+17;return}
  if(!camera&&sight&&report&&time<report.radio&&actor.role)return;
  let hear=acousticField(at),range=kind==='relay'?Infinity:kind==='kick'?1190:sight?1120:kind==='shot'?weapon.noise:kind==='decoy'?1400:990;
- let listeners=camera
+ let listeners=kind==='evidence'
+  ?[actor,...enemies.filter(g=>g!==actor&&g.hp&&g.task!=='monitor'&&!engaged(g)&&hear(g)<900)
+    .sort((a,b)=>hear(a)-hear(b)).slice(0,2)]
+  :camera
   ?enemies.filter(e=>e.hp&&e!==actor).sort((a,b)=>dist(a,at)-dist(b,at)).slice(0,3)
   :enemies.filter(e=>e.hp&&(e.task!=='monitor'||room(at)===7||e===actor)&&(e===actor||hear(e)<=range));
  if(!listeners.length)return;
@@ -2753,7 +2764,7 @@ function signal(at,kind,actor){
 function emitNoise(source,kind,actor){
  if(training)return;
  if(actor!==p){
-  if(actor.alert&&actor.memory)signal(actor.memory,'sight',actor);
+  if(actor.alert&&!report)disturb(actor,560);
   return
  }
  let at=pos(source);
@@ -2969,6 +2980,107 @@ function searchArea(e){
  }
  return e.home
 }
+// A glimpse, a confirmed sighting and a transmitted location are separate.
+// Keep coordinates frozen whenever the observer loses line of sight.
+let intel;
+function logIntel(text,at){
+ intel.event={text,at:pos(at),time};
+}
+function recognize(e,seen,d,visible,dt){
+ if(!visible){
+  e.radioOpen=false;
+  if(e.glimpse>=.42&&!e.role&&!engaged(e)&&e.task!=='monitor'){
+   e.memory=e.lastGlimpse;e.search=2;
+   changeTask(e,'investigate',e.memory,4)
+  }
+  e.glimpse=0;
+  return false
+ }
+ if(e.alert||lamp||d<100||time-e.lastSeen<2){
+  e.glimpse=0;
+  return true
+ }
+ const speed=min(1.5,hypot(p.forward||0,p.right||0));
+ const seconds=(.18+d/740)*(.95+.55*p.duck+.7*darkness(room(p)))*
+  [1.25,1,.76][difficulty]*(e.threat?.52:1)/(1+.72*speed);
+ e.lastGlimpse=pos(seen);
+ e.glimpse=min(1,e.glimpse+dt/seconds);
+ if(e.glimpse<1)return false;
+ e.glimpse=0;
+ return true
+}
+function beginCall(e,kind,at,clue=null){
+ const duration=(kind==='contact'?.72:1.35)*[1.23,1,.81][difficulty];
+ e.call={kind,at:pos(at),clue,start:time,duration}
+}
+function inspectScene(e){
+ if(report||time<e.checkAt||e.call||e.role||engaged(e)||e.task==='monitor'||e.listenUntil>time)return;
+ e.checkAt=time+.24;
+ const eye=viewpoint(e);
+ function inspect(item,z,kind){
+  if(item.reported)return false;
+  const x=item.x-eye.x,y=item.y-eye.y,d=hypot(x,y);
+  if(d<1||d>(kind==='body'?355:245)*(1-.6*darkness(room(item))))return false;
+  if(d>48&&x*sin(e.a)-y*cos(e.a)<d*.42)return false;
+  if(ray(eye,x/d,y/d,d+.1,eye.z,(z-eye.z)/d)<=d)return false;
+  beginCall(e,kind,item,item);
+  e.memory=pos(item);e.search=1;e.listenUntil=time+.5;
+  changeTask(e,'investigate',item,6);
+  return true
+ }
+ // Stagger these checks across patrols. A body has priority over damage.
+ for(const g of enemies)if(!g.hp&&g.fall>=1&&inspect(g,7,'body'))return;
+ for(const f of fixtures)if(f.broken&&inspect(f,f.z,f.kind))return
+}
+function radioTick(){
+ for(const e of enemies){
+  const call=e.call;
+  if(!call)continue;
+  if(!e.hp||e.stun>0){
+   e.call=null;intel.interrupted++;
+   logIntel('CALL INTERRUPTED',e);
+   continue
+  }
+  if(call.clue?.reported){e.call=null;continue}
+  if(time-call.start<call.duration)continue;
+  e.call=null;
+  if(call.clue){
+   // A discovery cannot supersede a more recent combat report.
+   if(report||enemies.some(g=>g.hp&&g.alert))continue;
+   call.clue.reported=true;intel.discoveries++;
+   signal(call.at,'evidence',e);
+   logIntel(call.kind.toUpperCase()+' FOUND',call.at)
+  }else{
+   e.radioOpen=e.alert;
+   if(report&&time<report.radio)continue;
+   signal(call.at,'sight',e);
+   intel.contacts++;
+   logIntel('POSITION REPORTED',call.at)
+  }
+  play('snap',.2,e,{wet:.24})
+ }
+}
+function awarenessHUD(m){
+ let call=null,amount=0;
+ for(const e of enemies)if(e.hp){
+  if(e.call&&(!call||e.call.kind==='contact'&&call.kind!=='contact'))call=e.call;
+  amount=max(amount,e.glimpse||0)
+ }
+ const event=intel.event;
+ let text='',color=gold;
+ if(call){
+  text=call.clue?call.kind.toUpperCase()+'   /   CALLING IN':'SPOTTED   /   RADIO';
+  amount=min(1,(time-call.start)/call.duration);
+  if(!call.clue)color='#ff805c'
+ }else if(amount>0)text='BEING WATCHED';
+ else if(event&&time-event.time<1.45){
+  text=event.text;amount=1;
+  color=text==='CALL INTERRUPTED'?teal:gold
+ }else return;
+ const y=security.exposure>0?137:95;
+ box(m-124,y,248,33,'#08141cf5');box(m-124,y+30,248,3,'#43505a');
+ box(m-124,y+30,248*amount,3,color);label(text,m,y+15,14,color)
+}
 function guardThink(e,dt){
  e.stun-=dt;
  e.flinch=max(0,e.flinch-dt);
@@ -2982,16 +3094,25 @@ function guardThink(e,dt){
   if(!e.reload)e.rounds=e.loadout.gun.cap
  }
  if(e.action&&(e.action.age+=dt)>e.action.span)e.action=null;
- if(e.stun>0){e.alert=false;e.shots=0;return}
+ if(e.stun>0){e.glimpse=0;e.radioOpen=false;e.alert=false;e.shots=0;return}
  let seen=viewpoint(),eye=viewpoint(e),d=dist(eye,seen),was=e.alert,angle=atan2(seen.x-eye.x,eye.y-seen.y);
- e.alert=d<560*(1-(lamp?.12:.57)*darkness(room(p)))&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
+ const visible=d<560*(1-(lamp?.12:.57)*darkness(room(p)))&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
+ e.alert=recognize(e,seen,d,visible,dt);
+ if(e.glimpse>0&&!engaged(e)){
+  facePoint(e,e.lastGlimpse,dt,3.5);
+  return
+ }
  if(e.alert){
   e.memory={...pos(seen),duck:p.duck};e.lastSeen=time;e.search=0;e.threat=true;e.listenUntil=0;
   // Aim follows confirmed movement with a small delay. No tracking through walls.
   if(!was||!e.track)e.track=pos(seen);
   const follow=1-Math.exp(-dt*(10+2*difficulty)/(1+e.pressure));
   e.track.x+=(seen.x-e.track.x)*follow;e.track.y+=(seen.y-e.track.y)*follow;
-  if(!was||!report||time>=report.radio)signal(e.memory,'sight',e);
+  if(e.call?.clue)e.call=null;
+  if(e.call)e.call.at=pos(seen);
+  else if(e.radioOpen&&report){
+   if(time>=report.radio)signal(seen,'sight',e)
+  }else beginCall(e,'contact',seen);
   detected=true;
   if(!was){
    const delay=e.task==='peek'?.21:[.78,.49,.31][difficulty];
@@ -3002,6 +3123,7 @@ function guardThink(e,dt){
   }
  }
  
+ if(!e.alert&&!e.glimpse)inspectScene(e);
  if(e.task==='monitor')return;
  if(e.listenUntil>time){facePoint(e,e.memory,dt);return}
  if(e.task==='anchor'||e.task==='flank'){watchPost(e,dt);return}
@@ -3125,6 +3247,7 @@ function update(dt){
  teamTick();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
+ radioTick();
 }
 // Orthographic projection. Height travels opposite the camera's ground vector.
 readProfile();
@@ -3434,8 +3557,13 @@ function drawGuard(e,scenery,render=operator){
  drawOccluded(e,scenery,render);
  // Alert icons are HUD elements, so keep them readable above the cover.
  const eye=viewpoint(e);
- if(e.hp&&(e.alert||e.threat||e.stun>0))local(eye.x,eye.y,p.a,()=>{
+ if(e.hp&&(e.call||e.glimpse||e.alert||e.threat||e.stun>0))local(eye.x,eye.y,p.a,()=>{
   c.scale(1,1/pitch());
+  if(e.call||e.glimpse){
+   const amount=e.call?(time-e.call.start)/e.call.duration:e.glimpse;
+   box(-13,-64+18*e.duck,26,3,'#06121e');
+   box(-13,-64+18*e.duck,26*min(1,amount),3,e.alert?'#ff805c':gold)
+  }
   label(e.stun>0?'✦':e.reload?'↻':e.alert?'!':'?',0,-76+18*e.duck,17,e.stun>0?white:e.reload?gold:e.alert?'#ff7055':gold)
  })
 }
@@ -5276,6 +5404,7 @@ function hud(){
  let task=nearTask();
  if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':`LOCKED   /   HOLD ${bindLabel('KeyF')}   BREACH`;
  if(atConsole()&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyV')}   FEEDS     ${bindLabel('KeyF')}   CUT CCTV + LOCKS`;
+ awarenessHUD(m);
  if(security.exposure>0){
   const x=m-124,y=95;
   box(x,y,248,33,'#08141cf5');box(x,y+30,248*security.exposure,3,gold);
@@ -5526,6 +5655,7 @@ function uiDraw(now){
  mono(a,i*113,301);txt(b,i*113,341,28,i===4?gold:white)
  }
  mono(won?'PERSONAL BEST   '+clockText(rec(op).best)+(detected?'':'     /     GHOST'):'LAST OBJECTIVE   /   '+objective(),0,399,15,teal);
+ mono('GUARD REPORTS  '+intel.contacts+'    /    DISCOVERIES  '+intel.discoveries+'    /    INTERRUPTED  '+intel.interrupted,0,426,12,gold);
  if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
  option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('HUB',563,enterHub,'',160,220)

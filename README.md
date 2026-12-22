@@ -22,6 +22,16 @@ Holding the right mouse button while walking slows you down and softens each foo
 
 Stereo headphones help you locate footsteps and reloads. Open doors let more sound through. Muting the game with M leaves guard hearing unchanged.
 
+## Guard awareness
+
+With your flashlight off (L), distant guards need time to recognize you. Crouching, moving slowly and cutting the lights give you more time. A clear view at close range or with your flashlight on gives you away immediately.
+
+- **Being watched** means you can still break sight and keep Ghost. A long glimpse may send a guard to investigate the last place they saw you.
+- **Spotted / Radio** means the guard recognized you. Stun or stop the caller before the bar fills to interrupt the report. A confirmed sighting already costs Ghost. Gunshots, other guards and CCTV can still raise the alarm.
+- **Position reported** means a guard shared your last visible position. Move out of sight to avoid updating it.
+
+Patrols can also discover fallen guards and broken cameras, lights, monitors or breakers. They report the evidence location and can bring two nearby teammates to search. A discovery alone preserves Ghost. Review the replay to see where reports and interruptions happened.
+
 ## Changing the environment
 
 In a mission, hold right mouse and line up the reticle with a wall light, breaker, camera or security monitor. The weapon adjusts elevation when the device name appears. A nearer guard takes priority.
