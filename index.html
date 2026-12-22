@@ -1438,18 +1438,18 @@ function attachCover(b){
  if(b.low)p.crouch=true;
  play('cloth',.12)
 }
-function slideCover(x,y,dt){
+function slideCover(x,y,dt,intentX=x,intentY=y){
  let b=p.brace;
- const speed=hypot(x,y),off=p.detached;
- if(off&&x*off.nx+y*off.ny>=-.45*speed)p.detached=null;
+ const speed=hypot(intentX,intentY),off=p.detached;
+ if(off&&intentX*off.nx+intentY*off.ny>=-.45*speed)p.detached=null;
  if(!b&&speed&&!keys.ShiftLeft&&!p.action&&!p.detached){
-  b=findPlayerCover(x,y);
+  b=findPlayerCover(intentX,intentY);
   if(b)attachCover(b)
  }
  if(!b)return [x,y];
  let {nx,ny,lo,hi,face}=b,t=nx?p.y:p.x;
  let gap=((nx?p.x:p.y)-face)*(nx||ny);
- if(nx*x+ny*y>.45*speed||gap>53||gap<14||t<lo-1||t>hi+1){releaseCover();return [x,y]}
+ if(nx*intentX+ny*intentY>.45*speed||gap>53||gap<14||t<lo-1||t>hi+1){releaseCover();return [x,y]}
  // Keep the 16-unit body radius inside tall cover before the player peeks.
  const inset=b.low?6:16;
  const normal=max(-dt*154,min(dt*154,17-gap));
@@ -1737,7 +1737,7 @@ function reset(destination='mission'){
  for(const r of props)if(r.type==="crate"){r.ruined=false;r.wear=0}
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
  gun={tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
- p=entryPoint(entryIndex);p.duck=p.peek=0;p.crouch=false;p.brace=null;
+ p=entryPoint(entryIndex);stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
   Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
@@ -1824,6 +1824,7 @@ function releaseInput(code){
  keys[k]=false
 }
 function mode(s){
+ if(state==='live'||state==='hub')stopMovement();
  primed=false;
  capturing="";
  p.doorPress=null;
@@ -1853,7 +1854,7 @@ function start(){
 }
 button.onclick=start;
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='live')mode('paused')};
-onblur=()=>{capturing=bindingStatus='';if(state==='live')mode('paused');else if(state==='hub')keys={}};
+onblur=()=>{capturing=bindingStatus='';if(state==='live')mode('paused');else if(state==='hub'){keys={};focus=false;stopMovement()}};
 onmousemove=e=>{
  if(capturing)return;
  if(state==='hub'){if(document.pointerLockElement)p.a+=e.movementX*sensitivity;return}
@@ -1919,6 +1920,7 @@ function gameplayInput(e,physical){
  if(!k)return;
  keys[k]=true;
  if(state==='hub'){
+  if(k==='Mouse2')focus=true;
   if(['Digit1','Digit2','KeyX'].includes(k))switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
   if(k==='KeyR')loadGun();
   if(isCrouch(k))p.crouch=!p.crouch;
@@ -3393,6 +3395,50 @@ function guardThink(e,dt){
 }
 reset('boot');
 
+// World-space velocity keeps the feet moving along the original path when
+// the view turns. Integrate the ramp and any time at full speed separately.
+function stopMovement(){
+ p.vx=p.vy=p.loadX=p.loadY=0;
+ p.right=p.forward=p.paceEnergy=0
+}
+function movePlayer(dt){
+ const x=Number(!!keys.KeyD)-Number(!!keys.KeyA),y=Number(!!keys.KeyS)-Number(!!keys.KeyW);
+ const speed=weapon.move*(focus?91:keys.ShiftLeft?265:177)*
+  (p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1)/(hypot(x,y)||1);
+ const tx=(x*cos(p.a)-y*sin(p.a))*speed,ty=(x*sin(p.a)+y*cos(p.a))*speed;
+ const vx=p.vx,vy=p.vy;
+ let dx=0,dy=0,left=dt;
+ function ramp(u,v,rate){
+  const duration=hypot(u-p.vx,v-p.vy)/rate;
+  if(!duration)return;
+  const t=min(left,duration),k=t/duration;
+  const nextX=p.vx+(u-p.vx)*k,nextY=p.vy+(v-p.vy)*k;
+  dx+=(p.vx+nextX)*.5*t;dy+=(p.vy+nextY)*.5*t;
+  p.vx=nextX;p.vy=nextY;left-=t
+ }
+ // Brake before reversing. Keep the component shared by both directions
+ // during a turn, and give precision movement a shorter stopping distance.
+ if(vx*tx+vy*ty< -1e-6)ramp(0,0,4150);
+ const slowing=hypot(tx,ty)<hypot(p.vx,p.vy)-.01;
+ ramp(tx,ty,slowing?3600:1750);
+ dx+=p.vx*left;dy+=p.vy*left;
+
+ const oldX=p.x,oldY=p.y;
+ if(state==='hub'||training&&course)move(p,dx,dy);
+ else move(p,...slideCover(dx,dy,dt,tx*dt,ty*dt));
+ if(training)drillStep(dt,x||y);
+ // Never store a blocked component or convert a cover snap into momentum.
+ p.mx=p.x-oldX;p.my=p.y-oldY;
+ if(Math.abs(p.mx-dx)>1e-6||p.brace?.nx)p.vx=0;
+ if(Math.abs(p.my-dy)>1e-6||p.brace?.ny)p.vy=0;
+
+ // Smooth the weight transfer through the hips and vest. Impacts are
+ // bounded so hitting a wall cannot throw the pose through the weapon.
+ const ax=p.vx-vx,ay=p.vy-vy;
+ const scale=1/max(2200*dt,hypot(ax,ay)),blend=1-Math.exp(-dt*27);
+ p.loadX+=(ax*scale-p.loadX)*blend;
+ p.loadY+=(ay*scale-p.loadY)*blend
+}
 function update(dt){
  if(!training){capture();animateDoors(dt)}
  time+=dt;cool-=dt;ttl-=dt;hit-=dt;hurt-=dt;shake*=Math.exp(-22*dt);
@@ -3405,12 +3451,8 @@ function update(dt){
   }
  }
  p.a+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*(focus?1.25:2.8);
- let x=(keys.KeyD||0)-(keys.KeyA||0),y=(keys.KeyS||0)-(keys.KeyW||0),speed=dt*weapon.move*(focus?91:keys.ShiftLeft?265:177)/(hypot(x,y)||1);
- let oldX=p.x,oldY=p.y;
- speed*=p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1;
- if(training){
-  drillStep(dt,x,y,speed);
- }else move(p,...slideCover((x*cos(p.a)-y*sin(p.a))*speed,(x*sin(p.a)+y*cos(p.a))*speed,dt));
+ const oldX=p.x,oldY=p.y;
+ movePlayer(dt);
  updatePosture(dt);
  motion(p,dt);weaponMotion(dt,p.x-oldX,p.y-oldY);if((outside(oldX,oldY))!==(outside(p.x,p.y)))ambience();
  near=training?null:doors.find(d=>!d.ruined&&(overlap(p.x,p.y,d,53)||touches(p.x,p.y,d,46)));
@@ -3821,9 +3863,12 @@ function operator(o,origin){
  const pose=reloadPose(cycleTime,model,own?ammo:more?0:model.cap,sidearm,continuing);
  const tilt=pose.lift;
  const steady=own?gun.steady:0, recoil=own?gun.kick:o.kickback||0;
- const bob=stride*(1.6*Math.cos(2*phase)-1.6)+.8*breathe;
- const lean=2.3*fw-9*kick-4*reaction+steady*2;
- const shift=1.8*rt+stride*sin(phase)*1.4-7*kick;
+ const bob=stride*(1.6*Math.cos(2*phase)-1.6)+.8*breathe-(own?2.6*hypot(o.loadX,o.loadY):0);
+ const load=own?(p.brace?.28:1)*(1-.45*steady)*(1-.3*o.duck):0;
+ const sideLoad=own?load*(o.loadX*cos(o.a)+o.loadY*sin(o.a)):0;
+ const push=own?load*(o.loadX*sin(o.a)-o.loadY*cos(o.a)):0;
+ const lean=2.3*fw-9*kick-4*reaction+steady*2+4*push;
+ const shift=1.8*rt+3.2*sideLoad+stride*sin(phase)*1.4-7*kick;
  const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
  const aim=own?gun.sway+gun.yaw:o.recoil||0;
@@ -3937,7 +3982,7 @@ function operator(o,origin){
    for(let k of [-1,1]){box(k*8-3,-4,6,8,dark);box(k*8-2,-3,4,6,coat);box(k*8-2,-2,4,1,edge)}
   });else span(joint(-11,-3,25+bob),joint(11,-3,25+bob),5,dark);
   let front=cos(delta)<0;
-  const vestCenter=joint(shift,lean+(front?6:-7),eye-4),vestAngle=roll-rt*.07;
+  const vestCenter=joint(shift,lean+(front?6:-7),eye-4),vestAngle=roll-rt*.07-.08*sideLoad;
   vestCenter[0]+=bank*1.7;
   // A single reversible timeline. Zero is primary ready, one is sidearm ready.
   const sling=ramp(draw,.025,.49),unseat=ramp(draw,.44,.64),present=ramp(draw,.61,1);
@@ -4982,14 +5027,12 @@ function insideRange(){
 }
 // Crossing the painted threshold only changes the controls and HUD.
 // Keep the same operator, world, input, kit, magazines and shot record.
-function drillStep(dt,x,y,speed){
- const dx=(x*cos(p.a)-y*sin(p.a))*speed,dy=(x*sin(p.a)+y*cos(p.a))*speed;
+function drillStep(dt,walking){
  if(course){
-  if(x||y)beginRun();
+  if(walking)beginRun();
   const g=gates[run.stage];
-  move(p,dx,dy);
   if(g?.duck&&p.y<g.y+19&&p.duck<.88){
-   p.y=g.y+19;p.my=0;run.message=`${bindLabel('ControlLeft')}    /    CROUCH UNDER BEAM`;run.until=time+.3
+   p.y=g.y+19;run.message=`${bindLabel('ControlLeft')}    /    CROUCH UNDER BEAM`;run.until=time+.3
   }
   if(g&&p.y<g.y-16){
    run.splits.push(elapsed());run.stage++;
@@ -4998,16 +5041,13 @@ function drillStep(dt,x,y,speed){
    play('snap',.4)
   }
  }else{
-  const oldY=p.y;
-  if(state==='hub')move(p,dx,dy);
-  else move(p,...slideCover(dx,dy,dt));
   const live=insideRange();
   if(live){
-   p.y=max(bay.y-38,p.y);p.my=p.y-oldY
+   p.y=max(bay.y-38,p.y)
   }
   if(live!==(state==='live')){
    state=live?'live':'hub';document.body.className=state;
-   releaseCover();fire=focus=false;ttl=0;
+   releaseCover();fire=false;focus=!!keys.Mouse2;ttl=0;
    play('latch',.22)
   }
  }

@@ -159,6 +159,8 @@ Previous checks used a Node VM, a canvas implementation, scripted input and mock
 
 ## Reproducible smoke test
 
+Run `python tests/movement.py` to check movement in Paper Trail, the hub, practice lanes and Breakwater. `movePlayer` integrates world velocity and removes blocked components. `slideCover` uses intended direction for attachment and release. Keep footfalls and sway driven by actual travel. The visual weight shift moves the hips, vest and shoulders independently of the firing ray. The test simulates frame intervals and does not measure rendering performance.
+
 Run `python tests/smoke.py` for equipment input, smoke, CCTV, hearing, ballistics, replay and resets. `throwPlan` sets the same landing point for the guide and initial flight. Canisters stop at the first obstacle, including low cover. `tickSmoke` rebuilds a radial footprint at shoulder height as doors move. `smokeLimit` integrates density along optical paths. Keep physical ray tests independent of smoke. The footprint approximates spread with straight rays and does not simulate airflow around corners.
 
 Run `python tests/awareness.py` for distant recognition, lost contact, radio interruptions, visual evidence and replay. `recognize` uses the existing line of sight and adjusts recognition time for movement, posture, difficulty and darkness. `inspectScene` staggers checks for fallen guards and damaged fixtures. `radioTick` resolves transmissions after guards update. Keep Ghost tied to confirmed sightings and CCTV alarms. Local hearing and evidence searches can happen without a sighting. The debrief counts guard transmissions separately from CCTV.
