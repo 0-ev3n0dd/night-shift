@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 1, Physical simulation\
-**Next milestone** — Physical simulation, step 3, stamina, breathing and equipment weight (1B)\
-**Last gameplay release** — [#12](https://github.com/0-ev3n0dd/night-shift/pull/12) added momentum, braking and weight transfer. Pages confirmed at `7d49336`.\
-**In review** — `feature/weapon-handling` implements step 2. Playtest quick turns, sprint-to-fire timing and corner peeks with the Kite, MX-4 and Atlas.
+**Next milestone** — Physical simulation, step 4, foot placement and equipment animation (1B)\
+**Last gameplay release** — [#13](https://github.com/0-ev3n0dd/night-shift/pull/13) added weapon inertia and automatic ready positions. Pages confirmed at `7913e3c`.\
+**In review** — `feature/exertion` implements step 3. Playtest recovery timing and breathing volume in Receiving and Breakwater.
 
-Next, measure exertion from actual travel and carried kit. Compare light and heavy kits on the same sprint in Receiving, then measure recovery through breathing, sight movement and audible exertion. Verify that pushing against a wall cannot drain stamina.
+Next, record planted feet during stops, strafing reversals and cover slides. Reduce boot drift and make slings, pouches and holsters follow acceleration without clipping during swaps or reloads. Verify player and guard poses.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -42,9 +42,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 1B. Physical movement
 
 - [x] Acceleration, deceleration, directional momentum, weight transfer and planted stops.
-- [ ] **Partial** — Weapon inertia and armor speed modifiers are in place. Account for total carried weight.
+- [x] Weapon inertia, armor speed modifiers and carried weight for weapons, attachments, armor and remaining equipment. Revisit magazine weight in 4A.
 - [ ] **Partial** — Sprint-to-fire transitions follow weapon weight. Refine stance blending during simultaneous turns and crouches.
-- [ ] **Partial** — Link stamina, recovery, breathing, aim stability and audible exertion.
+- [x] Link player stamina, recovery, breathing, aim stability and audible exertion.
 - [ ] **Partial** — Improve foot placement to reduce sliding. Animate slings, pouches, holsters and carried weapons with the body.
 
 ### 1C. Weapon handling and cover
@@ -70,8 +70,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### Recommended order from here
 
 1. Movement, acceleration and momentum (deployed).
-2. Weapon inertia and ready positions (implemented on branch).
-3. Stamina, breathing and equipment weight.
+2. Weapon inertia and ready positions (deployed).
+3. Stamina, breathing and equipment weight (implemented on branch).
 4. Foot placement and equipment animation.
 5. Shoulder switching and advanced cover.
 6. Door physics and contextual interactions.
@@ -176,6 +176,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#9](https://github.com/0-ev3n0dd/night-shift/pull/9) | 3A and 3B — Recognition, discoveries and interruptible reports | Pages confirmed. Patrol test setup stabilized in #10. |
 | [#10](https://github.com/0-ev3n0dd/night-shift/pull/10) | 1A, 2C and 4B — Centered recoil, smoke and aimed throws | 13 suites passed. Pages confirmed. Live browser verification remained blocked by the workspace network. |
 | [#12](https://github.com/0-ev3n0dd/night-shift/pull/12) | 1B step 1 — World-space momentum, braking, weight transfer and cover response | 14 Chromium suites passed, including simulated 30/60/120/144 FPS. Scripted Receiving clip reviewed. Human playtesting pending. Pages confirmed. Workspace proxy blocked direct verification with HTTP 403. |
-| `feature/weapon-handling` | 1B and 1C step 2 — Weighted turn response, automatic ready positions and trigger transitions | 15 Chromium suites passed. Reviewed scripted Receiving clip and three weapon poses. Human timing feedback pending. Not deployed. Next up is stamina, breathing and equipment weight. |
+| [#13](https://github.com/0-ev3n0dd/night-shift/pull/13) | 1B and 1C step 2 — Weighted turn response, automatic ready positions and trigger transitions | 15 Chromium suites passed. Reviewed scripted Receiving clip and three weapon poses. Human timing feedback pending. Pages confirmed. Proxy blocked direct verification with HTTP 403. |
+| `feature/exertion` | 1B step 3 — Player stamina, load, recovery, breathing and sight motion | 16 Chromium suites passed. Checked armory and HUD. Six seconds of Receiving shuttles left 51% stamina with light armor and 27% with heavy armor. Breathing is player feedback only. Human audio and timing review pending. Not deployed. Next up is foot placement and equipment animation. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

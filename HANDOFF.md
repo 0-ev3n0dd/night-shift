@@ -159,6 +159,8 @@ Previous checks used a Node VM, a canvas implementation, scripted input and mock
 
 ## Reproducible smoke test
 
+Run `python tests/exertion.py` to compare armor loads on the same Receiving shuttle and verify collision, recovery, breath samples and vertical sight motion. `carriedMass` uses gameplay weights in kg for both loaded weapons and remaining equipment. `exertionStep` reads actual displacement after collision. Fatigue belongs to the operator and survives swaps and pauses. Breathing uses local audio without AI noise events.
+
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
 Run `python tests/movement.py` to check movement in Paper Trail, the hub, practice lanes and Breakwater. `movePlayer` integrates world velocity and removes blocked components. `slideCover` uses intended direction for attachment and release. Keep footfalls and sway driven by actual travel. The visual weight shift moves the hips, vest and shoulders independently of the firing ray. The test simulates frame intervals and does not measure rendering performance.
