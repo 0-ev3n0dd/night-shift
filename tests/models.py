@@ -123,6 +123,24 @@ with sync_playwright() as runner:
             reload=0
           }
         }
+        for(const loadout of guardKits)for(const duck of [0,1]){
+          guard.loadout=loadout;guard.duck=duck;
+          for(const a of [0,1.4,PI,-1.4]){
+            guard.a=p.a+a;
+            const cycles=loadout.gun.pellets?3:1;
+            for(let i=0;i<cycles;i++)for(const t of [.32,.62]){
+              guard.reload=loadout.gun.load*(cycles-i-t);
+              outlines.length=0;
+              operator(guard);
+              const sleeves=outlines.slice(-4);
+              // In profile the far arm is painted first.
+              if(sin(a)<-.65)sleeves.push(...sleeves.splice(0,2));
+              check(sleeves.join()===(t<.4?'10,12,12,10':'12,10,12,10'),
+                    loadout.gun.name+' guard reload at '+[a,duck,i,t])
+            }
+          }
+        }
+        guard.reload=guard.duck=0;
         line=stroke;
         p.duck=0;
         guard.a=p.a+2.2;
