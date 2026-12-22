@@ -4,6 +4,12 @@
 
 The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
 
+## Customize controls
+
+Open **Settings → Keybindings** from the main menu or while paused. Select an action, then press a key or mouse button. Escape cancels. An input already in use swaps the two actions. Changes save automatically in this browser. **Restore Defaults** resets only the bindings.
+
+Use the arrow keys and Enter to navigate the editor. Menu and replay shortcuts stay fixed. The controls below are the defaults.
+
 ## Operations deck
 
 Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hold Tab for the floor plan. Press F at the central mission table, the armory on the left, or the shooting range on the right. The armory saves your kit in this browser.

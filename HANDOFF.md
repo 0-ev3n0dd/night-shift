@@ -94,6 +94,8 @@ One of ten guards monitors five sweeping cameras in Security. Sustained exposure
 
 ### Controls
 
+Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate physical codes to the original action codes. Use `bindLabel` for prompts. Ctrl and Shift each accept either side. Run `python tests/bindings.py` after packing to check swaps, cancellation, persistence, door timing and reset. The table lists defaults.
+
 | Input | Action |
 | --- | --- |
 | WASD · Left Shift | Aim-relative movement and sprint. Sprint leaves cover and stands up. |
