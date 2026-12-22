@@ -163,6 +163,8 @@ Previous checks used a Node VM, a canvas implementation, scripted input and mock
 
 ## Reproducible smoke test
 
+Run `python tests/casings.py` to check ejection, moving door contacts, impacts between cases, boot interactions, settling, pump and revolver timing, and rendered sound. The simulation retains up to 144 cases, recycling settled ones first. Movement and impacts use the spatial audio mixer. Resetting the drill clears the floor.
+
 Run `python tests/audio.py` for movement inputs, local hearing, door and low-cover acoustics, reload cues and stereo rendering at 44.1, 48 and 96 kHz. Run `python tests/models.py` for arm layering on both operators and guards.
 
 Run `python tests/missions.py` with Python Playwright and Chromium to check 80 deployments on the packed build, including indoor routes, objectives, extraction, camera alerts and access controls.
