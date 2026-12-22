@@ -249,7 +249,7 @@ for(let i=0;i<29000;i++){
 c=ctx;
 let panX=0,panY=0,aimDepth=0;
 let p,enemies,solid,keys={},state='home',fire,focus,shots,time,hit,hurt,zoom,ammo,reload,cool,shake,ac,step,near,angleHit,sensitivity=.0037,notice='',ttl=0;
-let gun,effects,particles,marks,stats;
+let gun,effects,particles,marks,stats,scars;
 // Little-endian PCM, embedded for offline file:// play. Decoded once per take.
 const audioCache=new Map(),lastTake=new Map(),activeSounds=new Set();
 let master,ambient,muted=false,worldBus,verb={},bed=[],mixVolume=.65;
@@ -531,12 +531,85 @@ function tickReload(o,left,dt){
  reloadAudio(o,cycle-left/arm.load,cycle-next/arm.load);
  return next
 }
-function impactAudio(b){
- if(b.group?.impact)return;
- if(b.group)b.group.impact=true;
- let r=solid.find(a=>touches(b.x,b.y,a,1.1));
- let material=['door','crate','desk'].includes(r?.type)?'wood':r?.type==='wall'?'stone':'metal';
- play(material,.46,b,{impact:true,wet:.49,height:b.z,reflect:.11})
+function surfaceKind(r){
+ if(!r||r.type==='wall')return 'stone';
+ if(['crate','door','desk'].includes(r.type))return 'wood';
+ return 'metal'
+}
+// Store scars on the original solid, in hinge space for moving doors.
+// Wall render segments share their source but draw only their own face.
+function stampHit(r,b,material){
+ const door=r.type==='door',x=door?b.x-r.hx:b.x,y=door?b.y-r.hy:b.y;
+ const mark={x:door?x*r.u+y*r.v:x,y:door?y*r.u-x*r.v:y,
+  z:b.z,top:Math.abs(b.z-coverHeight(r))<.001&&b.slope<0,
+  size:(b.pellet?1.1:1.9)+rand()*.7,material};
+ let list=scars.get(r);
+ if(!list)scars.set(r,list=[]);
+ if(list.length>=32)list.shift();
+ list.push(mark)
+}
+function drawScars(r,X,Y,dx,dy,len){
+ const list=scars.get(r.source||r);
+ if(!list)return;
+ for(const m of list){
+  let x=m.x,y=m.y;
+  if(r.type==='door'){
+   x=r.hx+m.x*r.u-m.y*r.v;y=r.hy+m.x*r.v+m.y*r.u
+  }
+  if(m.top){
+   if(len||x<r.x||x>r.x+r.w||y<r.y||y>r.y+r.h)continue
+  }else{
+   if(!len||Math.abs((x-X)*dy-(y-Y)*dx)>.05)continue;
+   x=(x-X)*dx+(y-Y)*dy;y=m.z;
+   if(x<0||x>=len)continue
+  }
+  const size=m.size,w=size*(m.material==='wood'?1.55:1);
+  oval(x,y,w*1.5,size*1.45,'#090c1066');
+  oval(x,y,w,size,m.material==='stone'?'#beb9aa':m.material==='wood'?'#d1a063':'#aab6bd');
+  oval(x,y+.36,w*.74,size*.81,'#111316')
+ }
+}
+function surfaceImpact(b,material,r){
+ const metal=material==='metal'||material==='plate',wood=material==='wood';
+ const small=b.pellet||material==='plate';
+ if(material!=='plate'){
+  if(r)stampHit(r,b,material);
+  else marks.push({x:b.x,y:b.y,angle:atan2(b.dy,b.dx),color:'#272a2c'});
+  if(!b.group?.impact){
+   if(b.group)b.group.impact=true;
+   play(material,.46,b,{impact:true,wet:.49,height:b.z,reflect:.11})
+  }
+ }
+ const duration=metal?.087:.14;
+ effects.push({x:b.x,y:b.y,z:b.z,material,life:duration,duration,small});
+ // Scatter into the exposed half-space of the struck face. Rotate the
+ // normal with a swinging door and bias grazing sparks along the surface.
+ let nx=-b.dx,ny=-b.dy;
+ const up=r?b.slope<0&&Math.abs(b.z-coverHeight(r))<.001:material!=='plate';
+ if(r&&!up){
+  const door=r.type==='door',u=door?r.u:1,v=door?r.v:0;
+  const x=b.x-(door?r.cx:r.x+r.w/2),y=b.y-(door?r.cy:r.y+r.h/2);
+  const a=x*u+y*v,d=y*u-x*v;
+  if(Math.abs(a)/(door?45:r.w/2)>Math.abs(d)/(door?8:r.h/2)){
+   nx=u*Math.sign(a);ny=v*Math.sign(a)
+  }else{nx=-v*Math.sign(d);ny=u*Math.sign(d)}
+ }
+ const count=reduce?2:small?3:metal?15:wood?9:8;
+ const tangent=b.dy*nx-b.dx*ny;
+ for(let i=0;i<count;i++){
+  const a=rand()*tau,out=22+rand()*100,side=(rand()-.5)*246+tangent*93;
+  const boost=metal?2.15:1.1;
+  const vx=up?cos(a)*out:(nx*out-ny*side)*boost;
+  const vy=up?sin(a)*out:(ny*out+nx*side)*boost;
+  particles.push({kind:metal?'spark':wood?'wood':'grit',x:b.x,y:b.y,h:b.z,
+   vx,vy,vz:(up?65:-46)+rand()*(metal?214:155),age:0,life:metal?.12+rand()*.22:.68,
+   size:.6+rand()*(small?.55:1.2)})
+ }
+ if(!metal&&!reduce)for(let i=0;i<(small?1:4);i++){
+  const side=rand()*103-51,out=up?rand()*90-45:12+rand()*42;
+  particles.push({kind:'dust',x:b.x,y:b.y,h:b.z,vx:nx*out-ny*side,vy:ny*out+nx*side,
+   vz:12+rand()*65,age:0,life:.37+rand()*.32,color:wood?'#d9ad78':'#d9d7d0'})
+ }
 }
 
 function eject(o,a){
@@ -553,13 +626,18 @@ function debris(x,y,dx,dy,count,kind,z=shoulder){
 function tickFX(dt){
  particles=particles.filter(b=>{
   b.age+=dt;b.x+=dt*b.vx;b.y+=dt*b.vy;b.h+=b.vz*dt;
+  if(b.kind==='dust'){
+   const drag=Math.exp(-dt*3);
+   b.vx*=drag;b.vy*=drag;b.vz*=drag;
+   return b.age<b.life
+  }
   if(b.kind!=='smoke')b.vz-=dt*690;
   if(b.h<=0){
    if(b.kind==='brass'&&b.bounce++<2){
     b.h=0;b.vz*=-.36;b.vx*=.49;b.vy*=.49;
     play('brass',.049/b.bounce,b,{wet:.36,rate:b.bounce===1?1:.91})
    }else{
-    if(b.kind!=='spark')marks.push({x:b.x,y:b.y,angle:b.age*29,color:b.kind==='brass'?'#e2b460':'#a98056'});
+    if(b.kind!=='spark')marks.push({x:b.x,y:b.y,angle:b.age*29,color:b.kind==='brass'?'#e2b460':b.kind==='grit'?'#878783':'#a98056'});
     return false
    }
   }
@@ -572,10 +650,20 @@ function drawFX(){
   c.save();lift(b.h);c.translate(b.x,b.y);
   if(b.kind==='smoke'){
    c.globalAlpha=.23*(1-b.age/b.life);glow(0,0,10+b.age*52,'#cfdee8')
+  }else if(b.kind==='dust'){
+   c.globalAlpha=.61*(1-b.age/b.life)**2;glow(0,0,12+b.age*94,b.color)
   }else if(b.kind==='spark'){
-   c.globalAlpha=1-b.age/b.life;line(0,0,-b.vx*.055,-b.vy*.055,'#ffc05a',1.7);glow(0,0,6,'#ff8b24')
+   const tail=min(.058,b.age),rise=(b.vz+345*tail)*tail*Math.SQRT2;
+   const x=-b.vx*tail-sin(p.a)*rise,y=-b.vy*tail+cos(p.a)*rise;
+   c.globalCompositeOperation='lighter';c.globalAlpha=1-b.age/b.life;
+   line(x,y,0,0,'#ff7725',b.size*1.45);line(x*.56,y*.56,0,0,'#ffe9a3',b.size*.85);
+   glow(0,0,5,'#ff8829')
   }else{
-   c.rotate(b.age*28);if(b.kind==='brass'){box(-3,-1.5,6,3,'#ffcd65');box(1,-1,1,2,'#fff5c6')}else{box(-3,-.85,4+b.vx%3,1.8,'#ad8057')}
+   c.rotate(b.age*28);
+   const k=b.size||1;
+   if(b.kind==='brass'){box(-3,-1.5,6,3,'#ffcd65');box(1,-1,1,2,'#fff5c6')}
+   else if(b.kind==='grit'){box(-k,-k,2*k,2*k,'#817f78');box(-k,-k,k,k,'#d3d0c2')}
+   else{box(-3*k,-.85,6*k,1.8,'#a27147');box(-2*k,-.85,4*k,.8,'#f6cb8e')}
   }
   c.restore()
  }
@@ -986,7 +1074,7 @@ function markers(){
  if(k<1)local(0,0,atan2(y,x),()=>{line(18,-5,23,0,color,2);line(18,5,23,0,color,2)});
  local(0,0,PI/4,()=>{box(-10,-10,20,20,color);box(-8,-8,16,16,'#07121a')});
  label(t.id,0,0,12,color);
- if(dist(p,t)>100){box(-21,17,42,16,'#04101bcc');label(Math.round(dist(p,t)/36)+' m',0,25,11,white)}
+ if(dist(p,t)>100){box(-21,17,42,16,'#04101bcc');label(Math.round(dist(p,t)/unitsPerMetre)+' m',0,25,11,white)}
  })
  }
 }
@@ -1183,7 +1271,7 @@ let training=false;
 function reset(destination='mission'){
  training=destination==='range'||destination==='hub';
  planOps();
- particles=[];marks=[];stats={fired:0,hits:0};
+ particles=[];marks=[];scars=new WeakMap();stats={fired:0,hits:0};
  gun={tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
@@ -1405,7 +1493,7 @@ function motion(o,dt){
  o.kickback=(o.kickback||0)*Math.exp(-22*dt);
  if(!o.hp)o.fall=min(1,(o.fall||0)+dt*2.45)
 }
-function ray(o,dx,dy,range=4500,z=0,slope=0){
+function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null){
  let a=1/(dx||1e-12),b=1/(dy||1e-12);
  for(let r of solid){
   if(r.type!=='door'&&((dx>=0?o.x>r.x+r.w:o.x<r.x)||(dy>=0?o.y>r.y+r.h:o.y<r.y)))continue;
@@ -1426,17 +1514,25 @@ function ray(o,dx,dy,range=4500,z=0,slope=0){
    t=(top-z)/slope
   }
  }
+ // Only projectile sweeps request the actual struck object. Reuse
+ // the winning intersection, even at seams and rotated doors.
+ if(hit)hit.surface=r;
  range=t
  }
  return range
 }
+// The map and objective distance readout use 36 units per metre.
+const unitsPerMetre=36;
+function cartridge(round,mps){
+ return {round,mps,speed:mps*unitsPerMetre}
+}
 const arsenal=[
- {name:'MX-4',kind:'Carbine',mode:'AUTO',cap:30,interval:.105,load:1.55,damage:1,speed:3900,move:1,recoil:1,sway:1,recovery:17,len:50,tone:162,noise:1360,info:'Balanced automatic fire. Two hits to stop a guard.'},
- {name:'Kite',kind:'Submachine gun',mode:'AUTO',cap:36,interval:.068,load:1.27,damage:.72,speed:2950,move:1.09,recoil:.65,sway:.75,recovery:22,len:39,tone:235,noise:1120,info:'Fast handling and light kick. Three hits to stop a guard.'},
- {name:'Forge',kind:'Pump shotgun',mode:'PUMP',cap:6,interval:.79,load:.56,damage:.46,speed:2630,move:.93,recoil:2.4,sway:1.23,recovery:11,len:56,tone:91,noise:1580,pellets:8,info:'Eight pellets per shot. Fire to interrupt shell loading.'},
- {name:'Atlas',kind:'Marksman rifle',mode:'SEMI',cap:12,interval:.37,load:2.06,damage:2,speed:5380,move:.9,recoil:1.85,sway:1.45,recovery:13,len:61,tone:118,noise:1600,info:'One hit stops a guard. Slow recovery and high moving sway.'},
- {name:'P-17',kind:'Service pistol',mode:'SEMI',cap:17,interval:.155,load:1.08,damage:.8,speed:2700,move:1.13,recoil:.76,sway:.88,recovery:21,len:29,tone:260,noise:970,info:'Rapid follow-up shots. Three hits to stop a guard.'},
- {name:'Rook',kind:'Heavy revolver',mode:'SEMI',cap:6,interval:.47,load:2.42,damage:2,speed:3220,move:1.04,recoil:2.1,sway:1.32,recovery:10,len:34,tone:128,noise:1460,info:'One hit stops a guard. Six rounds and heavy recoil.'}
+ {name:'MX-4',kind:'Carbine',mode:'AUTO',cap:30,interval:.105,load:1.55,damage:1,...cartridge('5.56×45 mm',850),move:1,recoil:1,sway:1,recovery:17,len:50,tone:162,noise:1360,info:'Balanced automatic fire. Two hits to stop a guard.'},
+ {name:'Kite',kind:'Submachine gun',mode:'AUTO',cap:36,interval:.068,load:1.27,damage:.72,...cartridge('9×19 mm',390),move:1.09,recoil:.65,sway:.75,recovery:22,len:39,tone:235,noise:1120,info:'Fast handling and light kick. Three hits to stop a guard.'},
+ {name:'Forge',kind:'Pump shotgun',mode:'PUMP',cap:6,interval:.79,load:.56,damage:.46,...cartridge('12 ga · 00 buck',375),move:.93,recoil:2.4,sway:1.23,recovery:11,len:56,tone:91,noise:1580,pellets:8,info:'Eight pellets per shot. Fire to interrupt shell loading.'},
+ {name:'Atlas',kind:'Marksman rifle',mode:'SEMI',cap:12,interval:.37,load:2.06,damage:2,...cartridge('7.62×51 mm',810),move:.9,recoil:1.85,sway:1.45,recovery:13,len:61,tone:118,noise:1600,info:'One hit stops a guard. Slow recovery and high moving sway.'},
+ {name:'P-17',kind:'Service pistol',mode:'SEMI',cap:17,interval:.155,load:1.08,damage:.8,...cartridge('9×19 mm',350),move:1.13,recoil:.76,sway:.88,recovery:21,len:29,tone:260,noise:970,info:'Rapid follow-up shots. Three hits to stop a guard.'},
+ {name:'Rook',kind:'Heavy revolver',mode:'SEMI',cap:6,interval:.47,load:2.42,damage:2,...cartridge('.357 Magnum',430),move:1.04,recoil:2.1,sway:1.32,recovery:10,len:34,tone:128,noise:1460,info:'One hit stops a guard. Six rounds and heavy recoil.'}
 ];
 const gearOptions=[
  ['Primary',...arsenal.slice(0,4).map(g=>g.name)],['Secondary','P-17','Rook'],
@@ -1607,11 +1703,11 @@ function shotSlope(o,x,y){
  return slope+elevation
 }
 // Return first contact along a finite segment. Test cover before bodies.
-function contact(o,x,y,limit,own,slope=o.slope||0){
+function contact(o,x,y,limit,own,slope=o.slope||0,hit=null){
  if(o===p){o=weaponOrigin();slope=shotSlope(o,x,y)}
  const z=o.z??shoulder;
  if(slope<0)limit=min(limit,max(0,-z/slope));
- let distance=ray(o,x,y,limit,z,slope),body=null;
+ let distance=ray(o,x,y,limit,z,slope,hit),body=null;
  for(let b of own?enemies:[p]){
   if(!b.hp)continue;
   let center=b===p||b.peek?viewpoint(b):b;
@@ -1637,7 +1733,8 @@ function launch(o,a,own,group=null,extra=false,spreadZ=0){
  let start=own?weaponOrigin():viewpoint(o),slope=own?start.slope+spreadZ:(gunHeight(p)-start.z)/max(1,dist(start,viewpoint()));
  let offset=max(0,contact(start,dx,dy,own?barrel(start):profile.gun.len,own,slope).distance-.1);
  let x=start.x+dx*offset,y=start.y+dy*offset,z=gunHeight(o)+offset*slope;
- shots.push({x,y,z,slope,dx,dy,speed:own?weapon.speed:profile.gun.speed,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
+ const gunUsed=own?weapon:profile.gun;
+ shots.push({x,y,z,slope,dx,dy,speed:gunUsed.speed,pellet:!!gunUsed.pellets,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
  if(extra)return;
  effects.push({x,y,z,a,life:own&&weapon.quiet?.012:.056,duration:.056,flash:true});
  if(own)stats.fired++;else o.kickback=7;
@@ -1673,7 +1770,8 @@ function shoot(carry=0){
 function advanceRounds(dt){
  effects=effects.filter(f=>(f.life-=dt)>0);
  shots=shots.filter(b=>{
-  let range=b.speed*dt,{distance,body}=contact(b,b.dx,b.dy,range,b.own);
+  const strike={};
+  let range=min(b.speed*dt,4500-b.travel),{distance,body}=contact(b,b.dx,b.dy,range,b.own,b.slope||0,strike);
   if(b.own&&!training)nearGuards(b,distance,body);
   if(!b.own&&!b.passed&&body!==p){
    let x=p.x-b.x,y=p.y-b.y,along=x*b.dx+y*b.dy,offset=x*b.dy-y*b.dx;
@@ -1697,7 +1795,10 @@ function advanceRounds(dt){
     hit=.14;body.stun=max(body.stun,.23);play('body',.39,body,{wet:.23})
    }
   }
-  if(!body){debris(b.x,b.y,b.dx,b.dy,11,'spark',b.z);impactAudio(b)}
+  if(!body||training){
+   surfaceImpact(b,body?'plate':surfaceKind(strike.surface),strike.surface);
+   return false
+  }
   effects.push({x:b.x,y:b.y,z:b.z,life:.105,duration:.105,body,dx:b.dx,dy:b.dy});
   return false
  })
@@ -2630,6 +2731,7 @@ function structure(r,origin){
   }
   if(training)annexFace(r,len,height);
   else if(lamp)lightFace(X,Y,dx,dy,len,height,origin);
+  drawScars(r,X,Y,dx,dy,len);
   c.restore()
  }
  if(door){
@@ -2667,6 +2769,7 @@ function structure(r,origin){
   box(x,y,w,1,'#ffebbc50');box(x,y,1,h,'#afd5ff45');
   box(x,y+h-2,w,2,'#04080978');box(x+w-2,y,2,h,'#04080978')
  }
+ drawScars(r);
  c.restore();c.restore()
 }
 function drawArchitecture(origin,parts){
@@ -3398,11 +3501,15 @@ function drawPlayerAndFire(d,origin){
   if(f.flash)local(f.x,f.y,f.a,()=>{
    c.globalCompositeOperation='lighter';oval(0,-8,5,16,'#ffb135');oval(0,-3,14,2,'#fff4b2');glow(0,-9,28,'#ffbd45')
   });
-  glow(f.x,f.y,f.flash?44:19,f.body?'#ff573d':'#ffb83d');
-  oval(f.x,f.y,3,3,'#fff6d6');
-  if(!f.flash&&!f.body)for(let i=-2;i<=2;i++){
-   let a=atan2(-f.dy,-f.dx)+i*.59,d=(1-c.globalAlpha)*(15+8*cos(i*4));
-   line(f.x+d*cos(a),f.y+d*sin(a),f.x+(d+4)*cos(a),f.y+(d+4)*sin(a),gold,1.3)
+  if(f.material){
+   const metal=f.material==='metal'||f.material==='plate';
+   const r=f.small?8:reduce?10:metal?25:16;
+   if(metal)c.globalCompositeOperation='lighter';
+   glow(f.x,f.y,r,metal?'#ff9929':f.material==='wood'?'#d99b59':'#ddd9ce');
+   if(metal)oval(f.x,f.y,2.7,2.7,'#fffad7')
+  }else{
+   glow(f.x,f.y,f.flash?44:19,f.body?'#ff573d':'#ffb83d');
+   oval(f.x,f.y,3,3,'#fff6d6')
   }
   c.restore()
  }
@@ -3860,7 +3967,7 @@ function setupRange(){
  resetPlates()
 }
 function resetPlates(){
- stats={fired:0,hits:0};shots=[];effects=[];marks=[];fire=false;hit=0;
+ stats={fired:0,hits:0};shots=[];effects=[];marks=[];scars=new WeakMap();fire=false;hit=0;
  run={stage:0,plates:0,faults:0,start:null,paused:null,splits:[],message:'',until:0};
  enemies=[];
  function plate(x,y,swing=0,safe=false,bay=0){
@@ -3894,7 +4001,7 @@ function rangeImpact(t,b){
   if(t.safe){run.faults++;run.message='NO-SHOOT    +5s';run.until=time+1}
   else run.plates++
  }
- hit=.14;play('plate',.58,t,{rate:t.safe?.6:1.26});debris(b.x,b.y,b.dx,b.dy,6,'spark',b.z)
+ hit=.14;play('plate',.58,t,{rate:t.safe?.6:1.26})
 }
 function downrange(){return cos(bearing())>=.24}
 function insideRange(){
@@ -4280,6 +4387,7 @@ function drawGear(){
  }
  const left=618;
  label(previewSlot?'02    /    SECONDARY':'01    /    PRIMARY',left,78,14,gold,'left');
+ label(w.round+'   /   '+w.mps+' m/s',1100,78,14,mint,'right');
  label(w.name.toUpperCase(),left,118,31,white,'left','Arial');
  label(w.kind.toUpperCase(),1100,118,14,dim,'right');
  box(left,145,482,190,'#101f29');
