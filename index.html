@@ -1736,7 +1736,7 @@ function reset(destination='mission'){
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.type==="crate"){r.ruined=false;r.wear=0}
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
- gun={tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
+ gun={tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
   Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
@@ -2138,7 +2138,7 @@ function switchTo(i){
  if(i===slot||swap||p.action)return;
  magazines[slot]=ammo;slot=i;weapon=equipped[i];ammo=magazines[i];
  swap=swapLength=i?.88:1.04;fire=false;reload=0;focus=false;
- gun.heat=gun.yaw=gun.velocity=gun.rise=gun.riseSpeed=gun.bob=gun.kick=0;cool=0;
+ gun.heat=gun.yaw=gun.velocity=gun.rise=gun.riseSpeed=gun.liftPeak=gun.liftTime=gun.bob=gun.kick=0;cool=0;
  stopAudio('mag');play('cloth',.21);
  play('latch',.17,null,{delay:swap*(i?.48:.52),rate:i?1.3:.96});
  play('cloth',.12,null,{delay:swap*.75})
@@ -2344,15 +2344,17 @@ function weaponMotion(dt,dx,dy){
  g.pace+=(pace-g.pace)*(1-Math.exp(-10*dt));
  g.lean+=((dx*cos(p.a)+dy*sin(p.a))/(177*dt)-g.lean)*(1-Math.exp(-12*dt));
  g.steady+=((Number(focus))-g.steady)*(1-Math.exp(-weapon.aim*dt));
- g.heat=max(0,g.heat-1.55*dt);
+ g.heat=max(0,g.heat-1.35*dt);
  g.kick*=Math.exp(-23*dt);
- // Independent damped springs. Muzzle climb settles a little later than yaw.
- let w=weapon.recovery+4*g.steady, impulse=g.velocity+w*g.yaw, decay=Math.exp(-w*dt);
- g.yaw=(g.yaw+impulse*dt)*decay;
- g.velocity=(g.velocity-w*impulse*dt)*decay;
- const recovery=w*.88,up=g.riseSpeed+recovery*g.rise,settle=Math.exp(-recovery*dt);
- g.rise=(g.rise+up*dt)*settle;
- g.riseSpeed=(g.riseSpeed-recovery*up*dt)*settle;
+ // The operator counters the short upward kick before the next round.
+ // Identical critically damped springs return both aim axes to neutral.
+ g.liftTime=max(0,g.liftTime-dt);
+ const w=weapon.recovery+4*g.steady,decay=Math.exp(-w*dt);
+ const horizontal=g.velocity+w*g.yaw,vertical=g.riseSpeed+w*g.rise;
+ g.yaw=(g.yaw+horizontal*dt)*decay;
+ g.velocity=(g.velocity-w*horizontal*dt)*decay;
+ g.rise=(g.rise+vertical*dt)*decay;
+ g.riseSpeed=(g.riseSpeed-w*vertical*dt)*decay;
  const sway=weapon.sway*(1-.22*p.duck)*(p.brace?.83:1)*(1-.64*g.steady);
  g.bob=sway*(.006*sin(time*1.65)+.0018*sin(time*4.3)+g.pace*(.016*sin(2*step)+.005*sin(step)));
  g.sway=sway*(.005*sin(time*2.2)+.002*sin(time*4.9)
@@ -2391,7 +2393,8 @@ function barrel(origin){return max(0,origin.reach-gun.kick*origin.reach/weaponRe
 // Apply movement and recoil after establishing a baseline for exposed
 // crouched guards. The laser and each projectile use the resulting slope.
 function shotSlope(o,x,y){
- const elevation=gun.bob+gun.rise;
+ const lift=gun.liftTime/recoilDuration();
+ const elevation=gun.bob+gun.rise+gun.liftPeak*4*lift*(1-lift);
  if(!training&&focus){
   const slope=fixtureAim(o,x,y);
   if(slope!==undefined)return slope+elevation
@@ -2481,11 +2484,23 @@ function shoot(carry=0){
   play('bolt',.34,null,{delay:.29,rate:.77,pan:.11});play('seat',.36,null,{delay:.46,rate:.78,pan:.15})
  }
  cool=weapon.interval+carry;ammo--;
- let g=gun,force=weapon.recoil*(1-.15*p.duck)*(p.brace?.87:1)*(1-.48*g.steady)*(1+.25*g.pace+.6*g.heat);
- g.velocity+=force*(.28+(Math.random()-.5)*(1.1+1.3*g.heat));
- g.riseSpeed+=force*(1.14+(Math.random()-.5)*(.38+.76*g.heat));
- g.kick=min(11,g.kick+7*force);
- g.heat=min(1,g.heat+.29);
+ recoilImpulse()
+}
+function recoilDuration(){return min(.135,weapon.interval*.83)}
+function recoilImpulse(){
+ const g=gun;
+ const force=weapon.recoil*(1-.15*p.duck)*(p.brace?.87:1)*(1+.25*g.pace);
+ const kick=force*(1-.48*g.steady)*(1+.36*g.heat);
+ // The first shot has already left the muzzle. Impart a signed recovery
+ // error for the following shots, leaving the laser and bullet on one ray.
+ const angle=Math.random()*tau;
+ const spread=force*(.48+1.38*g.heat)*(1-.59*g.steady)*Math.sqrt(Math.random());
+ g.velocity+=cos(angle)*spread;
+ g.riseSpeed+=sin(angle)*spread;
+ g.liftPeak=.022*kick;
+ g.liftTime=recoilDuration();
+ g.kick=min(11,g.kick+7*kick);
+ g.heat=min(1,g.heat+.24)
 }
 function advanceRounds(dt){
  effects=effects.filter(f=>(f.life-=dt)>0);
