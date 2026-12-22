@@ -1527,10 +1527,10 @@ function cartridge(round,mps){
  return {round,mps,speed:mps*unitsPerMetre}
 }
 const arsenal=[
- {name:'MX-4',kind:'Carbine',mode:'AUTO',cap:30,interval:.105,load:1.55,damage:1,...cartridge('5.56×45 mm',850),move:1,recoil:1,sway:1,recovery:17,len:50,tone:162,noise:1360,info:'Balanced automatic fire. Two hits to stop a guard.'},
- {name:'Kite',kind:'Submachine gun',mode:'AUTO',cap:36,interval:.068,load:1.27,damage:.72,...cartridge('9×19 mm',390),move:1.09,recoil:.65,sway:.75,recovery:22,len:39,tone:235,noise:1120,info:'Fast handling and light kick. Three hits to stop a guard.'},
+ {name:'MX-4',tracerEvery:5,kind:'Carbine',mode:'AUTO',cap:30,interval:.105,load:1.55,damage:1,...cartridge('5.56×45 mm',850),move:1,recoil:1,sway:1,recovery:17,len:50,tone:162,noise:1360,info:'Balanced automatic fire. Two hits to stop a guard.'},
+ {name:'Kite',tracerEvery:5,kind:'Submachine gun',mode:'AUTO',cap:36,interval:.068,load:1.27,damage:.72,...cartridge('9×19 mm',390),move:1.09,recoil:.65,sway:.75,recovery:22,len:39,tone:235,noise:1120,info:'Fast handling and light kick. Three hits to stop a guard.'},
  {name:'Forge',kind:'Pump shotgun',mode:'PUMP',cap:6,interval:.79,load:.56,damage:.46,...cartridge('12 ga · 00 buck',375),move:.93,recoil:2.4,sway:1.23,recovery:11,len:56,tone:91,noise:1580,pellets:8,info:'Eight pellets per shot. Fire to interrupt shell loading.'},
- {name:'Atlas',kind:'Marksman rifle',mode:'SEMI',cap:12,interval:.37,load:2.06,damage:2,...cartridge('7.62×51 mm',810),move:.9,recoil:1.85,sway:1.45,recovery:13,len:61,tone:118,noise:1600,info:'One hit stops a guard. Slow recovery and high moving sway.'},
+ {name:'Atlas',tracerEvery:5,kind:'Marksman rifle',mode:'SEMI',cap:12,interval:.37,load:2.06,damage:2,...cartridge('7.62×51 mm',810),move:.9,recoil:1.85,sway:1.45,recovery:13,len:61,tone:118,noise:1600,info:'One hit stops a guard. Slow recovery and high moving sway.'},
  {name:'P-17',kind:'Service pistol',mode:'SEMI',cap:17,interval:.155,load:1.08,damage:.8,...cartridge('9×19 mm',350),move:1.13,recoil:.76,sway:.88,recovery:21,len:29,tone:260,noise:970,info:'Rapid follow-up shots. Three hits to stop a guard.'},
  {name:'Rook',kind:'Heavy revolver',mode:'SEMI',cap:6,interval:.47,load:2.42,damage:2,...cartridge('.357 Magnum',430),move:1.04,recoil:2.1,sway:1.32,recovery:10,len:34,tone:128,noise:1460,info:'One hit stops a guard. Six rounds and heavy recoil.'}
 ];
@@ -1734,7 +1734,10 @@ function launch(o,a,own,group=null,extra=false,spreadZ=0){
  let offset=max(0,contact(start,dx,dy,own?barrel(start):profile.gun.len,own,slope).distance-.1);
  let x=start.x+dx*offset,y=start.y+dy*offset,z=gunHeight(o)+offset*slope;
  const gunUsed=own?weapon:profile.gun;
- shots.push({x,y,z,slope,dx,dy,speed:gunUsed.speed,pellet:!!gunUsed.pellets,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
+ // Count cartridges before the shooter decrements the magazine.
+ const ordinal=gunUsed.cap-(own?ammo:o.rounds)+1;
+ const tracer=!!gunUsed.tracerEvery&&ordinal%gunUsed.tracerEvery===0;
+ shots.push({x,y,z,slope,dx,dy,tracer,speed:gunUsed.speed,pellet:!!gunUsed.pellets,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
  if(extra)return;
  effects.push({x,y,z,a,life:own&&weapon.quiet?.012:.056,duration:.056,flash:true});
  if(own)stats.fired++;else o.kickback=7;
@@ -1782,7 +1785,15 @@ function advanceRounds(dt){
    }
   }
   b.x+=distance*b.dx;b.y+=distance*b.dy;b.travel+=distance;b.z=(b.z??shoulder)+distance*(b.slope||0);
-  if(distance>=range)return b.travel<4500;
+  if(distance>=range&&b.travel<4500)return true;
+  // Retain only a visual exposure after collision. At close range the
+  // projectile can complete its entire flight between display frames.
+  if(b.tracer&&b.travel>tracerStart){
+   const duration=.042;
+   const life=duration-max(0,dt-distance/b.speed);
+   if(life>0)effects.push({trace:b,life,duration})
+  }
+  if(distance>=range)return false;
   if(body===p){
    play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);let absorb=min(armor,b.damage);armor-=absorb;p.hp=max(0,p.hp-b.damage+absorb);hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
   }else if(body){
@@ -3486,17 +3497,63 @@ function scene({distance:d,body,origin}){
  }
  drawPlayerAndFire(d,origin)
 }
+// A short dark interval separates ignition from the muzzle flash.
+// The visible streak spans a fixed exposure time, never untraveled space.
+const tracerStart=unitsPerMetre*1.4;
+function drawTracer(b,fade){
+ const span=min(b.travel-tracerStart,b.speed*.006);
+ if(span<=0)return;
+ const slope=b.slope||0;
+ const at=d=>({x:b.x-b.dx*d,y:b.y-b.dy*d,z:b.z-slope*d});
+ // Clip the streak to visible intervals, including shots from behind cover.
+ const visible=d=>{
+  const v=at(d);
+  return sightLine(p,v,v.z)
+ };
+ const step=span/Math.ceil(span/10);
+ let start=visible(0)?0:null;
+ c.save();c.globalCompositeOperation='lighter';c.lineCap='butt';
+ // The burning base is brightest when traveling away from the viewer.
+ const away=b.dx*sin(p.a)-b.dy*cos(p.a);
+ c.globalAlpha=fade*ramp(span,0,24)*(.71+.29*away)*(reduce?.38:1);
+ const project=d=>{
+  const v=at(d);
+  return [v.x+sin(p.a)*v.z*Math.SQRT2,v.y-cos(p.a)*v.z*Math.SQRT2]
+ };
+ const head=project(0),tail=project(span);
+ function gradient(hot,warm,cold){
+  const g=c.createLinearGradient(...head,...tail);
+  g.addColorStop(0,hot);g.addColorStop(.32,warm);g.addColorStop(1,cold);
+  return g
+ }
+ const halo=gradient('#ff60138c','#ff400c38','#ff320000');
+ const core=gradient('#fff9c8','#ffab42ed','#ff450000');
+ function streak(a,d){
+  const from=project(a),to=project(d);
+  if(!reduce)line(...from,...to,halo,4.6);
+  line(...from,...to,core,1.45);
+  if(a===0&&!reduce)glow(...head,6,'#ff8b32')
+ }
+ for(let i=1;i<=Math.ceil(span/10);i++){
+  const d=min(span,i*step);
+  if(visible(d)===(start!==null))continue;
+  let lo=d-step,hi=d;
+  for(let j=0;j<5;j++){
+   const mid=(lo+hi)/2;
+   if(visible(mid)===(start!==null))lo=mid;else hi=mid
+  }
+  if(start===null)start=hi;
+  else{streak(start,lo);start=null}
+ }
+ if(start!==null)streak(start,span);
+ c.restore()
+}
 function drawPlayerAndFire(d,origin){
  operator(p,origin);drawFX();renderGear();
  c.save();
- for(let b of shots){
-  c.save();lift(b.z??shoulder);
-  let tail=min(b.travel,32);
-  const dz=tail*(b.slope||0)*Math.SQRT2;
-  line(b.x-b.dx*tail-sin(p.a)*dz,b.y-b.dy*tail+cos(p.a)*dz,b.x,b.y,b.own?'#ffdb89bd':'#ff7956cf',1.6);
-  oval(b.x,b.y,1.8,1.8,'#fff4cf');c.restore()
- }
+ for(const b of shots)if(b.tracer)drawTracer(b,1);
  for(let f of effects){
+  if(f.trace){drawTracer(f.trace,(f.life/f.duration)**1.6);continue}
   c.save();lift(f.z??shoulder);c.globalAlpha=f.life/f.duration;
   if(f.flash)local(f.x,f.y,f.a,()=>{
    c.globalCompositeOperation='lighter';oval(0,-8,5,16,'#ffb135');oval(0,-3,14,2,'#fff4b2');glow(0,-9,28,'#ffbd45')
@@ -4388,6 +4445,7 @@ function drawGear(){
  const left=618;
  label(previewSlot?'02    /    SECONDARY':'01    /    PRIMARY',left,78,14,gold,'left');
  label(w.round+'   /   '+w.mps+' m/s',1100,78,14,mint,'right');
+ if(w.tracerEvery)label('TRACER  1 IN '+w.tracerEvery,1100,97,11,dim,'right');
  label(w.name.toUpperCase(),left,118,31,white,'left','Arial');
  label(w.kind.toUpperCase(),1100,118,14,dim,'right');
  box(left,145,482,190,'#101f29');
