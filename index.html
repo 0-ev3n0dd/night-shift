@@ -633,32 +633,55 @@ function caseSound(b,event,speed,material='stone'){
  const step=event==='step',roll=event==='roll',pair=event==='pair';
  const dull=material==='wood'||material==='soft',metal=material==='metal'||material==='grid';
  const rate=b.pitch*(.9+rand()*.2)*(metal?1.09:dull?.81:1);
- const level=(step?.19:roll?.069:pair?.092:.123)*min(1,Math.sqrt(speed/185))*(dull?.64:1);
+ const level=(step?.235:roll?.069:pair?.092:.123)*min(1,Math.sqrt(speed/185))*(dull?.64:1);
  const name=step?'caseStep':roll?'caseRoll':pair?'caseTap':b.shell?'shell':'brass';
  play(name,level,b,{rate,cutoff:dull?2900:metal?15800:8900,wet:metal?.48:.27,height:b.h});
  b.quietUntil=b.age+(roll?.12:.043);
  caseVoices--
 }
-// Three short Foley textures. A boot crunch includes a scrape and a
-// cluster of ticks. A rolling rim slows between successive contacts.
+// A sole loads the case, the thin wall buckles in several snaps, then
+// the rim scrapes as the foot rolls off. Each cached take varies timing.
+function bootCrunch(data,hz){
+ let low=0,mid=0;
+ for(let i=0;i<data.length;i++){
+  const t=i/hz,noise=rand()*2-1;
+  low+=.085*(noise-low);mid+=.46*(noise-mid);
+  const pressure=Math.exp(-t*21)+.48*Math.exp(-Math.abs(t-.071)*40);
+  data[i]=(.48*low+.22*(mid-low))*pressure+.23*sin(tau*t*(171-410*t))*Math.exp(-t*54)
+ }
+ // Short, irregular bursts of friction and damped metal resonance.
+ for(let n=0;n<26;n++){
+  const onset=n<3?[.004,.026,.064][n]+rand()*.006:.006+.126*rand()**1.5;
+  const start=Math.floor(onset*hz),freq=610+rand()*1370;
+  const gain=n<3?.45:.06+.17*rand(),decay=130+rand()*380;
+  let grit=0;
+  for(let i=start;i<min(data.length,start+hz*.04);i++){
+   const t=(i-start)/hz,a=tau*t*freq*(1-5*t);
+   const noise=rand()*2-1;
+   grit+=.62*(noise-grit);
+   data[i]+=gain*Math.exp(-decay*t)*(.82*grit+.4*sin(a)+.24*sin(2.37*a))
+  }
+ }
+ for(let i=0;i<data.length;i++)data[i]=Math.tanh(data[i]*1.45)*min(1,(data.length-i)/240)
+}
 function caseSample(name,index){
  const key=name+index;
  if(audioCache.has(key))return audioCache.get(key);
  const hz=24000,step=name==='caseStep',roll=name==='caseRoll';
- const buf=ac.createBuffer(1,Math.floor(hz*(roll?.17:step?.14:.085)),hz);
+ const buf=ac.createBuffer(1,Math.floor(hz*(roll?.17:step?.18:.085)),hz);
  const data=buf.getChannelData(0);
- const beats=roll?[0,.018,.045,.082,.127]:step?[0,.013,.026,.058]:[0,.006];
+ if(step){
+  bootCrunch(data,hz);
+  audioCache.set(key,buf);return buf
+ }
+ const beats=roll?[0,.018,.045,.082,.127]:[0,.006];
  for(let j=0;j<beats.length;j++){
-  const start=Math.floor(beats[j]*hz),frequency=(step?1820:roll?2420:3260)*(1+index*.063+j*.041);
+  const start=Math.floor(beats[j]*hz),frequency=(roll?2420:3260)*(1+index*.063+j*.041);
   for(let i=start;i<data.length;i++){
    const t=(i-start)/hz,a=t*tau*frequency;
    const tick=.34*sin(a)+.21*sin(a*1.762)+.3*(rand()-.5);
-   data[i]+=tick*Math.exp(-t*(roll?255:step?138:85))/(1+j*.44)
+   data[i]+=tick*Math.exp(-t*(roll?255:85))/(1+j*.44)
   }
- }
- if(step)for(let i=0;i<data.length;i++){
-  const t=i/hz;
-  data[i]+=(.35*(rand()-.5)+.2*sin(970*t))*Math.exp(-t*29)
  }
  audioCache.set(key,buf);return buf
 }
