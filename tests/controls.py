@@ -84,6 +84,27 @@ with sync_playwright() as runner:
       shoot();
       if(reload||ammo!==0)throw Error('shell interrupt')
     }""")
+    run("""()=>{
+      reset('range');mode('live');
+      for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+        kit[0]=i;kit[1]=j;issueKit();ammo=2;
+        p.duck=j;
+        for(const target of [1,0]){
+          switchTo(target);
+          const before=ammo;
+          for(let n=0;n<24;n++){
+            operator(p,weaponOrigin());
+            shoot();loadGun();switchTo(1-target);
+            if(ammo!==before||reload||slot!==target)throw Error('swap interrupted');
+            tickGear(swapLength/24)
+          }
+          tickGear(.001);
+          if(swap||ammo!==(target?weapon.cap:2))throw Error('lost rounds');
+          ammo=1
+        }
+        if(magazines[1]!==1)throw Error('lost holstered ammunition')
+      }
+    }""")
     assert not errors, errors
     browser.close()
     print("Station, lean, crouch, swap, door, objective, console and reload checks passed.")

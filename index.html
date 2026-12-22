@@ -1050,7 +1050,7 @@ function updatePosture(dt){
  let side=Number(!!keys.KeyE)-Number(!!keys.KeyQ);
  let goal=side*31;
  if(!side&&b&&!b.low&&focus)goal=cornerPeek(b,t);
- if(p.action||keys.ShiftLeft||reload)goal=0;
+ if(p.action||keys.ShiftLeft||reload||swap)goal=0;
  // A critically damped weight transfer eases both the step and the recovery.
  let err=p.peek-goal,rate=23,v=(p.leanSpeed||0)+rate*err,decay=Math.exp(-rate*dt);
  let s=goal+(err+v*dt)*decay;
@@ -1344,7 +1344,7 @@ try{
  let saved=JSON.parse(localStorage.getItem('nightshift.gear.v1'));
  if(Array.isArray(saved)&&saved.length===kit.length&&saved.every((n,i)=>Number.isInteger(n)&&n>=0&&n<gearOptions[i].length-1))kit=saved
 }catch{}
-let slot,weapon,magazines,armor,armorMax,charges,tosses,swap,swapLength,gearDelay;
+let slot,weapon,equipped,magazines,armor,armorMax,charges,tosses,swap,swapLength,gearDelay;
 function buildGun(which){
  let w={...arsenal[which?kit[1]+4:kit[0]]};
  w.zoom=which?1.13:[1.12,1.22,1.47][kit[3]];
@@ -1360,16 +1360,18 @@ function buildGun(which){
  return w
 }
 function issueKit(){
- slot=0;weapon=buildGun(0);magazines=[weapon.cap,buildGun(1).cap];ammo=weapon.cap;
+ equipped=[buildGun(0),buildGun(1)];slot=0;weapon=equipped[0];magazines=equipped.map(w=>w.cap);ammo=weapon.cap;
  armor=armorMax=[0,20,60][kit[5]];charges=kit[6]===2?3:2;
  swap=gearDelay=0;swapLength=.3;tosses=[]
 }
 function switchTo(i){
  if(i===slot||swap||p.action)return;
- magazines[slot]=ammo;slot=i;weapon=buildGun(i);ammo=magazines[i];
- swap=swapLength=i?.24:.39;fire=false;reload=0;focus=false;
+ magazines[slot]=ammo;slot=i;weapon=equipped[i];ammo=magazines[i];
+ swap=swapLength=i?.88:1.04;fire=false;reload=0;focus=false;
  gun.heat=gun.yaw=gun.velocity=gun.rise=gun.riseSpeed=gun.bob=gun.kick=0;cool=0;
- stopAudio('mag');play('cloth',.21);play('latch',.2,null,{delay:swap*.78,rate:i?1.3:.96})
+ stopAudio('mag');play('cloth',.21);
+ play('latch',.17,null,{delay:swap*(i?.48:.52),rate:i?1.3:.96});
+ play('cloth',.12,null,{delay:swap*.75})
 }
 function useGear(){
  if(!charges){notice='EQUIPMENT EMPTY';ttl=.8;return}
@@ -1459,9 +1461,9 @@ function bearing(){return p.a+gun.sway+gun.yaw}
 // outgoing fire and weapon-mounted equipment use the shoulder offset.
 // Probe the extended shoulder first so pulling in at a corner cannot
 // repeatedly clear the obstruction and push the weapon back out.
-function weaponOrigin(dt){
+function weaponOrigin(dt,len=weaponReach()){
  const eye=viewpoint(),x=cos(p.a),y=sin(p.a),a=bearing();
- const side=shoulderOffset(),len=weaponReach();
+ const side=shoulderOffset();
  const wide=max(0,ray(eye,x,y,side+3,eye.z)-3);
  const origin={x:eye.x+x*wide,y:eye.y+y*wide,z:eye.z};
  const forward=()=>ray(origin,sin(a),-cos(a),len+5,eye.z);
@@ -2647,6 +2649,12 @@ function reloadPose(t,arm,rounds,sidearm,continuing=false){
 }
 function operator(o,origin){
  const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
+ // Follow the weapon still in hand until it passes onto the sling or belt.
+ const draw=own?(slot?1-swap/swapLength:swap/swapLength):0;
+ const sidearm=own&&draw>=.5;
+ const model=own?equipped[Number(sidearm)]:o.loadout.gun;
+ const length=model.len+(sidearm?14:0);
+ if(own&&model!==weapon)origin=weaponOrigin(undefined,length);
  const fw=o.forward||0,rt=o.right||0,pace=hypot(fw,rt),phase=o.phase||0;
  const breathe=sin(time*2.55+o.x*.01),stride=min(1,pace),reaction=own?max(0,hurt/.48)**3:o.reaction||0;
  const f=o.fall||0,fall=f*f*(3-2*f);
@@ -2656,8 +2664,7 @@ function operator(o,origin){
  const kick=action?.kick?extend:0,reach=action&&!action.kick?extend:0;
  const arm=o.loadout?.gun;
  const loading=own?(reload?1-reload/weapon.load:0):o.reload?1-o.reload/guardLoadTime(arm):0;
- const model=own?weapon:arm;
- const tube=model.pellets,rook=model.name==='Rook',sidearm=own&&slot;
+ const tube=model.pellets,rook=model.name==='Rook';
  const profile=rook?null:weaponProfile(model);
  const pose=reloadPose(loading,model,own?ammo:model.cap,sidearm,own&&reload>0&&gun.continuing);
  const tilt=pose.lift;
@@ -2673,7 +2680,7 @@ function operator(o,origin){
  const tuck=own?origin.tuck:0;
  const clearance=own?origin.clearance:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
  const close=own?0:max(0,(reachLen-clearance)/(reachLen-12));
- const drop=max(extend*.94,close*.98,own&&swap?sin(PI*swap/swapLength)*1.4:0)+fall*.88;
+ const drop=max(extend*.94,close*.98)+fall*.88;
  const gunAngle=aim+(drop+pose.angle)*(1-tuck);
  const rear=recoil+max(pose.pull,extend*10,close*19);
  const eye=shoulder+bob*.48-2*steady-3*reaction;
@@ -2712,8 +2719,8 @@ function operator(o,origin){
   let d=n-rear*min(1,n/32);
   if(own){
    // Fold both grips back with the muzzle while the stock stays seated.
-   d*=origin.reach/weaponReach();
-   h+=d*origin.slope-tuck*6*max(0,1-n/weaponReach())
+   d*=origin.reach/length;
+   h+=d*origin.slope-tuck*6*max(0,1-n/length)
   }
   if(!own)d*=min(1,max(11,clearance-2)/arm.len);
   // Raise the receiver into view while keeping the firing hand attached.
@@ -2784,6 +2791,50 @@ function operator(o,origin){
   let front=cos(delta)<0;
   const vestCenter=joint(shift,lean+(front?6:-7),eye-4),vestAngle=roll-rt*.07;
   vestCenter[0]+=bank*1.7;
+  // A single reversible timeline. Zero is primary ready, one is sidearm ready.
+  const sling=ramp(draw,.025,.49),unseat=ramp(draw,.44,.64),present=ramp(draw,.61,1);
+  const primary=equipped[0],secondary=equipped[1];
+  const primaryProfile=own?weaponProfile(primary):null;
+  const beltPt=joint(16,-4,24);
+  // Rigid rotation around a grip. Pitch lowers the muzzle toward the floor,
+  // yaw sweeps it past the body. Both hands sample the same moving weapon.
+  function carry(pivot,anchor,yaw,dip){
+   const u=sin(yaw),v=cos(yaw),a=sin(dip),b=cos(dip);
+   return (n,x=0,z=0)=>{
+    const d=n-pivot,forward=d*b+z*a;
+    return [anchor[0]+forward*u+x*v,anchor[1]-(forward*v-x*u)*cameraPitch+(d*a-z*b)*rise]
+   }
+  }
+  function transition(rest,point,t){
+   if(t===1)return point;
+   if(!t)return rest;
+   return (...args)=>blend(rest(...args),point(...args),t)
+  }
+  const sway=sin(phase)*stride;
+  const settle=slot&&draw>.46?sin((draw-.46)*24)*Math.exp(-10*(draw-.46)):0;
+  const slingPt=[vestCenter[0]-18+sway-2*settle,vestCenter[1]+2+2*sway+settle];
+  const rifleYaw=-1.12*sin(PI*sling)-(.22+.54*o.duck)*sling;
+  const pistolYaw=1.18*sin(PI*present)+.14*(1-present);
+  let primaryPoint=gunPoint,pistolPoint=gunPoint;
+  if(own&&sling){
+   const mid=blend([vestCenter[0]+3,vestCenter[1]-8],slingPt,sling);
+   const dip=(1.38-.49*o.duck-.006*max(0,primary.len-50))*sling;
+   const swing=carry(15+max(0,primary.len-49)*.55,mid,rifleYaw,dip);
+   primaryPoint=transition(gunPoint,swing,ramp(draw,.02,.23))
+  }
+  if(own&&present<1){
+   const grip=[beltPt[0]+7*unseat-5*present,beltPt[1]-17*unseat-5*present];
+   const raised=carry(29,grip,pistolYaw,1.48*(1-present));
+   pistolPoint=transition(raised,gunPoint,ramp(draw,.81,1))
+  }
+  function holster(){
+   local(...beltPt,-.1,()=>{
+    box(-5,1,10,15,dark);box(-4,2,8,12,'#39433b');
+    oval(0,1,5,2,'#121c22');line(-4,14,4,14,'#697363',1);
+    box(-4,3,2,10,'#64705c');box(-5,4,10,3,belt);
+    box(-4,4,2,2,'#a89968')
+   })
+  }
   function vest(){
    local(vestCenter[0],vestCenter[1],vestAngle,()=>{
     let h=17;
@@ -2797,22 +2848,10 @@ function operator(o,origin){
      box(-8,-4,16,7,'#0d1419');label('01',0,-.5,7,'#ebdfbd');
      box(12,-7,4,12,'#15191c');box(13,-16,1,13,'#15191c');box(13,-6,2,2,gold);
      if(training&&!course){
-      // Belt pouch and a slung primary when the sidearm is drawn.
+      // Range equipment pouch.
       box(-15,6,9,11,dark);box(-14,7,7,8,'#535e49');
       box(-14,8,7,3,['#edb85d','#d75a46','#63dccc'][kit[6]]);
       if(kit[6]===1)box(-12,6,2,7,white);
-      if(slot)local(-13,11,1.28,()=>{
-       const sling=buildGun(0),profile=weaponProfile(sling);
-       const scale=45/(profile.end*profile.unit);
-       c.scale(scale,scale);
-       const pivot=(n,x,z)=>[n-profile.start-22.5/scale,x*.75-z*.6];
-       line(-9,-2,-15,-10,dark,3);line(-9,-2,-15,-10,coat,1.5);
-       c.shadowColor='#000a';c.shadowOffsetY=1;c.shadowBlur=2;
-       line(-19,1,14,1,dark,5);c.shadowBlur=c.shadowOffsetY=0;
-       c.globalAlpha*=.82;heldWeapon(sling,profile,pivot,PI/2,0);
-       line(-6,-4,-4,4,'#111b1b',4);line(-6,-4,-4,4,'#596350',2)
-      });
-      else{box(9,7,7,12,dark);box(10,8,5,8,'#424c42');box(13,6,6,3,dark)}
      }
     }
    })
@@ -2820,10 +2859,10 @@ function operator(o,origin){
   // Swing the yoke out from under the barrel. Both the cylinder and
   // support hand use the same pivot, including when the gun is tucked.
   const swing=rook?ramp(loading,.07,.18)*(1-ramp(loading,.73,.82)):0;
-  const drum=()=>gunPoint(33,-10*swing,1+3*swing);
+  const drum=()=>pistolPoint(33,-10*swing,1+3*swing);
   function revolver(){
    const steel='#647984',edge='#99adb3',blue='#30424e';
-   const g=gunPoint;
+   const g=pistolPoint;
    // Project the flat planes of the frame and barrel shroud. Keep the
    // front sight just behind the muzzle, even when tucked against cover.
    function panel(from,to,width,h,color){
@@ -2846,7 +2885,7 @@ function operator(o,origin){
    const hub=drum();
    if(swing>0)limb(g(38,0,-1),hub,2.4,steel);
    const face=ramp(swing,.48,.97);
-   local(...hub,gunAngle,()=>{
+   local(...hub,gunAngle+pistolYaw,()=>{
     // Broad fluted sides when latched, circular rear face when swung out.
     c.beginPath();c.roundRect(-4.8,-4.3,9.6,8.6,2);c.fillStyle=dark;c.fill();
     box(-3.9,-3.4,7.8,6.8,steel);
@@ -2872,8 +2911,20 @@ function operator(o,origin){
    panel(27,29,.65,4,edge)
   }
   function rifle(){
-   if(rook){revolver();return}
-   heldWeapon(model,profile,gunPoint,delta+gunAngle,loading)
+   if(!own){heldWeapon(model,profile,gunPoint,delta+gunAngle,loading);return}
+   const buckle=primaryPoint(9,0,1);
+   const strap=[vestCenter[0]-9,vestCenter[1]-6];
+   limb(strap,buckle,2.4,'#475043','#81836b');
+   if(sling>.15){
+    const loop=primaryPoint(30,0,1);
+    const hip=[vestCenter[0]-10,vestCenter[1]+10];
+    limb(hip,loop,1.8,'#475043')
+   }
+   heldWeapon(primary,primaryProfile,primaryPoint,gunAngle+rifleYaw,sidearm?0:loading);
+   if(secondary.name==='Rook')revolver();
+   else heldWeapon(secondary,weaponProfile(secondary),pistolPoint,gunAngle+pistolYaw,sidearm?loading:0);
+   holster();
+   if(draw<.55)limb(pistolPoint(28,0,-1),pistolPoint(23,0,-4),4,secondary.name==='Rook'?'#70462d':'#303e47','#768388')
   }
   // Keyframes follow the receiver as the weapon moves. The support hand
   // removes the spent magazine, visits the belt, seats and works the action.
@@ -2915,6 +2966,12 @@ function operator(o,origin){
     span([tip[0]-2,tip[1]-1],[tip[0]+2,tip[1]],2,fresh?gold:'#171f24')
    }
   }
+  function primaryHand(point,k){
+   if(k>0)return point(12,2,-1);
+   const grip=primary.grip;
+   const hold=grip?primaryProfile.start+primaryProfile.unit*227-4*max(0,bank):min(32,primary.len-11)-6*max(0,bank);
+   return point(hold,-2,grip===1?-5:grip===2?-3:-1)
+  }
   function arms(only=0){
    for(let k of [-1,1]){
     if(only&&only!==k)continue;
@@ -2927,10 +2984,20 @@ function operator(o,origin){
      shoulderPt=[vestCenter[0]+sx*cos(vestAngle)-sy*sin(vestAngle),
                  vestCenter[1]+sx*sin(vestAngle)+sy*cos(vestAngle)]
     }else shoulderPt=joint(shift+k*15,lean-k*2,eye-1);
-    let grip=sidearm?30-k:k===1?12:min(32,model.len-11)-6*max(0,bank);
-    const foregrip=k<0&&model.grip;
+    let grip=k===1?12:min(32,model.len-11)-6*max(0,bank);
+    const foregrip=!own&&k<0&&model.grip;
     if(foregrip)grip=profile.start+profile.unit*227-4*max(0,bank);
-    let hand=gunPoint(grip,k*2,sidearm?-5:foregrip===1?-5:foregrip===2?-3:-1);
+    let hand;
+    if(!own)hand=gunPoint(grip,k*2,foregrip===1?-5:foregrip===2?-3:-1);
+    else if(!swap)hand=sidearm?pistolPoint(30-k,k*2,-5):primaryHand(primaryPoint,k);
+    else{
+     const longHand=primaryHand(primaryPoint,k),shortHand=pistolPoint(30-k,k*2,-5);
+     if(k>0)hand=blend(longHand,shortHand,ramp(draw,.12,.43));
+     else{
+      const chest=[vestCenter[0]-9,vestCenter[1]-4];
+      hand=blend(blend(longHand,chest,ramp(draw,.37,.61)),shortHand,ramp(draw,.65,.9))
+     }
+    }
     if(k<0){
      if(loading||tilt)hand=service(hand);
      if(reach){
@@ -2955,7 +3022,15 @@ function operator(o,origin){
   }
   function head(){
    let q=joint(shift*.65-1.7-tilt*1.5+steady*1.6-readyStance*.8,lean+2+steady*2,eye+11-reaction*3-tilt*4);
-   local(q[0]+reachSide*.21,q[1],delta+aim*.65+tilt*.16+roll*.47,()=>{
+   if(own){
+    // The neck pivots at the midpoint of the shoulder line. Keep the
+    // helmet seated in the collar even when the vest turns or leans.
+    const neck=[vestCenter[0]+sin(vestAngle)*4,vestCenter[1]-4*cos(vestAngle)];
+    const look=swap?sin(PI*draw):0;
+    q=[neck[0]+bank*3+steady*.65,neck[1]-7+tilt*1.8+look*1.5];
+    dot(neck,8,6,dark);dot(neck,6.5,5,coat)
+   }
+   local(q[0]+(own?0:reachSide*.21),q[1],delta+aim*.65+tilt*.16+roll*.47,()=>{
     oval(0,1,11.8,11.5,'#10171a');
     let shell=c.createRadialGradient(-4,-6,0,0,0,12);
     shell.addColorStop(0,edge);shell.addColorStop(.48,coat);shell.addColorStop(1,'#192022');
@@ -2971,7 +3046,7 @@ function operator(o,origin){
    const nearSide=sin(delta)>0?1:-1;
    arms(-nearSide);vest();if(front)head();rifle();arms(nearSide);if(!front)head()
   }else if(front){vest();head();arms();rifle()}
-  else if(own&&!sidearm&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
+  else if(own&&(draw<.11||draw>.66&&draw<.88)&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
   else{rifle();arms();vest();head()}
  })
 }
