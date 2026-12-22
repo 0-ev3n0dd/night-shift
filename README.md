@@ -26,6 +26,12 @@ The operator builds speed when starting and brakes on release. Turning leaves a 
 
 Your weapon lowers during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
 
+## Stamina and kit weight
+
+The armory displays the combined weight of your weapons, attachments, armor and equipment. Both weapons count even when holstered or slung. Using equipment lightens the load.
+
+Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to recover. As you tire, your sprint slows toward a jog and your breathing moves the sights. Walk to recover or stop for faster recovery. Focus helps steady the weapon while you catch your breath. Guards can hear your footsteps. The breathing cue is for you alone.
+
 ## Moving quietly
 
 Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
