@@ -633,32 +633,55 @@ function caseSound(b,event,speed,material='stone'){
  const step=event==='step',roll=event==='roll',pair=event==='pair';
  const dull=material==='wood'||material==='soft',metal=material==='metal'||material==='grid';
  const rate=b.pitch*(.9+rand()*.2)*(metal?1.09:dull?.81:1);
- const level=(step?.19:roll?.069:pair?.092:.123)*min(1,Math.sqrt(speed/185))*(dull?.64:1);
+ const level=(step?.235:roll?.069:pair?.092:.123)*min(1,Math.sqrt(speed/185))*(dull?.64:1);
  const name=step?'caseStep':roll?'caseRoll':pair?'caseTap':b.shell?'shell':'brass';
  play(name,level,b,{rate,cutoff:dull?2900:metal?15800:8900,wet:metal?.48:.27,height:b.h});
  b.quietUntil=b.age+(roll?.12:.043);
  caseVoices--
 }
-// Three short Foley textures. A boot crunch includes a scrape and a
-// cluster of ticks. A rolling rim slows between successive contacts.
+// A sole loads the case, the thin wall buckles in several snaps, then
+// the rim scrapes as the foot rolls off. Each cached take varies timing.
+function bootCrunch(data,hz){
+ let low=0,mid=0;
+ for(let i=0;i<data.length;i++){
+  const t=i/hz,noise=rand()*2-1;
+  low+=.085*(noise-low);mid+=.46*(noise-mid);
+  const pressure=Math.exp(-t*21)+.48*Math.exp(-Math.abs(t-.071)*40);
+  data[i]=(.48*low+.22*(mid-low))*pressure+.23*sin(tau*t*(171-410*t))*Math.exp(-t*54)
+ }
+ // Short, irregular bursts of friction and damped metal resonance.
+ for(let n=0;n<26;n++){
+  const onset=n<3?[.004,.026,.064][n]+rand()*.006:.006+.126*rand()**1.5;
+  const start=Math.floor(onset*hz),freq=610+rand()*1370;
+  const gain=n<3?.45:.06+.17*rand(),decay=130+rand()*380;
+  let grit=0;
+  for(let i=start;i<min(data.length,start+hz*.04);i++){
+   const t=(i-start)/hz,a=tau*t*freq*(1-5*t);
+   const noise=rand()*2-1;
+   grit+=.62*(noise-grit);
+   data[i]+=gain*Math.exp(-decay*t)*(.82*grit+.4*sin(a)+.24*sin(2.37*a))
+  }
+ }
+ for(let i=0;i<data.length;i++)data[i]=Math.tanh(data[i]*1.45)*min(1,(data.length-i)/240)
+}
 function caseSample(name,index){
  const key=name+index;
  if(audioCache.has(key))return audioCache.get(key);
  const hz=24000,step=name==='caseStep',roll=name==='caseRoll';
- const buf=ac.createBuffer(1,Math.floor(hz*(roll?.17:step?.14:.085)),hz);
+ const buf=ac.createBuffer(1,Math.floor(hz*(roll?.17:step?.18:.085)),hz);
  const data=buf.getChannelData(0);
- const beats=roll?[0,.018,.045,.082,.127]:step?[0,.013,.026,.058]:[0,.006];
+ if(step){
+  bootCrunch(data,hz);
+  audioCache.set(key,buf);return buf
+ }
+ const beats=roll?[0,.018,.045,.082,.127]:[0,.006];
  for(let j=0;j<beats.length;j++){
-  const start=Math.floor(beats[j]*hz),frequency=(step?1820:roll?2420:3260)*(1+index*.063+j*.041);
+  const start=Math.floor(beats[j]*hz),frequency=(roll?2420:3260)*(1+index*.063+j*.041);
   for(let i=start;i<data.length;i++){
    const t=(i-start)/hz,a=t*tau*frequency;
    const tick=.34*sin(a)+.21*sin(a*1.762)+.3*(rand()-.5);
-   data[i]+=tick*Math.exp(-t*(roll?255:step?138:85))/(1+j*.44)
+   data[i]+=tick*Math.exp(-t*(roll?255:85))/(1+j*.44)
   }
- }
- if(step)for(let i=0;i<data.length;i++){
-  const t=i/hz;
-  data[i]+=(.35*(rand()-.5)+.2*sin(970*t))*Math.exp(-t*29)
  }
  audioCache.set(key,buf);return buf
 }
@@ -1154,7 +1177,7 @@ function feedDisplay(){
  const z=min(W/1120,H/700);
  c.save();box(0,0,W,H,'#030910e8');c.translate(W/2,H/2);c.scale(z,z);
  label('SECURITY    /    DOCK 09',-516,-290,25,white,'left','Arial');
- label('LIVE   •   RELEASE V TO EXIT',516,-290,14,teal,'right');
+ label(`LIVE   •   RELEASE ${bindLabel('KeyV')} TO EXIT`,516,-290,14,teal,'right');
  for(const [i,cam] of security.cameras.entries()){
   const x=-516+348*(i%3),y=-245+250*Math.floor(i/3);
   box(x,y,332,235,'#10232c');
@@ -1177,7 +1200,7 @@ function feedDisplay(){
  }
  label('ACCESS CONTROL',180,42,20,white,'left','Arial');
  label('●  YOU',180,88,16,teal,'left');label('●  GUARD',306,88,16,'#ff7355','left');
- label('F   SHUT DOWN CAMERAS',180,150,15,gold,'left');
+ label(`${bindLabel('KeyF')}   SHUT DOWN CAMERAS`,180,150,15,gold,'left');
  label('    AND RELEASE DOOR LOCKS',180,179,15,gold,'left');
  label('The mission continues while you watch.',0,296,15,white);
  c.restore()
@@ -1469,10 +1492,10 @@ function stanceHUD(w,h){
  let mode=low?'CROUCHED':b&&focus&&(b.low?p.crouch:Math.abs(s)>1)?'PEEKING':'STANDING';
  let msg=b?(b.low?'LOW COVER':'HARD COVER')+'   /   '+mode:mode;
  if(Math.abs(s)>3)msg+=s<0?'   ‹ LEFT':'   RIGHT ›';
- let hint=b?'SPACE  LEAVE':findPlayerCover()?'SPACE  COVER':p.crouch?'CTRL  STAND':'CTRL  CROUCH';
- if(b&&b.low&&p.crouch)hint+='    RMB  RISE';
- else if(b&&!b.low&&cornerSide(b,edge))hint+='    RMB  PEEK';
- else hint+='    Q / E  LEAN';
+ let hint=b?`${bindLabel('Space')}  LEAVE`:findPlayerCover()?`${bindLabel('Space')}  COVER`:p.crouch?`${bindLabel('ControlLeft')}  STAND`:`${bindLabel('ControlLeft')}  CROUCH`;
+ if(b&&b.low&&p.crouch)hint+=`    ${bindLabel('Mouse2')}  RISE`;
+ else if(b&&!b.low&&cornerSide(b,edge))hint+=`    ${bindLabel('Mouse2')}  PEEK`;
+ else hint+=`    ${bindLabel('KeyQ')} / ${bindLabel('KeyE')}  LEAN`;
  box(26,h-145,268,45,'#061019cb');box(26,h-145,3,45,b?teal:gold);
  label(msg,39,h-131,12,b?teal:white,'left');label(hint,39,h-112,11,'#b6cad5','left')
 }
@@ -1495,7 +1518,79 @@ function reset(destination='mission'){
  enemies=rollSquad();
  prepareGuards();postOperator()
 }
+// The simulation uses the original action codes. Only the input boundary
+// translates physical buttons, keeping held-state checks and releases paired.
+const bindingGroups=[
+ ['MOVEMENT',[
+  ['KeyW','Move forward'],['KeyS','Move backward'],['KeyA','Strafe left'],['KeyD','Strafe right'],
+  ['ShiftLeft','Sprint'],['ControlLeft','Crouch'],['Space','Take / leave cover'],
+  ['KeyQ','Lean left'],['KeyE','Lean right'],['KeyF','Interact / hold to kick']
+ ]],
+ ['WEAPONS & GEAR',[
+  ['Mouse0','Fire'],['Mouse2','Focus aim'],['KeyR','Reload'],['KeyX','Swap weapons'],
+  ['Digit1','Primary weapon'],['Digit2','Sidearm'],['KeyG','Use equipment'],['KeyL','Flashlight'],
+  ['KeyT','Cycle range drill'],['KeyB','Range armory']
+ ]],
+ ['VIEW & SYSTEM',[
+  ['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Tab','Map'],['KeyV','Camera feeds'],
+  ['KeyP','Pause'],['KeyM','Mute'],['BracketLeft','Volume down'],['BracketRight','Volume up'],
+  ['Minus','Sensitivity down'],['Equal','Sensitivity up']
+ ]]
+];
+const bindingNames=Object.fromEntries(bindingGroups.flatMap(g=>g[1]));
+const actions=Object.keys(bindingNames),bindingStore='nightshift.bindings.1';
+const defaultBindings=()=>Object.fromEntries(actions.map(k=>[k,k]));
+const keyNames={Mouse0:'LMB',Mouse1:'MMB',Mouse2:'RMB',Mouse3:'M4',Mouse4:'M5',
+ ControlLeft:'CTRL',ShiftLeft:'SHIFT',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',
+ Space:'SPACE',Tab:'TAB',BracketLeft:'[',BracketRight:']',Minus:'−',Equal:'=',
+ Comma:',',Period:'.',Slash:'/',Backslash:'\\',Semicolon:';',Quote:"'",Backquote:'`',
+ Home:'HOME',End:'END',PageUp:'PGUP',PageDown:'PGDN',Insert:'INS',Delete:'DEL',CapsLock:'CAPS'};
+const bindable=k=>typeof k==='string'&&(Object.hasOwn(keyNames,k)||/^(Key[A-Z]|Digit[0-9]|Numpad[0-9])$/.test(k));
+const physicalCode=k=>k==='ControlRight'?'ControlLeft':k==='ShiftRight'?'ShiftLeft':k;
+const keyName=k=>keyNames[k]||k.replace(/^(Key|Digit)/,'').replace('Numpad','NUM ');
+let bindings=defaultBindings(),capturing='',bindingStatus='',sessionBindings=false;
+try{
+ const saved=JSON.parse(localStorage.getItem(bindingStore));
+ if(saved&&actions.every(k=>bindable(saved[k]))&&new Set(actions.map(k=>saved[k])).size===actions.length)
+  for(const k of actions)bindings[k]=saved[k]
+}catch{sessionBindings=true}
+function actionFor(code){
+ const physical=physicalCode(code);
+ return actions.find(k=>bindings[k]===physical)
+}
+function bindLabel(k){return keyName(bindings[k])}
+function movementLabel(){
+ const names=['KeyW','KeyA','KeyS','KeyD'].map(bindLabel);
+ return names.join(names.every(n=>n.length===1)?'':' ')
+}
+function saveBindings(){
+ try{localStorage.setItem(bindingStore,JSON.stringify(bindings));sessionBindings=false}
+ catch{sessionBindings=true}
+}
+function captureBinding(code){
+ if(code==='Escape'){capturing=bindingStatus='';return}
+ const physical=physicalCode(code);
+ if(!bindable(physical)){bindingStatus='Reserved key. Try another key or mouse button.';return}
+ const other=actionFor(physical);
+ if(other)bindings[other]=bindings[capturing];
+ bindings[capturing]=physical;
+ bindingStatus=other&&other!==capturing?'Swapped '+bindingNames[capturing]+' and '+bindingNames[other]:
+  bindingNames[capturing]+'   /   '+keyName(physical);
+ capturing='';saveBindings()
+}
+function openBindings(){
+ bindingStatus=capturing='';mode('bindings')
+}
+function releaseInput(code){
+ const k=actionFor(code);
+ if(!k)return;
+ if(k==='KeyF')doorInput(true);
+ if(k==='Mouse0')fire=false;
+ if(k==='Mouse2')focus=false;
+ keys[k]=false
+}
 function mode(s){
+ capturing="";
  p.doorPress=null;
  if(training&&course&&run&&run.start!==null){
   if(s==='paused')run.paused=performance.now();
@@ -1523,19 +1618,26 @@ function start(){
 }
 button.onclick=start;
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='live')mode('paused')};
-onblur=()=>{if(state==='live')mode('paused');else if(state==='hub')keys={}};
+onblur=()=>{capturing=bindingStatus='';if(state==='live')mode('paused');else if(state==='hub')keys={}};
 onmousemove=e=>{
+ if(capturing)return;
  if(state==='hub'){if(document.pointerLockElement)p.a+=e.movementX*sensitivity;return}
  if(state!=='live'&&state!=='ready'){let i=uiHit(e);if(i>=0)selection=i;if(canvas.style)canvas.style.cursor=i>=0?'pointer':'';return}
  if(state==='ready'&&armory){gearHover=hitGear(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=gearHover>=0?'pointer':'';return}
  if(state==='ready'){hoverEntry=hitEntry(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=hoverEntry>=0?'pointer':'';return}
  if(state==='live'&&(document.pointerLockElement||Math.abs(e.movementX)<160))p.a+=e.movementX*sensitivity*(focus?.55:1)};
 canvas.onmousedown=e=>{
- if(state==='hub'){if(!e.button)lockView();return}
+ if(capturing){e.preventDefault();captureBinding('Mouse'+e.button);return}
+ if(state==='hub'||state==='live'){
+  if(state==='hub'&&!e.button)lockView();
+  gameplayInput(e,'Mouse'+e.button);return
+ }
  if(state!=='live'&&state!=='ready'){
  if(state==='review'){if(e.clientY>H-46)replayKey('Escape');else if(e.clientY>H-96)replayAt=track[0].time+(track.at(-1).time-track[0].time)*max(0,min(1,(e.clientX-32)/(W-64)));else replayKey('Space');return}if(!ac)beginAudio();let b=buttons[uiHit(e)];if(b&&e.button===0)b.fn(e.clientX<b.x+b.w*.66&&b.value?-1:1);return
- }if(state!=='live'){if(state==='ready'&&e.button===0){if(armory)pickGear(hitGear(e.clientX,e.clientY));else chooseEntry(hitEntry(e.clientX,e.clientY))}return}if(keys.Tab||keys.KeyV&&atConsole())return;if(e.button===0){fire=weapon.mode==='AUTO';shoot()}if(e.button===2)focus=true};
-onmouseup=e=>{if(!e.button)fire=false;if(e.button===2)focus=false};
+ }
+ if(e.button===0){if(armory)pickGear(hitGear(e.clientX,e.clientY));else chooseEntry(hitEntry(e.clientX,e.clientY))}
+};
+onmouseup=e=>releaseInput('Mouse'+e.button);
 oncontextmenu=e=>e.preventDefault();
 const isCrouch=code=>code==='ControlLeft'||code==='ControlRight';
 const kickDelay=350;
@@ -1552,24 +1654,12 @@ function doorInput(released=false){
  p.doorPress=null;
  interact(d,kick)
 }
-onkeyup=e=>{
- if(e.code==='KeyF')doorInput(true);
- keys[e.code]=false
-};
+onkeyup=e=>releaseInput(e.code);
 onkeydown=e=>{
- if(state==='hub'){
-  e.preventDefault();keys[e.code]=true;
-  if(!e.repeat){
-   if(e.code==='Escape')mode('home');
-   if(['Digit1','Digit2','KeyX'].includes(e.code))switchTo(e.code==='KeyX'?1-slot:Number(e.code.at(-1))-1);
-   if(e.code==='KeyR')loadGun();
-   if(isCrouch(e.code))p.crouch=!p.crouch;
-   if(e.code==='ShiftLeft')p.crouch=false;
-   if(['KeyF','Enter','Space'].includes(e.code))useStation(nearestStation());
-   if(e.code==='KeyM'){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:mixVolume,ac.currentTime,.025);persist()}
-  }
-  return
+ if(capturing){
+  e.preventDefault();if(!e.repeat)captureBinding(e.code);return
  }
+ if(state==='hub'||state==='live'){gameplayInput(e,e.code);return}
  if(state==='review'){e.preventDefault();replayKey(e.code);return}if(state!=='live'&&state!=='ready'){if(!ac)beginAudio();uiKey(e);return}
  if(state==='ready'&&!armory&&['Escape','Backspace'].includes(e.code)){e.preventDefault();back();return}
  if(state!=='live'){
@@ -1584,16 +1674,38 @@ onkeydown=e=>{
   if(e.code==='Enter'||e.code==='NumpadEnter'){e.preventDefault();if(!e.repeat)start()}
   return
  }
- let k=e.code;if(isCrouch(k)||e.ctrlKey)e.preventDefault();if(k==='Tab'){e.preventDefault();fire=false;focus=false}keys[k]=true;if(e.repeat)return;
+}
+function gameplayInput(e,physical){
+ const k=actionFor(physical);
+ if(k||physical==='Escape'||e.ctrlKey)e.preventDefault();
+ if(e.repeat)return;
+ if(physical==='Escape'){mode(state==='hub'?'home':'paused');return}
+ if(state==='hub'&&physical==='Enter'){useStation(nearestStation());return}
+ if(!k)return;
+ keys[k]=true;
+ if(state==='hub'){
+  if(['Digit1','Digit2','KeyX'].includes(k))switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
+  if(k==='KeyR')loadGun();
+  if(isCrouch(k))p.crouch=!p.crouch;
+  if(k==='ShiftLeft')p.crouch=false;
+  if(k==='KeyF'||(k==='Space'&&physical==='Space'))useStation(nearestStation());
+  if(k==='KeyM'){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:mixVolume,ac.currentTime,.025);persist()}
+  return
+ }
+ if(k==='Mouse0'||k==='Mouse2'){
+  if(keys.Tab||keys.KeyV&&atConsole())return;
+  if(k==='Mouse0'){fire=weapon.mode==='AUTO';shoot()}else focus=true;
+  return
+ }
+ if(k==='Tab'){fire=focus=false}
  if(k==='KeyV'&&atConsole()){focus=fire=false;return}
- if(training&&k==='Escape'){mode('paused');return}
  if(training&&!course&&(k==='KeyT'||k==='KeyF')){
   if(k==='KeyT')rangeMode=(rangeMode+1)%3;
   resetPlates();return
  }
  if(training&&!course&&k==='KeyB'){useStation(1);return}
  if(training&&(course&&k==='Space'||['KeyG','KeyF','Tab','KeyL'].includes(k)))return;
- if(k==='Escape'||k==='KeyP')mode('paused');
+ if(k==='KeyP')mode('paused');
  if(k==='Space'){e.preventDefault();toggleCover()}
  if(isCrouch(k)){p.crouch=!p.crouch;if(p.brace)p.brace.before=p.crouch;play('cloth',.1)}
  if(k==='ShiftLeft'){releaseCover();p.crouch=false}
@@ -1629,7 +1741,7 @@ function interact(d,kick,actor=p){
  if(d.access){
   if(actor!==p)return;
   if(d.access==='sealed'||!kick){
-   notice=d.access==='sealed'?'BARRICADED   /   FIND ANOTHER ROUTE':'LOCKED   /   HOLD F   BREACH';ttl=1.3;return
+   notice=d.access==='sealed'?'BARRICADED   /   FIND ANOTHER ROUTE':`LOCKED   /   HOLD ${bindLabel('KeyF')}   BREACH`;ttl=1.3;return
   }
   d.access=null
  }
@@ -4018,7 +4130,7 @@ function bakeAnnex(){
    for(let j=0;j<3;j++)chevron(g.x,g.y+58+j*42,0,'#80efd5cd');
    if(i<gates.length){
     hazard(g.x-82,g.y-12,164);
-    label(g.duck?'CTRL  /  DUCK':'GATE  0'+(i+1),g.x,g.y+29,18,g.duck?gold:teal)
+    label(g.duck?'DUCK':'GATE  0'+(i+1),g.x,g.y+29,18,g.duck?gold:teal)
    }
   }
   for(let y of [finishY,-40]){
@@ -4147,7 +4259,7 @@ function deckMap(w,h){
   label('FINISH',0,finishY,14/s,teal)
  }
  local(p.x,p.y,p.a,()=>{oval(0,0,8/s,8/s,gold);line(0,0,0,-22/s,gold,3/s)});
- c.restore();label('TACTICAL PLAN     /     RELEASE TAB',w/2,36,15,white)
+ c.restore();label(`TACTICAL PLAN     /     RELEASE ${bindLabel('Tab')}`,w/2,36,15,white)
 }
 function drawHub(dt){
  zoom=1;
@@ -4162,7 +4274,7 @@ function drawHub(dt){
  box(0,0,w,63,'#061019ed');box(0,h-68,w,68,'#061019f5');
  const area=p.y>400?'LOGISTICS':p.y>=bay.door?'OPERATIONS DECK':p.x<-340?'STORES':p.x>bay.x?'EAST AISLE':'WORKSHOP';
  label('09   /   '+area,26,31,21,white,'left','Arial');
- label('TAB   PLAN      CLICK   LOOK      ESC   MENU',w-28,32,14,teal,'right');
+ label(`${bindLabel('Tab')}   PLAN      CLICK   LOOK      ESC   MENU`,w-28,32,14,teal,'right');
  const markers=[];
  for(const [i,t] of stations.entries()){
   const dx=t.x-p.x,dy=t.y-p.y;
@@ -4184,14 +4296,14 @@ function drawHub(dt){
   }
   box(left-82,top-17,164,34,active?t.color:'#07131aef');
   box(left-82,top+15,164,2,t.color);
-  label((active?'F   ':'')+t.name,left,top,14,active?'#071117':white);
+  label((active?`${bindLabel('KeyF')}   `:'')+t.name,left,top,14,active?'#071117':white);
  }
  label(weapon.name+'   '+ammo+' / '+weapon.cap+'    '+(swap?'SWITCHING':reload?'RELOADING':'SAFE'),26,h-34,17,teal,'left');
- label('X   '+buildGun(1-slot).name+'     '+gearOptions[5][kit[5]+1]+'   /   '+gearOptions[6][kit[6]+1],w/2,h-34,14,white);
- label('WASD   MOVE     F   USE     SHIFT   RUN',w-26,h-34,13,gold,'right');
+ label(`${bindLabel('KeyX')}   `+buildGun(1-slot).name+'     '+gearOptions[5][kit[5]+1]+'   /   '+gearOptions[6][kit[6]+1],w/2,h-34,14,white);
+ label(`${movementLabel()}   MOVE     ${bindLabel('KeyF')}   USE     ${bindLabel('ShiftLeft')}   RUN`,w-26,h-34,13,gold,'right');
  if(ttl>0||near>=0){
   box(w/2-177,h-125,354,39,'#051219ef');
-  label(ttl>0?hubMessage:near===2?'WALK IN   /   F   RANGE MENU':'[ F ]   OPEN '+stations[near].name,w/2,h-105,16,gold)
+  label(ttl>0?hubMessage:near===2?`WALK IN   /   ${bindLabel('KeyF')}   RANGE MENU`:`[ ${bindLabel('KeyF')} ]   OPEN `+stations[near].name,w/2,h-105,16,gold)
  }
  if(keys.Tab)deckMap(w,h);
  c.restore()
@@ -4304,7 +4416,7 @@ function drillStep(dt,x,y,speed){
   const g=gates[run.stage];
   move(p,dx,dy);
   if(g?.duck&&p.y<g.y+19&&p.duck<.88){
-   p.y=g.y+19;p.my=0;run.message='CTRL    /    CROUCH UNDER BEAM';run.until=time+.3
+   p.y=g.y+19;p.my=0;run.message=`${bindLabel('ControlLeft')}    /    CROUCH UNDER BEAM`;run.until=time+.3
   }
   if(g&&p.y<g.y-16){
    run.splits.push(elapsed());run.stage++;
@@ -4390,15 +4502,15 @@ function rangeHUD(){
  box(0,0,w,66,'#061119ed');box(0,h-70,w,70,'#061119ed');
  label(course?'BREAKWATER   /   0'+(run.stage+1):['PRECISION','MOVING PLATES','REACTION'][rangeMode],26,33,20,gold,'left','Arial');
  label((course?run.plates+' / '+goalCount+' TARGETS':stats.hits+' HITS    '+stats.fired+' SHOTS')+'     '+Math.round(100*accuracy(stats))+'%',w/2,33,17,teal);
- label(course?duration(elapsed()):'T   DRILL     F   RESET',w-26,34,course?24:15,white,'right');
+ label(course?duration(elapsed()):`${bindLabel('KeyT')}   DRILL     ${bindLabel('KeyF')}   RESET`,w-26,34,course?24:15,white,'right');
  label(weapon.name+'    '+ammo+' / '+weapon.cap,27,h-35,22,white,'left','Arial');
- label(reload?'RELOADING':swap?'SWITCHING':!ammo?'R   RELOAD':course?'SHIFT   RUN      CTRL   CROUCH      TAB   MAP      P   PAUSE':'RMB   FOCUS     R   RELOAD     X   SWAP     B   ARMORY     P   PAUSE',w-24,h-34,15,gold,'right');
+ label(reload?'RELOADING':swap?'SWITCHING':!ammo?`${bindLabel('KeyR')}   RELOAD`:course?`${bindLabel('ShiftLeft')}   RUN      ${bindLabel('ControlLeft')}   CROUCH      ${bindLabel('Tab')}   MAP      ${bindLabel('KeyP')}   PAUSE`:`${bindLabel('Mouse2')}   FOCUS     ${bindLabel('KeyR')}   RELOAD     ${bindLabel('KeyX')}   SWAP     ${bindLabel('KeyB')}   ARMORY     ${bindLabel('KeyP')}   PAUSE`,w-24,h-34,15,gold,'right');
  if(course){
   const g=gates[run.stage]||{x:0,y:finishY};
   const dx=g.x-p.x,dy=g.y-p.y;
   const angle=atan2(dx,-dy)-p.a;
   local(42,100,angle,()=>{for(let k of [-1,1])line(0,-13,k*9,9,teal,4)});
-  label(g.duck?'CTRL   DUCK':run.stage===4?'FINISH':'NEXT GATE',66,101,14,teal,'left');
+  label(g.duck?`${bindLabel('ControlLeft')}   DUCK`:run.stage===4?'FINISH':'NEXT GATE',66,101,14,teal,'left');
   for(let i=0;i<5;i++)box(w-197+35*i,83,31,4,i<=run.stage?gold:'#516771');
   const msg=run.start===null?'MOVE OR FIRE TO START':time<run.until?run.message:'';
   if(msg){box(w/2-174,h-129,348,35,'#07151df0');label(msg,w/2,h-111,15,gold)}
@@ -4406,7 +4518,7 @@ function rangeHUD(){
  }else{
   const cover=p.brace||findPlayerCover();
   if(cover){
-   const hint=p.brace?(cover.low?'RMB   RISE':'RMB   PEEK')+'     SPACE   LEAVE':'SPACE   TAKE COVER';
+   const hint=p.brace?(cover.low?`${bindLabel('Mouse2')}   RISE`:`${bindLabel('Mouse2')}   PEEK`)+`     ${bindLabel('Space')}   LEAVE`:`${bindLabel('Space')}   TAKE COVER`;
    box(w/2-161,h-124,322,34,'#07151df0');label(hint,w/2,h-107,14,teal)
   }
   if(!cover){
@@ -4691,7 +4803,7 @@ function drawGear(){
  }
  box(left,507,482,1,'#364955');
  label('Primary attachments only. 100% kick & noise = stock MX-4.',left,530,13,dim,'left');
- label('1 / 2  Select weapon     X  Swap     G  Equipment',left,558,14,mint,'left');
+ label(`${bindLabel('Digit1')} / ${bindLabel('Digit2')}  Select weapon     ${bindLabel('KeyX')}  Swap     ${bindLabel('KeyG')}  Equipment`,left,558,14,mint,'left');
  let hover=area(0,609,190,41,-1,0);
  box(0,609,190,41,hover?'#344957':'#182933');label('‹   CANCEL',95,630,15,white);
  label('Arrow keys to edit   /   Enter to save',214,630,13,dim,'left');
@@ -4768,7 +4880,7 @@ function deployment(){
   }
   label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
   label('N ↑',x,y-10*s,12*s,gold,'left');
-  label('L  Locked · Hold F to breach      ×  Barricade      ●  CCTV      X  Extraction      ESC  Briefing',W/2,H-26*s,13*s,dim);
+  label(`L  Locked · Hold ${bindLabel('KeyF')} to breach      ×  Barricade      ●  CCTV      X  Extraction      ESC  Briefing`,W/2,H-26*s,13*s,dim);
  }else{
   label('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,mint,'left');
   label('Select 1–9',W-pad,by-26*s,15*s,dim,'right')
@@ -4851,7 +4963,7 @@ function floorPlan(print=false,layout=null){
  c.restore();
  label('●  '+(print?'START':'YOU'),x0,H-24,f,mint,'left');
  label(print?'1–9  ENTRY POINTS':'L  LOCK    ×  BLOCK    ●  CCTV',W*.5,H-24,f,gold);
- label(print?'LEVEL 01':'TAB   /   RELEASE',W-x0,H-24,f,white,'right');
+ label(print?'LEVEL 01':`${bindLabel('Tab')}   /   RELEASE`,W-x0,H-24,f,white,'right');
  c.restore()
 }
 
@@ -4865,12 +4977,12 @@ function hud(){
  label('DOCK 09',32,72,13,gold,'left');label(' /  '+objective(),94,72,13,fuse?gold:white,'left');
  if(state==='live'&&w>860){
   let area=rooms[sector(p.x,p.y)]?.[4]||['SOUTH YARD','NORTH ROAD','WEST LANE','EAST LANE'][sector(p.x,p.y)-15];
-  label(area+'   /   TAB  MAP',32,96,11,'#adbec6','left')
+  label(area+`   /   ${bindLabel('Tab')}  MAP`,32,96,11,'#adbec6','left')
  }
  objectiveStrip();stanceHUD(w,h);let seconds=Math.floor(time),pad=n=>String(n).padStart(2,'0');
  label(pad(Math.floor(seconds/60))+':'+pad(seconds%60),w-32,40,22,white,'right');
  oval(w-116,40,4,4,state==='live'?'#82eac1':gold);
- label(state==='live'?'P  /  PAUSE':'OP  —  01',w-32,70,12,'#bcc6c9','right');
+ label(state==='live'?`${bindLabel('KeyP')}  /  PAUSE`:'OP  —  01',w-32,70,12,'#bcc6c9','right');
  if(w>800){
  let a=p.a*180/PI;
  for(let i=Math.floor(a/5)-10;i<=Math.floor(a/5)+10;i++){
@@ -4889,20 +5001,20 @@ function hud(){
  label(String(ammo).padStart(2,'0'),w-76,y-3,39,low?gold:white,'right','Arial');
  label('/ '+weapon.cap,w-31,y+2,16,'#c5ced2','right');
  label(weapon.name.toUpperCase()+' / '+weapon.mode,w-32,y+23,12,gold,'right');
- label('[X]  '+buildGun(1-slot).name.toUpperCase()+'   '+magazines[1-slot],w-32,y-36,12,'#b6cad5','right');
+ label(`[${bindLabel('KeyX')}]  `+buildGun(1-slot).name.toUpperCase()+'   '+magazines[1-slot],w-32,y-36,12,'#b6cad5','right');
  for(let j=0;j<weapon.cap;j++)box(w-235+j*89/weapon.cap,y+18,max(1,89/weapon.cap-1),7,j<ammo?low?gold:'#dae2e2':'#414a4e');
  drawWeapon(weapon,w-195,y-5,95,true);
- label('[G]  '+['FLASH','MEDKIT','DECOY'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
- let msg=swap?'SWITCHING':reload?'RELOADING':ttl>0?notice:!ammo?'R   RELOAD':near?.blocked?'BLOCKED   /   F   REVERSE':near&&!near.moving?(near.open?'F   CLOSE':'F   OPEN     HOLD F   KICK'):'';
+ label(`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
+ let msg=swap?'SWITCHING':reload?'RELOADING':ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
  let task=nearTask();
- if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':'LOCKED   /   HOLD F   BREACH';
- if(atConsole()&&!reload&&!swap)msg='HOLD V   FEEDS     F   CUT CCTV + LOCKS';
+ if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':`LOCKED   /   HOLD ${bindLabel('KeyF')}   BREACH`;
+ if(atConsole()&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyV')}   FEEDS     ${bindLabel('KeyF')}   CUT CCTV + LOCKS`;
  if(security.exposure>0){
   const x=m-124,y=95;
   box(x,y,248,33,'#08141cf5');box(x,y+30,248*security.exposure,3,gold);
   label(security.alarm>time?'CCTV   /   REPORTED':'CCTV   /   TRACKING',m,y+15,14,gold)
  }
- if(task&&!reload&&!swap)msg='HOLD F    /    '+task.action;
+ if(task&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyF')}    /    `+task.action;
  if(msg&&state==='live'){
  let l=msg.length*8+32;box(m-l/2,h*.765,l,31,'#081014dc');label(msg,m,h*.765+16,13,gold);
  if(p.doorPress)box(m-l/2,h*.765+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
@@ -4919,7 +5031,8 @@ function brief(i){op=i;planOps();mode('brief')}
 function configure(){prior=state;mode('settings')}
 function manual(){prior=state;mode('manual')}
 function back(){
- if(state==='rangeDesk')enterHub(true);
+ if(state==='bindings')mode('settings');
+ else if(state==='rangeDesk')enterHub(true);
  else if(['rangeResult','boards','courseBrief'].includes(state))trainingMenu();
  else if(state==='settings'||state==='manual')mode(prior);
  else if(state==='ready')brief(op);
@@ -4932,7 +5045,10 @@ function uiKey(e){
  if(e.repeat)return;
  let k=e.code;
  if(k==='Escape'||k==='Backspace'){e.preventDefault();back();return}
- if(k==='KeyP'&&state==='paused'){start();return}
+ if(state==='paused'&&actionFor(k)==='KeyP'&&!['ArrowUp','ArrowDown','Space','Tab'].includes(k)){start();return}
+ if(state==='bindings'&&selection<actions.length&&(k==='ArrowLeft'||k==='ArrowRight')){
+  e.preventDefault();selection=(selection+actions.length+(k==='ArrowRight'?10:-10))%actions.length;return
+ }
  if(state==='boards'&&(k==='ArrowLeft'||k==='ArrowRight')){
   selection=sortBy=(sortBy+(k==='ArrowRight'?1:2))%3;return
  }
@@ -4989,10 +5105,10 @@ function uiDraw(now){
  const site=siteNames(layoutPlan);
  mono(['CASE   /   '+site+'      EXTRACT   /   '+entryNames[layoutPlan.exit]?.toUpperCase(),
   'DISARM   /   '+site+'      EXTRACT AT ENTRY','RELAY   /   '+site+'      EXTRACT AT ENTRY','CLEAR ALL SECTORS'][op],1,328,14);
- mono('L   LOCKED    /    HOLD F TO BREACH       ×   BARRICADED',495,464,13,gold);
+ mono(`L   LOCKED    /    HOLD ${bindLabel('KeyF')} TO BREACH       ×   BARRICADED`,495,464,13,gold);
  mono('SECURITY DESK    /    SOUTHWEST',495,514,14,white);
- mono('Hold V to view camera feeds.',495,551,14,teal);
- mono('F shuts down CCTV and releases locks.',495,582,14,teal);
+ mono(`Hold ${bindLabel('KeyV')} to view camera feeds.`,495,551,14,teal);
+ mono(`${bindLabel('KeyF')} shuts down CCTV and releases locks.`,495,582,14,teal);
  mono('S RANK    /    FINISH UNDER '+clockText([120,200,165,300][op])+' WITH 60+ HEALTH',1,374,13,gold);
  option('PLAN ENTRY',443,()=>{mode('ready');openGear(false)},'',460);diff(497);option('ALL MISSIONS',551,back,'',460)
  }else if(state==='rangeDesk'){
@@ -5008,7 +5124,7 @@ function uiDraw(now){
   txt('FIRING LINE',x+24,267,23,white);
   mono('PRECISION    /    MOVERS    /    REACTION',x+24,308,15,teal);
   drawWeapon(buildGun(0),x+245,388,320);
-  txt('T   Cycle drills      F   Reset      B   Armory',x+24,487,17);
+  txt(`${bindLabel('KeyT')}   Cycle drills      ${bindLabel('KeyF')}   Reset      ${bindLabel('KeyB')}   Armory`,x+24,487,17);
   mono('Unlimited reloads   /   No campaign progress',x+24,521,14)
  }else{
   txt('BREAKWATER',x+24,271,26,white);
@@ -5023,9 +5139,9 @@ function uiDraw(now){
  mono('INDIVIDUAL TIME TRIAL    /    05 BAYS',0,194,16,teal);
  txt('Move or fire to start the clock. Follow the lit gates.',0,251,18);
  txt('Drop the red plates before passing each gate.',0,292,18);
- txt('Crouch with Ctrl under the amber beam in bay 02.',0,333,18);
+ txt(`Crouch with ${bindLabel('ControlLeft')} under the amber beam in bay 02.`,0,333,18);
  mono('+3s   MISSED PLATE       +5s   BLUE CROSS HIT',0,390,16,gold);
- mono('WASD   MOVE     SHIFT   RUN     TAB   PLAN     P   PAUSE',0,431,14);
+ mono(`${movementLabel()}   MOVE     ${bindLabel('ShiftLeft')}   RUN     ${bindLabel('Tab')}   PLAN     ${bindLabel('KeyP')}   PAUSE`,0,431,14);
  option('START RUN',497,()=>startRange(true));option('BACK',552,trainingMenu);
  const x=end-231;
  box(x-159,113,318,479,'#07151ef5');
@@ -5068,7 +5184,7 @@ function uiDraw(now){
  if(!rows.length)txt('Finish Breakwater to post your first time.',8,333,20);
  mono(boardSaved?'TOP 10   /   TIME INCLUDES PENALTIES    •    LEFT / RIGHT TO SORT':'STORAGE UNAVAILABLE   /   SESSION ONLY',5,614,14);
  }else if(state==='paused'&&training){
- big('RANGE PAUSED',143);option('RESUME',257,start);option(course?'RESTART RUN':'RESET TARGETS',311,()=>startRange(course));option('RANGE MENU',365,trainingMenu);option('RETURN TO HUB',419,()=>enterHub(true))
+ big('RANGE PAUSED',143);option('RESUME',257,start);option(course?'RESTART RUN':'RESET TARGETS',311,()=>startRange(course));option('RANGE MENU',365,trainingMenu);option('RETURN TO HUB',419,()=>enterHub(true));option('SETTINGS',473,configure)
  }else if(state==='paused'){
  big('PAUSED',143);mono(ops[op][0]+'    /    '+objective(),0,206,16,gold);
  option('RESUME',257,start);option('REPLAN MISSION',311,()=>brief(op));option('FIELD MANUAL',365,manual);option('SETTINGS',419,configure);option('RETURN TO HUB',473,enterHub);option('MAIN MENU',527,()=>mode('home'))
@@ -5084,11 +5200,55 @@ function uiDraw(now){
  setting('MUSIC',music?'ON':'OFF',()=>music=!music);
  setting('OBJECTIVE MARKERS',guide?'ON':'MAP ONLY',()=>guide=!guide);
  setting('REDUCED MOTION',reduce?'ON':'OFF',()=>reduce=!reduce);
- option('BACK',b+10,back,'',460)
+ option('KEYBINDINGS',b,openBindings,'',460);
+ option('BACK',b+57,back,'',460)
+ }else if(state==='bindings'){
+ big('KEYBINDINGS',121,39);
+ mono(sessionBindings?'SESSION ONLY': 'SAVED ON THIS DEVICE',end-209,121,14,sessionBindings?gold:teal);
+ const width=Math.floor((end-36)/3);
+ for(const [i,[heading,items]] of bindingGroups.entries()){
+  const a=i*(width+18);
+  mono(heading,a,174,14,gold);
+  for(const [row,[action,name]] of items.entries()){
+   const b=194+row*39,n=buttons.length,waiting=capturing===action;
+   const selected=capturing?waiting:selection===n,changed=bindings[action]!==action;
+   buttons.push({x:(x+a)*scale,y:(y+b)*scale,w:width*scale,h:35*scale,
+    fn:()=>{selection=n;capturing=action;bindingStatus=''}});
+   box(a,b,width,35,selected?gold:'#0c202bf5');
+   box(a,b,3,35,changed?teal:selected?white:'#365365');
+   txt(name,a+14,b+18,15,selected?dark:white);
+   const cap=waiting?'PRESS KEY':bindLabel(action);
+   const size=max(46,cap.length*9+18);
+   box(a+width-size-8,b+5,size,25,selected?'#13252d':'#1b3440');
+   label(cap,a+width-size/2-8,b+18,14,waiting?gold:changed?teal:white)
+  }
+ }
+ option('BACK',599,back,'',151);
+ option('RESTORE DEFAULTS',599,()=>{
+  bindings=defaultBindings();saveBindings();bindingStatus='Default controls restored'
+ },'',219,end-219);
+ txt(bindingStatus||(capturing?'Press a key or mouse button. Esc cancels.':'Select an action to change its key or mouse button.'),
+  174,623,15,capturing?gold:white);
+ mono(capturing?'ESC   CANCEL':'ASSIGNING A KEY ALREADY IN USE SWAPS THE TWO ACTIONS',0,670,12);
  }else if(state==='manual'){
  big('FIELD MANUAL',134);
- let rows=[['W A S D   /   SHIFT','Move relative to aim. Hold Shift to sprint.'],['MOUSE   /   ← →','Turn the operator and camera together.'],['LMB   /   RMB','Fire  /  Hold to look farther downrange.'],['F   /   HOLD F','Use or open quietly  /  Kick a closed door.'],['HOLD F','Interact with a marked objective or extract.'],['1   2   X   /   R','Switch weapons  /  Reload.'],['G   /   L','Use equipment  /  Toggle flashlight.'],['TAB','Hold for tactical map.'],['M   [ ]   − +','Mute, volume and mouse sensitivity.'],['P   /   ESC','Pause and access settings.'],['CTRL   /   Q   E','Toggle crouch. Hold Q or E to lean left or right.'],['SPACE','Walk into walls to attach. Space toggles cover.'],['RMB IN COVER','Rise or peek just past a corner. Back away to leave.']];
- rows.forEach(([a,b],i)=>{mono(a,0,192+i*28,15,gold);txt(b,215,192+i*28,16)});
+ const group=(...codes)=>codes.map(bindLabel).join('  ');
+ let rows=[
+  [movementLabel()+' / '+bindLabel('ShiftLeft'),'Move relative to aim. Hold the sprint key to run.'],
+  ['MOUSE / '+group('ArrowLeft','ArrowRight'),'Turn the operator and camera together.'],
+  [group('Mouse0','Mouse2'),'Fire / Hold to look farther downrange.'],
+  [bindLabel('KeyF'),'Interact or open quietly. Hold to kick a closed door.'],
+  ['HOLD '+bindLabel('KeyF'),'Complete a marked objective or extract.'],
+  [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
+  [group('KeyG','KeyL'),'Use equipment / Toggle flashlight.'],
+  [group('Tab','KeyV'),'Hold for tactical map / View feeds at the security desk.'],
+  [group('KeyM','BracketLeft','BracketRight','Minus','Equal'),'Mute, volume and mouse sensitivity.'],
+  [bindLabel('KeyP')+' / ESC','Pause and access settings.'],
+  [group('ControlLeft','KeyQ','KeyE'),'Toggle crouch / Lean left / Lean right.'],
+  [bindLabel('Space'),'Toggle cover or walk into a wall to attach.'],
+  [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
+ ];
+ rows.forEach(([a,b],i)=>{mono(a,0,192+i*28,min(15,495/a.length),gold);txt(b,324,192+i*28,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{
  let won=state==='won',kills=enemies.filter(e=>!e.hp).length;
@@ -5103,7 +5263,7 @@ function uiDraw(now){
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
  option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('HUB',563,enterHub,'',160,220)
  }
- mono('↑ ↓   NAVIGATE      ENTER   SELECT'+(home?'':'      ESC   BACK'),0,662,12);
+ if(state!=='bindings')mono('↑ ↓   NAVIGATE      ENTER   SELECT'+(home?'':'      ESC   BACK'),0,662,12);
  c.restore()
 }
 
