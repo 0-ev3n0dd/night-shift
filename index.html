@@ -317,7 +317,10 @@ function mixer(){
  }
  bed=['rain','machinery'].map(name=>{
   let src=ac.createBufferSource(),gain=ac.createGain();src.buffer=sample(name,0,true);src.loop=true;
-  gain.gain.value=0;src.connect(gain);gain.connect(worldBus);src.start();return gain
+  const eq=ac.createBiquadFilter(),pan=ac.createStereoPanner();
+  eq.Q.value=.2;gain.gain.value=0;
+  src.connect(eq);eq.connect(gain);gain.connect(pan);pan.connect(worldBus);src.start();
+  return {gain,eq,pan}
  });
  ambient=true
 }
@@ -326,9 +329,24 @@ function ambience(){
  try{adjustBeds()}catch(error){audioUnavailable(error)}
 }
 function adjustBeds(){
- const live=state==='live'||state==='hub',out=!training&&state!=='hub'&&outside(p.x,p.y);
- bed[0].gain.setTargetAtTime(live?(out?.083:.009):0,ac.currentTime,.19);
- bed[1].gain.setTargetAtTime(live?(out?.023:.073):0,ac.currentTime,.21)
+ const live=state==='live'||state==='hub',out=!training&&outside(p.x,p.y),t=ac.currentTime;
+ // Let exterior noise spill through open entrances and pan the plant
+ // hum toward the pump and generator rooms as the listener turns.
+ let leak=0,direction=0;
+ if(live&&!out&&!training)for(const gate of portals){
+  if(!gate.rooms.some(r=>r>=15))continue;
+  const strength=max(0,1-dist(gate,p)/345)*Math.abs(sin(gate.d.turn));
+  if(strength>leak){leak=strength;direction=spatial(gate,true).pan}
+ }
+ const plant=training?null:spatial({x:2460,y:540});
+ function bedLevel({gain,eq,pan},level,hz,side){
+  gain.gain.setTargetAtTime(live?level:0,t,.18);
+  eq.frequency.setTargetAtTime(hz,t,.18);
+  pan.pan.setTargetAtTime(side,t,.11)
+ }
+ bedLevel(bed[0],out?.088:.012+.057*leak,out?16000:1300+8200*leak,direction*leak);
+ bedLevel(bed[1],(out?.019:.052)+.12*(plant?.level||0),plant?1800+plant.cutoff*.58:3900,
+          plant?plant.pan*min(.75,plant.level*2):0)
 }
 function spaceAt(pt){
  if(training||state==='hub')return 'hall';
@@ -351,23 +369,66 @@ function setLevel(v){
  notice='VOLUME   '+Math.round(mixVolume*100)+'%';ttl=1.25
 }
 // The listener orientation follows the camera, independently of recoil.
-function spatial(o,impact=false){
- let x=o.x-p.x,y=o.y-p.y,d=hypot(x,y)||.001;
- let right=(x*cos(p.a)+y*sin(p.a))/d,front=(x*sin(p.a)-y*cos(p.a))/d;
- let wall=d>40&&ray(p,x/d,y/d,d)<d-(impact?13:2);
- let loss=wall?(room(p)===room(o)?.48:.28):1;
- let cutoff=wall?(loss<.4?1150:2250):max(3800,18700/(1+d*.00145))*(front<0?.56:1);
- return {pan:right*.93*min(1,d/42),level:loss/Math.sqrt(1+(d/246)**2),cutoff,delay:min(.14,d/14800),wall}
+// Three paths across an opening soften the transition at a door jamb.
+// Trace from ear height to the event, so a desk shields boots more than shots.
+function spatial(o,impact=false,height=44){
+ const x=o.x-p.x,y=o.y-p.y,d=hypot(x,y)||.001,u=x/d,v=y/d;
+ const right=u*cos(p.a)+v*sin(p.a),front=u*sin(p.a)-v*cos(p.a);
+ const ear=headHeight(p),width=min(16,d*.14);
+ let blocked=0;
+ if(d>18)for(const side of [-1,0,1]){
+  const a=x-v*width*side,b=y+u*width*side,r=hypot(a,b);
+  if(ray(p,a/r,b/r,r,ear,(height-ear)/r)<r-(impact?14:2))blocked+=side?.25:.5
+ }
+ const through=(training||room(p)===room(o))?.35:.21;
+ const level=(1-blocked*(1-through))/Math.sqrt(1+(d/225)**2);
+ const air=18800/(1+d*.00165),behind=1-.52*max(0,-front);
+ const cutoff=max(720,air*behind*(1-blocked*(1-through*.26)));
+ return {pan:right*.94*min(1,d/46),level,cutoff,delay:min(.15,d/14800),
+         wet:1+blocked*.84+min(.76,d/950),wall:blocked>0}
+}
+// Short directional returns precede the diffuse stereo room tail. Use
+// the extra distance via the wall, not another randomly chosen sample.
+function reflections(g,source,amount){
+ const direct=dist(source,p),z=headHeight(p);
+ for(const side of [-1,1]){
+  const u=side*cos(p.a),v=side*sin(p.a),d=ray(p,u,v,420,z);
+  if(d>=420)continue;
+  const extra=max(0,d+hypot(p.x+d*u-source.x,p.y+d*v-source.y)-direct);
+  const tap=ac.createDelay(.1),filter=ac.createBiquadFilter(),gain=ac.createGain(),pan=ac.createStereoPanner();
+  tap.delayTime.value=.005+extra/14800;
+  filter.frequency.value=5700/(1+d/250);filter.Q.value=.2;
+  gain.gain.value=amount/(1+d/145);pan.pan.value=side*.81;
+  g.connect(tap);tap.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(worldBus)
+ }
+}
+let mixAt=0,bedAt=0;
+function updateAudio(){
+ if(!master||muted||ac.currentTime<mixAt)return;
+ const t=ac.currentTime;mixAt=t+.05;
+ try{
+  if(t>=bedAt){adjustBeds();bedAt=t+.13}
+  for(const voice of activeSounds){
+   const {source,options,g,pan,eq,level,send,amount}=voice;
+   if(!source)continue;
+   const s=spatial(source,options.impact,options.height);
+   g.gain.setTargetAtTime(level*s.level,t,.022);
+   pan.pan.setTargetAtTime(max(-1,min(1,s.pan+(options.pan||0))),t,.022);
+   eq.frequency.setTargetAtTime(min(s.cutoff,options.cutoff||20000),t,.022);
+   if(send)send.gain.setTargetAtTime(amount*s.wet,t,.04)
+  }
+ }catch(error){audioUnavailable(error)}
 }
 function play(name,level,o=null,options={}){
  if(!master)return;
  try{playVoice(name,level,o,options)}catch(error){audioUnavailable(error)}
 }
 function playVoice(name,level,o,options){
- if(!master||muted||state!=='live'||!audioBank[name])return;
- let spot=o&&o!==p?spatial(o,options.impact):null;
+ if(!master||muted||(state!=='live'&&state!=='hub')||!audioBank[name])return;
+ const source=o&&o!==p?pos(o):null;
+ const spot=source?spatial(source,options.impact,options.height):null;
  let strength=level*(spot?.level??1);
- if(strength<.0035||activeSounds.size>90&&strength<.1)return;
+ if(strength<.0035||activeSounds.size>=120||activeSounds.size>80&&strength<.1)return;
  let count=audioBank[name].length,index=Math.floor(Math.random()*count);
  if(index===lastTake.get(name))index=(index+1)%count;
  lastTake.set(name,index);
@@ -378,62 +439,104 @@ function playVoice(name,level,o,options){
  g.gain.value=strength;
  pan.pan.value=max(-1,min(1,(spot?.pan??0)+(options.pan??0)));
  let cutoff=min(options.cutoff||20000,spot?.cutoff||20000);
- if(cutoff<18000){
-  let eq=ac.createBiquadFilter();eq.type='lowpass';eq.Q.value=.2;eq.frequency.value=cutoff;
+ let eq,send;
+ if(source||cutoff<18000){
+  eq=ac.createBiquadFilter();eq.type='lowpass';eq.Q.value=.2;eq.frequency.value=cutoff;
   src.connect(eq);eq.connect(g)
  }else src.connect(g);
  g.connect(pan);pan.connect(worldBus);
- let roomId=spaceAt(o||p);
- let amount=(options.wet??.31)*(roomId==='yard'?.54:roomId==='hall'?1.28:.96);
+ if(options.reflect)reflections(g,source||p,options.reflect);
+ let roomId=spaceAt(spot?.wall?p:o||p);
+ let amount=.24*(options.wet??.31)*(roomId==='yard'?.54:roomId==='hall'?1.28:.96);
  if(amount>.01&&verb[roomId]){
-  let send=ac.createGain();send.gain.value=amount*(spot?.wall?1.65:1);
+  send=ac.createGain();send.gain.value=amount*(spot?.wet??1);
   g.connect(send);send.connect(verb[roomId])
  }
- let voice={src,g,tag:options.tag};
+ let voice={src,g,tag:options.tag,source,pan,eq,level,send,amount,options};
  activeSounds.add(voice);src.onended=()=>activeSounds.delete(voice);
  src.start(ac.currentTime+delay)
 }
-function footsteps(o,pace,pan=0){
- let zone=sector(o.x,o.y),own=o===p;
- let floor=training||state==='hub'?'grid':zone>=15?'wet':[3,4,13].includes(zone)?'grid':[0,1,6,7].includes(zone)?'soft':'floor';
- let strength=own?.188*min(1.25,pace):.285;
- play(floor,strength,o,{pan,wet:.44,rate:pace>1.1?.93:1});
- play('cloth',strength*(own?.26+.09*kit[5]:.29),o,{delay:.067,pan:-pan,wet:.14})
+// Contact energy follows recent ground speed, independent of held keys.
+// A short integration window carries momentum across a change in gait.
+function footContact(o,travel,dt,phase){
+ const speed=min(2,travel/(177*dt));
+ o.paceEnergy=((o.paceEnergy||0)-speed*speed)*Math.exp(-dt/.11)+speed*speed;
+ if(!travel||Math.floor(phase/PI)===Math.floor((phase+travel*.06)/PI))return;
+ const own=o===p;
+ if(!own&&(!o.hp||dist(o,p)>780))return;
+ const pace=Math.sqrt(o.paceEnergy),side=sin(phase)>0?1:-1;
+ const surface=training?'grid':room(o)>=15?'wet':[3,4,13].includes(room(o))?'grid':[0,1,6,7].includes(room(o))?'soft':'floor';
+ const weight=own?[.91,1,1.16][kit[5]]:1;
+ const force=min(2.35,pace**1.45)*weight*(1-.32*(o.duck||0))*({grid:1.12,soft:.73,wet:1.04,floor:1}[surface]);
+ if(own&&!training)hearStep(force);
+ const strength=(own?.17:.34)*force,pan=own?side*.14:0;
+ const rate=1.08-.105*pace+.022*side;
+ play(surface,strength,o,{pan,wet:.38,rate,height:3});
+ // Separate heel weight, toe drag and equipment movement.
+ play('floor',strength*.51,o,{pan,rate:.66,cutoff:370,height:3,delay:.009,wet:.16});
+ play('cloth',strength*(own?.23+.085*kit[5]:.32),o,{delay:.115/(.6+pace),pan:-pan,rate:.89+.13*pace,height:35,wet:.12});
+ if(pace>1.12)play('latch',strength*.085,o,{delay:.098,rate:1.24,pan:-pan,wet:.14,height:29})
+}
+// Local suspicion only. Footfalls do not give the squad a sighting.
+function hearStep(force){
+ const radius=166*force**.82;
+ let hear;
+ for(const e of enemies){
+  if(!e.hp||e.alert||e.role||e.stun>0||!['guard','patrol','scan','investigate'].includes(e.task)||
+     time-e.lastHeard<.75||dist(p,e)>radius)continue;
+  hear??=acousticField(p);
+  const cost=hear(e);
+  if(cost>radius)continue;
+  e.lastHeard=time;e.memory=pos(p);e.listenUntil=time+.24;
+  if(cost<radius*.76){
+   e.search=2;
+   changeTask(e,'investigate',e.memory,3.8)
+  }
+ }
 }
 function reportSound(o,own){
- let name=own?weapon.name:o.loadout?.gun.name||'Hostile',quiet=own&&weapon.quiet;
- let power=own?({'MX-4':.96,Kite:.71,Forge:1.09,Atlas:1.12,'P-17':.69,Rook:1.04}[name]):1.09;
- let brake=own&&!slot&&kit[2]===2;
- play((quiet?'sub_':'')+name,power*(quiet?.38:brake?1.11:1),o,{wet:quiet?.32:brake?.94:.79});
- if(!own)return;
- if(name!=='Forge'&&name!=='Rook')play('bolt',quiet?.125:.087,null,{delay:.022,rate:1.55,pan:.18,wet:.16});
- // Strong specular reflections from nearby hard surfaces to either side.
- for(let sign of [-1,1]){
-  let d=ray(o,sign*cos(o.a),sign*sin(o.a),380);
-  if(d<380)play(quiet?'sub_'+name:name,(quiet?.037:.164)*power/(1+d/175),null,
-   {pan:sign*.74,delay:.009+2*d/14800,cutoff:4200,rate:.96,wet:.21})
+ const arm=own?weapon:o.loadout.gun,name=arm.name,quiet=arm.quiet,brake=arm.muzzle===2;
+ const power={'MX-4':.96,Kite:.76,Forge:1.12,Atlas:1.15,'P-17':.69,Rook:1.04}[name];
+ play((quiet?'sub_':'')+name,power*(quiet?.38:brake?1.11:1),o,
+  {height:gunHeight(o),wet:quiet?.31:brake?.93:.76,reflect:quiet?.1:brake?.28:.21});
+ if(name!=='Forge'&&name!=='Rook')
+  play('bolt',quiet?.125:.087,o,{delay:.022,rate:1.55,pan:own?.18:0,wet:.16});
+ if(!own&&arm.pellets){
+  play('bolt',.29,o,{delay:.29,rate:.77});play('seat',.27,o,{delay:.46,rate:.78})
  }
 }
-function reloadAudio(){
- stopAudio('mag');
- const hit=(name,level,part,pan=0,rate=1)=>play(name,level,null,{delay:part*weapon.load,pan,rate,tag:'mag',wet:.22});
- if(weapon.pellets){hit('shell',.32,.64,.13);hit('cloth',.09,.24,-.2);return}
- let small=slot?1.17:.94;
- hit('release',.27,.015,.16,small);hit('cloth',.17,.13,-.25);hit('latch',.12,.26,-.22,small);
- if(weapon.name==='Rook'){
-  for(let i=0;i<5;i++)hit('brass',.067,.16+i*.041,-.19+i*.071);
+// Cross cues in simulation time so a moving guard's pouch, magazine and
+// bolt sound at the right position. Pauses and interrupted reloads stay in sync.
+function reloadAudio(o,before,after){
+ const own=o===p,arm=own?weapon:o.loadout.gun;
+ const hit=(name,level,part,pan=0,rate=1)=>{
+  if(before<part&&part<=after)play(name,level,o,{pan:own?pan:0,rate,tag:own?'mag':'guardMag',wet:.25,height:part<.48?26:gunHeight(o)})
+ };
+ if(arm.pellets){
+  hit('cloth',.105,.24,-.2);hit('shell',.32,.64,.13);hit('snap',.14,.96,0,.88);return
+ }
+ const small=own&&slot?1.17:.94;
+ hit('release',.27,.12,.16,small);hit('cloth',.17,.18,-.25);hit('latch',.12,.26,-.22,small);
+ hit('cloth',.13,.39,-.16);
+ if(arm.name==='Rook'){
+  for(let i=0;i<5;i++)hit('brass',.067,.19+i*.035,-.19+i*.071);
   hit('shell',.29,.58,.23);hit('seat',.28,.81,.12)
  }else{
-  hit('cloth',.12,.39,-.16);hit('seat',.38,.6,.02,small);
-  hit('bolt',.29,.83,.2,small);hit('snap',.14,.91,.12)
+  hit('seat',.38,.6,.02,small);hit('bolt',.29,.83,.2,small);hit('snap',.14,.91,.12)
  }
+}
+function tickReload(o,left,dt){
+ const arm=o===p?weapon:o.loadout.gun,next=max(0,left-dt);
+ const cycle=Math.ceil(left/arm.load);
+ reloadAudio(o,cycle-left/arm.load,cycle-next/arm.load);
+ return next
 }
 function impactAudio(b){
  if(b.group?.impact)return;
  if(b.group)b.group.impact=true;
  let r=solid.find(a=>touches(b.x,b.y,a,1.1));
  let material=['door','crate','desk'].includes(r?.type)?'wood':r?.type==='wall'?'stone':'metal';
- play(material,.46,b,{impact:true,wet:.49})
+ play(material,.46,b,{impact:true,wet:.49,height:b.z,reflect:.11})
 }
 
 function eject(o,a){
@@ -1256,7 +1359,7 @@ function animateDoors(dt){
   d.clock+=dt;
   if(d.clock<d.delay)continue;
   if(d.clock-dt<d.delay){
-   play(d.kick?'breach':'hinge',d.kick?.94:.17,point(d.cx,d.cy),{wet:.65,impact:true});
+   play(d.kick?'breach':'hinge',d.kick?.94:.17,point(d.cx,d.cy),{wet:.65,impact:true,reflect:.19});
    if(d.kick){
     emitNoise(point(d.cx,d.cy),'kick',p);
     debris(d.cx,d.cy,p.x-d.cx,p.y-d.cy,32,'wood');shake=5;
@@ -1295,6 +1398,7 @@ function motion(o,dt){
  let rate=1-Math.exp(-dt*16);
  o.right=(o.right||0)*(1-rate)+rate*(dx*cos(o.a)+dy*sin(o.a))/(dt*177);
  o.forward=(o.forward||0)*(1-rate)+rate*(dx*sin(o.a)-dy*cos(o.a))/(dt*177);
+ if(o!==p&&o.hp)footContact(o,hypot(dx,dy),dt,o.phase||0);
  o.phase=(o.phase||0)+hypot(dx,dy)*.06;
  o.mx=o.my=0;
  o.reaction=(o.reaction||0)*Math.exp(-11*dt);
@@ -1400,7 +1504,7 @@ function tickGear(dt){
    signal(pos(t),t.decoy?'decoy':'flash',p);
    if(!t.decoy){
     for(let e of enemies)if(e.hp&&dist(t,e)<215&&clearView(t,e))e.stun=max(e.stun,2.7);
-    play('blast',.83,t,{wet:1.1})
+    play('blast',.83,t,{wet:1.1,reflect:.26})
    }
    if(t.decoy)play('Hostile',.78,t,{wet:.68})
   }
@@ -1428,17 +1532,14 @@ function renderGear(){
 }
 function loadGun(continuing=false){
  if(ammo>=weapon.cap||reload||p.action||swap)return;
- gun.continuing=continuing;reload=weapon.load;reloadAudio()
+ gun.continuing=continuing;reload=weapon.load;stopAudio('mag')
 }
 
 // Weapon motion is independent of the heading used for movement and the camera.
 function weaponMotion(dt,dx,dy){
  let g=gun, pace=hypot(dx,dy)/(177*dt);
- let old=step;step+=hypot(dx,dy)*.06;
- if(Math.floor(old/PI)!==Math.floor(step/PI)){
-  let v=min(1,pace),pan=sin(old)>0?.17:-.17;
-  footsteps(p,pace,pan)
- }
+ footContact(p,hypot(dx,dy),dt,step);
+ step+=hypot(dx,dy)*.06;
  g.pace+=(pace-g.pace)*(1-Math.exp(-10*dt));
  g.lean+=((dx*cos(p.a)+dy*sin(p.a))/(177*dt)-g.lean)*(1-Math.exp(-12*dt));
  g.steady+=((Number(focus))-g.steady)*(1-Math.exp(-weapon.aim*dt));
@@ -2120,7 +2221,6 @@ function guardPosture(e,dt){
 function guardLoadTime(g){return g.load*(g.pellets?3:1)}
 function guardReload(e){
  e.reload=guardLoadTime(e.loadout.gun);e.shots=0;
- play('latch',.19,e,{rate:.84})
 }
 // A near miss is local. It cannot give the squad a sighting or a target
 // position. Count each muzzle report at most once per guard, even for pellets.
@@ -2207,17 +2307,10 @@ function guardThink(e,dt){
  guardPosture(e,dt);
  e.cd=max(0,e.cd-dt);
  if(e.reload>0){
-  e.reload=max(0,e.reload-dt);
-  if(!e.reload){e.rounds=e.loadout.gun.cap;play('seat',.2,e)}
+  e.reload=tickReload(e,e.reload,dt);
+  if(!e.reload)e.rounds=e.loadout.gun.cap
  }
  if(e.action&&(e.action.age+=dt)>e.action.span)e.action=null;
- if((e.forward*e.forward+e.right*e.right)>.045&&time>=(e.nextStep||0)){
-  let gap=dist(e,p);
-  if(gap<440){
-   footsteps(e,e.task==='patrol'?.55:.9)
-  }
-  e.nextStep=time+(e.task==='patrol'?.56:.36)
- }
  if(e.stun>0){e.alert=false;e.shots=0;return}
  let seen=viewpoint(),eye=viewpoint(e),d=dist(eye,seen),was=e.alert,angle=atan2(seen.x-eye.x,eye.y-seen.y);
  e.alert=d<560&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
@@ -2336,9 +2429,9 @@ function update(dt){
  time+=dt;cool-=dt;ttl-=dt;hit-=dt;hurt-=dt;shake*=Math.exp(-22*dt);
  tickGear(dt);
  if(reload){
-  reload=max(0,reload-dt);
+  reload=tickReload(p,reload,dt);
   if(!reload){
-   ammo=weapon.pellets?ammo+1:weapon.cap;if(weapon.pellets)play('snap',.14,null,{rate:.88});
+   ammo=weapon.pellets?ammo+1:weapon.cap;
    if(weapon.pellets&&ammo<weapon.cap)loadGun(true)
   }
  }
@@ -2695,9 +2788,12 @@ function operator(o,origin){
  const loading=own?(reload?1-reload/weapon.load:0):o.reload?1-o.reload/guardLoadTime(arm):0;
  const tube=model.pellets,rook=model.name==='Rook';
  const profile=rook?null:weaponProfile(model);
- const pose=reloadPose(loading,model,own?ammo:model.cap,sidearm,own&&reload>0&&gun.continuing);
+ const shells=tube&&!own&&o.reload>0;
+ const cycleTime=shells?loading*3%1:loading;
+ const continuing=own?reload>0&&gun.continuing:shells&&loading>=1/3;
+ const more=own?ammo+1<model.cap:shells&&loading<2/3;
+ const pose=reloadPose(cycleTime,model,own?ammo:more?0:model.cap,sidearm,continuing);
  const tilt=pose.lift;
- const cycleTime=tube&&!own?loading*3%1:loading;
  const steady=own?gun.steady:0, recoil=own?gun.kick:o.kickback||0;
  const bob=stride*(1.6*Math.cos(2*phase)-1.6)+.8*breathe;
  const lean=2.3*fw-9*kick-4*reaction+steady*2;
@@ -2958,17 +3054,17 @@ function operator(o,origin){
   }
   // Keyframes follow the receiver as the weapon moves. The support hand
   // removes the spent magazine, visits the belt, seats and works the action.
-  let atBelt=false;
+  let atBelt=false,beltReach=0;
   function service(hand){
    const t=cycleTime;
-   const pouch=joint(-18,4,26),out=joint(-19,13,40);
+   const pouch=joint(own?-18:-20,4,26),out=joint(own?-19:-22,13,40);
    const well=rook?drum():gunPoint(sidearm?30:19,-5,-3);
    const bolt=gunPoint(sidearm?32:15,-4,4);
    const path=rook?
     [[0,hand],[.16,gunPoint(33,-14,1)],[.23,gunPoint(37,-11,1)],[.38,pouch],[.47,out],
      [.58,well],[.66,gunPoint(28,-14,0)],[.74,gunPoint(33,-15,3)],[.82,gunPoint(33,-5,2)],[1,hand]]:
     tube?
-    [[0,own&&gun.continuing?well:hand],[.29,pouch],[.42,out],[.62,well],[.73,gunPoint(22,-3,-2)],[1,own&&ammo+1<model.cap?well:hand]]:
+    [[0,continuing?well:hand],[.29,pouch],[.42,out],[.62,well],[.73,gunPoint(22,-3,-2)],[1,more?well:hand]]:
     [[0,hand],[.14,well],[.26,out],[.38,pouch],[.46,out],[.60,well],
      [.66,gunPoint(sidearm?30:19,-4,0)],[.76,bolt],[.83,gunPoint(sidearm?25:10,-4,4)],[.91,bolt],[1,hand]];
    for(let i=1;i<path.length;i++){
@@ -2977,6 +3073,7 @@ function operator(o,origin){
      const progress=ramp(t,start,end);
      // The shell pickup starts directly at the gun. Let the hand
      // leave the receiver before it passes behind the sleeve.
+     beltReach=from===pouch?1-progress:to===pouch?progress:0;
      atBelt=from===pouch||(to===pouch&&(!tube||progress>.25));
      return blend(from,to,progress)
     }
@@ -3075,10 +3172,17 @@ function operator(o,origin){
       const weight=ramp(draw,0,.21)*(1-ramp(draw,.8,1));
       elbow=visibleElbow(shoulderPt,hand,blend(elbow,bent,weight),ramp(draw,0,.1)*(1-ramp(draw,.9,1)))
      }
-    }else elbow=blend(joint(shift+k*18,9-k*3,eye-11),mid,.37+reach*.5);
+    }else{
+     elbow=blend(joint(shift+k*18,9-k*3,eye-11),mid,.37+reach*.5);
+     if(k<0&&beltReach){
+      // Flare toward the support side in the guard's local frame.
+      const guide=joint(shift-24,1,eye-10);
+      elbow=visibleElbow(shoulderPt,hand,blend(elbow,guide,beltReach),beltReach)
+     }
+    }
     // The upper sleeve covers the forearm, glove and carried ammo
     // while reaching back to the belt, sling or holster.
-    const reachingBack=own&&((k<0&&atBelt)||(swap&&draw>=.11&&draw<(k<0?.79:.81)));
+    const reachingBack=(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
     if(!reachingBack)limb(shoulderPt,elbow,10,coat,edge);
     limb(elbow,hand,8,coat,'#737661');
     if(k<0&&loading)heldAmmo(hand);
@@ -4613,6 +4717,7 @@ function frame(now){
  for(let i=0;i<steps&&(state==='live'||state==='hub');i++)update(dt/steps);
  c.setTransform(Z,0,0,Z,0,0);box(0,0,W,H,'#080e14');
  score();
+ if(state==='live'||state==='hub')updateAudio();
  if(state==='hub'){drawHub(dt);requestAnimationFrame(frame);return}
  if(state==='review'){replayFrame(dt);requestAnimationFrame(frame);return}if(state!=='live'&&state!=='ready'){uiDraw(now);requestAnimationFrame(frame);return}
  if(state==='ready'){if(armory)drawGear();else deployment();requestAnimationFrame(frame);return}

@@ -10,6 +10,12 @@ Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hol
 
 Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. X swaps weapons and R reloads anywhere on the deck. Press F at the range entrance for the timed **Breakwater** course and leaderboards. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
 
+## Moving quietly
+
+Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
+
+Stereo headphones help you locate footsteps and reloads. Open doors let more sound through. Muting the game with M leaves guard hearing unchanged.
+
 ## Planning a mission
 
 Check the briefing before choosing an entrance. Paper Trail moves the case between ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
