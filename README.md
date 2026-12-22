@@ -22,6 +22,17 @@ Holding the right mouse button while walking slows you down and softens each foo
 
 Stereo headphones help you locate footsteps and reloads. Open doors let more sound through. Muting the game with M leaves guard hearing unchanged.
 
+## Changing the environment
+
+In a mission, hold right mouse and line up the reticle with a wall light, breaker, camera or security monitor. The weapon adjusts elevation when the device name appears. A nearer guard takes priority.
+
+- Shoot a light to dim the room. Shoot the lightning-bolt panel to cut room power and local camera feeds. Guards have a harder time spotting you in the dark, especially with your flashlight off (L).
+- Each monitor at Security controls one feed. Cutting power in Security takes down all feeds. Use F at the console to release electronic locks.
+- Shoot a door window while standing to open a sightline in both directions. Crouch to hit the wood below it. Repeated hits can destroy ordinary doors and collapse wooden crates to low pallets. Barricades stay intact.
+- Glass and wood slow rounds and reduce damage. Heavy cover stops them. Breaking things and stepping on shards can draw guards to the noise.
+
+Damage lasts for the current deployment. The hub and training range stay intact.
+
 ## Planning a mission
 
 Check the briefing before choosing an entrance. Paper Trail moves the case between ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
