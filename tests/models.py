@@ -52,6 +52,31 @@ with sync_playwright() as runner:
           }
         }
         c.createRadialGradient=gradient;
+        // Sample both arms during the handoff between sling and holster.
+        const solve=swapElbow;
+        let samples=0;
+        swapElbow=(shoulder,hand,side,depth)=>{
+          const elbow=solve(shoulder,hand,side,depth);
+          check(side*(elbow[0]-shoulder[0])>=1.49,'elbow folded into vest');
+          check(elbow.every(Number.isFinite)&&hand.every(Number.isFinite),'invalid swap pose');
+          samples++;
+          return elbow
+        };
+        for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+          kit[0]=i;kit[1]=j;kit[4]=i%3;issueKit();
+          p.duck=j;
+          for(const target of [1,0]){
+            switchTo(target);
+            for(let frame=0;frame<48;frame++){
+              swap=swapLength*(1-frame/48);
+              operator(p,weaponOrigin())
+            }
+            swap=0
+          }
+        }
+        check(samples===4*2*2*48*2,'missing arm samples');
+        swapElbow=solve;
+        p.duck=0;
         guard.a=p.a+2.2;
         const reference=render(guard);
         for(let i=0;i<4;i++){
