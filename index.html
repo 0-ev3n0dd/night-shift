@@ -574,12 +574,23 @@ const siteChoices=[
  [[0,14],[6,4],[8,3],[1,13],[2,14],[8,4]],
  [[2],[6],[10],[11],[13]], [[]]
 ];
+// Inside corner, with signs pointing into the room. The pivot sits
+// 26 units off the vertical wall and 34 along it from the adjoining face.
 const cameraMounts=[
- // Position and central heading, clockwise from north.
- [380,955,1.45],[2820,850,-1.68],[1510,838,1.79],[1170,1060,3.29],
- [2030,1880,.15],[1230,1370,1.22],[1970,1880,-.65],[950,1400,-.95],
- [2240,1040,2.29],[1320,760,.75],[2330,760,-.48],[2840,1900,-.8]
-];
+ [337,988,1,-1],[2863,812,-1,1],[808,317,-1,1],[1988,1012,-1,1],
+ [2212,1012,1,1],[1212,1408,1,-1],[1988,1943,-1,-1],[988,1448,-1,-1],
+ [2012,1943,1,-1],[1292,788,1,-1],[2368,788,-1,-1],[2863,1943,-1,-1]
+].map(([wall,y,side,along])=>[wall+26*side,y+34*along,atan2(side,-along),side]);
+const lensHeight=78;
+function aimCamera(cam,a){
+ cam.a=a;
+ cam.x=cam.pivotX+12*sin(a);cam.y=cam.pivotY-12*cos(a)
+}
+function mountCamera([pivotX,pivotY,base,side],i){
+ const cam={pivotX,pivotY,base,side,phase:i*1.9};
+ aimCamera(cam,base);
+ return cam
+}
 const consoleDesk=props.find(r=>r.type==='desk'&&r.x===412&&r.y===1750);
 const pending=[],lastSites=[];
 let layoutPlan,security;
@@ -638,7 +649,7 @@ function installLayout(consume){
  }
  for(const d of doors)d.access=layoutPlan.access.get(d)||null;
  security={desk:{x:480,y:1730},offline:false,exposure:0,alarm:0,
-  cameras:layoutPlan.cams.map(([x,y,base],i)=>({x,y,base,a:base,phase:i*1.9}))}
+  cameras:layoutPlan.cams.map(mountCamera)}
 }
 function postOperator(){
  const g=enemies.find(e=>room(e)===7)||enemies.at(-1);
@@ -664,13 +675,13 @@ const sweepAngle=.45,cameraRange=375;
 function cameraSees(cam,eye){
  const dx=eye.x-cam.x,dy=eye.y-cam.y,r=hypot(dx,dy);
  return r<cameraRange&&(r<1||(dx*sin(cam.a)-dy*cos(cam.a)>r*cos(sweepAngle)&&
-  ray(cam,dx/r,dy/r,r+.1,64,(eye.z-64)/r)>r))
+  ray(cam,dx/r,dy/r,r+.1,lensHeight,(eye.z-lensHeight)/r)>r))
 }
 function tickSecurity(dt){
  const active=staffed(),eye=viewpoint();
  let watched=false;
  for(const cam of security.cameras){
-  cam.a=cam.base+sin(time*.81+cam.phase)*.55;
+  if(!security.offline)aimCamera(cam,cam.base+sin(time*.81+cam.phase)*.55);
   cam.tracking=active&&cameraSees(cam,eye);
   watched||=cam.tracking
  }
@@ -681,22 +692,56 @@ function tickSecurity(dt){
  }
 }
 function renderSecurity(){
- const on=staffed();
- for(const cam of security.cameras){
-  if(dist(cam,p)>1150)continue;
-  const col=cam.tracking?'#ff6252':'#ffbf51';
-  if(on)cameraFan(cam,gunHeight(p),col);
-  local(cam.x,cam.y,cam.a,()=>{
-   oval(0,0,13,13,'#111820');box(-9,-24,18,31,'#657179');box(-7,-23,14,10,'#080e14');
-   oval(0,-18,4,4,on?col:'#444e50');if(on)glow(0,-18,29,col+'bc')
-  })
- }
+ if(!staffed())return;
+ for(const cam of security.cameras)if(dist(cam,p)<1150)
+  cameraFan(cam,gunHeight(p),cam.tracking?'#ff6252':'#ffbf51')
+}
+// Project the fixed wall plate, arm and tilting housing into the same
+// view as the walls. Only the housing turns with the surveillance sweep.
+function drawCamera(cam){
+ const on=staffed(),col=cam.tracking?'#ff503b':'#ffbe48';
+ local(cam.pivotX,cam.pivotY,p.a,()=>{
+  const sx=sin(p.a),cy=cos(p.a),side=cam.side;
+  const project=(x,y,z)=>[x*cy+y*sx,y*cy-x*sx-z*Math.SQRT2];
+  const mount=(d,z)=>project(-side*d,0,z);
+  function arm(a,b,w){
+   line(...a,...b,'#08111a',w+3);line(...a,...b,'#485664',w);
+   line(a[0],a[1]-2,b[0],b[1]-2,'#92a2aa',1.6)
+  }
+  c.lineCap='round';
+  arm(mount(26,74),mount(26,92),9);
+  arm(mount(26,88),mount(0,88),5);
+  arm(mount(0,88),mount(0,82),6);
+  oval(...mount(0,85),6,7,'#18232b');
+  const u=sin(cam.a-p.a),v=-cos(cam.a-p.a);
+  const at=(x,y,z)=>[v*x+u*y,v*y-u*x-(lensHeight+3-y*.25+z)*Math.SQRT2];
+  function face(points,color){
+   c.beginPath();
+   for(const pt of points)c.lineTo(...at(...pt));
+   c.closePath();c.fillStyle=color;c.fill();c.lineWidth=1.2;c.strokeStyle='#101a22';c.stroke()
+  }
+  const edge=u>0?-7:7;
+  face([[edge,-11,6],[edge,12,6],[edge,12,-6],[edge,-11,-6]],'#627480');
+  const end=v>0?12:-11;
+  face([[-7,end,6],[7,end,6],[7,end,-6],[-7,end,-6]],end>0?'#0a1219':'#495763');
+  if(v>0){
+   oval(...at(0,12,0),5*v,7,'#668498');
+   oval(...at(0,12,0),4*v,5.8,'#020b10');
+   oval(...at(1,12,1),2*v,2.6,'#8be6f8')
+  }
+  face([[-8,-12,6],[8,-12,6],[8,13,6],[-8,13,6]],'#b1bfc2');
+  line(...at(-6,-9,6),...at(6,-9,6),'#52606b',2);
+  line(...at(-7,9,6),...at(7,9,6),'#25313b',4);
+  const led=at(0,9,6);
+  oval(...led,2.3,3.4,on?col:'#46515b');
+  if(on)glow(...led,18,col+'aa')
+ })
 }
 function cameraFan(cam,height,col){
    c.beginPath();c.moveTo(cam.x,cam.y);
    for(let i=-16;i<=16;i++){
     const a=cam.a+i*sweepAngle/16,u=sin(a),v=-cos(a);
-    const r=ray(cam,u,v,cameraRange,64,(height-64)/cameraRange);
+    const r=ray(cam,u,v,cameraRange,lensHeight,(height-lensHeight)/cameraRange);
     c.lineTo(cam.x+r*u,cam.y+r*v)
    }
    c.closePath();c.fillStyle=col+'22';c.fill();c.strokeStyle=col+'80';c.lineWidth=1.6;c.stroke()
@@ -2504,7 +2549,7 @@ function drawArchitecture(origin,parts){
 }
 // Guards are projected onto a vertical plane through their feet. Only the
 // part of a structure on the camera side of that plane can cover the pose.
-function drawGuard(e,scenery,render=operator){
+function drawOccluded(e,scenery,render){
  const sx=sin(p.a),cy=cos(p.a);
  const depth=(e.y-p.y)*cy-(e.x-p.x)*sx,side=(e.x-p.x)*cy+(e.y-p.y)*sx;
  c.save();
@@ -2538,6 +2583,9 @@ function drawGuard(e,scenery,render=operator){
  }
  render(e);
  c.restore();
+}
+function drawGuard(e,scenery,render=operator){
+ drawOccluded(e,scenery,render);
  // Alert icons are HUD elements, so keep them readable above the cover.
  const eye=viewpoint(e);
  if(e.hp&&(e.alert||e.threat||e.stun>0))local(eye.x,eye.y,p.a,()=>{
@@ -2937,6 +2985,8 @@ function scene({distance:d,body,origin}){
   c.beginPath();c.arc(x,y,t*9,0,tau);c.stroke();c.globalAlpha=1
  }
  const scenery=drawArchitecture(origin);
+ for(const cam of security.cameras)if(dist(cam,p)<1150)
+  drawOccluded(cam,scenery,drawCamera);
  for(let e of enemies)if(e.hp||!(e.fall>=1)){
  let center=viewpoint(e),x=center.x-eyePos.x,y=center.y-eyePos.y,d=hypot(x,y);
  const inView=d<110||(x*sin(p.a)-y*cos(p.a))>.215*d;

@@ -12,6 +12,16 @@ with sync_playwright() as runner:
     page.goto("http://localhost/")
     page.evaluate("""()=>{
       function check(ok,message){if(!ok)throw Error(message)}
+      const wallAt=(x,y)=>props.some(r=>r.type==='wall'&&overlap(x,y,r,1));
+      for(const mount of cameraMounts){
+        const [x,y,base,side]=mount,cam=mountCamera(mount,0);
+        check(wallAt(x-27*side,y)&&wallAt(x,y+35*Math.sign(Math.cos(base))),'missing corner');
+        for(const offset of [-.55,0,.55]){
+          aimCamera(cam,base+offset);
+          check(!solid.some(r=>touches(cam.x,cam.y,r,6)),'lens clips scenery');
+          check(Math.abs(dist(cam,{x,y})-12)<.001,'detached lens')
+        }
+      }
       const previous=[];
       for(let i=0;i<80;i++){
         op=i%4;
@@ -56,7 +66,7 @@ with sync_playwright() as runner:
       }
       reset();
       const guard=security.operator;
-      const cam={x:1400,y:920,base:PI/2,a:PI/2,phase:0};
+      const cam=mountCamera([1388,920,PI/2,1],0);
       security.cameras=[cam];
       check(!cameraSees({...cam,a:0},{x:1400,y:700,z:47}),'camera saw through wall');
       Object.assign(p,{x:1540,y:920});
