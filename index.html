@@ -1950,7 +1950,7 @@ function reset(destination='mission'){
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
-  Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
+  Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
@@ -1975,7 +1975,7 @@ const bindingGroups=[
  ['VIEW & SYSTEM',[
   ['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Tab','Map'],['KeyV','Camera feeds'],
   ['KeyP','Pause'],['KeyM','Mute'],['BracketLeft','Volume down'],['BracketRight','Volume up'],
-  ['Minus','Sensitivity down'],['Equal','Sensitivity up']
+  ['Minus','Sensitivity down'],['Equal','Sensitivity up'],['KeyH','Ease door (hold)']
  ]]
 ];
 const bindingNames=Object.fromEntries(bindingGroups.flatMap(g=>g[1]));
@@ -1993,7 +1993,7 @@ let bindings=defaultBindings(),capturing='',bindingStatus='',sessionBindings=fal
 try{
  const saved=JSON.parse(localStorage.getItem(bindingStore));
  // Preserve existing remaps when adding a default to an older profile.
- for(const key of ['KeyZ','KeyC'])if(saved&&!Object.hasOwn(saved,key)){
+ for(const key of ['KeyZ','KeyC','KeyH'])if(saved&&!Object.hasOwn(saved,key)){
   const used=new Set(Object.values(saved));
   saved[key]=[key,...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
    ...actions].find(code=>!used.has(code))
@@ -2032,6 +2032,7 @@ function releaseInput(code){
  const k=actionFor(code);
  if(!k)return;
  if(k==='KeyF')doorInput(true);
+ if(k==='KeyH')releaseDoor();
  if(k==='KeyG'&&primed){
   primed=false;
   if(state==='live'&&!training&&!keys.Tab&&!keys.KeyV)useGear()
@@ -2045,6 +2046,7 @@ function releaseInput(code){
  }
 }
 function mode(s){
+ if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
  primed=false;
  capturing="";
@@ -2159,6 +2161,8 @@ function gameplayInput(e,physical){
   if(k==='KeyM'){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:mixVolume,ac.currentTime,.025);persist()}
   return
  }
+ if(k==='KeyH'){gripDoor();return}
+ if(p.action?.manual&&['Mouse0','KeyR','KeyX','Digit1','Digit2','KeyG','Tab','ShiftLeft'].includes(k))releaseDoor();
  if(primed&&k==='Mouse0'){primed=false;return}
  if(['KeyR','KeyX','Digit1','Digit2','KeyF','Tab','KeyV'].includes(k))primed=false;
  if(k==='Mouse0'||k==='Mouse2'){
@@ -2209,7 +2213,58 @@ function touches(x,y,d,r){
  let a=max(0,Math.abs(dx*d.u+dy*d.v)-45),b=max(0,Math.abs(dy*d.u-dx*d.v)-8);
  return a*a+b*b<r*r
 }
+// A stopped partial leaf stays available to guards and to the normal open
+// command. Its signed angle determines which side of the frame it occupies.
+function closeOnGrip(d){return d.open||!!d.turn&&d.easeClose}
+function gripDoor(){
+ const d=near;
+ if(training||!d||d.ruined||d.access||d.moving||p.doorPress||!canTurnCorner()||
+    keys.KeyF||keys.ShiftLeft||fire||nearTask()||atConsole())return;
+ d.pushRate=0;
+ const closing=closeOnGrip(d);
+ const side=(p.y-d.hy)*cos(d.base)-(p.x-d.hx)*sin(d.base);
+ d.sign=Math.sign(d.turn)||(side>=0?-1:1);
+ p.action={manual:true,door:d,age:0,span:.36,closing};
+ gun.pending=false;unbraceWeapon();
+ play(d.turn?'cloth':'latch',.14,point(d.cx,d.cy),{impact:true})
+}
+function releaseDoor(){
+ const a=p.action;
+ if(!a?.manual)return;
+ if(a.moved)a.door.easeClose=!a.closing;
+ // Let the support hand return without delaying a shot or a second grip.
+ p.handReturn={door:a.door,start:time,weight:sin(PI*.5*a.age/(a.span*.28))};
+ p.action=null
+}
+function doorObstructed(d){
+ return (p.action?.vault&&vaultObstacle(p.action,d))||
+  [p,...enemies].some(o=>o.hp&&touches(o.x,o.y,d,14.99))
+}
+function easeDoor(dt){
+ const a=p.action,d=a.door;
+ if(!keys.KeyH||near!==d||d.ruined||d.access||d.moving||nearTask()||atConsole()){
+  releaseDoor();return
+ }
+ // Reach first. Integrate only the part of this tick after contact.
+ const reach=a.span*.28;
+ a.age+=dt;
+ if(a.age<=reach)return;
+ const old=d.turn,step=min(dt,a.age-reach)*PI/4;
+ a.age=reach;
+ const angle=a.closing?max(0,Math.abs(old)-step):min(PI/2,Math.abs(old)+step);
+ orient(d,d.sign*angle);
+ if(doorObstructed(d)){
+  orient(d,old);notice='DOOR BLOCKED';ttl=.8;releaseDoor();return
+ }
+ if(!a.moved)play('hinge',.085,point(d.cx,d.cy),{wet:.6,rate:.8});
+ a.moved=true;d.angularSpeed=(d.turn-old)/dt;d.open=angle===PI/2;
+ if(!angle||d.open){
+  if(!angle)play('latch',.16,point(d.cx,d.cy),{impact:true});
+  releaseDoor()
+ }
+}
 function interact(d,kick,actor=p){
+ if(p.action?.manual&&p.action.door===d)return;
  if(d.ruined||actor.action||actor===p&&reload||kick&&d.open)return;
  if(d.access){
   if(actor!==p)return;
@@ -2229,17 +2284,70 @@ function interact(d,kick,actor=p){
  }
  if(!d.open){
   let side=(actor.y-d.hy)*cos(d.base)-(actor.x-d.hx)*sin(d.base);
-  d.sign=side>=0?-1:1
+  d.sign=Math.sign(d.turn)||(side>=0?-1:1)
  }
- d.open=!d.open;d.kick=kick;d.moving=true;d.clock=0;d.from=d.turn;
+ d.pushRate=0;d.open=!d.open;d.kick=kick;d.moving=true;d.clock=0;d.from=d.turn;
  d.to=d.open?d.sign*PI/2:0;
  d.delay=kick?.14:.055;d.duration=kick?.245:d.open?.56:.48;
  actor.action={kick,age:0,span:kick?.52:.39,door:d};
  play(kick?'cloth':'latch',kick?.24:.28,point(d.cx,d.cy),{impact:true})
 }
+// Only drive the opening face of an unlatched door. The attempted step
+// supplies the impact speed before collision removes blocked velocity.
+function pressDoor(d,dx,dy,dt,tx,ty){
+ if(!d||!d.turn||d.open||d.moving||d.ruined||d.access||p.brace||p.doorPress||
+    !touches(p.x+dx,p.y+dy,d,15))return;
+ const sign=Math.sign(d.turn),x=p.x-d.hx,y=p.y-d.hy;
+ const along=x*d.u+y*d.v,side=(y*d.u-x*d.v)*sign;
+ const speed=(dy*d.u-dx*d.v)*sign/dt;
+ if(side>=0||along<8||speed<=0)return;
+ if(p.action?.manual){
+  if(p.action.door!==d||p.action.closing)return;
+  releaseDoor()
+ }
+ // A push near the hinge transfers less momentum. Let the player catch
+ // up to the panel after the initial impact instead of snapping it open.
+ const leverage=min(1,along/48);
+ // A blocked step loses velocity, but sustained pressure still turns the hinge.
+ const pressure=max(speed,.72*(ty*d.u-tx*d.v)*sign);
+ const rate=min(5.4,pressure*leverage/max(36,along));
+ if(rate>d.pushRate){
+  const first=!d.pushRate;
+  d.pushRate=rate;
+  if(first&&!d.angularSpeed){
+   coastDoor(d,dt);
+   if(d.pushRate&&time>=d.hingeReady){
+    play('hinge',min(.29,.05+pressure*.0008),point(d.cx,d.cy),{wet:.55});
+    d.hingeReady=time+.55
+   }
+  }
+ }
+ return d.pushRate>0
+}
+function coastDoor(d,dt){
+ if(d.moving||d.ruined||d.access||!d.turn||d.open){d.pushRate=0;return}
+ const old=d.turn,rate=d.pushRate;
+ // Constant hinge friction gives a short nudge at walking speed and a
+ // longer follow-through on a sprint. Never cross a body or a vault path.
+ const end=max(0,rate-9*dt);
+ const angle=min(PI/2,Math.abs(old)+(rate+end)*.5*min(dt,rate/9));
+ orient(d,Math.sign(old)*angle);
+ if(doorObstructed(d)){
+  orient(d,old);d.pushRate=0;return
+ }
+ d.angularSpeed=(d.turn-old)/dt;
+ d.easeClose=true;d.open=angle===PI/2;
+ d.pushRate=d.open?0:end;
+ if(d.open)play('slam',.08+.07*rate,point(d.cx,d.cy),{impact:true,wet:.58})
+}
 function animateDoors(dt){
- if(p.action&&!p.action.vault&&(p.action.age+=dt)>p.action.span)p.action=null;
- for(const d of doors)d.angularSpeed=0;
+ for(const d of doors){
+  d.angularSpeed=0;
+  if(d.pushRate)coastDoor(d,dt)
+ }
+ if(p.handReturn&&time-p.handReturn.start>.18)p.handReturn=null;
+ if(p.action?.manual)easeDoor(dt);
+ else if(p.action&&!p.action.vault&&(p.action.age+=dt)>p.action.span)p.action=null;
  for(let d of doors)if(d.moving){
   d.clock+=dt;
   if(d.clock<d.delay)continue;
@@ -2255,8 +2363,7 @@ function animateDoors(dt){
   let f=d.kick?1-(1-t)**3+.05*sin(PI*2*t)*sin(PI*t):t*t*(3-2*t);
   let old=d.turn;
   orient(d,d.from+(d.to-d.from)*f);
-  if((p.action?.vault&&vaultObstacle(p.action,d))||
-     [p,...enemies].some(o=>o.hp&&touches(o.x,o.y,d,14.99))){
+  if(doorObstructed(d)){
    orient(d,old);
    if(!d.open){
     d.open=true;d.from=old;d.to=d.sign*PI/2;d.clock=0;d.delay=0;d.duration=.35
@@ -3076,7 +3183,7 @@ function walkRoute(e,dt,speed,aim){
   }
   if(!d.open&&crossing&&dist(gate,e)<65&&e.path.slice(0,4).some(a=>overlap(a.x,a.y,d,17))){
    if(!aim)facePoint(e,gate,dt);
-   if(!d.moving){
+   if(!d.moving&&!d.pushRate&&!(p.action?.manual&&p.action.door===d)){
     interact(d,false,e);e.path=null
    }
    return false
@@ -3110,7 +3217,7 @@ function acousticField(origin){
   let j=-1;
   for(let i=0;i<cost.length;i++)if(!done.has(i)&&(j<0||cost[i]<cost[j]))j=i;
   done.add(j);
-  let g=portals[j];cost[j]+=g.d?(g.d.open?15:145):0;
+  let g=portals[j];if(g.d)cost[j]+=g.d.ruined?15:145-130*Math.abs(sin(g.d.turn));
   for(let [i,b] of portals.entries())if(!done.has(i)&&g.rooms.some(n=>b.rooms.includes(n)))
    cost[i]=min(cost[i],cost[j]+dist(g,b))
  }
@@ -3781,14 +3888,30 @@ function movePlayer(dt){
  dx+=p.vx*left;dy+=p.vy*left;
 
  const oldX=p.x,oldY=p.y;
+ let pushing=false;
  if(state==='hub'||training&&course)move(p,dx,dy);
- else move(p,...slideCover(dx,dy,dt,tx*dt,ty*dt));
+ else{
+  let [mx,my]=slideCover(dx,dy,dt,tx*dt,ty*dt);
+  if(!training&&(mx||my))pushing=pressDoor(near,mx,my,dt,tx,ty);
+  if(pushing&&touches(p.x+mx,p.y+my,near,15)){
+   // Follow a resisting panel up to contact rather than dropping the whole step.
+   let lo=0,hi=1;
+   for(let i=0;i<9;i++){
+    const t=(lo+hi)/2;
+    if(touches(p.x+mx*t,p.y+my*t,near,15))hi=t;else lo=t
+   }
+   // Slide along the face toward the free edge, including near the hinge.
+   const slide=max(0,mx*near.u+my*near.v)*(1-lo);
+   mx=mx*lo+near.u*slide;my=my*lo+near.v*slide
+  }
+  move(p,mx,my)
+ }
  if(training)drillStep(dt,x||y);
  // Never store a blocked component or convert a cover snap into momentum.
  p.mx=p.x-oldX;p.my=p.y-oldY;
  exertionStep(dt,running,load);
- if(Math.abs(p.mx-dx)>1e-6||p.brace?.nx)p.vx=0;
- if(Math.abs(p.my-dy)>1e-6||p.brace?.ny)p.vy=0;
+ if(Math.abs(p.mx-dx)>1e-6||p.brace?.nx)p.vx=pushing?p.mx/dt:0;
+ if(Math.abs(p.my-dy)>1e-6||p.brace?.ny)p.vy=pushing?p.my/dt:0;
 
  // Smooth the weight transfer through the hips and vest. Impacts are
  // bounded so hitting a wall cannot throw the pose through the weapon.
@@ -4711,10 +4834,12 @@ function operator(o,origin){
       if(t>.5)limb(hand,blend(hand,grip,t),5,glove,'#737661')
      }
      if(loading||tilt)hand=service(hand);
-     if(reach){
-      let d=action.door,dx=d.hx+d.u*74-p.x,dy=d.hy+d.v*74-p.y;
+     const returning=own&&!action&&!loading&&!swap&&p.handReturn;
+     if(reach||returning){
+      const d=(action||returning).door,dx=d.hx+d.u*74-o.x,dy=d.hy+d.v*74-o.y;
+      const weight=returning?returning.weight*(1-ramp(time-returning.start,0,.18)):reach;
       let r=min(1,39/max(1,hypot(dx,dy)));
-      hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,38),reach)
+      hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,38),weight)
      }
     }
     let elbow;
@@ -6022,7 +6147,7 @@ function floorPlan(print=false,layout=null){
  for(let d of doors){
   
   if(!layout&&!print&&d.ruined)continue;
-  if(!layout&&!print&&d.open){
+  if(!layout&&!print&&d.turn){
    local(d.hx,d.hy,d.angle,()=>box(0,-6,90,12,'#8da7b2'))
   }else box(d.x,d.y,d.w,d.h,'#e7e0ce')
  }
@@ -6120,6 +6245,12 @@ function hud(){
  drawWeapon(weapon,w-195,y-5,95,true);
  if(gun.steady<.35)label((kit[6]===1?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
  let msg=swap?'SWITCHING':reload?'RELOADING':ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
+ if(p.action?.manual){
+  const a=p.action;
+  msg=(a.closing?'CLOSING':'OPENING')+'  '+Math.round(Math.abs(a.door.turn)*180/PI)+'°    RELEASE '+bindLabel('KeyH')+' TO STOP'
+ }else if(near&&!near.access&&!near.moving&&!reload&&!swap&&ttl<=0&&ammo&&!p.action){
+  msg+='    HOLD '+bindLabel('KeyH')+(closeOnGrip(near)?' EASE SHUT':' EASE OPEN')
+ }
  let task=nearTask();
  if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':`LOCKED   /   HOLD ${bindLabel('KeyF')}   BREACH`;
  if(atConsole()&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyV')}   FEEDS     ${bindLabel('KeyF')}   CUT CCTV + LOCKS`;
@@ -6135,6 +6266,7 @@ function hud(){
  const l=msg.length*8+32,aiming=gun.steady>=.35;
  const cx=aiming?w-32-l/2:m,top=aiming?h-147:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
+ if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
  if(p.doorPress)box(cx-l/2,top+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
  if(held)box(cx-l/2,top+30,l*held,3,teal);
  if(reload)box(cx-l/2,top+30,l*(1-reload/weapon.load),2,gold)
@@ -6360,6 +6492,7 @@ function uiDraw(now){
   ['MOUSE / '+group('ArrowLeft','ArrowRight'),'Turn the operator and camera together.'],
   [group('Mouse0','Mouse2'),'Fire / Hold to look farther downrange.'],
   [bindLabel('KeyF'),'Interact or open quietly. Hold to kick a closed door.'],
+  ['HOLD '+bindLabel('KeyH'),'Ease a door. Release to stop. Hold again to reverse.'],
   ['HOLD '+bindLabel('KeyF'),'Complete a marked objective or extract.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
   [group('KeyG','KeyL'),'Hold to aim throw or use medkit / Flashlight.'],
@@ -6370,7 +6503,7 @@ function uiDraw(now){
   [group('Space','KeyZ'),'Cover or turn while moving at edge / Switch shoulder.'],
   [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
  ];
- rows.forEach(([a,b],i)=>{mono(a,0,192+i*28,min(15,495/a.length),gold);txt(b,324,192+i*28,16)});
+ rows.forEach(([a,b],i)=>{mono(a,0,187+i*26,min(15,495/a.length),gold);txt(b,324,187+i*26,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{
  let won=state==='won',kills=enemies.filter(e=>!e.hp).length;

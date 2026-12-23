@@ -81,6 +81,10 @@ Check the briefing before choosing an entrance. Paper Trail moves the case betwe
 
 Hold Q or E to lean left or right. Ctrl toggles crouch. Tap F to open or close a door and hold F for 0.35 seconds to kick it. Hold F at objectives and extraction.
 
+To push through a door, crack it with **H**, release, then walk into the panel from the side it swings away from. Your body pushes it farther open. Crouch for a gentle nudge or sprint for more momentum. Someone standing behind the door can stop it. A fully shut door still needs an interaction.
+
+Hold **H** near an unlocked door to move it slowly. Release at the angle you want. Hold H again to reverse, or tap F to finish opening a partially open door. Use Q or E to check the gap. A narrow opening can let a shot through before you can fit through it. Guards can see through the same gap and hear more as it widens.
+
 Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or press F to disable surveillance and release the locks.
 
 ## Continue development
