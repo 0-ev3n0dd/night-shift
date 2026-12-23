@@ -28,6 +28,8 @@ The operator builds speed when starting and brakes on release. Turning leaves a 
 
 Your weapon lowers during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
 
+To round a corner, keep moving along cover toward the edge. When **TURN CORNER** appears, tap **Space**. The operator pulls out of the peek, checks the path and follows the adjoining face. This works between two tall faces or two low faces. Release movement and tap Space to detach, or back away. Sprinting also breaks contact.
+
 Players and guards take longer strides as they pick up speed. Side steps follow the same rhythm as forward steps at a given speed. Each footfall lines up with a boot landing. Direction changes and braking shift belt pouches. The holster and slung weapon settle as you stop. Boots use the same positions for drawing and contact with loose casings.
 
 ## Stamina and kit weight

@@ -97,7 +97,7 @@ Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate 
 | Left mouse · Right mouse | Fire and focus. Hold focus to rise over attached low cover or peek near a corner. The lean adjusts to clear the sight line and weapon with a small margin for sway. Q and E override it. |
 | Z | Switch primary shoulder. The firing hand stays on the grip. The sidearm uses the right side. |
 | Ctrl · hold Q or E | Toggle crouch and lean left or right. |
-| Space | Walk into tall cover to attach automatically. Space toggles cover, including desks and crates. Slide along the face or back away to leave. |
+| Space | Walk into tall cover to attach automatically. Space toggles cover, including desks and crates. Keep moving toward the corner and tap Space at the prompt to follow the next face. Tap Space without moving or back away to leave. |
 | F · hold F | Tap to open or close a door. Hold for 0.35 s to kick a closed door. A blocked swing can be reversed. |
 | Hold F | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
 | 1 / 2 · X · R · G | Select weapon, swap, reload, use equipment. |
@@ -167,6 +167,8 @@ Run `python tests/footwork.py` for planted support, reversals, pivots, cover and
 Run `python tests/exertion.py` to compare armor loads on the same Receiving shuttle and verify collision, recovery, breath samples and vertical sight motion. `carriedMass` uses gameplay weights in kg for both loaded weapons and remaining equipment. `exertionStep` reads actual displacement after collision. Fatigue belongs to the operator and survives swaps and pauses. Breathing uses local audio without AI noise events.
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
+
+Run `python tests/corners.py` for outside and inside turns, low cover, blocked routes, cancellation, both shoulders and a remapped two-corner South Yard route. `connectedCorner` selects a perpendicular face of the same cover class. `startCorner` checks the route. `advanceCorner` waits for the lean to retract, rechecks collision at every step and transfers attachment. The original strafe input is ignored for detachment until it changes.
 
 Run `python tests/movement.py` to check movement in Paper Trail, the hub, practice lanes and Breakwater. `movePlayer` integrates world velocity and removes blocked components. `slideCover` uses intended direction for attachment and release. Keep footfalls and sway driven by actual travel. The visual weight shift moves the hips, vest and shoulders independently of the firing ray. The test simulates frame intervals and does not measure rendering performance.
 
