@@ -1202,7 +1202,7 @@ const ops=[
  ['PAPER TRAIL','01  /  RECOVERY','The night crew vanished. Recover the duplicate manifest.','Collect the case and reach the marked extraction point.','The manifest lists two demolition charges. Both are live.'],
  ['SHORT FUSE','02  /  DISPOSAL','Two charges threaten the evidence at opposite ends of the site.','Disarm both in either order. You have 90s after the first. Then extract.','Charges safe. An encrypted relay is still transmitting in Sorting.'],
  ['OPEN CHANNEL','03  /  INTERCEPT','The relay can identify the crew behind the shipment.','Link the relay. Stay in range for 25 seconds, then extract.','Transfer complete. The buyers are on site for the handoff.'],
- ['LAST WATCH','04  /  CLEARANCE','The final crew has occupied the terminal. Take back Dock 09.','Clear all ten hostiles. Check the map for the last two contacts.','The port is secure. Day shift has the evidence. Stand down.']
+ ['LAST WATCH','04  /  CLEARANCE','The final crew has occupied the terminal. Take back Dock 09.','Clear ten hostiles. Surrenders count. Map shows the final two.','The port is secure. Day shift has the evidence. Stand down.']
 ];
 let op=0,difficulty=1,guide=true,reduce=false,records={},stored=true,prior='home',selection=0,buttons=[],details=0;
 let targets=[],held=0,linkTime=0,fuse=0,exitZone=null,failure='',medal='',detected=false,channel=null,extracted=false;
@@ -1227,7 +1227,7 @@ function capture(force=false){
  nextSample=time+.125;
  // Each rim is replaced on refresh, so snapshots can share its coordinates.
  const smoke=clouds.map(({x,y,opacity,rim})=>({x,y,opacity,rim}));
- track.push({time,smoke,event:intel.event,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ track.push({time,smoke,event:intel.event,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1252,10 +1252,12 @@ function replayFrame(dt){
  for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
  c.beginPath();for(let j=max(0,i-70);j<=i;j++)c.lineTo(...track[j].agents[0].slice(0,2));
  c.strokeStyle=teal;c.lineWidth=9;c.stroke();
- for(let [j,[u,v,r,hp,alert]] of a.agents.entries()){
+ for(let [j,[u,v,r,hp,alert,crisis]] of a.agents.entries()){
  let [U,V,R]=b.agents[j],col=j?alert?'#ff7257':'#edbd73':teal;
  local(u+(U-u)*f,v+(V-v)*f,r+atan2(sin(R-r),cos(R-r))*f,()=>{
  if(!hp){line(-16,-16,16,16,'#ff826c',9);line(16,-16,-16,16,'#ff826c',9);return}
+ if(crisis==='surrender'){oval(0,0,31,31,teal);oval(0,0,16,16,'#03141c');return}
+ if(crisis)col='#d690fc';
  c.beginPath();c.moveTo(0,0);c.arc(0,0,170,-2.08,-1.06);c.fillStyle=col+'40';c.fill();
  oval(0,0,35,35,'#03141c');oval(0,0,26,26,col);line(0,-8,0,-56,col,10)
  })
@@ -1542,7 +1544,7 @@ function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
 function nearTask(){return activeTargets().find(inRange)}
 function objective(){
  if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
- if(op===3)return 'Clear hostiles  '+enemies.filter(e=>!e.hp).length+'/'+enemies.length;
+ if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
  if(op===1)return 'Disarm charges  '+(fuse?'1/2   '+clockText(Math.ceil(fuse)):'0/2');
  if(linkTime)return (room(p)!==room(targets[0])||dist(p,targets[0])>205?'Return to relay':'Hold '+siteNames(layoutPlan))+'  '+Math.floor(linkTime*4)+'%';
  return (op===0?'Recover case in ':'Link relay in ')+siteNames(layoutPlan)
@@ -1560,7 +1562,7 @@ function extract(){
  exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660])
 }
 function tickOps(dt){
- if(op===3)return enemies.every(e=>!e.hp&&(e.fall||0)>=1);
+ if(op===3)return enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1);
  if(fuse>0&&!exitZone){
  let prev=Math.ceil(fuse);fuse-=dt;
  if(fuse<=0){failure='Charge detonated';mode('lost');return true}
@@ -2224,7 +2226,7 @@ function lightingStep(dt){
  adaptation+=(dim-adaptation)*(1-Math.exp(-dt*(dim>adaptation?.65:4)));
  beamExposure=0;let direct=0;
  for(const e of enemies){
-  if(!e.hp||e.stun>0){e.torch=0;continue}
+  if(!available(e)||e.stun>0){e.torch=0;continue}
   let dark=darkness(room(e));
   // Look into an unlit doorway before crossing the threshold.
   if(!dark){
@@ -2337,7 +2339,7 @@ function fixtureAim(o,x,y){
 function disturb(at,radius){
  const hear=acousticField(at);
  for(const e of enemies){
-  if(!e.hp||e.stun>0||e.alert||e.role||e.call||engaged(e))continue;
+  if(!available(e)||e.stun>0||e.alert||e.role||e.call||engaged(e))continue;
   if(e.task==='monitor'&&room(at)!==7)continue;
   const path=hear.path(e,radius);
   if(path.cost>radius)continue;
@@ -2749,7 +2751,7 @@ function contestDoor(d){
  const nx=-d.v*d.sign,ny=d.u*d.sign;
  let best=null,cost=Infinity;
  for(const e of enemies){
-  if(!e.hp||!e.loadout||e.doorDuty||e.doorRest>time||e.action||e.cover||
+  if(!available(e)||!e.loadout||e.doorDuty||e.doorRest>time||e.action||e.cover||
      e.stun>0||e.reload||e.flinch||e.task==='monitor')continue;
   const x=e.x-d.cx,y=e.y-d.cy,range=hypot(x,y);
   if(range>116||x*nx+y*ny<20)continue;
@@ -3005,7 +3007,7 @@ function move(o,x,y){
  for(let k of ['x','y']){
  let prev=o[k];o[k]+=k==='x'?x:y;
  if((o!==p&&p.action?.vault&&vaultDistance(p.action,o.x,o.y)<32)||
-    solid.some(r=>touches(o.x,o.y,r,15))||!training&&[p,...enemies].some(b=>b!==o&&b.hp&&hypot(b.x-o.x,b.y-o.y)<32))o[k]=prev
+    solid.some(r=>touches(o.x,o.y,r,15))||!training&&[p,...enemies].some(b=>b!==o&&b.hp&&!surrendered(b)&&hypot(b.x-o.x,b.y-o.y)<32))o[k]=prev
  }
  o.mx=o.x-startX;o.my=o.y-startY
 }
@@ -3288,7 +3290,8 @@ function tickGear(dt){
    signal(pos(t),t.decoy?'decoy':'flash',p);
    if(!t.decoy){
     for(let e of enemies)if(e.hp&&dist(t,e)<215&&clearView(t,e)){
-     e.stun=max(e.stun,2.7);if(!training)addStress(e,.38)
+     e.stun=max(e.stun,2.7);
+     if(!training){falter(e,.15);if(!e.crisis)addStress(e,.38)}
     }
     exposeEars(t,1.55,580,6);
     play('blast',.83,t,{wet:1.1,reflect:.26})
@@ -3836,6 +3839,8 @@ function prepareGuards(){
   e.loadout=guardKits[roster[i%roster.length]];
   e.traits={confidence:confidence[i],aggression:aggression[i],experience:experience[i]};
   e.stress=e.hesitateUntil=e.nextHesitation=0;
+  e.resolve=.55+.28*e.traits.confidence+.14*e.traits.experience;
+  e.morale=e.resolve;e.crisis=e.lastContact=null;e.rallyUntil=0;
   e.pressure=e.flinch=e.recoil=e.composure=0;e.track=null;e.braceUntil=0;
   e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
   e.clues={};e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
@@ -4197,11 +4202,11 @@ function signal(at,kind,actor){
   return false
  }
  let listeners=kind==='evidence'
-  ?[actor,...enemies.filter(g=>g!==actor&&g.hp&&g.task!=='monitor'&&!engaged(g)&&hear(g)<900)
+  ?[actor,...enemies.filter(g=>g!==actor&&available(g)&&g.task!=='monitor'&&!engaged(g)&&hear(g)<900)
     .sort((a,b)=>hear(a)-hear(b)).slice(0,2)]
   :camera
-  ?enemies.filter(e=>e.hp&&e!==actor).sort((a,b)=>dist(a,at)-dist(b,at)).slice(0,3)
-  :enemies.filter(e=>e.hp&&(e.task!=='monitor'||room(at)===7||e===actor)&&(e===actor||audible(e)));
+  ?enemies.filter(e=>available(e)&&e!==actor).sort((a,b)=>dist(a,at)-dist(b,at)).slice(0,3)
+  :enemies.filter(e=>available(e)&&(e.task!=='monitor'||room(at)===7||e===actor)&&(e===actor||audible(e)));
  if(!listeners.length)return;
  let fresh=!report;
  if(fresh)report={at:pos(at),planAt:pos(at),radio:0,next:0};
@@ -4412,7 +4417,102 @@ function wantsCover(e){
  const risk=e.pressure+.52*e.stress+(time-e.lastHeard<1.4?.4:0);
  return risk>.24+.32*aggression+.2*confidence
 }
+// Morale reflects sustained willingness to fight. A loss of nerve needs
+// a known threat. Incoming rounds alone never reveal the shooter's position.
+function available(e){return e.hp>0&&!e.crisis}
+function surrendered(e){return e.task==='surrender'}
+function cleared(e){return !e.hp||surrendered(e)}
+function falter(e,dose){
+ if(e.crisis&&e.task!=='panic')return;
+ e.morale=max(0,e.morale-dose*(1.12-.35*e.traits.confidence))
+}
+function moraleStep(e,dt){
+ if(e.pressure<.12&&!e.alert&&e.stress<.45)
+  e.morale=min(e.resolve,e.morale+dt*(e.task==='hold'?.095:.046));
+ if(e.stun>0||time<e.rallyUntil||e.morale>.29||e.stress<.46||
+    !e.memory||time-e.lastSeen>2.5)return false;
+ // Remember the sighting itself, never a newer sound or a squad estimate.
+ const at=e.lastContact;
+ if(!at)return false;
+ if(e.call){intel.interrupted++;logIntel('CALL INTERRUPTED',e)}
+ e.call=e.track=e.passage=e.doorDuty=e.action=null;
+ e.radioOpen=e.alert=false;e.glimpse=e.shots=e.reload=e.torch=0;
+ for(const d of doors){
+  if(d.defender===e)d.defender=null;
+  if(d.crossing===e)d.crossing=null
+ }
+ finishLockJob(e);release(e);
+ e.crisis={at:pos(at)};
+ changeTask(e,'panic',null,.42+.38*(1-e.traits.experience));
+ return true
+}
+// Bounded flood through the current room. Reject occupied or closed lanes,
+// routes toward the threat and dead ends too near the starting position.
+function withdrawal(e,at){
+ const start=closestCell(e),zone=room(e),initial=dist(e,at);
+ if(!start)return;
+ const prev=new Map([[start,null]]),queue=[start];
+ let best,score=-Infinity;
+ for(let i=0;i<queue.length&&i<460;i++){
+  const cell=queue[i],travel=dist(cell,e),range=dist(cell,at);
+  if(travel>265)continue;
+  if(travel>84&&range>initial+50){
+   const shield=!clearView(at,cell);
+   const value=range-.46*travel+(shield?210:0);
+   if(value>score){score=value;best=cell}
+  }
+  for(const next of cell.links){
+   if(prev.has(next)||room(next)!==zone||dist(next,at)<initial-12||
+      occupied(e,next)||solid.some(r=>touches(next.x,next.y,r,16)))continue;
+   prev.set(next,cell);queue.push(next)
+  }
+ }
+ if(!best)return;
+ const path=[];
+ for(let c=best;c!==start;c=prev.get(c))path.push(c);
+ return path.reverse()
+}
+function crisisStep(e,dt){
+ const {at}=e.crisis;
+ const fleeing=e.task==='retreat';
+ e.peek=0;e.duck+=((fleeing?0:1)-e.duck)*(1-Math.exp(-10*dt));
+ if(surrendered(e)||e.stun>0)return;
+ if(e.task==='panic'){
+  facePoint(e,at,dt);
+  if(time<e.until)return;
+  const path=withdrawal(e,at);
+  // Only yield to a visible, facing player. A last-known position cannot
+  // force surrender through smoke or a wall.
+  const d=dist(p,e);
+  if(d<190&&sightLine(e,p)&&
+     (p.x-e.x)*sin(e.a)-(p.y-e.y)*cos(e.a)>.4*d&&
+     (e.x-p.x)*sin(p.a)-(e.y-p.y)*cos(p.a)>.9*d&&
+     !enemies.some(b=>b!==e&&available(b)&&b.alert&&b.stun<=0&&dist(e,b)<260&&sightLine(e,b))&&
+     (!path||e.morale<.16||e.hp<=1)){
+   changeTask(e,'surrender',null);
+   e.crisis.yielded=time;e.rounds=0;e.reaction=0;
+   play('bolt',.31,e,{height:3,delay:.22});
+   return
+  }
+  if(path){
+   changeTask(e,'retreat',path.at(-1),3.5);e.path=path;return
+  }
+ }else if(fleeing){
+  if(time<e.until&&e.path?.length&&!walkRoute(e,dt,165,false))return
+ }else{
+  facePoint(e,at,dt);
+  if(time<e.until)return;
+  e.crisis=null;e.rallyUntil=time+5;
+  e.morale=max(e.morale,e.resolve*.66);e.cd=max(e.cd,.35);
+  e.search=2;e.sweep=e.a;changeTask(e,'scan',null,1.65);return
+ }
+ changeTask(e,'rally',null,1.1+e.stress)
+}
 function pressureGuard(e,amount){
+ // Further close calls can change the decision during the panic window,
+ // without restarting it or overriding a committed withdrawal.
+ falter(e,amount*(amount>=1?.39:.21));
+ if(e.crisis)return;
  addStress(e,.56*amount);
  e.pressure=min(1,e.pressure+amount);
  e.reaction=max(e.reaction||0,amount*.65);
@@ -4546,6 +4646,7 @@ function inspectScene(e){
   if(d>48&&x*sin(e.a)-y*cos(e.a)<d*.42)return false;
   const clarity=visualClarity(eye,item,d,eye.z,z);
   if(d>reach*clarity*(1-.6*dim*(1-beamIntensity(e,item))))return false;
+  if(kind==='body')falter(e,.16);
   noteClue(e,"evidence",item,1);
   beginCall(e,kind,item,item);
   e.memory=pos(item);e.search=1;e.listenUntil=time+.5;
@@ -4616,6 +4717,7 @@ function guardThink(e,dt){
  recoverStress(e,dt);
  e.recoil*=Math.exp(-dt*5);
  if(!e.alert||e.reload||e.stun>0)e.composure=max(0,e.composure-3*dt);
+ if(e.crisis||moraleStep(e,dt)){crisisStep(e,dt);return}
  guardPosture(e,dt);
  e.cd=max(0,e.cd-dt);
  if(e.reload>0){
@@ -4635,6 +4737,7 @@ function guardThink(e,dt){
  }
  if(e.alert){
   if(!was&&time-e.lastSeen>2)addStress(e,.12);
+  e.lastContact=pos(seen);
   e.memory={...pos(seen),duck:p.duck};e.lastSeen=time;e.search=0;e.threat=true;e.listenUntil=0;
   // Aim follows confirmed movement with a small delay. No tracking through walls.
   if(!was||!e.track)e.track=pos(seen);
@@ -4835,7 +4938,7 @@ function bodyStep(dt){
  const repair=min(10,armorMax-armor);
  armor+=repair;
  // A roster gives an assigned post, never live tracking.
- const contact=enemies.find(e=>e.hp&&e.home&&!e.postKnown);
+ const contact=enemies.find(e=>e.hp&&!surrendered(e)&&e.home&&!e.postKnown);
  if(contact)contact.postKnown=true;
  notice=[repair?'ARMOR +'+repair:'',contact?'POST MARKED ON '+bindLabel('Tab'):''].filter(Boolean).join('   /   ')||'NO USABLE KIT';
  ttl=2;play('snap',.21,p)
@@ -5276,6 +5379,15 @@ function drawGuard(e,scenery,render=operator){
  drawOccluded(e,scenery,render);
  // Alert icons are HUD elements, so keep them readable above the cover.
  const eye=viewpoint(e);
+ if(e.hp&&e.crisis){
+  local(eye.x,eye.y,p.a,()=>{
+   c.scale(1,1/pitch());
+   const text={panic:'PANIC',retreat:'FALLING BACK',rally:'REGROUPING',surrender:'SURRENDERED'}[e.task];
+   const w=text.length*6.6+10,y=-84+16*e.duck;
+   box(-w/2,y-8,w,16,'#051018e8');label(text,0,y,10,surrendered(e)?teal:gold)
+  });
+  return
+ }
  if(e.hp&&(e.call||e.glimpse||e.alert||e.threat||e.stun>0))local(eye.x,eye.y,p.a,()=>{
   c.scale(1,1/pitch());
   if(e.call||e.glimpse){
@@ -5424,6 +5536,7 @@ function bootPose(o,k){
 function operator(o,origin){
  const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
  // Follow the weapon still in hand until it passes onto the sling or belt.
+ const handsUp=!own&&surrendered(o)?ramp(time-o.crisis.yielded,0,.42):0;
  const draw=own?drawProgress():0;
  const sidearm=own&&draw>=.5;
  const model=own?equipped[Number(sidearm)]:o.loadout.gun;
@@ -5516,6 +5629,11 @@ function operator(o,origin){
    x+=highReady*4*stock
   }
   if(!own)d*=min(1,max(11,clearance-2)/arm.len);
+  if(handsUp){
+   const t=ramp(handsUp,0,.65);
+   return blend(joint(sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,shoulder+h,'gun'),
+    joint(11+x,n-12,3+h,'contact'),t)
+  }
   // Raise the receiver into view while keeping the firing hand attached.
   h+=tilt*(3+.14*d);
   if(rook)h+=tilt*(1+.05*d);
@@ -5864,6 +5982,7 @@ function operator(o,origin){
       hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,38),weight)
      }
     }
+    if(handsUp)hand=blend(hand,joint(shift+k*22,lean+5,eye+26),handsUp);
     let elbow;
     const mid=blend(shoulderPt,hand,.52);
     if(own){
@@ -5890,6 +6009,7 @@ function operator(o,origin){
     // The upper sleeve covers the forearm, glove and carried ammo
     // while reaching back to the belt, sling or holster.
     const reachingBack=(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
+    if(handsUp)elbow=blend(elbow,joint(shift+k*29,lean+2,eye+3),handsUp);
     if(!reachingBack)limb(shoulderPt,elbow,10,coat,edge);
     limb(elbow,hand,8,coat,'#737661');
     if(k<0&&loading)heldAmmo(hand);
@@ -6014,7 +6134,7 @@ function cutSilhouette(o,angle,length){
  mask.lineTo(left.x+4,bootY(left));mask.closePath();
  c.clip(mask,'evenodd');
  const arm=o===p?weapon:o.loadout?.gun;
- if(arm&&!o.reload&&!(o===p&&(reload||swap))&&!o.action){
+ if(arm&&!surrendered(o)&&!o.reload&&!(o===p&&(reload||swap))&&!o.action){
   const barrel=new Path2D(),side=o===p&&gun.left?-1:1;
   const x=lean+side*6*u,y=-L*.65;
   const reach=min(40,arm.len)*(1-.25*duck);
@@ -7351,7 +7471,7 @@ function floorPlan(print=false,layout=null){
   const {x,y}=e.home;
   oval(x,y,f/z,f/z,'#081418');label('P',x,y,1.3*f/z,mint)
  }
- if(!layout&&op===3&&enemies.filter(e=>e.hp).length<=2)for(let e of enemies)if(e.hp)oval(e.x,e.y,f/z*.7,f/z*.7,'#ff6259')
+ if(!layout&&op===3&&enemies.filter(e=>!cleared(e)).length<=2)for(let e of enemies)if(!cleared(e))oval(e.x,e.y,f/z*.7,f/z*.7,'#ff6259')
  }
  if(layout){c.restore();c.restore();return}
  let r=f/z;
@@ -7370,7 +7490,6 @@ function hud(){
  let scale=min(1.3,max(.72,min(W/1150,H/720))),w=W/scale,h=H/scale,m=w/2;
  c.save();c.scale(scale,scale);
  let g=c.createLinearGradient(0,0,0,h);for(let [i,v] of [[0,'#04090ee6'],[.2,'#04101a00'],[.72,'#04101a00'],[1,'#03080eef']])g.addColorStop(i,v);box(0,0,w,h,g);
- let kills=enemies.filter(e=>!e.hp).length;
  for(let i=0;i<3;i++)line(32+i*9,50,42+i*9,27,gold,6);
  label('NIGHT SHIFT',77,40,23,white,'left','Arial');
  label('DOCK 09',32,72,13,gold,'left');label(' /  '+objective(),94,72,13,fuse?gold:white,'left');
@@ -7690,15 +7809,15 @@ function uiDraw(now){
  rows.forEach(([a,b],i)=>{mono(a,0,184+i*24,min(15,495/a.length),gold);txt(b,324,184+i*24,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{
- let won=state==='won',kills=enemies.filter(e=>!e.hp).length;
+ let won=state==='won',totalCleared=enemies.filter(cleared).length;
  mono(ops[op][0]+'     /     '+difficulties[difficulty].toUpperCase(),0,117,15,gold);
  big(won?'MISSION COMPLETE':failure?'MISSION FAILED':'OPERATOR DOWN',177,45);
  txt(won?ops[op][4]:failure||'Try a different approach or adjust your kit.',0,234,17);
- for(let [i,[a,b]] of [['TIME',clockText(time)],['CLEARED',kills+'/'+enemies.length],['ACCURACY',Math.round(stats.hits*100/max(1,stats.fired))+'%'],['HEALTH',p.hp],['RANK',won?medal:'—']].entries()){
+ for(let [i,[a,b]] of [['TIME',clockText(time)],['CLEARED',totalCleared+'/'+enemies.length],['ACCURACY',Math.round(stats.hits*100/max(1,stats.fired))+'%'],['HEALTH',p.hp],['RANK',won?medal:'—']].entries()){
  mono(a,i*113,301);txt(b,i*113,341,28,i===4?gold:white)
  }
  mono(won?'PERSONAL BEST   '+clockText(rec(op).best)+(detected?'':'     /     GHOST'):'LAST OBJECTIVE   /   '+objective(),0,399,15,teal);
- mono('GUARD REPORTS  '+intel.contacts+'    /    DISCOVERIES  '+intel.discoveries+'    /    INTERRUPTED  '+intel.interrupted,0,426,12,gold);
+ mono('SURRENDERED  '+enemies.filter(e=>e.hp&&surrendered(e)).length+'    /    REPORTS  '+intel.contacts+'    /    DISCOVERIES  '+intel.discoveries+'    /    INTERRUPTED  '+intel.interrupted,0,426,12,gold);
  if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
  option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('HUB',563,enterHub,'',160,220)
