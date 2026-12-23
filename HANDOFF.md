@@ -170,6 +170,8 @@ Run `python tests/exertion.py` to compare armor loads on the same Receiving shut
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
+Run `python tests/door_guards.py` for contested doors. `contestDoor` selects a nearby observer or a guard with recent evidence across the panel. `respondAtDoor` handles approach, contact and withdrawal while preserving the guard’s underlying task. `doorHeld` requires physical contact before resistance starts. The player sees the prompt after encountering resistance. Check both hinge orientations and the kick response when changing animation timing.
+
 Run `python tests/door_push.py` for player contact, hinge clearance, coasting, obstructions and grip recovery. `pressDoor` reads attempted movement before collision. `coastDoor` advances the swing with friction and checks actors and vaults. An H grip takes back control and cancels momentum. Guard navigation waits for the swing to settle.
 
 Run `python tests/doors.py` for controlled swings at Receiving and West Transfer. `gripDoor`, `easeDoor` and `releaseDoor` share `orient` and `doorObstructed` with normal door interactions. Use the signed `d.turn` for geometry and sound. A stationary partial door keeps `d.open` false so guards can finish opening it. During normal automatic swings `d.open` represents the target state.

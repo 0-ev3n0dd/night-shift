@@ -1950,7 +1950,7 @@ function reset(destination='mission'){
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
-  Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
+  Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
@@ -2236,6 +2236,100 @@ function releaseDoor(){
  p.handReturn={door:a.door,start:time,weight:sin(PI*.5*a.age/(a.span*.28))};
  p.action=null
 }
+// Only a nearby guard on the swing side can contest a door. A moving
+// panel is local evidence, never a sighting or a radio fix on the player.
+function contestDoor(d){
+ d.lastPush=time;
+ if(d.defender||(d.open&&!d.moving)||d.access||d.ruined||Math.abs(d.turn)>.95)return;
+ const nx=-d.v*d.sign,ny=d.u*d.sign;
+ let best=null,cost=Infinity;
+ for(const e of enemies){
+  if(!e.hp||!e.loadout||e.doorDuty||e.doorRest>time||e.action||e.cover||
+     e.stun>0||e.reload||e.flinch||e.task==='monitor')continue;
+  const x=e.x-d.cx,y=e.y-d.cy,range=hypot(x,y);
+  if(range>116||x*nx+y*ny<20)continue;
+  const known=e.memory&&time-max(e.lastSeen,e.lastHeard)<4&&
+   (e.memory.x-d.hx)*nx+(e.memory.y-d.hy)*ny<0;
+  const watching=y*cos(e.a)-x*sin(e.a)>.38*range;
+  const panel=point(d.cx+nx*10,d.cy+ny*10);
+  if(!known&&(!watching||obscured(e,panel)))continue;
+  if(!clearView(e,panel))continue;
+  if(e.pressure>.6||!known&&!e.alert&&(e.task==='patrol'||e.goal&&overlap(e.goal.x,e.goal.y,d,25))){
+   if(range<90)yieldDoor(e,d);
+   continue
+  }
+  const score=range-(known?20:0);
+  if(score<cost){best=e;cost=score}
+ }
+ if(best){
+  d.defender=best;
+  best.doorDuty={door:d,start:time};
+  best.path=null;best.shots=0
+ }
+}
+function yieldDoor(e,d,kicked=false){
+ if(d.defender===e)d.defender=null;
+ if(d.crossing===e)d.crossing=null;
+ if(e.action?.bracing)e.action=null;
+ e.doorRest=time+3;
+ e.path=null;
+ e.doorDuty={door:d,yielding:true,kicked,until:time+(kicked?.34:.74),
+  x:d.hx+60*cos(d.base)-115*d.sign*sin(d.base),
+  y:d.hy+60*sin(d.base)+115*d.sign*cos(d.base)}
+}
+function doorHeld(d){
+ const e=d.defender;
+ return e?.hp&&e.action?.bracing&&e.stun<=0&&!e.flinch&&!e.reload
+}
+function resistDoor(d){
+ if(!doorHeld(d))return false;
+ d.lastPush=time;
+ d.defender.doorDuty.felt=true;
+ return true
+}
+function respondAtDoor(e,dt){
+ const duty=e.doorDuty,d=duty.door;
+ if(duty.yielding){
+  const r=dist(e,duty);
+  if(time>=duty.until||r<4||e.stun>0&&!duty.kicked){e.doorDuty=null;return false}
+  const step=min(1,dt*(duty.kicked?245:126)/r);
+  move(e,(duty.x-e.x)*step,(duty.y-e.y)*step);
+  return true
+ }
+ if(duty.breach&&d.moving&&!d.ruined)return true;
+ // If the operator gets around the panel, return to normal perception.
+ if(sightLine(e,p)&&dist(e,p)<115){
+  yieldDoor(e,d);e.doorDuty=null;return false
+ }
+ const x=e.x-d.hx,y=e.y-d.hy,nx=-d.v*d.sign,ny=d.u*d.sign;
+ const along=min(76,max(32,x*d.u+y*d.v));
+ const palm=point(d.hx+along*d.u+8*nx,d.hy+along*d.v+8*ny);
+ const gap=dist(e,palm);
+ if(d.ruined||d.access||e.stun>0||e.reload||e.flinch||e.pressure>.6||
+    d.defender!==e||x*nx+y*ny<19||Math.abs(d.turn)>1.08||
+    time-duty.start>3.4||time-d.lastPush>1.3||(!e.action&&time-duty.start>.95)){
+  yieldDoor(e,d);return e.stun<=0
+ }
+ const facing=facePoint(e,palm,dt,8);
+ if(!e.action){
+  if(gap>23){
+   const step=min(119*dt,gap-22)/gap;
+   move(e,(palm.x-e.x)*step,(palm.y-e.y)*step)
+  }else if(facing&&time-duty.start>.16){
+   e.action={door:d,bracing:true,age:0,span:.2};
+   const caught=d.moving||d.pushRate;
+   d.pushRate=0;d.moving=d.blocked=d.open=false;d.easeClose=true;
+   if(caught)resistDoor(d);
+   play('cloth',.26,e)
+  }
+ }
+ if(e.action?.bracing){
+  e.action.palm=palm;
+  e.action.age=min(e.action.span,e.action.age+dt);
+  e.cd=max(e.cd,.23)
+ }
+ return true
+}
 function doorObstructed(d){
  return (p.action?.vault&&vaultObstacle(p.action,d))||
   [p,...enemies].some(o=>o.hp&&touches(o.x,o.y,d,14.99))
@@ -2251,6 +2345,12 @@ function easeDoor(dt){
  if(a.age<=reach)return;
  const old=d.turn,step=min(dt,a.age-reach)*PI/4;
  a.age=reach;
+ if(a.closing){
+  if(d.defender)yieldDoor(d.defender,d)
+ }else{
+  contestDoor(d);
+  if(resistDoor(d)){releaseDoor();return}
+ }
  const angle=a.closing?max(0,Math.abs(old)-step):min(PI/2,Math.abs(old)+step);
  orient(d,d.sign*angle);
  if(doorObstructed(d)){
@@ -2273,6 +2373,10 @@ function interact(d,kick,actor=p){
   }
   d.access=null
  }
+ if(!kick&&d.defender&&(actor!==p||resistDoor(d)))return;
+ if(kick&&d.defender){
+  d.defender.doorDuty.breach=true
+ }
  if(d.moving){
   if(!d.blocked)return;
   d.open=!d.open;d.from=d.turn;d.to=d.open?d.sign*PI/2:0;
@@ -2286,6 +2390,7 @@ function interact(d,kick,actor=p){
   let side=(actor.y-d.hy)*cos(d.base)-(actor.x-d.hx)*sin(d.base);
   d.sign=Math.sign(d.turn)||(side>=0?-1:1)
  }
+ d.playerSwing=actor===p&&!kick&&!d.open;
  d.pushRate=0;d.open=!d.open;d.kick=kick;d.moving=true;d.clock=0;d.from=d.turn;
  d.to=d.open?d.sign*PI/2:0;
  d.delay=kick?.14:.055;d.duration=kick?.245:d.open?.56:.48;
@@ -2305,6 +2410,8 @@ function pressDoor(d,dx,dy,dt,tx,ty){
   if(p.action.door!==d||p.action.closing)return;
   releaseDoor()
  }
+ contestDoor(d);
+ if(resistDoor(d))return;
  // A push near the hinge transfers less momentum. Let the player catch
  // up to the panel after the initial impact instead of snapping it open.
  const leverage=min(1,along/48);
@@ -2343,6 +2450,9 @@ function coastDoor(d,dt){
 function animateDoors(dt){
  for(const d of doors){
   d.angularSpeed=0;
+  if(d.defender&&!d.defender.hp){
+   d.defender.action=d.defender.doorDuty=null;d.defender=null
+  }
   if(d.pushRate)coastDoor(d,dt)
  }
  if(p.handReturn&&time-p.handReturn.start>.18)p.handReturn=null;
@@ -2354,11 +2464,13 @@ function animateDoors(dt){
   if(d.clock-dt<d.delay){
    play(d.kick?'breach':'hinge',d.kick?.94:.17,point(d.cx,d.cy),{wet:.65,impact:true,reflect:.19});
    if(d.kick){
+    if(d.defender)yieldDoor(d.defender,d,true);
     emitNoise(point(d.cx,d.cy),'kick',p);
     debris(d.cx,d.cy,p.x-d.cx,p.y-d.cy,32,'wood');shake=5;
     for(let e of enemies)if(hypot(e.x-d.cx,e.y-d.cy)<265)e.stun=1.4
    }
   }
+  if(d.playerSwing&&d.open)contestDoor(d);
   let t=min(1,(d.clock-d.delay)/d.duration);
   let f=d.kick?1-(1-t)**3+.05*sin(PI*2*t)*sin(PI*t):t*t*(3-2*t);
   let old=d.turn;
@@ -3118,7 +3230,7 @@ function prepareGuards(){
   e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
   e.id=i;e.home=pos(e);e.index=0;e.detour=0;
   e.lastSeen=-100;e.lastHeard=-100;e.memory=null;e.nextCover=0;e.shots=0;e.search=0;
-  e.cover=null;e.action=null;e.listenUntil=0;e.threat=false;
+  e.cover=null;e.action=e.doorDuty=null;e.doorRest=0;e.listenUntil=0;e.threat=false;
   changeTask(e,'guard',null,.9+Math.random()*6.5)
  }
 }
@@ -3694,7 +3806,8 @@ function guardThink(e,dt){
   e.reload=tickReload(e,e.reload,dt);
   if(!e.reload)e.rounds=e.loadout.gun.cap
  }
- if(e.action&&(e.action.age+=dt)>e.action.span)e.action=null;
+ if(e.action&&!e.action.bracing&&(e.action.age+=dt)>e.action.span)e.action=null;
+ if(e.doorDuty&&respondAtDoor(e,dt))return;
  if(e.stun>0){e.glimpse=0;e.radioOpen=false;e.alert=false;e.shots=0;return}
  let seen=viewpoint(),eye=viewpoint(e),d=dist(eye,seen),was=e.alert,angle=atan2(seen.x-eye.x,eye.y-seen.y);
  const visible=d<560*(1-(lamp?.12:.57)*darkness(room(p)))&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
@@ -4423,7 +4536,8 @@ function operator(o,origin){
  const cycle=progress<.28?.5*progress/.28:.5+.5*(progress-.28)/.72;
  const vault=action?.vault?action:null;
  const tuckLegs=vault?ramp(progress,.1,.32)*(1-ramp(progress,.69,.91)):0;
- const extend=vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
+ const brace=action?.bracing?ramp(progress,0,1):0;
+ const extend=action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
  const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault?extend:0;
  const arm=o.loadout?.gun;
  const loading=own?(reload?1-reload/weapon.load:0):o.reload?1-o.reload/guardLoadTime(arm):0;
@@ -4440,7 +4554,7 @@ function operator(o,origin){
  const load=own?(p.brace?.28:1)*(1-.45*steady)*(1-.3*o.duck):0;
  const sideLoad=own?load*(o.loadX*cos(o.a)+o.loadY*sin(o.a)):0;
  const push=own?load*(o.loadX*sin(o.a)-o.loadY*cos(o.a)):0;
- const lean=6*tuckLegs+2.3*fw-9*kick-4*reaction+steady*2+4*push;
+ const lean=5*brace+6*tuckLegs+2.3*fw-9*kick-4*reaction+steady*2+4*push;
  const shift=-4*tuckLegs+1.8*rt+3.2*sideLoad+stride*sin(phase)*1.4-7*kick;
  const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
@@ -4534,6 +4648,7 @@ function operator(o,origin){
   }
   for(let k of [-1,1]){
    let {x,y,liftFoot,lead,trail,roll:footRoll}=bootPose(o,k);
+   y-=k*7*brace;x+=k*3*brace;
    let kickLeg=k>0?kick:0;
    x+=kickLeg*6;y+=kickLeg*min(38,clearance+1);
    if(kickLeg&&action){
@@ -4836,7 +4951,8 @@ function operator(o,origin){
      if(loading||tilt)hand=service(hand);
      const returning=own&&!action&&!loading&&!swap&&p.handReturn;
      if(reach||returning){
-      const d=(action||returning).door,dx=d.hx+d.u*74-o.x,dy=d.hy+d.v*74-o.y;
+      const d=(action||returning).door;
+      const dx=(action?.palm?.x??d.hx+d.u*74)-o.x,dy=(action?.palm?.y??d.hy+d.v*74)-o.y;
       const weight=returning?returning.weight*(1-ramp(time-returning.start,0,.18)):reach;
       let r=min(1,39/max(1,hypot(dx,dy)));
       hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,38),weight)
@@ -6248,6 +6364,8 @@ function hud(){
  if(p.action?.manual){
   const a=p.action;
   msg=(a.closing?'CLOSING':'OPENING')+'  '+Math.round(Math.abs(a.door.turn)*180/PI)+'°    RELEASE '+bindLabel('KeyH')+' TO STOP'
+ }else if(near&&doorHeld(near)&&near.defender.doorDuty.felt&&!near.moving&&!reload&&!swap){
+  msg='DOOR BRACED   /   HOLD '+bindLabel('KeyF')+' TO KICK'
  }else if(near&&!near.access&&!near.moving&&!reload&&!swap&&ttl<=0&&ammo&&!p.action){
   msg+='    HOLD '+bindLabel('KeyH')+(closeOnGrip(near)?' EASE SHUT':' EASE OPEN')
  }
