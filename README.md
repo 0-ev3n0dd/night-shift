@@ -126,6 +126,12 @@ Cut the Security room breaker to disable the repeater until power returns. The s
 
 A guard who misses an update keeps searching the last location they received. Restoring power allows fresh calls through. It won’t deliver missed reports. In the replay, gold lines show direct delivery and teal lines show repeater delivery. The counters track individual recipients, so one call can have several deliveries and misses.
 
+## Listening to a room search
+
+Listen for **“Check the far side”** and a reply of **“On it.”** The reply means a second guard has committed to a separate search position in the reported room. Interrupt the request or separate the pair before the reply and the second guard keeps their original assignment. **“Nothing here”** refers to the spot one guard just checked. Other parts of the room may still be under observation.
+
+Headphones help locate the speaker. Walls muffle calls, and machinery can mask them. Nearby guards can coordinate during a radio outage if both already have the same report. Muting the game leaves guard behavior unchanged.
+
 ## Changing the environment
 
 In a mission, hold right mouse and line up the reticle with a wall light, breaker, camera or security monitor. The weapon adjusts elevation when the device name appears. A nearer guard takes priority.
