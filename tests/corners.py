@@ -70,7 +70,7 @@ with sync_playwright() as runner:
       setup();tap('Space');tick(12);
       solid.push({x:1670,y:2220,w:16,h:12,type:'crate'});
       tick(90);check(!p.brace&&notice==='CORNER BLOCKED','dynamic obstruction');
-      setup();ammo--;loadGun();tap('Space');
+      setup();expend(p);loadGun();tap('Space');
       check(reload&&p.brace&&!p.brace.turn,'busy turn should not detach');
       props.length=base;
       // Follow both exposed ends of the real South Yard container.

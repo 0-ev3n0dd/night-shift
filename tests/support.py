@@ -43,7 +43,7 @@ with sync_playwright() as runner:
       setup();ticks(120);
       keys={KeyD:true};ticks(1);check(!gun.support,'slide');
       keys={};ticks(120);check(gun.support===1,'resettle');
-      ammo--;loadGun();check(!gun.contact&&!gun.support,'reload');
+      expend(p);loadGun();check(!gun.contact&&!gun.support,'reload');
       ticks(320);check(gun.support===1,'after reload');
       switchTo(1);focus=true;ticks(150);check(!gun.support,'sidearm');
       setup();ticks(120);

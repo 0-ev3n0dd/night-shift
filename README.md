@@ -16,6 +16,14 @@ Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hol
 
 Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. X swaps weapons and R reloads anywhere on the deck. Press F at the range entrance for the timed **Breakwater** course and leaderboards. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
 
+## Managing ammunition
+
+You start each mission with three spare primary magazines and two spare pistol magazines. The Forge carries 18 spare shells and the Rook carries 12 spare rounds instead. Training replenishes your supply.
+
+Press **R** to insert the fullest available magazine. You keep the partial magazine and any chambered round. For example, an MX-4 showing **30 / 30** and **CHAMBER +1** has 31 shots ready. The bars show the rounds left in each spare.
+
+Switching weapons pauses a reload. Switch back and press **R** to resume. With the magazine out, you can still fire a chambered round once. The Forge loads one shell at a time and the Rook tops up its cylinder.
+
 ## Controlling bursts
 
 Aim at the center of a plate and hold fire. The operator corrects the initial kick in both firing modes. Longer bursts spread around your aim point. Hold right mouse for a tighter group or pause between bursts to recover. The laser follows the muzzle throughout.
