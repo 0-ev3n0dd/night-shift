@@ -62,6 +62,14 @@ An isolated guard under close pressure may drop their weapon and raise both hand
 
 In **Last Watch**, surrendered guards count toward clearance. The map highlights the final two remaining threats. The debrief lists living surrenders, and the replay marks them with teal rings.
 
+## How guards search
+
+A guard remembers up to eight places they finished checking for roughly 22–34 seconds, depending on experience. Follow-up searches favor unchecked ground. A fresh sound or glimpse can bring a guard back to a recently searched spot. Dense smoke, a stun or a blocked route can keep a guard from finishing a sweep.
+
+A guard who sees a wounded teammate can call in the observed location and check the surrounding area. The teammate may have moved by the time help arrives. Interrupting the call keeps the discovery local. A later body discovery can still trigger a separate report.
+
+Damaged equipment gives guards clues about where to look. A guard can check the lane a broken camera was watching or search approaches to a damaged fixture. A disabled console draws attention to the Security desk when someone sees it.
+
 ## Breaking contact
 
 Guards pay closer attention to places where they recently heard footsteps, caught a glimpse of you, or found a body or damaged equipment. A second faint step can turn a moment of listening into a search. Break sight and relocate quietly. Doubling back past the same guard too soon makes you easier to recognize.

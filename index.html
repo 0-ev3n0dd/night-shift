@@ -1399,6 +1399,7 @@ function atConsole(){
 }
 function cutSecurity(){
  security.offline=true;security.exposure=0;
+ security.terminal={x:consoleDesk.x+consoleDesk.w/2,y:consoleDesk.y-2,z:44,kind:'console'};
  for(const d of doors)if(d.access==='lock')d.access=null;
  const g=security.operator;
  if(g.hp&&g.task==='monitor')release(g);
@@ -3763,7 +3764,9 @@ function facePoint(e,target,dt,speed=5){
  e.a+=max(-dt*speed,min(dt*speed,atan2(sin(delta),cos(delta))));
  return cos(delta)>.999
 }
-function changeTask(e,task,goal,duration=0){
+function changeTask(e,task,goal,duration=0,lead=null){
+ if(task!=='scan')e.scanSite=null;
+ if(task!=='scan')e.lead=lead;
  if(e.service){
   e.service=null;
   if(e.action?.service)e.action=null
@@ -3843,6 +3846,7 @@ function prepareGuards(){
   e.morale=e.resolve;e.crisis=e.lastContact=null;e.rallyUntil=0;
   e.pressure=e.flinch=e.recoil=e.composure=0;e.track=null;e.braceUntil=0;
   e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
+  e.checked=[];e.observed=new WeakSet();e.woundNotice=null;
   e.clues={};e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
   e.id=i;e.home=pos(e);e.index=0;e.detour=0;
   e.lastSeen=-100;e.lastHeard=-100;e.memory=null;e.nextCover=0;e.shots=0;e.search=0;
@@ -4141,7 +4145,7 @@ function duties(e){
  if(e.lockJob)finishLockJob(e);
  let at=report.at;
  e.search=0;e.memory=pos(at);e.cover=null;
- if(e.role==='scout')changeTask(e,'investigate',at,16);
+ if(e.role==='scout')investigateLead(e,at,report.lead,16);
  else if(e.role==='flank'){
   changeTask(e,'flank',e.post,16);
   if(e.lane){e.path=e.lane;e.lane=null}
@@ -4184,7 +4188,7 @@ function assignTeam(replan=false){
   if((changed.has(e)||replan)&&!engaged(e))duties(e)
  }
 }
-function signal(at,kind,actor){
+function signal(at,kind,actor,details=null){
  let camera=kind==='camera',sight=kind==='sight'||camera;
  if(report&&time<report.next&&!sight&&kind!=='decoy'){report.expire=time+17;return}
  if(!camera&&sight&&report&&time<report.radio&&actor.role)return;
@@ -4202,7 +4206,8 @@ function signal(at,kind,actor){
   return false
  }
  let listeners=kind==='evidence'
-  ?[actor,...enemies.filter(g=>g!==actor&&available(g)&&g.task!=='monitor'&&!engaged(g)&&hear(g)<900)
+  ?[actor,...enemies.filter(g=>g!==actor&&g.id!==details?.casualty&&available(g)&&
+    g.task!=='monitor'&&!engaged(g)&&hear(g)<900)
     .sort((a,b)=>hear(a)-hear(b)).slice(0,2)]
   :camera
   ?enemies.filter(e=>available(e)&&e!==actor).sort((a,b)=>dist(a,at)-dist(b,at)).slice(0,3)
@@ -4213,7 +4218,7 @@ function signal(at,kind,actor){
  let moved=dist(report.planAt,at)>175||room(report.planAt)!==room(at)&&dist(report.planAt,at)>90;
  if(sight)report.radio=time+.85;
  report.expire=time+17;report.next=time+.47;
- if(fresh||moved||sight)report.at=pos(at);
+ if(fresh||moved||sight){report.at=pos(at);report.lead=details}
  let added=false;
  for(let e of listeners){
   let cost=hear(e);
@@ -4565,13 +4570,56 @@ function guardFire(e,d){
  }
  if(!e.rounds&&e.task!=='cover')guardReload(e)
 }
-function searchArea(e){
- let angle=e.id*1.73+e.search*2.4;
- for(let i=0;i<8;i++,angle+=.79){
-  let spot=closestCell(point(e.memory.x+sin(angle)*125,e.memory.y+cos(angle)*125));
-  if(spot&&dist(e,spot)>62&&room(spot)===room(e)&&!occupied(e,spot))return spot
+// Store only completed, on-site sweeps. A fresh clue reopens its own
+// patch, without erasing the rest of the patrol's search history.
+function checkedNear(site,at){
+ return time<site.until&&room(site)===room(at)&&dist(site,at)<82
+}
+function reopenSearch(e,at){
+ if(e.checked.length)e.checked=e.checked.filter(s=>time<s.until&&!checkedNear(s,at))
+}
+function rememberSweep(e){
+ const site=e.scanSite;
+ if(!site||e.survey<1||dist(e,site)>24)return;
+ reopenSearch(e,site);
+ if(e.checked.length>=8)e.checked.shift();
+ e.checked.push({...site,until:time+22+12*e.traits.experience})
+}
+// Search from a walkable position beside the observed object or casualty.
+// The lead contains only information captured at observation time.
+function investigateLead(e,at,lead,duration){
+ reopenSearch(e,at);
+ let goal=at;
+ if(lead&&lead.kind!=='body'){
+  let score=Infinity;
+  for(let i=0;i<12;i++){
+   const a=i*PI/6,offset=lead.kind==='wounded'?72:54;
+   const cell=closestCell(point(at.x+sin(a)*offset,at.y-cos(a)*offset));
+   if(!cell||room(cell)!==room(at)||dist(cell,at)<38||dist(cell,at)>95||occupied(e,cell))continue;
+   const cost=dist(e,cell)+(clearView(cell,at)?0:160);
+   if(cost<score){score=cost;goal=cell}
+  }
  }
- return e.home
+ changeTask(e,'investigate',goal,duration,lead)
+}
+function searchArea(e){
+ const at=e.memory,angle=e.id*1.73+e.search*2.4;
+ let best,score=Infinity;
+ for(let i=0;i<12;i++){
+  const a=angle+i*PI/6;
+  const spot=closestCell(point(at.x+sin(a)*145,at.y-cos(a)*145));
+  if(!spot||dist(e,spot)<62||room(spot)!==room(e)||occupied(e,spot)||
+     e.checked.some(s=>checkedNear(s,spot)))continue;
+  // Sweep the lost camera's viewing lane, or check approaches to the
+  // wounded guard or damaged equipment before returning to patrol.
+  let cost=dist(e,spot)+i*2;
+  if(e.lead?.kind==='camera')cost-=155*cos(a-e.lead.angle);
+  else if(e.lead)for(const gate of acousticLinks){
+   if(gate.rooms.includes(room(at))&&dist(spot,gate)<110){cost-=85;break}
+  }
+  if(cost<score){best=spot;score=cost}
+ }
+ return best
 }
 // A glimpse, a confirmed sighting and a transmitted location are separate.
 // Keep coordinates frozen whenever the observer loses line of sight.
@@ -4599,6 +4647,8 @@ function clueWeight(clue,at){
  return clue.strength*(clue.until-time)/clueLife[clue.kind]*(1-ramp(dist(at,clue.at),36,190))
 }
 function noteClue(e,kind,at,strength){
+ if(e.scanSite&&dist(e.scanSite,at)<82)e.scanSite=null;
+ reopenSearch(e,at);
  const prior=clueWeight(e.clues[kind],at);
  e.clues[kind]={kind,at:pos(at),until:time+clueLife[kind],strength:min(1,strength+.45*prior)}
 }
@@ -4634,27 +4684,40 @@ function beginCall(e,kind,at,clue=null){
  e.call={kind,at:pos(at),clue,start:time,duration}
 }
 function inspectScene(e){
- if(report||time<e.checkAt||e.call||e.role||engaged(e)||e.task==='monitor'||e.listenUntil>time)return;
+ if(time<e.checkAt||e.call||engaged(e)||e.task==='monitor'||e.listenUntil>time||!available(e)||e.stun>0)return;
  e.checkAt=time+.24;
- const eye=viewpoint(e);
+ const eye=viewpoint(e),busy=report||e.role;
  function inspect(item,z,kind){
-  if(item.reported)return false;
+  const wounded=kind==='wounded';
+  // Reporting an injury must not mark a later body discovery as reported.
+  const clue=wounded?(item.woundNotice??={}):item;
+  if(e.observed.has(clue)&&(busy||clue.reported))return false;
   const x=item.x-eye.x,y=item.y-eye.y,d=hypot(x,y);
-  const reach=kind==='body'?355:245;
+  const reach=kind==='body'?355:wounded?310:245;
   if(d<1||d>reach)return false;
   const dim=darkness(room(item));
   if(d>48&&x*sin(e.a)-y*cos(e.a)<d*.42)return false;
   const clarity=visualClarity(eye,item,d,eye.z,z);
   if(d>reach*clarity*(1-.6*dim*(1-beamIntensity(e,item))))return false;
-  if(kind==='body')falter(e,.16);
-  noteClue(e,"evidence",item,1);
-  beginCall(e,kind,item,item);
+  if(!e.observed.has(clue)){
+   e.observed.add(clue);
+   if(kind==='body')falter(e,.16);
+   if(wounded){falter(e,.09);addStress(e,.14)}
+   noteClue(e,'evidence',item,1)
+  }
+  if(busy||clue.reported)return false;
+  beginCall(e,kind,item,clue);
+  const lead={kind};
+  if(wounded)lead.casualty=item.id;
+  if(kind==='camera')lead.angle=item.a;
+  e.call.lead=lead;
   e.memory=pos(item);e.search=1;e.listenUntil=time+.5;
-  changeTask(e,'investigate',item,6);
+  investigateLead(e,e.memory,lead,6);
   return true
  }
- // Stagger these checks across patrols. A body has priority over damage.
  for(const g of enemies)if(!g.hp&&g.fall>=1&&inspect(g,7,'body'))return;
+ for(const g of enemies)if(g!==e&&g.hp>0&&g.hp<2&&!surrendered(g)&&inspect(g,gunHeight(g),'wounded'))return;
+ if(security.terminal&&inspect(security.terminal,security.terminal.z,'console'))return;
  for(const f of fixtures)if(f.broken&&inspect(f,f.z,f.kind))return
 }
 function radioTick(){
@@ -4673,8 +4736,8 @@ function radioTick(){
    // A discovery cannot supersede a more recent combat report.
    if(report||enemies.some(g=>g.hp&&g.alert))continue;
    call.clue.reported=true;intel.discoveries++;
-   signal(call.at,'evidence',e);
-   logIntel(call.kind.toUpperCase()+' FOUND',call.at)
+   signal(call.at,'evidence',e,call.lead);
+   logIntel(call.kind==='wounded'?'GUARD WOUNDED':call.kind.toUpperCase()+' FOUND',call.at)
   }else{
    e.radioOpen=e.alert;
    if(report&&time<report.radio)continue;
@@ -4833,12 +4896,18 @@ function guardThink(e,dt){
  if(e.task==='breaker'){checkBreaker(e,dt);return}
  if(e.task==='investigate'){
   if(walkRoute(e,dt,109,false)||time>e.until){
-   e.sweep=e.a;changeTask(e,'scan',null,1.65)
+   e.survey=0;
+   e.scanSite=e.goal&&dist(e,e.goal)<22&&clearView(e,e.goal)?pos(e):null;
+   e.sweep=e.lead?atan2(e.memory.x-e.x,e.y-e.memory.y):e.a;
+   changeTask(e,'scan',null,1.65)
   }
  }else if(e.task==='scan'){
   e.a=e.sweep+sin((1.65-e.until+time)*3.8)*1.45;
+  if(e.scanSite&&(!clouds.length||smokeLimit(e,sin(e.a),-cos(e.a),82,true)>.4))e.survey+=dt;
   if(time>=e.until){
-   if(++e.search<3)changeTask(e,'investigate',searchArea(e),4.5);
+   rememberSweep(e);
+   const next=++e.search<3&&e.memory&&searchArea(e);
+   if(next)changeTask(e,'investigate',next,4.5,e.lead);
    else{
     if(e.role&&report){
      e.post=pos(e);e.watch=pos(e.memory);changeTask(e,'watch',null)
