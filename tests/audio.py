@@ -53,7 +53,7 @@ with sync_playwright() as runner:
       check(p.paceEnergy<before&&p.paceEnergy>before*.8,'momentum decay');
       check(!gait(0).length&&max(...gait(57,e))<max(...gait(146,e)),'guard movement');
       for(const loadout of guardKits){
-        e.loadout=loadout;guardReload(e);events.length=0;
+        e.loadout=loadout;e.rounds=0;e.feed=issueFeed(loadout.gun,0);guardReload(e);events.length=0;
         while(e.reload>0)e.reload=tickReload(e,e.reload,1/120);
         const cues=events.filter(v=>v.o===e).map(v=>v.name);
         check(loadout.gun.pellets?cues.filter(n=>n==='shell').length===3:

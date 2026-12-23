@@ -69,16 +69,16 @@ with sync_playwright() as runner:
       for(let i=0;i<6;i++){
         kit[0]=i%4;kit[1]=i%2;issueKit();
         if(i>=4)switchTo(1);
-        swap=0;ammo=weapon.cap-1;
+        swap=0;expend(p);
         loadGun();
         for(let j=0;j<100;j++){
           operator(p,weaponOrigin());
           update(weapon.load/100)
         }
         update(.001);
-        if(ammo!==weapon.cap||reload)throw Error('incomplete reload '+weapon.name)
+        if(ammo!==weapon.cap+Number(!weapon.pellets&&weapon.name!=="Rook")||reload)throw Error('incomplete reload '+weapon.name)
       }
-      kit[0]=2;issueKit();ammo=0;loadGun();
+      kit[0]=2;issueKit();while(ammo)expend(p);loadGun();
       update(weapon.load);
       if(ammo!==1||!reload||!gun.continuing)throw Error('shell chain');
       shoot();
@@ -87,7 +87,7 @@ with sync_playwright() as runner:
     run("""()=>{
       reset('range');mode('live');
       for(let i=0;i<4;i++)for(let j=0;j<2;j++){
-        kit[0]=i;kit[1]=j;issueKit();ammo=2;
+        kit[0]=i;kit[1]=j;issueKit();while(ammo>2)expend(p);
         p.duck=j;
         for(const target of [1,0]){
           switchTo(target);
@@ -100,9 +100,9 @@ with sync_playwright() as runner:
           }
           tickGear(.001);
           if(swap||ammo!==(target?weapon.cap:2))throw Error('lost rounds');
-          ammo=1
+          while(ammo>1)expend(p)
         }
-        if(magazines[1]!==1)throw Error('lost holstered ammunition')
+        if(loaded(equipped[1].feed)!==1)throw Error('lost holstered ammunition')
       }
     }""")
     assert not errors, errors

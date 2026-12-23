@@ -53,7 +53,7 @@ with sync_playwright() as runner:
         kit[0]=index;reset('range');mode('live');focus=focused;
         const initial={...gun,steady:Number(focused)},early=[],late=[];
         for(let j=0;j<80;j++){
-          gun={...initial};ammo=weapon.cap;cool=0;time=j*2.41;
+          gun={...initial};weapon.feed=issueFeed(weapon);ammo=weapon.cap;cool=0;time=j*2.41;
           weaponMotion(1/120,0,0);
           for(let i=0;i<weapon.cap;i++){
             shoot();

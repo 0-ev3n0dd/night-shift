@@ -33,7 +33,7 @@ def check_cover(page, kind, coords):
           }
           c.save();scene(frameAim(.01));c.restore()
         }
-        if(g.rounds===30){reloaded=true;break}
+        if(g.rounds===30&&!g.reload&&g.feed?.chamber===1){reloaded=true;break}
       }
       mode('home');
       return [type,hidden,exposed,protectedReload,reloaded]
