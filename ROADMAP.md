@@ -6,12 +6,12 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — 2C integration in review\
-**Next milestone** — Phase 3A, Step 18 — Individual guard traits and stress responses\
-**Last gameplay release** — [#33](https://github.com/0-ev3n0dd/night-shift/pull/33) added hearing impairment and alert ambience. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51264290559) succeeded at `d415cb1`.\
-**In review** — [#34](https://github.com/0-ev3n0dd/night-shift/pull/34) integrates perception and local clues. Awaiting deployment.
+**Active phase** — Phase 3A, Individual guards\
+**Next milestone** — Phase 3A, Step 19 — Morale, panic, retreat and surrender\
+**Last gameplay release** — [#34](https://github.com/0-ev3n0dd/night-shift/pull/34) integrated stealth and local clues. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51265492977) succeeded at `7202ebd`.\
+**In review** — [#35](https://github.com/0-ev3n0dd/night-shift/pull/35) adds individual traits and stress responses. Awaiting deployment.
 
-For Step 18, vary guard confidence, aggression and experience. Compare reactions to the same sighting and incoming fire under controlled conditions. Preserve limited knowledge, interrupted calls and the Step 17 blackout checks.
+For Step 19, build morale decisions on guard traits and locally observed events. Test whether a shaken guard can safely withdraw or surrender, and how missions that require clearing guards handle surrender. Preserve limited knowledge and interrupted calls.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -20,7 +20,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | Phase | Priority | Original systems | Current state |
 | --- | --- | --- | --- |
 | 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | Integration deployed, extensions open |
-| 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration in review |
+| 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Foundation established |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Early foundation |
@@ -90,8 +90,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 14. Phase 2B equipment rattle, water footsteps and directional reflections (deployed).
 15. Phase 2B ventilation sound paths, machinery masking and electrical outages (deployed).
 16. Phase 2B temporary hearing impairment and alert-dependent ambience (deployed).
-17. Phase 2C stealth integration (implemented on branch).
-18. Phase 3A individual guard traits and stress responses (next).
+17. Phase 2C stealth integration (deployed).
+18. Phase 3A individual guard traits and stress responses (implemented on branch).
+19. Phase 3A morale, panic, retreat and surrender (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -123,7 +124,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 3A. Individual guards
 
 - [x] Gradual recognition, last-known-position searches, evidence discovery, cover, varied kits and suppression reactions.
-- [ ] Personality, morale, confidence, aggression, experience, stress, hesitation, panic, retreat and surrender.
+- [x] Confidence, aggression, experience, reaction timing, stress, hesitation and cover decisions under fire.
+- [ ] Morale, panic, retreat and surrender.
 - [ ] Remember previous searches and adapt to wounded teammates and disabled equipment.
 
 ### 3B. Coordination
@@ -227,5 +229,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/hearing-step16` | Phase 2B, Step 16 — Hearing and facility alerts | 36 Chromium scripts and pack round trip passed. Checked suppression, occlusion, flash exposure, guard recovery, local suspicion, power cuts, rendered filtering, radio and PA. Rendered stereo demo. Facility-wide loops approximate speakers and radio traffic. Headphone tuning pending. Awaiting deployment. Next is Phase 2C, Step 17. |
 | `d415cb1` | Release of #33 | Pages succeeded. The packed file matched the release blob and passed Chromium integration. The workspace received HTTP 403 from the public URL. |
 | `feature/stealth-step17` / `6156625` / [#34](https://github.com/0-ev3n0dd/night-shift/pull/34) | Phase 2C, Step 17 — Stealth integration | 37 Chromium scripts and pack round trip passed. Tested local clues, hard sight limits, partial smoke, CCTV, movement, stance, patrol beams and power states. In the Generator aisle, the same footfall became audible and first-frame recognition gain fell 29% after power loss. Each guard stores one position per clue type. Playtest tuning pending. Awaiting deployment. Next is Phase 3A, Step 18. |
+| `7202ebd` | Release of #34 | Pages deployment succeeded. The packed game matched the release blob and passed Chromium integration. The public URL returned HTTP 403 from this workspace. |
+| `feature/guard-traits-step18` / `c065af3` / [#35](https://github.com/0-ev3n0dd/night-shift/pull/35) | Phase 3A, Step 18 — Guard traits and stress | 38 Chromium scripts and byte-identical pack round trip passed. Matched carbine first shots took 60 versus 86 ticks at 120 Hz with fixed jitter. Tested cover choice, support, stress recovery, flash, radio continuity and stealth. Balance tuning pending. Awaiting deployment. Next is Step 19. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
