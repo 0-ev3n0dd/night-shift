@@ -3034,6 +3034,7 @@ function move(o,x,y){
  o.mx=o.x-startX;o.my=o.y-startY
 }
 function motion(o,dt){
+ if(o!==p&&o.hp&&dt>0)guardBreathing(o,dt);
  let dx=o.mx||0,dy=o.my||0;
  let rate=1-Math.exp(-dt*16);
  o.right=(o.right||0)*(1-rate)+rate*(dx*cos(o.a)+dy*sin(o.a))/(dt*177);
@@ -3283,7 +3284,7 @@ function useGear(){
  }
  if(kit[6]===1){
   if(p.hp===100){notice='FULL HEALTH';ttl=.85;return}
-  let restored=min(100-p.hp,40);p.hp+=restored;notice='+'+restored+' HP';ttl=.8;play('cloth',.23);play('snap',.19,null,{delay:.15})
+  const restored=restoreHealth(p,40);notice='+'+restored+' HP';ttl=.8;play('cloth',.23);play('snap',.19,null,{delay:.15})
  }else{
   const {dx,dy,d}=throwPlan();
   tosses.push({x:p.x,y:p.y,dx,dy,left:d,distance:d,height:gunHeight(p),age:0,smoke:kit[6]===3,decoy:kit[6]===2,pulses:0,burst:0});
@@ -3411,7 +3412,7 @@ function weaponMotion(dt,dx,dy){
  g.rise=(g.rise+vertical*dt)*decay;
  g.riseSpeed=(g.riseSpeed-w*vertical*dt)*decay;
  supportStep(dt,hypot(dx,dy));
- const sway=weapon.sway*(1-.22*p.duck)*(1-.48*g.support)*(1-.64*g.steady);
+ const sway=weapon.sway*(1+1.25*severity(p,'arm'))*(1-.22*p.duck)*(1-.48*g.support)*(1-.64*g.steady);
  g.bob=sway*(.023*p.wind*sin(p.respiration)+.006*sin(time*1.65)+.0018*sin(time*4.3)+g.pace*(.016*sin(2*step)+.005*sin(step)));
  g.sway=sway*(.014*p.wind*cos(p.respiration)+.005*sin(time*2.2)+.002*sin(time*4.9)
     +g.pace*(.029*sin(step)+.008*sin(2*step+.4))-.022*g.lean);
@@ -3541,7 +3542,7 @@ function launch(o,a,own,group=null,extra=false,spreadZ=0){
  let dx=sin(a),dy=-cos(a);
  // Pull the muzzle back at close cover so it cannot shoot through it.
  const profile=o.loadout;
- let start=own?weaponOrigin():viewpoint(o),slope=own?start.slope+spreadZ:(gunHeight(p)-start.z)/max(1,dist(start,viewpoint()));
+ let start=own?weaponOrigin():viewpoint(o),slope=own?start.slope+spreadZ:(gunHeight(p)-start.z)/max(1,dist(start,viewpoint()))+spreadZ;
  let offset=max(0,contact(start,dx,dy,own?barrel(start):profile.gun.len,own,slope).distance-.1);
  let x=start.x+dx*offset,y=start.y+dy*offset,z=gunHeight(o)+offset*slope;
  const gunUsed=own?weapon:profile.gun;
@@ -3590,7 +3591,7 @@ function shoot(carry=0){
 function recoilDuration(){return min(.135,weapon.interval*.83)}
 function recoilImpulse(){
  const g=gun;
- const force=weapon.recoil*(1-.15*p.duck)*(1-.32*g.support)*(1+.25*g.pace);
+ const force=weapon.recoil*(1+.42*severity(p,'arm'))*(1-.15*p.duck)*(1-.32*g.support)*(1+.25*g.pace);
  const kick=force*(1-.48*g.steady)*(1+.36*g.heat);
  // The first shot has already left the muzzle. Impart a signed recovery
  // error for the following shots, leaving the laser and bullet on one ray.
@@ -3602,6 +3603,64 @@ function recoilImpulse(){
  g.liftTime=recoilDuration();
  g.kick=min(11,g.kick+7*kick);
  g.heat=min(1,g.heat+.24)
+}
+// Classify the existing cylinder hit at the point of entry. The ray's
+// perpendicular offset distinguishes a grazing shoulder from a central hit.
+function impactZone(o,b){
+ const center=viewpoint(o),lift=o.action?.lift||0;
+ const height=b.z-lift,shoulders=gunHeight(o)-lift;
+ if(height<shoulders*.57)return 'leg';
+ const offset=Math.abs((center.x-b.x)*b.dy-(center.y-b.y)*b.dx);
+ return offset>=9&&height<=shoulders+4?'arm':'torso'
+}
+function wound(o,b,loss){
+ if(loss<=0||!o.hp||training)return;
+ const zone=impactZone(o,b);
+ const injuries=o.injuries??={arm:0,leg:0,torso:0};
+ injuries[zone]+=loss;
+ o.lastWound={zone,time}
+}
+function severity(o,zone){
+ return min(1,(o.injuries?.[zone]||0)/(o===p?40:1.5))
+}
+function restoreHealth(o,amount){
+ const missing=(o===p?100:2)-o.hp;
+ const restored=min(amount,missing);
+ if(restored<=0||!o.hp)return 0;
+ o.hp+=restored;
+ if(o.injuries){
+  if(restored===missing)o.injuries=o.lastWound=null;
+  else for(const zone in o.injuries)o.injuries[zone]*=1-restored/missing
+ }
+ return restored
+}
+function mobility(o){return 1-.36*severity(o,'leg')}
+function guardBreathing(e,dt){
+ const chest=severity(e,'torso');
+ if(!chest&&!e.wind)return;
+ const effort=min(1,hypot(e.mx||0,e.my||0)/(115*dt));
+ e.fatigue=max(0,min(1,(e.fatigue||0)+dt*(.38*effort*chest-.16*(1-effort))));
+ e.wind??=0;
+ e.wind+=(.28*chest+.72*e.fatigue-e.wind)*(1-Math.exp(-dt*2.2));
+ e.respiration=(e.respiration||0)+dt*(2.55+2.9*e.wind);
+ if(e.respiration>=tau){
+  e.respiration-=tau;
+  if(e.wind>.21&&dist(p,e)<420)play('breath',.14*e.wind,e,{rate:.8+.36*e.wind,wet:.1})
+ }
+}
+function injuryHUD(y){
+ if(!p.injuries)return;
+ box(26,y,268,24,'#061019ef');
+ let x=35;
+ for(const zone of ['arm','torso','leg']){
+  const amount=severity(p,zone);
+  const fresh=p.lastWound.zone===zone&&time-p.lastWound.time<1;
+  const color=amount>.6?'#ff805c':gold;
+  label(zone.toUpperCase(),x,y+12,11,fresh?white:amount?color:'#8a9ba5','left');
+  box(x+41,y+10,33,4,'#40515a');
+  if(amount)box(x+41,y+10,max(2,33*amount),4,color);
+  x+=87
+ }
 }
 function advanceRounds(dt){
  effects=effects.filter(f=>(f.life-=dt)>0);
@@ -3636,13 +3695,13 @@ function advanceRounds(dt){
    if(distance>=range||destructible)return false;
    if(body===p){
     if(p.action?.body)p.action=null;
-    play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);let absorb=min(armor,b.damage);armor-=absorb;p.hp=max(0,p.hp-b.damage+absorb);hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
+    play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);let absorb=min(armor,b.damage);armor-=absorb;p.hp=max(0,p.hp-b.damage+absorb);wound(p,b,b.damage-absorb);hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
    }else if(body){
     if(!body.safe&&!b.group?.hit){stats.hits++;if(b.group)b.group.hit=true}
     if(training){
      rangeImpact(body,b)
     }else{
-     body.hp=max(0,body.hp-b.damage);body.reaction=1;
+     body.hp=max(0,body.hp-b.damage);wound(body,b,b.damage);body.reaction=1;
      if(body.hp)pressureGuard(body,1);
      hit=.14;body.stun=max(body.stun,.23);play('body',.39,body,{wet:.23})
     }
@@ -3993,6 +4052,7 @@ function secureRoute(e,dt){
  return true
 }
 function walkRoute(e,dt,speed,aim){
+ speed*=mobility(e)*(1-.18*(e.fatigue||0));
  let goal=e.goal;if(!goal)return true;
  if(dist(e,goal)<(e.task==='cover'||e.task==='peek'||e.task==='breaker'?3:16)&&clearView(e,goal))return true;
  if(!e.path&&e.task==='flank'&&e.order){
@@ -4425,7 +4485,7 @@ function aidStep(dt){
   job.held+=dt;
   if(!helper.action)helper.action={palm:pos(g),aid:true,age:0,span:2.6};
   if(job.held<2.4)continue;
-  g.hp=min(2,g.hp+.6);g.stress=max(0,g.stress-.45);g.morale=min(g.resolve,g.morale+.18);
+  restoreHealth(g,.6);g.stress=max(0,g.stress-.45);g.morale=min(g.resolve,g.morale+.18);
   g.treated=true;helper.spentAid=true;endAid(job);
   logIntel('FIRST AID',g);play('cloth',.34,g,{wet:.24})
  }
@@ -4728,7 +4788,7 @@ function pressureGuard(e,amount){
 function guardFire(e,d){
  const kit=e.loadout,g=kit.gun,origin=viewpoint(e),target=e.track||e.memory;
  const aim=atan2(target.x-origin.x,origin.y-target.y)+e.recoil;
- const spread=kit.spread*(1+max(0,d-kit.reach)/450)*(
+ const spread=kit.spread*(1+.75*severity(e,'arm')+.35*(e.wind||0))*(1+max(0,d-kit.reach)/450)*(
   1.12-.38*e.composure+.54*e.pressure+.13*e.shots+e.stress*(.48-.3*e.traits.experience));
  // Commit to a burst at the first shot. Distant contacts get shorter bursts.
  if(!e.shots)e.burst=d>kit.reach*1.55?1:kit.burst;
@@ -4744,9 +4804,18 @@ function guardFire(e,d){
   return
  }
  const pellets=g.pellets||1;
- for(let i=0;i<pellets;i++)launch(e,aim+((i+Math.random())/pellets-.5)*spread,false,null,i>0);
+ // Center fire below the shoulder. Elevation spread grows with distance.
+ const height=gunHeight(p)-(p.action?.lift||0);
+ // Keep a usable firing lane when low cover hides the center of mass.
+ const centerSlope=(gunHeight(p)-.22*height-origin.z)/max(1,d);
+ const screened=ray(origin,u,v,d,origin.z,centerSlope)<d;
+ const vertical=min(.53*height,d*spread*.42);
+ for(let i=0;i<pellets;i++){
+  const rise=(screened?0:-.22*height)+(2*Math.random()-1)*vertical;
+  launch(e,aim+((i+Math.random())/pellets-.5)*spread,false,null,i>0,rise/max(1,d))
+ }
  e.rounds--;e.shots++;
- e.recoil+=e.dir*g.recoil*(.012+Math.random()*.023);
+ e.recoil+=e.dir*g.recoil*(1+.42*severity(e,'arm'))*(.012+Math.random()*.023);
  if(e.rounds&&e.shots<e.burst){e.cd=g.interval*(1+e.pressure*.45);return}
  e.volleys++;e.shots=0;
  e.cd=kit.pause*(1.12-.32*e.traits.aggression+.14*Math.random()+.23*e.stress)+.25*e.pressure+.12*min(2,d/kit.reach);
@@ -5233,15 +5302,16 @@ function sprintSpeed(load){
 }
 function exertionStep(dt,running,load){
  const speed=hypot(p.mx,p.my)/dt;
- const travel=min(1,speed/(weapon.move*sprintSpeed(load)));
+ const travel=min(1,speed/(weapon.move*mobility(p)*sprintSpeed(load)));
  const effort=p.action?.body?min(1,speed/95):running?travel:0;
- const burden=.55+.45*load/11.4;
+ const chest=severity(p,'torso');
+ const burden=(.55+.45*load/11.4)*(1+.8*chest);
  const recovery=(speed<5?.155:.09)/burden;
  p.fatigue=min(1,max(0,p.fatigue+dt*(effort*.112*burden-recovery*max(0,1-effort*5))));
  // Breathing follows effort with a short lag. A single phase drives the
  // vest, sight and two-part breath, including the first seconds at rest.
- p.wind+=(p.fatigue-p.wind)*(1-Math.exp(-dt*2.2));
- if(p.wind<.0001&&!p.fatigue)p.wind=0;
+ p.wind+=(max(.28*chest,p.fatigue)-p.wind)*(1-Math.exp(-dt*2.2));
+ if(!chest&&p.wind<.0001&&!p.fatigue)p.wind=0;
  p.respiration+=dt*(2.55+2.9*p.wind);
  if(p.respiration>=tau){
   p.respiration-=tau;
@@ -5325,7 +5395,7 @@ function movePlayer(dt){
  const load=carriedMass(charges);
  const tending=p.action?.body;
  const pace=tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
- const speed=weapon.move*pace*
+ const speed=weapon.move*pace*mobility(p)*
   (p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1)/(hypot(x,y)||1);
  const tx=(x*cos(p.a)-y*sin(p.a))*speed,ty=(x*sin(p.a)+y*cos(p.a))*speed;
  const vx=p.vx,vy=p.vy;
@@ -5905,7 +5975,7 @@ function operator(o,origin){
  const length=model.len+(sidearm?14:0);
  if(own&&model!==weapon)origin=weaponOrigin(undefined,length);
  const fw=o.forward||0,rt=o.right||0,pace=hypot(fw,rt),phase=o.phase||0;
- const breathe=own?(1+1.4*p.wind)*sin(p.respiration):sin(time*2.55+o.x*.01),stride=min(1,pace),reaction=own?max(0,hurt/.48)**3:o.reaction||0;
+ const breathe=own?(1+1.4*p.wind)*sin(p.respiration):(1+1.4*(o.wind||0))*sin(o.respiration??time*2.55+o.x*.01),stride=min(1,pace),reaction=own?max(0,hurt/.48)**3:o.reaction||0;
  const f=o.fall||0,fall=f*f*(3-2*f);
  const action=o.action,progress=action?action.age/action.span:0;
  const cycle=progress<.28?.5*progress/.28:.5+.5*(progress-.28)/.72;
@@ -7870,7 +7940,7 @@ function hud(){
    label(status,32,115,11,gold,'left')
   }
  }
- objectiveStrip();stanceHUD(w,h);staminaHUD(h-171);let seconds=Math.floor(time),pad=n=>String(n).padStart(2,'0');
+ objectiveStrip();stanceHUD(w,h);staminaHUD(h-171);injuryHUD(h-(p.fatigue<.01?172:198));let seconds=Math.floor(time),pad=n=>String(n).padStart(2,'0');
  label(pad(Math.floor(seconds/60))+':'+pad(seconds%60),w-32,40,22,white,'right');
  oval(w-116,40,4,4,state==='live'?'#82eac1':gold);
  label(state==='live'?`${bindLabel('KeyP')}  /  PAUSE`:'OP  —  01',w-32,70,12,'#bcc6c9','right');
