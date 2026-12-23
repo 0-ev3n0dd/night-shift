@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 1, Physical simulation\
-**Next milestone** — Phase 1, Step 8, remaining ballistics and destruction (1A and 1E)\
-**Last gameplay release** — [#23](https://github.com/0-ev3n0dd/night-shift/pull/23) added patrol closures and temporary alert locks. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51247171279) succeeded at `afaa0bf`.\
-**In review** — `feature/body-drag` implements Step 7, body handling, concealment, searches and evidence. Awaiting deployment.
+**Next milestone** — Phase 1, Step 9, integration, regression testing and optimization\
+**Last gameplay release** — [#24](https://github.com/0-ev3n0dd/night-shift/pull/24) added body handling, searches and evidence. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51249306801) succeeded at `39c6768`.\
+**In review** — `feature/ballistics-step8` implements Step 8, ballistics and destruction. Awaiting deployment.
 
-Follow the numbered order below. Start Step 8 with penetration through thin partitions and furniture, then cover material and angle-dependent ricochets, ammunition tradeoffs and expanded destruction. Verify these together before Step 9 integration. Keep door wedges, keycards and movable furniture in the backlog unless explicitly reprioritized.
+Follow the numbered order below. Start Step 9 by profiling busy firefights on each mission. Check hub, training and mission transitions, collision, animation and interactions before Phase 2. Keep optional extensions in the backlog unless explicitly reprioritized.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -37,7 +37,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Wooden door and crate penetration, breakable glass, shootable lighting and electronics.
 - [x] Progressive door and crate damage, persistent fragments, debris sounds and guard reactions.
 - [x] Centered recoil, increasing sustained spread and tighter focused fire.
-- [ ] **Partial** — Extend penetration to thin partitions and more furniture. Finish remaining material work in 1E.
+- [x] Shots can penetrate striped timber partitions and ordinary desks. Repeated hits open sightlines above the remaining sill or base.
 
 ### 1B. Physical movement
 
@@ -68,7 +68,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 ### 1E. Remaining physical interactions
 
-- [ ] Finish penetration coverage, material and angle-dependent ricochets, ammunition tradeoffs and expanded destructible materials.
+- [x] Penetration through furniture and partitions, grazing ricochets on metal and stone, primary ammunition choices and progressive collapse.
 - [x] Drag fallen guards behind cover, search for armor and post assignments, and let patrols discover and investigate their new position.
 - [ ] Review collision, animation, performance and interactions across the hub, training and missions.
 
@@ -80,8 +80,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 4. Foot placement and equipment animation (deployed).
 5. Shoulder switching, connected cover, weapon support and low vaults (deployed).
 6. Door physics and contextual interactions (deployed).
-7. Body dragging and environmental interactions (implemented on branch).
-8. Remaining ballistics and destruction.
+7. Body dragging and environmental interactions (deployed).
+8. Remaining ballistics and destruction (implemented on branch).
 9. Phase 1 integration, regression testing and optimization.
 10. Begin the remaining Phase 2 work.
 
@@ -197,5 +197,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/guard-locks` | 1D step 6 — Patrol closure and alert security | 25 Chromium suites passed. Checked 36 mission and entrance combinations with added locks, radio assignments, patrol traffic, interruption, power loss, console release and breach. Reviewed scripted Receiving footage. Guards skip closures when the panel swings away from their destination or the crossing is busy. Human pacing review pending. Not deployed. Next up is door wedges. |
 | `afaa0bf` | Release of #23 | GitHub confirmed Pages deployment. The game blob matched the deployed commit and opened in Chromium. Direct access to the public URL returned HTTP 403 from this workspace. |
 | `feature/body-drag` | Phase 1, Step 7 — Body handling and searches | 26 Chromium suites passed. Tested movement at 30, 60 and 144 Hz, obstacles, cover, discovery, saved radio locations, interrupted searches, remapping, quieter crouched drags and mission reset. Reviewed scripted South Yard footage. Collision uses the actor footprint, so individual limbs can overlap scenery. Human tuning pending. Not deployed. Continue with Step 8. |
+| `39c6768` | Release of #24 | Pages deployment succeeded. The game file matched the release commit and opened in Chromium. The public URL returned HTTP 403 from this workspace. |
+| `feature/ballistics-step8` | Phase 1, Step 8 — Ballistics and destruction | 27 Chromium suites passed, including saved kit migration, multi-frame penetration, cover collapse, player and guard ricochets, tracer paths and resets. Reviewed scripted Admin footage. Training skips ricochets and destruction. Only the primary gets ammunition choices. Human balance testing pending. Awaiting deployment. Continue with Step 9. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

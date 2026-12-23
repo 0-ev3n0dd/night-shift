@@ -77,7 +77,9 @@ In a mission, hold right mouse and line up the reticle with a wall light, breake
 - Shoot a light to dim the room. Shoot the lightning-bolt panel to cut room power and local camera feeds. Guards have a harder time spotting you in the dark, especially with your flashlight off (L).
 - Each monitor at Security controls one feed. Cutting power in Security takes down all feeds. Use F at the console to release electronic locks.
 - Shoot a door window while standing to open a sightline in both directions. Crouch to hit the wood below it. Repeated hits can destroy ordinary doors and collapse wooden crates to low pallets. Barricades stay intact.
-- Glass and wood slow rounds and reduce damage. Heavy cover stops them. Breaking things and stepping on shards can draw guards to the noise.
+- Look for two gold stripes on timber partitions. Rounds can pass through them and ordinary desks, losing speed and damage along the way. Repeated hits break them down to a low obstacle. The Security console stays intact. Breaking things and stepping on shards can draw guards to the noise.
+- In missions, grazing hits can ricochet once off metal or at a shallower angle off stone. Training disables ricochets and destruction.
+- Choose **Primary ammo** in the armory. Standard is the default for existing kits. Barrier penetrates deeper with more recoil. Frangible breaks cover faster with less recoil, little penetration and no ricochets.
 
 Damage lasts for the current deployment. The hub and training range stay intact.
 
