@@ -6,12 +6,12 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — 2, Sensory simulation\
-**Next milestone** — Phase 2C, Step 17 — Stealth integration\
-**Last gameplay release** — [#32](https://github.com/0-ev3n0dd/night-shift/pull/32) added ventilation and power-dependent machinery masking. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51263211195) succeeded at `dcfb1c3`.\
-**In review** — `feature/hearing-step16` implements temporary hearing impairment and alert-dependent ambience. Awaiting deployment.
+**Active phase** — 2C integration in review\
+**Next milestone** — Phase 3A, Step 18 — Individual guard traits and stress responses\
+**Last gameplay release** — [#33](https://github.com/0-ev3n0dd/night-shift/pull/33) added hearing impairment and alert ambience. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51264290559) succeeded at `d415cb1`.\
+**In review** — [#34](https://github.com/0-ev3n0dd/night-shift/pull/34) integrates perception and local clues. Awaiting deployment.
 
-For Step 17, test how guards combine lighting, movement, smoke, sound and evidence during a generator outage. Compare the same route under mains power, blackout and standby. Preserve the distinction between local clues and shared reports.
+For Step 18, vary guard confidence, aggression and experience. Compare reactions to the same sighting and incoming fire under controlled conditions. Preserve limited knowledge, interrupted calls and the Step 17 blackout checks.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -20,7 +20,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | Phase | Priority | Original systems | Current state |
 | --- | --- | --- | --- |
 | 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | Integration deployed, extensions open |
-| 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | In progress |
+| 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration in review |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Foundation established |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Early foundation |
@@ -89,8 +89,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 13. Phase 2 moving shadows, overlapping light sources and character silhouettes (deployed).
 14. Phase 2B equipment rattle, water footsteps and directional reflections (deployed).
 15. Phase 2B ventilation sound paths, machinery masking and electrical outages (deployed).
-16. Phase 2B temporary hearing impairment and alert-dependent ambience (implemented on branch).
-17. Phase 2C stealth integration (next).
+16. Phase 2B temporary hearing impairment and alert-dependent ambience (deployed).
+17. Phase 2C stealth integration (implemented on branch).
+18. Phase 3A individual guard traits and stress responses (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -113,7 +114,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 ### 2C. Stealth integration
 
-- [ ] Combine illumination, movement, smoke, sound and evidence in detection. Test a generator outage that darkens a corridor while making nearby movement easier to hear.
+- [x] Combine illumination, movement, smoke, local sound and environmental evidence in detection. Verified that cutting Generator power makes movement harder to see and footsteps easier to hear.
 
 ## Phase 3 — Human simulation
 
@@ -224,5 +225,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/ventilation-step15` | Phase 2B, Step 15 — Ventilation and machinery masking | 35 Chromium scripts and pack round trip passed. Checked grille clearance, delayed stereo returns, local investigations, fan and pump masking, standby and power restoration. Rendered a stereo comparison. One duct hop per sound. Headphone tuning pending. Awaiting deployment. Next is Step 16. |
 | `dcfb1c3` | Release of #32 | Pages deployment succeeded. The packed game matched the release blob and passed Chromium integration. Direct public access returned HTTP 403 from this workspace. |
 | `feature/hearing-step16` | Phase 2B, Step 16 — Hearing and facility alerts | 36 Chromium scripts and pack round trip passed. Checked suppression, occlusion, flash exposure, guard recovery, local suspicion, power cuts, rendered filtering, radio and PA. Rendered stereo demo. Facility-wide loops approximate speakers and radio traffic. Headphone tuning pending. Awaiting deployment. Next is Phase 2C, Step 17. |
+| `d415cb1` | Release of #33 | Pages succeeded. The packed file matched the release blob and passed Chromium integration. The workspace received HTTP 403 from the public URL. |
+| `feature/stealth-step17` / `6156625` / [#34](https://github.com/0-ev3n0dd/night-shift/pull/34) | Phase 2C, Step 17 — Stealth integration | 37 Chromium scripts and pack round trip passed. Tested local clues, hard sight limits, partial smoke, CCTV, movement, stance, patrol beams and power states. In the Generator aisle, the same footfall became audible and first-frame recognition gain fell 29% after power loss. Each guard stores one position per clue type. Playtest tuning pending. Awaiting deployment. Next is Phase 3A, Step 18. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

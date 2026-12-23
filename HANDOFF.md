@@ -171,6 +171,10 @@ Run `python tests/exertion.py` to compare armor loads on the same Receiving shut
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
+Run `python tests/stealth.py` for Phase 2C, Step 17. `visualClarity` checks a height-aware ray and samples the wall-clipped smoke plume. `visualContrast` combines motion, crouch and actual lighting for both guards and CCTV. Cameras use the clearest active feed. Evidence checks also account for smoke, distance, light and patrol beams.
+
+Each guard retains one observed position per clue type. `noteClue` stores copies, including the receiving grille for duct sounds. `attention` fades with time and distance within the room. Sound lasts three seconds, a lost glimpse four and evidence nine. Together they can raise recognition speed by up to 85% while the player is visible. Keep those estimates separate from confirmed visual contact, guard tasks and shared radio reports. The outage tests isolate visual recognition before a patrol beam reaches the player, then check the beam separately.
+
 Run `python tests/hearing.py` for Phase 2B, Step 16. `exposeEars` adds a bounded dose per listener for shots, kicks and flashes. A height-aware ray checks obstructions. `hearingStep` recovers on simulation time even when muted. The world low-pass filter leaves UI and music alone. Guard hearing adds a temporary distance penalty in `acousticField.path` alongside machinery masking. Radio reports bypass that penalty.
 
 Two looping mono buffers in `alertLoop` synthesize squelch and PA chimes without touching gameplay randomness. Shared reports raise radio activity. Confirmed contact or a camera alarm can raise the PA with local and Security power intact. The loops convey facility state and have no AI side effects. Recheck `tests/ventilation.py` when changing the mix or hearing costs.

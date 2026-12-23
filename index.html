@@ -680,6 +680,7 @@ function footContact(o,travel,dt,side){
 }
 // Local suspicion only. Footfalls do not give the squad a sighting.
 function hearStep(force){
+ if(!(force>0))return;
  const radius=166*force**.82;
  let hear;
  for(const e of enemies){
@@ -688,8 +689,9 @@ function hearStep(force){
   hear??=acousticField(p);
   const {cost,at}=hear.path(e,radius);
   if(cost>radius)continue;
+  noteClue(e,"sound",at,1-.57*cost/radius);
   e.lastHeard=time;e.memory=pos(at);e.listenUntil=time+.24;
-  if(cost<radius*.76){
+  if(cost<radius*.76||attention(e,at)>.27){
    e.search=2;
    changeTask(e,'investigate',e.memory,3.8)
   }
@@ -1402,20 +1404,22 @@ function cutSecurity(){
  notice='CCTV OFFLINE   /   LOCKS RELEASED';ttl=2.4;cue([520,310])
 }
 const sweepAngle=.45,cameraRange=375;
-function cameraSees(cam,eye){
+function cameraClarity(cam,eye){
  const dx=eye.x-cam.x,dy=eye.y-cam.y,r=hypot(dx,dy);
- return r<cameraRange&&!obscured(cam,eye)&&(r<1||(dx*sin(cam.a)-dy*cos(cam.a)>r*cos(sweepAngle)&&
-  ray(cam,dx/r,dy/r,r+.1,lensHeight,(eye.z-lensHeight)/r)>r))
+ if(r>=cameraRange||(r>=1&&dx*sin(cam.a)-dy*cos(cam.a)<=r*cos(sweepAngle)))return 0;
+ return visualClarity(cam,eye,r,lensHeight,eye.z)
 }
+function cameraSees(cam,eye){return cameraClarity(cam,eye)>0}
 function tickSecurity(dt){
  const active=staffed(),eye=viewpoint();
- let watched=false;
+ let watched=0;
  for(const cam of security.cameras){
   if(connected(cam))aimCamera(cam,cam.base+sin(time*.81+cam.phase)*.55);
-  cam.tracking=active&&connected(cam)&&cameraSees(cam,eye);
-  watched||=cam.tracking
+  const clarity=active&&connected(cam)?cameraClarity(cam,eye):0;
+  cam.tracking=clarity>0;
+  watched=max(watched,clarity)
  }
- security.exposure=active?max(0,min(1,security.exposure+dt*(watched?.92:-1.6))):0;
+ security.exposure=active?max(0,min(1,security.exposure+dt*(watched?.92*watched*visualContrast():-1.6))):0;
  if(watched&&security.exposure>=1&&time>=security.alarm){
   logIntel('CCTV REPORT',eye);
   detected=true;security.alarm=time+6;notice='CCTV   /   POSITION REPORTED';ttl=2;
@@ -2337,6 +2341,7 @@ function disturb(at,radius){
   if(e.task==='monitor'&&room(at)!==7)continue;
   const path=hear.path(e,radius);
   if(path.cost>radius)continue;
+  noteClue(e,"sound",path.at,1-.57*path.cost/radius);
   e.memory=pos(path.at);e.lastHeard=time;e.listenUntil=time+.22;e.search=2;
   changeTask(e,'investigate',e.memory,5)
  }
@@ -3145,8 +3150,10 @@ function tickSmoke(dt){
   return true
  })
 }
-function smokeLimit(o,x,y,limit){
- if(!clouds.length)return limit;
+// The renderer needs the cutoff distance. Perception also needs transmission
+// through thinner parts of the same wall-clipped plume.
+function smokeLimit(o,x,y,limit,transmission=false){
+ if(!clouds.length)return transmission?1:limit;
  let start=limit,end=0;
  for(const t of clouds){
   const dx=t.x-o.x,dy=t.y-o.y,along=x*dx+y*dy;
@@ -3162,9 +3169,9 @@ function smokeLimit(o,x,y,limit){
    const i=Math.round(atan2(dy,dx)*plumeRays/tau+plumeRays)%plumeRays;
    if(d2<t.rim[i]**2)opacity+=step*t.opacity*min(1,3*(1-d2/(t.radius*t.radius)))
   }
-  if(opacity>=54)return s
+  if(opacity>=54)return transmission?0:s
  }
- return limit
+ return transmission?1-opacity/54:limit
 }
 function obscured(a,b){
  if(!clouds.length)return false;
@@ -3821,7 +3828,7 @@ function prepareGuards(){
   e.loadout=guardKits[roster[i%roster.length]];
   e.pressure=e.flinch=e.recoil=e.composure=0;e.track=null;e.braceUntil=0;
   e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
-  e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
+  e.clues={};e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
   e.id=i;e.home=pos(e);e.index=0;e.detour=0;
   e.lastSeen=-100;e.lastHeard=-100;e.memory=null;e.nextCover=0;e.shots=0;e.search=0;
   e.cover=null;e.action=e.doorDuty=null;e.doorRest=0;e.listenUntil=0;e.threat=false;
@@ -4173,6 +4180,7 @@ function signal(at,kind,actor){
   if(path.cost>range)return false;
   if(!path.via||path.normal<=range)return true;
   if(!e.alert&&!e.role&&!e.call&&!engaged(e)&&e.stun<=0){
+   noteClue(e,"sound",path.at,1-.57*path.cost/range);
    e.memory=pos(path.at);e.lastHeard=time;e.listenUntil=time+.24;e.search=2;
    changeTask(e,'investigate',e.memory,5)
   }
@@ -4430,9 +4438,37 @@ let intel;
 function logIntel(text,at){
  intel.event={text,at:pos(at),time};
 }
-function recognize(e,seen,d,visible,dt){
+// Only a real visual path can advance recognition. Use the same smoke
+// integral for cameras, guards and evidence without sampling a second ray.
+function visualClarity(eye,target,d,z,targetZ){
+ if(d<.01)return 1;
+ const x=(target.x-eye.x)/d,y=(target.y-eye.y)/d;
+ if(ray(eye,x,y,d+.1,z,(targetZ-z)/d)<=d)return 0;
+ return smokeLimit(eye,x,y,d,true)
+}
+function visualContrast(){
+ const speed=min(1.5,hypot(p.forward||0,p.right||0));
+ return (1+.72*speed)/(.95+.55*p.duck+(lamp?.08:.7)*concealment())
+}
+// One frozen location per sense per observer. Repetition reinforces the
+// same patch briefly. A new clue elsewhere replaces that sense's old lead.
+const clueLife={sound:3,evidence:9,glimpse:4};
+function clueWeight(clue,at){
+ if(!clue||time>=clue.until||room(at)!==room(clue.at))return 0;
+ return clue.strength*(clue.until-time)/clueLife[clue.kind]*(1-ramp(dist(at,clue.at),36,190))
+}
+function noteClue(e,kind,at,strength){
+ const prior=clueWeight(e.clues[kind],at);
+ e.clues[kind]={kind,at:pos(at),until:time+clueLife[kind],strength:min(1,strength+.45*prior)}
+}
+function attention(e,at){
+ const c=e.clues;
+ return min(.85,.48*clueWeight(c.sound,at)+.52*clueWeight(c.evidence,at)+.42*clueWeight(c.glimpse,at))
+}
+function recognize(e,seen,d,visible,dt,clarity=1){
  if(!visible){
   e.radioOpen=false;
+  if(e.glimpse>0)noteClue(e,"glimpse",e.lastGlimpse,e.glimpse);
   if(e.glimpse>=.42&&!e.role&&!engaged(e)&&e.task!=='monitor'){
    e.memory=e.lastGlimpse;e.search=2;
    changeTask(e,'investigate',e.memory,4)
@@ -4440,13 +4476,12 @@ function recognize(e,seen,d,visible,dt){
   e.glimpse=0;
   return false
  }
- if(e.alert||lamp||d<100||time-e.lastSeen<2){
+ if(e.alert||(clarity>.72&&(lamp||d<100||time-e.lastSeen<2))){
   e.glimpse=0;
   return true
  }
- const speed=min(1.5,hypot(p.forward||0,p.right||0));
- const seconds=(.18+d/740)*(.95+.55*p.duck+.7*concealment())*
-  [1.25,1,.76][difficulty]*(e.threat?.52:1)/(1+.72*speed);
+ const seconds=(.18+d/740)*[1.25,1,.76][difficulty]*(e.threat?.52:1)/
+  (visualContrast()*clarity*(1+attention(e,seen)));
  e.lastGlimpse=pos(seen);
  e.glimpse=min(1,e.glimpse+dt/seconds);
  if(e.glimpse<1)return false;
@@ -4467,9 +4502,10 @@ function inspectScene(e){
   const reach=kind==='body'?355:245;
   if(d<1||d>reach)return false;
   const dim=darkness(room(item));
-  if(dim&&d>reach*(1-.6*dim*(1-beamIntensity(e,item))))return false;
   if(d>48&&x*sin(e.a)-y*cos(e.a)<d*.42)return false;
-  if(obscured(eye,item)||ray(eye,x/d,y/d,d+.1,eye.z,(z-eye.z)/d)<=d)return false;
+  const clarity=visualClarity(eye,item,d,eye.z,z);
+  if(d>reach*clarity*(1-.6*dim*(1-beamIntensity(e,item))))return false;
+  noteClue(e,"evidence",item,1);
   beginCall(e,kind,item,item);
   e.memory=pos(item);e.search=1;e.listenUntil=time+.5;
   changeTask(e,'investigate',item,6);
@@ -4548,8 +4584,9 @@ function guardThink(e,dt){
  if(e.doorDuty&&respondAtDoor(e,dt))return;
  if(e.stun>0){e.glimpse=0;e.radioOpen=false;e.alert=false;e.shots=0;return}
  let seen=viewpoint(),eye=viewpoint(e),d=dist(eye,seen),was=e.alert,angle=atan2(seen.x-eye.x,eye.y-seen.y);
- const visible=d<560*(1-(lamp?.12:.57)*concealment())&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
- e.alert=recognize(e,seen,d,visible,dt);
+ const inView=d<560*(1-(lamp?.12:.57)*concealment())&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15));
+ const clarity=inView?visualClarity(eye,seen,d,eye.z,seen.z):0;
+ e.alert=recognize(e,seen,d,clarity>0,dt,clarity);
  if(e.glimpse>0&&!engaged(e)){
   facePoint(e,e.lastGlimpse,dt,3.5);
   return

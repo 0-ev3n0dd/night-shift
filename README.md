@@ -48,6 +48,12 @@ The armory displays the combined weight of your weapons, attachments, armor and 
 
 Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to recover. As you tire, your sprint slows toward a jog and your breathing moves the sights. Walk to recover or stop for faster recovery. Focus helps steady the weapon while you catch your breath. Guards can hear your footsteps. The breathing cue is for you alone.
 
+## Breaking contact
+
+Guards pay closer attention to places where they recently heard footsteps, caught a glimpse of you, or found a body or damaged equipment. A second faint step can turn a moment of listening into a search. Break sight and relocate quietly. Doubling back past the same guard too soon makes you easier to recognize.
+
+Thin smoke slows recognition by guards and cameras. Dense smoke blocks sight, but footsteps still carry. Try walking down the Generator aisle with the breaker on and off. Cutting power hides movement in the shadows while exposing the sound of your boots.
+
 ## Moving quietly
 
 Nearby gunfire, kicked doors and flash grenades briefly muffle your hearing. Repeated shots build up the effect. Suppressors, distance and solid cover reduce it. Guards can miss quiet footsteps while their hearing recovers. A close flash takes about three seconds to clear.
