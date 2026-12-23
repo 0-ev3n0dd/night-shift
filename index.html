@@ -1722,7 +1722,7 @@ function updatePosture(dt){
  p.peek??=0;p.duck??=0;
  let b=p.brace,t=b&&(b.nx?p.y:p.x);
  let pop=b?.low&&!b.turn&&focus&&!reload&&!p.action;
- let target=p.crouch&&!pop?1:0;
+ let target=p.action?.body?1:p.crouch&&!pop?1:0;
  p.duck+=(target-p.duck)*(1-Math.exp(-18*dt));
  let side=Number(!!keys.KeyE)-Number(!!keys.KeyQ);
  let goal=side*31;
@@ -1748,7 +1748,8 @@ function stanceHUD(w,h){
  const nearby=b||findPlayerCover();
  let hint=b?`${bindLabel('Space')}  LEAVE`:nearby?`${bindLabel('Space')}  COVER`:p.crouch?`${bindLabel('ControlLeft')}  STAND`:`${bindLabel('ControlLeft')}  CROUCH`;
  if(gun.contact)msg=(b.low?'LEDGE':'CORNER')+'   /   '+supportLabel();
- if(p.action?.vault){msg='VAULTING';hint='CROSSING LOW COVER'}
+ if(p.action?.body){msg=p.action.search?'SEARCHING':'DRAGGING';hint=p.action.search?'CHECKING KIT':'RELEASE '+bindLabel('KeyB')+' TO DROP'}
+ else if(p.action?.vault){msg='VAULTING';hint='CROSSING LOW COVER'}
  else if(b?.turn){msg='TURNING CORNER';hint=bindLabel('Space')+'  LEAVE'}
  else if(b&&connectedCorner(b))hint=canTurnCorner()?bindLabel('Space')+'  TURN CORNER':'RELEASE MOVEMENT TO LEAVE';
  else if(b&&b.low&&p.crouch)hint+=`    ${bindLabel('Mouse2')}  RISE`;
@@ -1970,7 +1971,7 @@ const bindingGroups=[
  ['WEAPONS & GEAR',[
   ['Mouse0','Fire'],['Mouse2','Focus aim'],['KeyR','Reload'],['KeyX','Swap weapons'],
   ['Digit1','Primary weapon'],['Digit2','Sidearm'],['KeyG','Use equipment'],['KeyL','Flashlight'],
-  ['KeyT','Cycle range drill'],['KeyB','Range armory'],['KeyZ','Switch shoulder']
+  ['KeyT','Cycle range drill'],['KeyB','Search / drag / armory'],['KeyZ','Switch shoulder']
  ]],
  ['VIEW & SYSTEM',[
   ['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Tab','Map'],['KeyV','Camera feeds'],
@@ -2031,6 +2032,7 @@ function openBindings(){
 function releaseInput(code){
  const k=actionFor(code);
  if(!k)return;
+ if(k==='KeyB')releaseBody();
  if(k==='KeyF')doorInput(true);
  if(k==='KeyH')releaseDoor();
  if(k==='KeyG'&&primed){
@@ -2046,6 +2048,7 @@ function releaseInput(code){
  }
 }
 function mode(s){
+ if(p?.action?.body)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
  primed=false;
@@ -2143,6 +2146,11 @@ function gameplayInput(e,physical){
  if(!k)return;
  if(p.action?.vault&&!['KeyP','KeyM','BracketLeft','BracketRight','Mouse2','KeyW','KeyA','KeyS','KeyD'].includes(k))return;
  keys[k]=true;
+ if(p.action?.body){
+  if(k==='KeyB')return;
+  if(['Mouse0','Mouse2','Tab','KeyR','KeyX','Digit1','Digit2','ShiftLeft','KeyG','Space','KeyC','KeyF','KeyH'].includes(k))p.action=null
+ }
+ if(!training&&state==='live'&&k==='KeyB'){handleBody();return}
  if(k==='KeyC'){beginVault();return}
  if(p.action?.vault&&k==='Mouse2')return;
  if(k==='KeyZ'){
@@ -2331,7 +2339,8 @@ function respondAtDoor(e,dt){
  return true
 }
 function doorObstructed(d){
- return (p.action?.vault&&vaultObstacle(p.action,d))||
+ return (p.action?.body&&touches(p.action.body.x,p.action.body.y,d,15))||
+  (p.action?.vault&&vaultObstacle(p.action,d))||
   [p,...enemies].some(o=>o.hp&&touches(o.x,o.y,d,14.99))
 }
 function easeDoor(dt){
@@ -2457,7 +2466,8 @@ function animateDoors(dt){
   if(d.pushRate)coastDoor(d,dt)
  }
  if(p.handReturn&&time-p.handReturn.start>.18)p.handReturn=null;
- if(p.action?.manual)easeDoor(dt);
+ if(p.action?.body)bodyStep(dt);
+ else if(p.action?.manual)easeDoor(dt);
  else if(p.action&&!p.action.vault&&(p.action.age+=dt)>p.action.span)p.action=null;
  for(let d of doors)if(d.moving){
   d.clock+=dt;
@@ -3073,6 +3083,7 @@ function advanceRounds(dt){
    }
    if(distance>=range||destructible)return false;
    if(body===p){
+    if(p.action?.body)p.action=null;
     play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);let absorb=min(armor,b.damage);armor-=absorb;p.hp=max(0,p.hp-b.damage+absorb);hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
    }else if(body){
     if(!body.safe&&!b.group?.hit){stats.hits++;if(b.group)b.group.hit=true}
@@ -4078,7 +4089,7 @@ function sprintSpeed(load){
 function exertionStep(dt,running,load){
  const speed=hypot(p.mx,p.my)/dt;
  const travel=min(1,speed/(weapon.move*sprintSpeed(load)));
- const effort=running?travel:0;
+ const effort=p.action?.body?min(1,speed/95):running?travel:0;
  const burden=.55+.45*load/11.4;
  const recovery=(speed<5?.155:.09)/burden;
  p.fatigue=min(1,max(0,p.fatigue+dt*(effort*.112*burden-recovery*max(0,1-effort*5))));
@@ -4099,11 +4110,77 @@ function staminaHUD(y){
  label('STAMINA',34,y+12,11,col,'left');
  box(95,y+10,104,4,'#43525a');box(95,y+10,104*(1-p.fatigue),4,col)
 }
+// Use the actual fallen actor as evidence. Patrol sight, radio calls and
+// replay capture all read the same world position as the renderer.
+function nearbyBody(){
+ if(training||state!=='live')return;
+ let nearest,range=52;
+ for(const b of enemies){
+  if(b.hp||!(b.fall>=1))continue;
+  const r=dist(p,b);
+  if(r<range&&clearView(p,b)){nearest=b;range=r}
+ }
+ return nearest
+}
+const gripTime=.24;
+function handleBody(){
+ if(!canTurnCorner()||fire||focus||keys.KeyF||p.doorPress||keys.ShiftLeft)return;
+ const b=nearbyBody();
+ if(!b)return;
+ releaseCover();stopMovement();
+ p.action={body:b,age:0,span:.9,grip:max(34,dist(p,b)),scrape:0};
+ ttl=0;play('cloth',.21,p)
+}
+function releaseBody(){
+ const a=p.action;
+ if(!a?.body||a.search)return;
+ if(a.age<gripTime&&!a.body.searched)a.search=true;
+ else p.action=null
+}
+function bodyStep(dt){
+ const a=p.action,b=a.body;
+ if(!clearView(p,b)||dist(p,b)>55||b.hp){p.action=null;return}
+ a.age=min(a.span,a.age+dt);
+ if(!a.search||a.age<a.span)return;
+ b.searched=true;p.action=null;
+ const repair=min(10,armorMax-armor);
+ armor+=repair;
+ // A roster gives an assigned post, never live tracking.
+ const contact=enemies.find(e=>e.hp&&e.home&&!e.postKnown);
+ if(contact)contact.postKnown=true;
+ notice=[repair?'ARMOR +'+repair:'',contact?'POST MARKED ON '+bindLabel('Tab'):''].filter(Boolean).join('   /   ')||'NO USABLE KIT';
+ ttl=2;play('snap',.21,p)
+}
+function pullBody(oldX,oldY){
+ const a=p.action,b=a.body;
+ const r=dist(b,p),x=p.x-b.x,y=p.y-b.y;
+ if(!clearView(p,b)){p.x=oldX;p.y=oldY;return}
+ if(r<=a.grip)return;
+ // Pull only the slack taken up by this step. Slide along clear axes,
+ // stopping the operator too if the body catches on the other side.
+ const before=pos(b),t=(r-a.grip)/r;
+ move(b,x*t,y*t);
+ if(dist(p,b)>a.grip+1||!clearView(p,b)){
+  p.x=oldX;p.y=oldY;b.x=before.x;b.y=before.y;
+  b.mx=b.my=0;return
+ }
+ const travel=dist(b,before);
+ if(!travel)return;
+ const delta=atan2(-x,y)-.52-b.a;
+ b.a+=atan2(sin(delta),cos(delta))*(1-Math.exp(-travel/18));
+ a.scrape+=travel;
+ if(a.scrape>=36){
+  a.scrape-=36;
+  play('cloth',p.crouch?.17:.32,b,{rate:.78});disturb(b,p.crouch?64:110)
+ }
+}
 function movePlayer(dt){
  const x=Number(!!keys.KeyD)-Number(!!keys.KeyA),y=Number(!!keys.KeyS)-Number(!!keys.KeyW);
  const running=keys.ShiftLeft&&!focus&&!fire&&!gun.pending&&!gun.present&&!p.crouch&&!p.brace&&(x||y);
  const load=carriedMass(charges);
- const speed=weapon.move*(focus?91:running?sprintSpeed(load):177)*
+ const tending=p.action?.body;
+ const pace=tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
+ const speed=weapon.move*pace*
   (p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1)/(hypot(x,y)||1);
  const tx=(x*cos(p.a)-y*sin(p.a))*speed,ty=(x*sin(p.a)+y*cos(p.a))*speed;
  const vx=p.vx,vy=p.vy;
@@ -4128,7 +4205,7 @@ function movePlayer(dt){
  if(state==='hub'||training&&course)move(p,dx,dy);
  else{
   let [mx,my]=slideCover(dx,dy,dt,tx*dt,ty*dt);
-  if(!training&&(mx||my))pushing=pressDoor(near,mx,my,dt,tx,ty);
+  if(!training&&!tending&&(mx||my))pushing=pressDoor(near,mx,my,dt,tx,ty);
   if(pushing&&touches(p.x+mx,p.y+my,near,15)){
    // Follow a resisting panel up to contact rather than dropping the whole step.
    let lo=0,hi=1;
@@ -4140,7 +4217,8 @@ function movePlayer(dt){
    const slide=max(0,mx*near.u+my*near.v)*(1-lo);
    mx=mx*lo+near.u*slide;my=my*lo+near.v*slide
   }
-  move(p,mx,my)
+  move(p,mx,my);
+  if(tending)pullBody(oldX,oldY)
  }
  if(training)drillStep(dt,x||y);
  // Never store a blocked component or convert a cover snap into momentum.
@@ -4660,8 +4738,9 @@ function operator(o,origin){
  const vault=action?.vault?action:null;
  const tuckLegs=vault?ramp(progress,.1,.32)*(1-ramp(progress,.69,.91)):0;
  const brace=action?.bracing?ramp(progress,0,1):0;
- const extend=action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
- const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault?extend:0;
+ const dragging=action?.body?ramp(progress,0,.27):0;
+ const extend=action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
+ const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault&&!action.body?extend:0;
  const arm=o.loadout?.gun;
  const loading=own?(reload?1-reload/weapon.load:0):o.reload?1-o.reload/guardLoadTime(arm):0;
  const tube=model.pellets,rook=model.name==='Rook';
@@ -4677,7 +4756,7 @@ function operator(o,origin){
  const load=own?(p.brace?.28:1)*(1-.45*steady)*(1-.3*o.duck):0;
  const sideLoad=own?load*(o.loadX*cos(o.a)+o.loadY*sin(o.a)):0;
  const push=own?load*(o.loadX*sin(o.a)-o.loadY*cos(o.a)):0;
- const lean=5*brace+6*tuckLegs+2.3*fw-9*kick-4*reaction+steady*2+4*push;
+ const lean=6*dragging+5*brace+6*tuckLegs+2.3*fw-9*kick-4*reaction+steady*2+4*push;
  const shift=-4*tuckLegs+1.8*rt+3.2*sideLoad+stride*sin(phase)*1.4-7*kick;
  const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
@@ -5072,6 +5151,11 @@ function operator(o,origin){
       if(t>.5)limb(hand,blend(hand,grip,t),5,glove,'#737661')
      }
      if(loading||tilt)hand=service(hand);
+     if(dragging){
+      const dx=action.body.x-o.x,dy=action.body.y-o.y;
+      const scale=min(1,24/max(1,hypot(dx,dy)));
+      hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*scale,(dx*sin(o.a)-dy*cos(o.a))*scale,13,'contact'),dragging)
+     }
      const returning=own&&!action&&!loading&&!swap&&p.handReturn;
      if(reach||returning){
       const d=(action||returning).door;
@@ -6429,6 +6513,10 @@ function floorPlan(print=false,layout=null){
  local(0,0,PI/4,()=>{box(-a,-a,2*a,2*a,'#051622');box(-a*.82,-a*.82,a*1.64,a*1.64,color)});
  label(t.id,0,0,a*1.15,'#09161e')
  });
+ if(!layout)for(const e of enemies)if(e.postKnown){
+  const {x,y}=e.home;
+  oval(x,y,f/z,f/z,'#081418');label('P',x,y,1.3*f/z,mint)
+ }
  if(!layout&&op===3&&enemies.filter(e=>e.hp).length<=2)for(let e of enemies)if(e.hp)oval(e.x,e.y,f/z*.7,f/z*.7,'#ff6259')
  }
  if(layout){c.restore();c.restore();return}
@@ -6439,7 +6527,7 @@ function floorPlan(print=false,layout=null){
  });
  c.restore();
  label('●  '+(print?'START':'YOU'),x0,H-24,f,mint,'left');
- label(print?'1–9  ENTRY POINTS':'L  LOCK    A  ALERT LOCK    ×  BLOCK    ●  CCTV',W*.5,H-24,f,gold);
+ label(print?'1–9  ENTRY POINTS':'L  LOCK   A  ALERT LOCK   ×  BLOCK   ●  CCTV   P  POST',W*.5,H-24,f,gold);
  label(print?'LEVEL 01':`${bindLabel('Tab')}   /   RELEASE`,W-x0,H-24,f,white,'right');
  c.restore()
 }
@@ -6503,10 +6591,14 @@ function hud(){
  }
  if(task&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyF')}    /    `+task.action;
  if(primed)msg=`RELEASE ${bindLabel('KeyG')} THROW   /   ${bindLabel('Mouse2')} SHORT   /   ${bindLabel('Mouse0')} CANCEL`;
+ const body=!p.action&&!primed&&!reload&&!swap&&!focus&&!fire&&!task&&!atConsole()&&nearbyBody();
+ if(p.action?.body)msg=p.action.search?'SEARCHING GUARD':p.action.age<gripTime?'TAKING HOLD':'RELEASE '+bindLabel('KeyB')+'   /   DROP BODY';
+ else if(body&&ttl<=0)msg=(body.searched?'':bindLabel('KeyB')+'  SEARCH    ')+'HOLD '+bindLabel('KeyB')+'  DRAG';
  if(msg&&state==='live'){
  const l=msg.length*8+32,aiming=gun.steady>=.35;
  const cx=aiming?w-32-l/2:m,top=aiming?h-147:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
+ if(p.action?.body)box(cx-l/2,top+30,l*min(1,p.action.age/(p.action.search?p.action.span:gripTime)),3,teal);
  if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
  if(p.doorPress)box(cx-l/2,top+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
  if(held)box(cx-l/2,top+30,l*held,3,teal);
@@ -6733,6 +6825,7 @@ function uiDraw(now){
   ['MOUSE / '+group('ArrowLeft','ArrowRight'),'Turn the operator and camera together.'],
   [group('Mouse0','Mouse2'),'Fire / Hold to look farther downrange.'],
   [bindLabel('KeyF'),'Interact or open quietly. Hold to kick a closed door.'],
+  [bindLabel('KeyB'),'Tap to search a fallen guard. Hold to drag, release to drop.'],
   ['HOLD '+bindLabel('KeyH'),'Ease a door. Release to stop. Hold again to reverse.'],
   ['HOLD '+bindLabel('KeyF'),'Complete a marked objective or extract.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
@@ -6744,7 +6837,7 @@ function uiDraw(now){
   [group('Space','KeyZ'),'Cover or turn while moving at edge / Switch shoulder.'],
   [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
  ];
- rows.forEach(([a,b],i)=>{mono(a,0,187+i*26,min(15,495/a.length),gold);txt(b,324,187+i*26,16)});
+ rows.forEach(([a,b],i)=>{mono(a,0,184+i*24,min(15,495/a.length),gold);txt(b,324,184+i*24,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{
  let won=state==='won',kills=enemies.filter(e=>!e.hp).length;

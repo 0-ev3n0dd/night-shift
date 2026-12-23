@@ -20,6 +20,12 @@ Walk north through the striped doorway in the right wing to practice. Walk back 
 
 Aim at the center of a plate and hold fire. The operator corrects the initial kick in both firing modes. Longer bursts spread around your aim point. Hold right mouse for a tighter group or pause between bursts to recover. The laser follows the muzzle throughout.
 
+## Fallen guards
+
+In a mission, **hold B** near a fallen guard and move away to drag them. Release B to drop them. Dragging costs stamina and makes noise. Toggle crouch with Ctrl for a slower, quieter pull. Use solid cover to hide a body from a patrol. A guard who has already seen it can still report where it was.
+
+**Tap B** and wait for the search to finish. Each guard can be searched once. You can recover up to 10 points of damaged armor and mark another guard’s assigned post with **P** on the Tab map. The marker stays at that post when the guard moves. B still opens the range armory during practice.
+
 ## Movement and cover
 
 Press **Z** to switch the primary weapon between shoulders. Hold focus near a corner and try the shoulder nearest the opening to expose less of your body. The HUD shows the active shoulder. Drawing a sidearm preserves your primary shoulder choice. Change the key in **Settings → Keybindings**.

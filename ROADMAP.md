@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 1, Physical simulation\
-**Next milestone** — Physical simulation, step 6, door wedges (1D)\
-**Last gameplay release** — [#22](https://github.com/0-ev3n0dd/night-shift/pull/22) added guard bracing and yielding. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51245603554) succeeded at `3e177a0`.\
-**In review** — `feature/guard-locks` adds patrol closures and temporary alert locks. Awaiting deployment.
+**Next milestone** — Phase 1, Step 8, remaining ballistics and destruction (1A and 1E)\
+**Last gameplay release** — [#23](https://github.com/0-ev3n0dd/night-shift/pull/23) added patrol closures and temporary alert locks. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51247171279) succeeded at `afaa0bf`.\
+**In review** — `feature/body-drag` implements Step 7, body handling, concealment, searches and evidence. Awaiting deployment.
 
-Next, prototype a recoverable door wedge. Check placement from both sides, guard discovery and rerouting, removal, forced entry and mission reset. Protect entry and extraction routes.
+Follow the numbered order below. Start Step 8 with penetration through thin partitions and furniture, then cover material and angle-dependent ricochets, ammunition tradeoffs and expanded destruction. Verify these together before Step 9 integration. Keep door wedges, keycards and movable furniture in the backlog unless explicitly reprioritized.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -69,18 +69,18 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 1E. Remaining physical interactions
 
 - [ ] Finish penetration coverage, material and angle-dependent ricochets, ammunition tradeoffs and expanded destructible materials.
-- [ ] Drag and conceal bodies, search for equipment and intelligence, and connect discoveries to guard searches.
+- [x] Drag fallen guards behind cover, search for armor and post assignments, and let patrols discover and investigate their new position.
 - [ ] Review collision, animation, performance and interactions across the hub, training and missions.
 
-### Recommended order from here
+### Development order
 
 1. Movement, acceleration and momentum (deployed).
 2. Weapon inertia and ready positions (deployed).
 3. Stamina, breathing and equipment weight (deployed).
 4. Foot placement and equipment animation (deployed).
 5. Shoulder switching, connected cover, weapon support and low vaults (deployed).
-6. Door physics and contextual interactions (guard bracing deployed, patrol closures and alert locks on branch).
-7. Body dragging and environmental interactions.
+6. Door physics and contextual interactions (deployed).
+7. Body dragging and environmental interactions (implemented on branch).
 8. Remaining ballistics and destruction.
 9. Phase 1 integration, regression testing and optimization.
 10. Begin the remaining Phase 2 work.
@@ -195,5 +195,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/guard-bracing` | 1D step 6 — Contested doors | 24 Chromium suites passed. Tested both sides of Receiving and West Transfer, patrol recovery, pressure, interruption and kicks. Reviewed scripted footage. Rechecked the door and guard behavior after HUD and smoke adjustments. Human timing feedback pending. Not deployed. Next up is securing doors. |
 | `3e177a0` | Release of #22 | GitHub confirmed deployment. The game blob matched the deployed commit and opened in Chromium. The public URL returned HTTP 403 from the workspace. |
 | `feature/guard-locks` | 1D step 6 — Patrol closure and alert security | 25 Chromium suites passed. Checked 36 mission and entrance combinations with added locks, radio assignments, patrol traffic, interruption, power loss, console release and breach. Reviewed scripted Receiving footage. Guards skip closures when the panel swings away from their destination or the crossing is busy. Human pacing review pending. Not deployed. Next up is door wedges. |
+| `afaa0bf` | Release of #23 | GitHub confirmed Pages deployment. The game blob matched the deployed commit and opened in Chromium. Direct access to the public URL returned HTTP 403 from this workspace. |
+| `feature/body-drag` | Phase 1, Step 7 — Body handling and searches | 26 Chromium suites passed. Tested movement at 30, 60 and 144 Hz, obstacles, cover, discovery, saved radio locations, interrupted searches, remapping, quieter crouched drags and mission reset. Reviewed scripted South Yard footage. Collision uses the actor footprint, so individual limbs can overlap scenery. Human tuning pending. Not deployed. Continue with Step 8. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
