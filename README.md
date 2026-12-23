@@ -30,6 +30,8 @@ Your weapon lowers during a sprint and lifts when the muzzle gets close to a wal
 
 To round a corner, keep moving along cover toward the edge. When **TURN CORNER** appears, tap **Space**. The operator pulls out of the peek, checks the path and follows the adjoining face. This works between two tall faces or two low faces. Release movement and tap Space to detach, or back away. Sprinting also breaks contact.
 
+In a mission, face a shallow crate or desk up close and press **C** when **VAULT** appears. You can start from cover or while standing free. A blocked path keeps you in place. You cannot fire during the crossing, and guards can hear you land. You return to your previous stance on the other side.
+
 To steady a primary weapon, stop while attached to cover and hold focus. The support hand settles on a low ledge or against a corner within reach. Watch for **SUPPORTED** before firing. Movement, a reload, a shoulder change or loss of contact interrupts the bonus. Try the left crate and the outer edges of the right locker at the practice range. Sidearms stay unsupported.
 
 Players and guards take longer strides as they pick up speed. Side steps follow the same rhythm as forward steps at a given speed. Each footfall lines up with a boot landing. Direction changes and braking shift belt pouches. The holster and slung weapon settle as you stop. Boots use the same positions for drawing and contact with loose casings.
