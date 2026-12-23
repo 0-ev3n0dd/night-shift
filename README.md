@@ -48,6 +48,12 @@ The armory displays the combined weight of your weapons, attachments, armor and 
 
 Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to recover. As you tire, your sprint slows toward a jog and your breathing moves the sights. Walk to recover or stop for faster recovery. Focus helps steady the weapon while you catch your breath. Guards can hear your footsteps. The breathing cue is for you alone.
 
+## Reading the guards
+
+Each shift mixes confidence, aggression and experience independently of equipment. Two guards carrying the same carbine can react differently. An experienced guard tends to steady their aim sooner. An aggressive guard may stay exposed for another burst while a cautious one heads for cover.
+
+Close calls, hits and flash grenades build stress. A less confident guard can duck, interrupt a burst or hesitate before peeking again. A guard who stops shooting can still finish a radio call. Once incoming fire lets up, guards recover faster while sheltered.
+
 ## Breaking contact
 
 Guards pay closer attention to places where they recently heard footsteps, caught a glimpse of you, or found a body or damaged equipment. A second faint step can turn a moment of listening into a search. Break sight and relocate quietly. Doubling back past the same guard too soon makes you easier to recognize.

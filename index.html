@@ -3287,7 +3287,9 @@ function tickGear(dt){
    t.pulses++;t.burst=.23;
    signal(pos(t),t.decoy?'decoy':'flash',p);
    if(!t.decoy){
-    for(let e of enemies)if(e.hp&&dist(t,e)<215&&clearView(t,e))e.stun=max(e.stun,2.7);
+    for(let e of enemies)if(e.hp&&dist(t,e)<215&&clearView(t,e)){
+     e.stun=max(e.stun,2.7);if(!training)addStress(e,.38)
+    }
     exposeEars(t,1.55,580,6);
     play('blast',.83,t,{wet:1.1,reflect:.26})
    }
@@ -3821,11 +3823,19 @@ const guardKits=[
  {gun:{...arsenal[3],sight:2,muzzle:2},reach:440,burst:1,spread:.10,power:1.38,pause:1.35,band:'#a0ceff'}
 ];
 let report=null;
+// Shuffle each trait separately from equipment. Every shift includes both
+// ends of each scale, but confidence need not imply aggression or training.
+function traitRoll(){
+ return mix(enemies.map((_,i)=>(i+.5)/enemies.length))
+}
 function prepareGuards(){
  report=null;
  const roster=mix([0,0,0,0,1,1,2,2,3,3]);
+ const confidence=traitRoll(),aggression=traitRoll(),experience=traitRoll();
  for(let [i,e] of enemies.entries()){
   e.loadout=guardKits[roster[i%roster.length]];
+  e.traits={confidence:confidence[i],aggression:aggression[i],experience:experience[i]};
+  e.stress=e.hesitateUntil=e.nextHesitation=0;
   e.pressure=e.flinch=e.recoil=e.composure=0;e.track=null;e.braceUntil=0;
   e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
   e.clues={};e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
@@ -4278,14 +4288,14 @@ function guardLean(a,at,sign){
 // a close-range guard will risk moving forward to a better position.
 function hasSupport(e,at){
  return enemies.some(b=>b!==e&&b.hp&&b.alert&&b.task==='fight'&&!b.reload&&
-  b.stun<=0&&!b.flinch&&dist(e,b)<380&&b.memory&&dist(b.memory,at)<110)
+  b.stun<=0&&!b.flinch&&time>=b.hesitateUntil&&dist(e,b)<380&&b.memory&&dist(b.memory,at)<110)
 }
 function findCover(e,threat){
  const start=closestCell(e);if(!start)return null;
  // Keep the route we actually evaluated. A nearby crate can be a long
  // detour behind a partition or require charging through the contact.
  const via=new Map([[start,null]]),q=[start],costs=[dist(e,start)],zone=room(e);
- const push=e.loadout.reach<200&&dist(e,threat)>270&&e.pressure<.35&&hasSupport(e,threat);
+ const push=e.loadout.reach<200&&dist(e,threat)>270&&e.pressure<.35&&e.stress<.32+.4*e.traits.aggression&&hasSupport(e,threat);
  let best=null,score=Infinity;
  for(let i=0;i<q.length;i++){
   const a=q[i],travel=costs[i];
@@ -4340,7 +4350,7 @@ function hideGuard(e){
 }
 function guardPosture(e,dt){
  const c=e.cover,exposed=e.task==='peek'||e.task==='fight';
- const duckAway=!c&&e.pressure>.45&&e.flinch>0&&e.task==='fight';
+ const duckAway=!c&&e.task==='fight'&&(e.pressure>.45&&e.flinch>0||time<e.hesitateUntil);
  if(!c&&!duckAway&&!e.duck&&!e.peek)return;
  const crouch=duckAway||c?.low&&!exposed&&dist(e,c.hide)<32;
  let lean=0;
@@ -4372,11 +4382,42 @@ function nearGuards(b,distance,body){
   pressureGuard(e,.62-.004*gap)
  }
 }
+// Pressure is the immediate flinch. Stress outlasts a burst, but conveys
+// no position, sighting or radio knowledge to the guard or their squad.
+function addStress(e,dose){
+ const {confidence,experience}=e.traits;
+ e.stress=min(1,e.stress+dose*(1.22-.48*confidence-.32*experience));
+ if(e.stress<.52+.27*confidence||time<e.nextHesitation)return;
+ // One finite hesitation, even under sustained fire. Movement, taking
+ // cover and transmitting a confirmed sighting can still proceed.
+ e.hesitateUntil=time+.24+.34*(1-confidence)+.18*(1-experience);
+ e.nextHesitation=e.hesitateUntil+1.6+experience;
+ e.shots=0;e.composure=0
+}
+function recoverStress(e,dt){
+ if(!e.stress||e.pressure>.12||e.stun>0)return;
+ const safe=e.task==='hold'&&!e.alert;
+ const rate=.078+.069*e.traits.experience+.035*e.traits.confidence;
+ e.stress=max(0,e.stress-dt*rate*(safe?1.65:e.alert?.42:1))
+}
+function reactionDelay(e,d){
+ const {experience,confidence,aggression}=e.traits;
+ const base=e.task==='peek'?.21:[.78,.49,.31][difficulty];
+ return base*(1.4-.46*experience-.2*confidence-.14*aggression)+
+  .1*d/560+.13*e.pressure+.28*e.stress+.08*Math.random()
+}
+function wantsCover(e){
+ if(e.hp<=1||!e.rounds||e.loadout.reach>=400||time<e.hesitateUntil)return true;
+ const {confidence,aggression}=e.traits;
+ const risk=e.pressure+.52*e.stress+(time-e.lastHeard<1.4?.4:0);
+ return risk>.24+.32*aggression+.2*confidence
+}
 function pressureGuard(e,amount){
+ addStress(e,.56*amount);
  e.pressure=min(1,e.pressure+amount);
  e.reaction=max(e.reaction||0,amount*.65);
  if(e.flinch<=0&&time>=e.braceUntil){
-  e.flinch=.08+.17*amount;e.braceUntil=time+.72;
+  e.flinch=(.08+.17*amount)*(1.2-.4*e.traits.experience);e.braceUntil=time+.72;
   e.shots=0;e.composure*=.3;
   e.cd=max(e.cd,e.flinch)
  }
@@ -4388,7 +4429,7 @@ function guardFire(e,d){
  const kit=e.loadout,g=kit.gun,origin=viewpoint(e),target=e.track||e.memory;
  const aim=atan2(target.x-origin.x,origin.y-target.y)+e.recoil;
  const spread=kit.spread*(1+max(0,d-kit.reach)/450)*(
-  1.12-.38*e.composure+.54*e.pressure+.13*e.shots);
+  1.12-.38*e.composure+.54*e.pressure+.13*e.shots+e.stress*(.48-.3*e.traits.experience));
  // Commit to a burst at the first shot. Distant contacts get shorter bursts.
  if(!e.shots)e.burst=d>kit.reach*1.55?1:kit.burst;
  // Check the entire dispersion cone, including stragglers entering mid-burst.
@@ -4408,7 +4449,7 @@ function guardFire(e,d){
  e.recoil+=e.dir*g.recoil*(.012+Math.random()*.023);
  if(e.rounds&&e.shots<e.burst){e.cd=g.interval*(1+e.pressure*.45);return}
  e.volleys++;e.shots=0;
- e.cd=kit.pause*(.94+.18*Math.random())+.25*e.pressure+.12*min(2,d/kit.reach);
+ e.cd=kit.pause*(1.12-.32*e.traits.aggression+.14*Math.random()+.23*e.stress)+.25*e.pressure+.12*min(2,d/kit.reach);
  // Cover a teammate's move for one additional volley, then withdraw.
  if(e.cover&&e.volleys===1&&e.rounds&&e.pressure<.25&&enemies.some(b=>
    b!==e&&b.hp&&b.task==='cover'&&b.memory&&dist(b.memory,e.memory)<110&&dist(e,b)<380))return;
@@ -4572,6 +4613,7 @@ function guardThink(e,dt){
  }
  e.flinch=max(0,e.flinch-dt);
  e.pressure=max(0,e.pressure-dt*.48);
+ recoverStress(e,dt);
  e.recoil*=Math.exp(-dt*5);
  if(!e.alert||e.reload||e.stun>0)e.composure=max(0,e.composure-3*dt);
  guardPosture(e,dt);
@@ -4592,10 +4634,11 @@ function guardThink(e,dt){
   return
  }
  if(e.alert){
+  if(!was&&time-e.lastSeen>2)addStress(e,.12);
   e.memory={...pos(seen),duck:p.duck};e.lastSeen=time;e.search=0;e.threat=true;e.listenUntil=0;
   // Aim follows confirmed movement with a small delay. No tracking through walls.
   if(!was||!e.track)e.track=pos(seen);
-  const follow=1-Math.exp(-dt*(10+2*difficulty)/(1+e.pressure));
+  const follow=1-Math.exp(-dt*(8+4*e.traits.experience+2*difficulty)/(1+e.pressure+.5*e.stress));
   e.track.x+=(seen.x-e.track.x)*follow;e.track.y+=(seen.y-e.track.y)*follow;
   if(e.call?.clue)e.call=null;
   if(e.call)e.call.at=pos(seen);
@@ -4603,10 +4646,7 @@ function guardThink(e,dt){
    if(time>=report.radio)signal(seen,'sight',e)
   }else beginCall(e,'contact',seen);
   detected=true;
-  if(!was){
-   const delay=e.task==='peek'?.21:[.78,.49,.31][difficulty];
-   e.cd=max(e.cd,delay+.1*d/560+Math.random()*.12+.13*e.pressure)
-  }
+  if(!was)e.cd=max(e.cd,reactionDelay(e,d));
   if(!['cover','hold','peek','fight'].includes(e.task)){
    e.shots=0;changeTask(e,'fight',null,1.2)
   }
@@ -4634,19 +4674,19 @@ function guardThink(e,dt){
   resumePost(e)
  }
  if(e.task==='fight'&&e.alert&&!e.cover&&!e.reload&&!e.shots&&time>=e.nextCover&&d>105&&
-    (e.hp<=1||e.pressure>.5||time-e.lastHeard<1.4||e.loadout.reach>=400||!e.rounds))seekCover(e);
+    wantsCover(e))seekCover(e);
  if(e.task==='cover'){
   facePoint(e,e.memory,dt,6);
   if(walkRoute(e,dt,146*e.loadout.gun.move,true)||time>e.until){
    if(dist(e,e.cover.hide)>8){resumePost(e);return}
    if(!e.reload&&e.rounds<e.loadout.burst)guardReload(e);
-   changeTask(e,'hold',null,.42+Math.random()*.48)
+   changeTask(e,'hold',null,.62-.36*e.traits.aggression+.56*e.stress+Math.random()*.38)
   }
   return
  }
  if(e.task==='hold'){
   facePoint(e,e.memory,dt);
-  if(e.reload)return;
+  if(e.reload||!e.alert&&time<e.hesitateUntil)return;
   // Stay down through a burst, but break contact if the position is flanked.
   if(!e.alert&&e.pressure>.28&&time<e.until+1.1)return;
   if(e.pressure>.64&&time>=e.nextCover&&dist(e,e.memory)>110){
@@ -4678,7 +4718,9 @@ function guardThink(e,dt){
  if(e.task==='fight'){
   const aimed=facePoint(e,e.track,dt,6);
   const moving=hypot(e.forward||0,e.right||0);
-  if(aimed&&!e.flinch&&!e.reload&&moving<.35)e.composure=min(1,e.composure+dt*2.6);
+  if(time<e.hesitateUntil)return;
+  if(aimed&&!e.flinch&&!e.reload&&moving<.35)
+   e.composure=min(1,e.composure+dt*(2+1.2*e.traits.experience)/(1+.7*e.stress));
   else e.composure=max(0,e.composure-3*dt);
   if(!e.rounds&&!e.reload)guardReload(e);
   if(!e.cd&&!e.flinch&&aimed&&!e.action&&!e.reload&&e.duck<.1&&
