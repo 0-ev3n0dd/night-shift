@@ -364,15 +364,15 @@ function adjustBeds(){
   const strength=max(0,1-dist(gate,p)/345)*Math.abs(sin(gate.d.turn));
   if(strength>leak){leak=strength;direction=spatial(gate,true).pan}
  }
- const plant=training?null:spatial({x:2460,y:540});
+ const plant=machineField(p);
  function bedLevel({gain,eq,pan},level,hz,side){
   gain.gain.setTargetAtTime(live?level:0,t,.18);
   eq.frequency.setTargetAtTime(hz,t,.18);
   pan.pan.setTargetAtTime(side,t,.11)
  }
  bedLevel(bed[0],out?.088:.012+.057*leak,out?16000:1300+8200*leak,direction*leak);
- bedLevel(bed[1],(out?.019:.052)+(.12+.15*standby/startupSeconds)*(plant?.level||0),plant?1800+plant.cutoff*.58:3900,
-          plant?plant.pan*min(.75,plant.level*2):0)
+ bedLevel(bed[1],(training?.052:out?.014:.021)+.34*plant.level,
+          1800+8400*plant.level,plant.pan)
 }
 function spaceAt(pt){
  if(training||state==='hub')return 'hall';
@@ -471,16 +471,43 @@ function reflections(g,source,amount,height){
  }
 }
 let mixAt=0,bedAt=0;
+// Keep the direct sound. A second narrow-band copy arrives from the
+// local grille after the duct transit. The metal path survives power loss.
+function ventMix(source,mask){
+ const path=ductPath(source,p);
+ if(!path)return;
+ const s=spatial(path.outlet,false,5);
+ return {pan:s.pan,level:.52*(1-path.legs/410)**2*(1-.5*mask)*(s.wall?.38:1),
+  delay:.012+(path.legs+path.length-dist(source,p))/14800}
+}
+function ventSend(src,mix,level){
+ const delay=ac.createDelay(.1),band=ac.createBiquadFilter();
+ const gain=ac.createGain(),pan=ac.createStereoPanner();
+ delay.delayTime.value=mix.delay;
+ band.type='bandpass';band.frequency.value=1060;band.Q.value=.75;
+ gain.gain.value=level*mix.level;pan.pan.value=mix.pan;
+ src.connect(delay);delay.connect(band);band.connect(gain);gain.connect(pan);pan.connect(worldBus);
+ return {gain,pan}
+}
+function maskedLevel(level,mask){
+ return level*(1-.64*mask*(1-ramp(level,.18,.68)))
+}
 function updateAudio(){
  if(!master||muted||ac.currentTime<mixAt)return;
  const t=ac.currentTime;mixAt=t+.05;
  try{
   if(t>=bedAt){adjustBeds();bedAt=t+.13}
+  const mask=machineField(p).level;
   for(const voice of activeSounds){
    const {source,options,g,pan,eq,level,send,amount}=voice;
    if(!source)continue;
    const s=spatial(source,options.impact,options.height);
-   g.gain.setTargetAtTime(level*s.level,t,.022);
+   g.gain.setTargetAtTime(maskedLevel(level,mask)*s.level,t,.022);
+   if(voice.vent){
+    const mix=ventMix(source,mask);
+    voice.vent.gain.gain.setTargetAtTime(level*(mix?.level||0),t,.025);
+    if(mix)voice.vent.pan.pan.setTargetAtTime(mix.pan,t,.025)
+   }
    pan.pan.setTargetAtTime(max(-1,min(1,s.pan+(options.pan||0))),t,.022);
    eq.frequency.setTargetAtTime(min(s.cutoff,options.cutoff||20000),t,.022);
    if(send)send.gain.setTargetAtTime(amount*s.wet,t,.04)
@@ -496,8 +523,10 @@ function playVoice(name,level,o,options){
  if(!master||muted||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
  const source=o&&o!==p?pos(o):null;
  const spot=source?spatial(source,options.impact,options.height):null;
- let strength=level*(spot?.level??1);
- if(strength<.0035||activeSounds.size>=120||activeSounds.size>80&&strength<.1)return;
+ const mask=source?machineField(p).level:0;
+ const vent=source&&ventMix(source,mask);
+ let strength=maskedLevel(level,mask)*(spot?.level??1);
+ if(max(strength,level*(vent?.level||0))<.0035||activeSounds.size>=120||activeSounds.size>80&&strength<.1)return;
  let count=foley?4:audioBank[name].length,index=Math.floor(Math.random()*count);
  if(index===lastTake.get(name))index=(index+1)%count;
  lastTake.set(name,index);
@@ -522,6 +551,7 @@ function playVoice(name,level,o,options){
   g.connect(send);send.connect(verb[roomId])
  }
  let voice={src,g,tag:options.tag,source,pan,eq,level,send,amount,options};
+ if(vent&&level*vent.level>.002)voice.vent=ventSend(src,vent,level);
  activeSounds.add(voice);src.onended=()=>activeSounds.delete(voice);
  src.start(ac.currentTime+delay)
 }
@@ -592,11 +622,11 @@ function hearStep(force){
  let hear;
  for(const e of enemies){
   if(!e.hp||e.alert||e.role||e.stun>0||!['guard','patrol','scan','investigate'].includes(e.task)||
-     time-e.lastHeard<.75||dist(p,e)>radius)continue;
+     time-e.lastHeard<.75||(dist(p,e)>radius&&!ductPath(p,e)))continue;
   hear??=acousticField(p);
-  const cost=hear(e);
+  const {cost,at}=hear.path(e,radius);
   if(cost>radius)continue;
-  e.lastHeard=time;e.memory=pos(p);e.listenUntil=time+.24;
+  e.lastHeard=time;e.memory=pos(at);e.listenUntil=time+.24;
   if(cost<radius*.76){
    e.search=2;
    changeTask(e,'investigate',e.memory,3.8)
@@ -2241,8 +2271,10 @@ function disturb(at,radius){
  const hear=acousticField(at);
  for(const e of enemies){
   if(!e.hp||e.stun>0||e.alert||e.role||e.call||engaged(e))continue;
-  if((e.task==='monitor'&&room(at)!==7)||hear(e)>radius)continue;
-  e.memory=pos(at);e.lastHeard=time;e.listenUntil=time+.22;e.search=2;
+  if(e.task==='monitor'&&room(at)!==7)continue;
+  const path=hear.path(e,radius);
+  if(path.cost>radius)continue;
+  e.memory=pos(path.at);e.lastHeard=time;e.listenUntil=time+.22;e.search=2;
   changeTask(e,'investigate',e.memory,5)
  }
 }
@@ -3531,6 +3563,66 @@ const strideN=MW/20, cells=[], dirs=[1,-1,strideN,-strideN,strideN+1,strideN-1,1
 const dist=(a,b)=>hypot(a.x-b.x,a.y-b.y),pos=a=>({x:a.x,y:a.y});
 const point=(x,y)=>({x,y});
 function room(o){return sector(o.x,o.y)}
+// Paired grilles transmit sound only. Never add these links to navigation,
+// security or the door graph used to validate a mission layout.
+const ducts=[
+ [766,686,889,640],[1852,720,2010,724],[2310,686,2470,666],
+ [436,1385,455,1610],[1710,1340,1690,1510],[2490,1405,2550,1540]
+].map(([x,y,u,v],i)=>{
+ const inlet=point(x,y),outlet=point(u,v);
+ return {inlet,outlet,id:'V'+(i+1),length:dist(inlet,outlet)}
+});
+const machines=props.filter(r=>r.type==='plant'&&!outside(r.x,r.y)).map(r=>{
+ const center=point(r.x+r.w/2,r.y+r.h/2);
+ return {...center,zone:room(center)}
+});
+function ductPath(from,to){
+ if(training||room(from)===room(to))return;
+ const a=room(from),b=room(to);
+ for(const duct of ducts){
+  let {inlet,outlet,length}=duct;
+  if(room(inlet)!==a)[inlet,outlet]=[outlet,inlet];
+  if(room(inlet)!==a||room(outlet)!==b)continue;
+  const legs=dist(from,inlet)+dist(to,outlet);
+  if(legs>=410)return;
+  return {inlet,outlet,length,legs,cost:legs+86+.24*length}
+ }
+}
+// Both listeners and patrols use this field. The generator ramps up
+// locally on standby while fans on a failed mains circuit stay silent.
+function machineField(at){
+ let level=0,side=0;
+ if(!training){
+  const zone=room(at);
+  function add(o,gain,radius){
+   const d=dist(o,at);
+   if(d>=radius)return;
+   const strength=gain*(1-d/radius)**2;
+   if(at===p)side+=strength*((o.x-at.x)*cos(p.a)+(o.y-at.y)*sin(p.a))/max(d,24);
+   level+=strength
+  }
+  for(const m of machines)if(m.zone===zone&&powered(zone)){
+   add(m,zone===generatorZone?.62+.58*standby/startupSeconds:.96,410)
+  }
+  if(powered(zone))for(const {inlet,outlet} of ducts){
+   if(room(inlet)===zone)add(inlet,.29,172);
+   if(room(outlet)===zone)add(outlet,.29,172)
+  }
+ }
+ return {level:min(1,level),pan:.85*side/max(.12,level)}
+}
+function drawGrilles(){
+ for(const {inlet,outlet,id} of ducts)for(const g of [inlet,outlet]){
+  if(dist(g,p)>1000)continue;
+  local(g.x,g.y,p.a,()=>{
+   box(-23,-16,46,32,'#111a20');box(-21,-14,42,28,'#526571');
+   box(-18,-11,36,22,'#0b151a');
+   for(let y=-9;y<11;y+=4)box(-17,y,34,1.5,'#74838a');
+   box(-11,5,22,10,'#0a171b');label(id,0,10,9,white);
+   box(13,9,5,3,powered(room(g))?teal:'#602f21')
+  })
+ }
+}
 const portals=doors.map(d=>{
  let x=d.x+d.w/2,y=d.y+d.h/2;
  return {x,y,d,rooms:[room(point(x-20,y-20)),room(point(x+20,y+20))]}
@@ -3885,11 +3977,20 @@ function acousticField(origin){
   for(let [i,b] of portals.entries())if(!done.has(i)&&g.rooms.some(n=>b.rooms.includes(n)))
    cost[i]=min(cost[i],cost[j]+dist(g,b))
  }
- return e=>{
+ function direct(e){
   let zone=room(e),r=zone===src?dist(origin,e):Infinity;
   for(let [i,g] of portals.entries())if(g.rooms.includes(zone))r=min(r,cost[i]+dist(g,e));
   return r
  }
+ // A duct-only clue leads to this room's opening. Radio reports use
+ // the original propagation distances and never inherit a vent position.
+ direct.path=(e,radius=0)=>{
+  const duct=ductPath(origin,e),normal=direct(e);
+  const via=duct&&duct.cost<normal?duct:null;
+  const penalty=machineField(e).level*110*(1-.85*ramp(radius,340,900));
+  return {cost:(via?via.cost:normal)+penalty,at:via?via.outlet:origin,via,normal:normal+penalty}
+ };
+ return direct
 }
 // One active contact report per squad. Only a living observer can refresh
 // the position; shots from teammates never become new player locations.
@@ -4000,12 +4101,23 @@ function signal(at,kind,actor){
  if(report&&time<report.next&&!sight&&kind!=='decoy'){report.expire=time+17;return}
  if(!camera&&sight&&report&&time<report.radio&&actor.role)return;
  let hear=acousticField(at),range=kind==='relay'?Infinity:kind==='kick'?1190:sight?1120:kind==='shot'?weapon.noise:kind==='decoy'?1400:990;
+ function audible(e){
+  if(sight||kind==='relay')return hear(e)<=range;
+  const path=hear.path(e,range);
+  if(path.cost>range)return false;
+  if(!path.via||path.normal<=range)return true;
+  if(!e.alert&&!e.role&&!e.call&&!engaged(e)&&e.stun<=0){
+   e.memory=pos(path.at);e.lastHeard=time;e.listenUntil=time+.24;e.search=2;
+   changeTask(e,'investigate',e.memory,5)
+  }
+  return false
+ }
  let listeners=kind==='evidence'
   ?[actor,...enemies.filter(g=>g!==actor&&g.hp&&g.task!=='monitor'&&!engaged(g)&&hear(g)<900)
     .sort((a,b)=>hear(a)-hear(b)).slice(0,2)]
   :camera
   ?enemies.filter(e=>e.hp&&e!==actor).sort((a,b)=>dist(a,at)-dist(b,at)).slice(0,3)
-  :enemies.filter(e=>e.hp&&(e.task!=='monitor'||room(at)===7||e===actor)&&(e===actor||hear(e)<=range));
+  :enemies.filter(e=>e.hp&&(e.task!=='monitor'||room(at)===7||e===actor)&&(e===actor||audible(e)));
  if(!listeners.length)return;
  let fresh=!report;
  if(fresh)report={at:pos(at),planAt:pos(at),radio:0,next:0};
@@ -5909,7 +6021,7 @@ function objectiveStrip(){
 
 function scene({distance:d,body,origin}){
  let eyePos=viewpoint(),casters=shadowActors();
- c.drawImage(map,0,0);drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
+ c.drawImage(map,0,0);drawGrilles();drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
@@ -7043,6 +7155,13 @@ function floorPlan(print=false,layout=null){
   if(!layout&&!print&&d.turn){
    local(d.hx,d.hy,d.angle,()=>box(0,-6,90,12,'#8da7b2'))
   }else box(d.x,d.y,d.w,d.h,'#e7e0ce')
+ }
+ if(!layout&&!print)for(const {inlet,outlet,id} of ducts){
+  c.save();c.setLineDash([5/z,4/z]);line(inlet.x,inlet.y,outlet.x,outlet.y,'#82d4ebbb',1.5/z);c.restore();
+  for(const g of [inlet,outlet]){
+   box(g.x-12/z,g.y-8/z,24/z,16/z,'#06171e');
+   label(id,g.x,g.y,11/z,powered(room(g))?'#94efff':'#c5a586')
+  }
  }
  for(let [x,y,X,Y,name] of rooms){
   let a=(x+X)/2,b=(y+Y)/2;if(!print&&targets.some(t=>sector(t.x,t.y)===sector(a,b)))b=Y-90;

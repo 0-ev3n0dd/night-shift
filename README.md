@@ -50,6 +50,10 @@ Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to
 
 ## Moving quietly
 
+Hold Tab during a mission to find paired ventilation grilles V1–V6. Listen near a grille for muffled footsteps from the room at the other end. A guard who hears your footsteps through a duct may check the opening on their side.
+
+Powered fans and machinery can hide quiet movement. Try walking between the pumps, then repeat with the Pump Room breaker off. Darkness makes you harder to see, but the silence makes you easier to hear. Standby lights leave the pumps off. The Generator room gets louder as backup power starts.
+
 Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
 
 Listen for equipment rattling just after each boot lands. Heavier loads and changes of pace make it louder. Standing water adds splashes and ripples where each foot lands. Try the puddle in front of Dock 09 in the South Yard, then cross the same spot crouched. Guards can investigate the noise without seeing you.
