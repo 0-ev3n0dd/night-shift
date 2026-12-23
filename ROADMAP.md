@@ -6,12 +6,12 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 3C, Injuries and treatment\
-**Next milestone** — Phase 3C, Step 26 — Treatment animations and wounded guard decisions\
-**Last gameplay release** — [#41](https://github.com/0-ev3n0dd/night-shift/pull/41) added localized injuries. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51274386175) succeeded at `171874f`.\
-**In review** — [#42](https://github.com/0-ev3n0dd/night-shift/pull/42) adds armor impacts, bleeding, severe impairment and stabilization. Awaiting deployment.
+**Active phase** — Phase 4A, Physical inventory\
+**Next milestone** — Phase 4A, Step 27 — Individual magazines, persistent round counts and chamber state\
+**Last gameplay release** — [#42](https://github.com/0-ev3n0dd/night-shift/pull/42) added armor shock, bleeding and stabilization. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51275321291) succeeded at `6e7ccac`.\
+**In review** — [#43](https://github.com/0-ev3n0dd/night-shift/pull/43) adds treatment animations, medic requests and wounded guard decisions. Awaiting deployment.
 
-For Step 26, animate self-treatment and refine injured guards’ choices to fight, retreat, call for help or surrender. Verify interrupted treatment, blocked radio calls and existing morale responses.
+For Step 27, track detachable magazines separately from chambered rounds. Test partial reloads, swaps, interruption and ammunition conservation. Preserve tube-fed and revolver behavior and range replenishment.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -98,8 +98,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 22. Phase 3B audible guard communication and coordinated room searches (deployed).
 23. Phase 3B missing patrol checks, reinforcements from actual posts and wounded teammate assistance (deployed).
 24. Phase 3C localized injuries for players and guards (deployed).
-25. Phase 3C armor impacts, bleeding and severe injury effects (implemented on branch).
-26. Phase 3C treatment animations and wounded guard decisions (next).
+25. Phase 3C armor impacts, bleeding and severe injury effects (deployed).
+26. Phase 3C treatment animations and wounded guard decisions (implemented on branch).
+27. Phase 4A individual magazines, persistent round counts and chamber state (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -147,7 +148,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Localized injuries for players and guards with armor absorption, medkits and guard first aid.
 - [x] Arm instability, leg mobility loss, torso stamina and breathing effects.
 - [x] Armor disorientation, bleeding, severe impairment and stabilization.
-- [ ] Treatment animations and guard decisions to fight, retreat, call for help or surrender.
+- [x] Treatment animations and guard decisions to fight, retreat, call for help or surrender.
 
 ## Phase 4 — Equipment simulation
 
@@ -249,6 +250,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/search-step22` / `9bdf0f9` / [#39](https://github.com/0-ev3n0dd/night-shift/pull/39) | Phase 3B, Step 22 — Audible communication and coordinated room searches | 42 Chromium scripts and byte-identical pack round trip passed. Checked stereo output, split squads, lost callers, distinct search sites and private histories. Two synthetic voices, one pair per order. Deployed at `1567d6a` in Pages run 51271955162. The proxy blocked direct public verification. |
 | `feature/welfare-step23` / `5e1d7d4` / [#40](https://github.com/0-ev3n0dd/night-shift/pull/40) | Phase 3B, Step 23 — Patrol checks, reinforcements and assistance | 43 Chromium scripts passed during development. Verified dispatch isolation, physical travel, depleted posts, aid interruption and a byte-identical pack round trip. Two reserve posts and one treatment per guard. Deployed at `6e9ca7f` in Pages run 51273568197. Direct verification was blocked by the proxy. |
 | `feature/injuries-step24` / `beccbf8` / [#41](https://github.com/0-ev3n0dd/night-shift/pull/41) | Phase 3C, Step 24 — Localized injuries | 44 Chromium scripts passed during development. Verified posture, absorption, guard fire, movement, breathing, treatment and byte-identical packing. Three approximate regions, no individual limb tracking. Deployed at `171874f` in Pages run 51274386175. The proxy blocked direct public verification. |
-| `feature/trauma-step25` / `79a8b2e` / [#42](https://github.com/0-ev3n0dd/night-shift/pull/42) | Phase 3C, Step 25 — Armor impacts, bleeding and severe injury effects | 45 Chromium scripts passed during development. Verified armor, bleeding at four simulation rates, pause, treatment interruption, guard aid, death, restart and byte-identical packing. Armor shock applies to the armored player. Self-treatment animations remain for Step 26. Awaiting deployment. |
+| `feature/trauma-step25` / `79a8b2e` / [#42](https://github.com/0-ev3n0dd/night-shift/pull/42) | Phase 3C, Step 25 — Armor impacts, bleeding and severe injury effects | 45 Chromium scripts passed during development. Verified armor, bleeding at four simulation rates, pause, treatment interruption, guard aid, death, restart and byte-identical packing. Armor shock applies to the armored player. Deployed at `6e7ccac` in Pages run 51275321291. The proxy blocked direct public verification. |
+| `feature/treatment-step26` / `f56f3d4` / [#43](https://github.com/0-ev3n0dd/night-shift/pull/43) | Phase 3C, Step 26 — Treatment animations and wounded guard decisions | 46 Chromium scripts passed across runs. Fixed evidence retry regression and reran ten scripts. Verified interrupted poses, morale paths, local and failed relay calls, aid and pack round trip. Recorded a scripted preview. One helper per request, three treatment regions. Awaiting deployment. Next is Step 27. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
