@@ -103,6 +103,8 @@ Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. R
 
 Read [the current milestone](ROADMAP.md#resume-here) and [technical handoff](HANDOFF.md). Keep the checklist, progress log and next task current with each phase.
 
+After packing, run `python tests/integration.py` to check transitions and `python tests/firefight.py` to compare simulation performance across all four missions. Both use Python Playwright and Chromium. See [the technical handoff](HANDOFF.md) for benchmark conditions and results.
+
 ## Edit and preview in a browser
 
 Use a development branch in the existing workspace. The helper needs Node.js 18 or newer and no packages.

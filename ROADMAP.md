@@ -6,12 +6,12 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — 1, Physical simulation\
-**Next milestone** — Phase 1, Step 9, integration, regression testing and optimization\
-**Last gameplay release** — [#24](https://github.com/0-ev3n0dd/night-shift/pull/24) added body handling, searches and evidence. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51249306801) succeeded at `39c6768`.\
-**In review** — `feature/ballistics-step8` implements Step 8, ballistics and destruction. Awaiting deployment.
+**Active phase** — 1, Physical simulation, awaiting Step 9 release\
+**Next milestone** — Step 10, begin Phase 2, sensory simulation (2A lighting)\
+**Last gameplay release** — [#25](https://github.com/0-ev3n0dd/night-shift/pull/25) added ammunition choices, penetration, ricochets and destruction. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51250296168) succeeded at `f2a9f8a`.\
+**In review** — `feature/integration-step9` covers cross-mode regression testing and firefight performance. Awaiting deployment.
 
-Follow the numbered order below. Start Step 9 by profiling busy firefights on each mission. Check hub, training and mission transitions, collision, animation and interactions before Phase 2. Keep optional extensions in the backlog unless explicitly reprioritized.
+Start Phase 2 with guard flashlights in dark rooms. Test detection through open, partially open and closed doors, power loss and restoration. Keep unchecked Phase 1 extensions in the backlog unless explicitly reprioritized.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -70,7 +70,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 - [x] Penetration through furniture and partitions, grazing ricochets on metal and stone, primary ammunition choices and progressive collapse.
 - [x] Drag fallen guards behind cover, search for armor and post assignments, and let patrols discover and investigate their new position.
-- [ ] Review collision, animation, performance and interactions across the hub, training and missions.
+- [x] Review collision, animation, performance and interactions across the hub, training and missions.
 
 ### Development order
 
@@ -81,8 +81,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 5. Shoulder switching, connected cover, weapon support and low vaults (deployed).
 6. Door physics and contextual interactions (deployed).
 7. Body dragging and environmental interactions (deployed).
-8. Remaining ballistics and destruction (implemented on branch).
-9. Phase 1 integration, regression testing and optimization.
+8. Remaining ballistics and destruction (deployed).
+9. Phase 1 integration, regression testing and optimization (implemented on branch).
 10. Begin the remaining Phase 2 work.
 
 ## Phase 2 — Sensory simulation
@@ -199,5 +199,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/body-drag` | Phase 1, Step 7 — Body handling and searches | 26 Chromium suites passed. Tested movement at 30, 60 and 144 Hz, obstacles, cover, discovery, saved radio locations, interrupted searches, remapping, quieter crouched drags and mission reset. Reviewed scripted South Yard footage. Collision uses the actor footprint, so individual limbs can overlap scenery. Human tuning pending. Not deployed. Continue with Step 8. |
 | `39c6768` | Release of #24 | Pages deployment succeeded. The game file matched the release commit and opened in Chromium. The public URL returned HTTP 403 from this workspace. |
 | `feature/ballistics-step8` | Phase 1, Step 8 — Ballistics and destruction | 27 Chromium suites passed, including saved kit migration, multi-frame penetration, cover collapse, player and guard ricochets, tracer paths and resets. Reviewed scripted Admin footage. Training skips ricochets and destruction. Only the primary gets ammunition choices. Human balance testing pending. Awaiting deployment. Continue with Step 9. |
+| `f2a9f8a` | Release of #25 | Pages deployment succeeded. The packed game matched the release blob and ran in Chromium. The public URL returned HTTP 403 from this workspace. |
+| `feature/integration-step9` | Phase 1, Step 9 — Integration and performance | 27 existing suites, cross-mode integration and seeded firefights passed. Checked the build round trip. Indexed casing collisions, reused particle storage and cleared lingering range particles. Median combined simulation time fell 16% over three runs. Rendering and audio excluded. Human animation review remains open. Awaiting deployment. Next is Step 10, Phase 2A. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
