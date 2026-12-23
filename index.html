@@ -184,6 +184,24 @@ for(let i=0;i<5500;i++){
  if(i%2===0){x=(i%4?1475:1718)+rand()*13;y=1990+rand()*564}
  box(x,y,rand()*6,rand()*3,'#151e25aa')
 }
+// Wet pavement remains audible between the deeper pools. Use the same
+// footprints for the baked reflections, boot contacts and clipped ripples.
+const pools=[[1570,2100,99,44],[1890,2310,118,49],[1120,2180,88,54],
+ [2560,2170,96,51],[193,899,67,43],[3010,928,72,50],[1080,178,88,47],
+ [2580,217,80,36],[2124,677,74,48],[2330,1190,65,38]];
+function poolPath([x,y,w,h]){
+ c.beginPath();c.ellipse(x,y,w,h,0,0,tau)
+}
+for(const pool of pools){
+ const [x,y,w,h]=pool;
+ c.save();poolPath(pool);c.clip();
+ box(x-w,y-h,2*w,2*h,'#051c3063');
+ for(let i=0;i<70;i++){
+  const u=x+w*sin(i*17.3),v=y+h*cos(i*9.1);
+  line(u,v,u+4+i%26,v-.7,i%5?'#8bbdd326':'#dbecff55',1)
+ }
+ c.restore()
+}
 for(let p of props){
  let {x,y,w,h,type}=p;
  c.shadowColor='#000c';c.shadowBlur=19;c.shadowOffsetY=11;c.shadowOffsetX=5;box(x-2,y-2,w+4,h+5,'#11181b');c.shadowColor='transparent';
@@ -395,18 +413,60 @@ function spatial(o,impact=false,height=44){
  return {pan:right*.94*min(1,d/46),level,cutoff,delay:min(.15,d/14800),
          wet:1+blocked*.84+min(.76,d/950),wall:blocked>0}
 }
-// Short directional returns precede the diffuse stereo room tail. Use
-// the extra distance via the wall, not another randomly chosen sample.
-function reflections(g,source,amount){
- const direct=dist(source,p),z=headHeight(p);
- for(const side of [-1,1]){
-  const u=side*cos(p.a),v=side*sin(p.a),d=ray(p,u,v,420,z);
-  if(d>=420)continue;
-  const extra=max(0,d+hypot(p.x+d*u-source.x,p.y+d*v-source.y)-direct);
+// Mirror the source across nearby faces. The straight line to its image
+// gives the reflection point. Reject any path blocked on either leg.
+function earlyReturns(source,height=44){
+ const direct=dist(source,p),ear=headHeight(p),paths=[];
+ function face(r,x,y,u,v,len){
+  const ex=p.x-x,ey=p.y-y,sx=source.x-x,sy=source.y-y;
+  const listener=ex*v-ey*u,emitter=sx*v-sy*u;
+  if(listener<6||listener>420||emitter<1)return;
+  const t=listener/(listener+emitter);
+  const along=(ex*u+ey*v)*(1-t)+(sx*u+sy*v)*t;
+  if(along<0||along>len)return;
+  const z=ear+(height-ear)*t;
+  if(z>=coverHeight(r)||r.type==='door'&&r.shattered&&Math.abs(along-45)<26&&z>40&&z<62)return;
+  const at={x:x+along*u,y:y+along*v};
+  const first=dist(p,at),second=dist(source,at),extra=first+second-direct;
+  if(first>420||extra>790)return;
+  const kind=surfaceKind(r),metal=kind==='metal',wood=kind==='wood';
+  const gain=(metal?1:wood?.48:.8)/(1+first/180+extra/480);
+  const pan=.91*((at.x-p.x)*cos(p.a)+(at.y-p.y)*sin(p.a))/first;
+  paths.push({at,first,second,z,gain,pan,delay:.004+extra/14800,
+    cutoff:(metal?8900:wood?2800:5700)/(1+extra/580)})
+ }
+ for(const r of solid){
+  if(r.ruined)continue;
+  if(r.type==='door'){
+   const {hx,hy,u,v}=r;
+   face(r,hx+8*v,hy-8*u,u,v,90);
+   face(r,hx+90*u-8*v,hy+90*v+8*u,-u,-v,90);
+   continue
+  }
+  const {x,y,w,h}=r;
+  if(x>p.x+420||y>p.y+420||x+w<p.x-420||y+h<p.y-420)continue;
+  if(p.y<y)face(r,x,y,1,0,w);
+  if(p.y>y+h)face(r,x+w,y+h,-1,0,w);
+  if(p.x<x)face(r,x,y+h,0,-1,h);
+  if(p.x>x+w)face(r,x+w,y,0,1,h)
+ }
+ const taps=[];
+ for(const path of paths.sort((a,b)=>b.gain-a.gain)){
+  const {at,z,first,second}=path;
+  if(taps.some(other=>dist(other.at,at)<35))continue;
+  if(ray(p,(at.x-p.x)/first,(at.y-p.y)/first,first,ear,(z-ear)/first)<first-.1)continue;
+  if(ray(source,(at.x-source.x)/second,(at.y-source.y)/second,second,height,(z-height)/second)<second-.1)continue;
+  taps.push(path);
+  if(taps.length===2)break
+ }
+ return taps
+}
+function reflections(g,source,amount,height){
+ for(const path of earlyReturns(source,height)){
   const tap=ac.createDelay(.1),filter=ac.createBiquadFilter(),gain=ac.createGain(),pan=ac.createStereoPanner();
-  tap.delayTime.value=.005+extra/14800;
-  filter.frequency.value=5700/(1+d/250);filter.Q.value=.2;
-  gain.gain.value=amount/(1+d/145);pan.pan.value=side*.81;
+  tap.delayTime.value=path.delay;
+  filter.frequency.value=path.cutoff;filter.Q.value=.2;
+  gain.gain.value=amount*path.gain;pan.pan.value=path.pan;
   g.connect(tap);tap.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(worldBus)
  }
 }
@@ -432,7 +492,7 @@ function play(name,level,o=null,options={}){
  try{playVoice(name,level,o,options)}catch(error){audioUnavailable(error)}
 }
 function playVoice(name,level,o,options){
- const foley=name==='breath'||name==='smokeVent'||name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
+ const foley=name==='splash'||name==='rattle'||name==='breath'||name==='smokeVent'||name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
  if(!master||muted||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
  const source=o&&o!==p?pos(o):null;
  const spot=source?spatial(source,options.impact,options.height):null;
@@ -454,7 +514,7 @@ function playVoice(name,level,o,options){
   src.connect(eq);eq.connect(g)
  }else src.connect(g);
  g.connect(pan);pan.connect(worldBus);
- if(options.reflect)reflections(g,source||p,options.reflect);
+ if(options.reflect&&strength>.025)reflections(g,source||p,options.reflect,options.height);
  let roomId=spaceAt(spot?.wall?p:o||p);
  let amount=.24*(options.wet??.31)*(roomId==='yard'?.54:roomId==='hall'?1.28:.96);
  if(amount>.01&&verb[roomId]){
@@ -467,6 +527,25 @@ function playVoice(name,level,o,options){
 }
 // Contact energy follows recent ground speed, independent of held keys.
 // A short integration window carries momentum across a change in gait.
+let ripples=[];
+function poolAt(x,y){
+ if(!training)return pools.find(([u,v,w,h])=>((x-u)/w)**2+((y-v)/h)**2<1)
+}
+function drawRipples(){
+ for(let i=ripples.length-1;i>=0;i--){
+  const r=ripples[i],age=time-r.start;
+  if(age>.54){ripples.splice(i,1);continue}
+  if(dist(p,r)>900||r.actor!==p&&!sightLine(p,r.actor))continue;
+  c.save();poolPath(r.pool);c.clip();
+  c.globalAlpha=min(.8,r.force*.55)*(1-age/.54);
+  c.strokeStyle='#b6edff';c.lineWidth=1.3;
+  for(const lag of [0,.12])if(age>lag){
+   const radius=3+(age-lag)*54;
+   c.beginPath();c.arc(r.x,r.y,radius,0,tau);c.stroke()
+  }
+  c.restore()
+ }
+}
 function footSurface(o){
  return training?'grid':room(o)>=15?'wet':[3,4,13].includes(room(o))?'grid':[0,1,6,7].includes(room(o))?'soft':'floor'
 }
@@ -485,14 +564,27 @@ function footContact(o,travel,dt,side){
  const surface=footSurface(o);
  const weight=own?[.91,1,1.16][kit[5]]:1;
  const force=min(2.35,pace**1.45)*weight*(1-.32*(o.duck||0))*({grid:1.12,soft:.73,wet:1.04,floor:1}[surface]);
- if(own&&!training)hearStep(force);
+ const boot=bootPose(o,side),u=cos(o.a),v=sin(o.a);
+ const x=o.x+boot.x*u+boot.y*v,y=o.y+boot.x*v-boot.y*u;
+ const pool=poolAt(x,y);
+ const load=own?carriedMass(charges):8+(o.loadout?.gun?.len||40)*.075;
+ const sway=hypot(o.gait?.side||0,o.gait?.push||0);
+ const jostle=min(2,pace*.76+sway*.45)*load/12;
+ // Fold the delayed kit and splash into one local hearing event per step.
+ if(own&&!training)hearStep(force*(1+.13*jostle+(pool?.46:0)));
  const strength=(own?.17:.34)*force,pan=own?side*.14:0;
  const rate=1.08-.105*pace+.022*side;
- play(surface,strength,o,{pan,wet:.38,rate,height:3});
+ play(surface,strength,o,{pan,wet:.38,rate,height:3,reflect:surface==='soft'?.05:.18});
+ if(pool){
+  play('splash',strength*.96,o,{pan,rate:rate*.95,delay:.014,height:2,wet:.54});
+  if(ripples.length>=32)ripples.shift();
+  ripples.push({x,y,pool,force,start:time,actor:o})
+ }
  // Separate heel weight, toe drag and equipment movement.
  play('floor',strength*.51,o,{pan,rate:.66,cutoff:370,height:3,delay:.009,wet:.16});
  play('cloth',strength*(own?.23+.085*kit[5]:.32),o,{delay:.115/(.6+pace),pan:-pan,rate:.89+.13*pace,height:35,wet:.12});
- if(pace>1.12)play('latch',strength*.085,o,{delay:.098,rate:1.24,pan:-pan,wet:.14,height:29})
+ if(jostle>.18)play('rattle',strength*.46*jostle,o,
+  {delay:.115/(.65+pace),rate:1.14-load*.014+side*.035,pan:-pan,wet:.21,height:32})
 }
 // Local suspicion only. Footfalls do not give the squad a sighting.
 function hearStep(force){
@@ -683,6 +775,29 @@ function caseSample(name,index){
  const key=name+index;
  if(audioCache.has(key))return audioCache.get(key);
  const hz=24000,step=name==='caseStep',roll=name==='caseRoll';
+ if(name==='splash'||name==='rattle'){
+  // Four reproducible takes. Keep synthesis off the gameplay random stream.
+  const water=name==='splash',buf=ac.createBuffer(1,hz*(water?.37:.23),hz);
+  const data=buf.getChannelData(0);
+  let seed=9613+index*317;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  for(let j=0;j<(water?32:7);j++){
+   const start=Math.floor(hz*(j?random()**1.7*(water?.27:.14):0));
+   const pitch=water?380+random()*2100:1250+random()*2400;
+   const decay=water?35+random()*90:65+random()*60;
+   const amp=water?(j?.13:.64):.21+random()*.11;
+   let low=0,high=0;
+   for(let i=start;i<data.length;i++){
+    const t=(i-start)/hz,n=random()*2-1;
+    high+=.71*(n-high);low+=.19*(n-low);
+    const phase=tau*pitch*t;
+    const tone=water?(j?.32*sin(phase*(1+t*9)):low*1.4):
+      .47*sin(phase)+.31*sin(phase*1.627)+.19*sin(phase*.53);
+    data[i]+=amp*min(1,t*1300)*Math.exp(-decay*t)*(tone+(high-low)*(water?.78:1.25))
+   }
+  }
+  audioCache.set(key,buf);return buf
+ }
  if(name==='breath'){
   const buf=ac.createBuffer(1,hz,hz),data=buf.getChannelData(0);
   let low=0,mid=0,air=0;
@@ -2220,7 +2335,7 @@ function strikeCover(b,hit){
  return true
 }
 function reset(destination='mission'){
- standby=adaptation=beamExposure=0;
+ ripples=[];standby=adaptation=beamExposure=0;
  training=destination==='range'||destination==='hub';
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){r.ruined=false;r.wear=0}
@@ -5794,7 +5909,7 @@ function objectiveStrip(){
 
 function scene({distance:d,body,origin}){
  let eyePos=viewpoint(),casters=shadowActors();
- c.drawImage(map,0,0);stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
+ c.drawImage(map,0,0);drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
