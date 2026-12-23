@@ -132,6 +132,14 @@ Listen for **“Check the far side”** and a reply of **“On it.”** The repl
 
 Headphones help locate the speaker. Walls muffle calls, and machinery can mask them. Nearby guards can coordinate during a radio outage if both already have the same report. Muting the game leaves guard behavior unchanged.
 
+## Patrol checks and reinforcements
+
+Dock 09 has ten guards. Seven patrol, two hold reserve posts and one staffs Security. A missed check-in gives a patrol five seconds to reply. Security can send the nearest available reserve to the last confirmed location. A sighting or CCTV contact can also draw backup. The operator and repeater must be available for dispatch. Cutting communications leaves nearby guards able to respond to local sounds.
+
+Watch **READY** and **AWAY** on the replay map. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
+
+A guard who finds a wounded teammate can crouch beside them and provide first aid. The bar above the helper shows progress. Gunfire that suppresses either guard, smoke between them or a new threat can interrupt treatment. Each helper carries one use and each patient can receive aid once.
+
 ## Changing the environment
 
 In a mission, hold right mouse and line up the reticle with a wall light, breaker, camera or security monitor. The weapon adjusts elevation when the device name appears. A nearer guard takes priority.
