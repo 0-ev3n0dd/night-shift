@@ -841,6 +841,25 @@ function caseActor(b,o){
   return
  }
 }
+// Mission changes, annex builds and door destruction replace solid.
+// Keep the original collision order and include the full swing of each door.
+let caseWorld;
+const caseCells=new Map(),emptyCell=[];
+function indexCaseWorld(){
+ caseWorld=solid;caseCells.clear();
+ for(const r of solid){
+  const door=r.type==='door';
+  // Allow for the case radius and small pushes from neighbouring faces.
+  const x=door?r.hx-91:r.x,y=door?r.hy-91:r.y;
+  const right=x+(door?182:r.w),bottom=y+(door?182:r.h);
+  for(let i=Math.floor((x-12)/128);i<=Math.floor((right+12)/128);i++)
+   for(let j=Math.floor((y-12)/128);j<=Math.floor((bottom+12)/128);j++){
+    const key=i+j*1024;
+    if(!caseCells.has(key))caseCells.set(key,[]);
+    caseCells.get(key).push(r)
+   }
+ }
+}
 function tickCases(dt){
  caseVoices=min(7,caseVoices+dt*38);
  for(let i=pendingShells.length-1;i>=0;i--){
@@ -850,6 +869,7 @@ function tickCases(dt){
   if(e.o.hp)spawnCase(e.o,e.arm,e.o.a,e.o===p?weaponOrigin():viewpoint(e.o))
  }
  if(!casings.length)return;
+ if(caseWorld!==solid)indexCaseWorld();
  const moving=training?[]:doors.filter(d=>d.moving||d.angularSpeed);
  const actors=training?[p]:[p,...enemies];
  for(const b of casings){
@@ -863,7 +883,8 @@ function tickCases(dt){
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.h+=b.vz*dt;b.vz-=dt*690;
   b.angle+=dt*b.spin;
   let support;
-  for(const r of solid){
+  const cell=Math.floor(b.x/128)+Math.floor(b.y/128)*1024;
+  for(const r of caseCells.get(cell)||emptyCell){
    if(!touches(b.x,b.y,r,b.r))continue;
    const top=caseSolid(b,r,previous);
    if(top)support=top
@@ -923,20 +944,24 @@ function debris(x,y,dx,dy,count,kind,z=shoulder){
 }
 function tickFX(dt){
  tickCases(dt);
- particles=particles.filter(b=>{
+ // Compact in place, retaining draw order without allocating per tick.
+ let alive=0;
+ const drag=Math.exp(-dt*3);
+ for(const b of particles){
   b.age+=dt;b.x+=dt*b.vx;b.y+=dt*b.vy;b.h+=b.vz*dt;
   if(b.kind==='dust'){
-   const drag=Math.exp(-dt*3);
    b.vx*=drag;b.vy*=drag;b.vz*=drag;
-   return b.age<b.life
+   if(b.age<b.life)particles[alive++]=b;
+   continue
   }
   if(b.kind!=='smoke')b.vz-=dt*690;
   if(b.h<=0){
    if(b.kind!=='spark')marks.push({x:b.x,y:b.y,angle:b.age*29,color:b.kind==='grit'?'#878783':'#a98056'});
-   return false
+   continue
   }
-  return b.age<b.life
- });
+  if(b.age<b.life)particles[alive++]=b
+ }
+ particles.length=alive;
  if(marks.length>140)marks.splice(0,marks.length-140)
 }
 function drawFX(){
@@ -5976,7 +6001,8 @@ try{
 function trainingMenu(){mode('rangeDesk')}
 function startRange(timed=false){
  if(!timed&&!course&&annex?.kind==='hub'){
-  releaseCover();Object.assign(p,{x:bay.x,y:bay.y,a:0});resetPlates()
+  releaseCover();
+  Object.assign(p,{x:bay.x,y:bay.y,a:0});resetPlates()
  }else{course=timed===true;reset('range')}
  start()
 }
@@ -5987,7 +6013,7 @@ function setupRange(){
 }
 function resetPlates(){
  gun.pending=false;
- stats={fired:0,hits:0};shots=[];effects=[];marks=[];scars=new WeakMap();clearCases();fire=false;hit=0;
+ stats={fired:0,hits:0};shots=[];effects=[];particles=[];marks=[];scars=new WeakMap();clearCases();fire=false;hit=0;
  run={stage:0,plates:0,faults:0,start:null,paused:null,splits:[],message:'',until:0};
  enemies=[];
  function plate(x,y,swing=0,safe=false,bay=0){

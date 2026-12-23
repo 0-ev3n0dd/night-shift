@@ -171,6 +171,20 @@ Run `python tests/exertion.py` to compare armor loads on the same Receiving shut
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
+Run `python tests/integration.py` for Step 9. It exercises the armory, walking across the range threshold, resetting targets, course restart, deployment, turning while crouched, sidearm draw, pause, replay and hub return in one session. The casing grid uses 128-unit cells with padded bounds and the full swing of each door. Replace `solid` on layout changes or call `indexCaseWorld()` if editing bounds in place. The narrow collision tests still use live door angles and cover heights.
+
+Run `python tests/firefight.py` on an idle machine for a warm-up and four seeded 12-second firefights at 120 Hz. Add `--profile` separately to sample Chromium CPU hotspots. The test raises player health to keep each encounter running. It measures elapsed simulation time without rendering or audio. Compare repeated runs on the same machine. Timings vary with scheduling and garbage collection.
+
+| Median of three runs in ms | Step 8 | Step 9 |
+| --- | ---: | ---: |
+| Paper Trail | 455.7 | 385.4 |
+| Short Fuse | 355.1 | 270.0 |
+| Open Channel | 330.0 | 270.5 |
+| Last Watch | 342.3 | 272.1 |
+| Combined run | 1494.6 | 1250.4 |
+
+The combined figure takes the median of the three run totals. Shot counts and ending player health matched for each mission. Individual batches can still spike, including a 37.2 ms 95th percentile for 24 ticks in a separate Short Fuse run.
+
 Run `python tests/ballistics.py` for Step 8. Seven-slot kits default to Standard primary ammunition. Sidearms and guards use Standard. `softCover` excludes the Security desk and sealed doors. `strikeCover` accounts for path length and material. Striped partitions and desks keep their footprint after collapse. `rebound` reflects the velocity at the entry face once, reduces energy and restarts the tracer at contact. Training skips rebounds.
 
 Run `python tests/bodies.py` for Step 7. `nearbyBody` checks reach and clearance. `bodyStep` handles search timing and rewards. `pullBody` moves the original guard with a short tether and collision checks. `inspectScene` sees the current location, while `beginCall` snapshots the sighting. Patrol post markers use the guard’s fixed home position.
