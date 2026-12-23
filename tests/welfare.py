@@ -71,9 +71,9 @@ with sync_playwright() as runner:
       tick(430,[a,g]);
       check(a.aid?.patient===g&&g.aid===a.aid&&a.duck>.5&&g.hp===1,'one local helper '+[a.x,a.y,a.task,g.task,g.hp,a.aid?.held,a.duck,dist(a,g)]);
       a.stun=1;tick(1,[a,g]);
-      check(!a.aid&&!g.aid&&!a.action&&!a.spentAid&&g.hp===1&&g.injuries.torso===1,'interrupted aid');
+      check(!a.aid&&!g.aid&&!a.action&&!a.spentAid&&a.aidPacket&&g.hp===1&&g.injuries.torso===1,'interrupted aid');
       tick(520,[a,g]);
-      check(g.treated&&g.hp===1.6&&g.injuries.torso===.4&&a.spentAid&&!a.aid&&!g.aid,'partial recovery');
+      check(g.treated&&g.hp===1.6&&g.injuries.torso===.4&&a.spentAid&&!a.aidPacket&&!a.aid&&!g.aid,'partial recovery');
       g.hp=1;tick(460,[a,g]);check(g.hp===1,'single treatment');
       setup();g.hp=1;tick(430,[a,g]);g.pressure=.95;tick(1,[a,g]);
       check(!a.aid&&!g.aid&&!a.spentAid&&g.hp===1,'patient under fire');
