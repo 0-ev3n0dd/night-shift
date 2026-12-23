@@ -54,6 +54,14 @@ Each shift mixes confidence, aggression and experience independently of equipmen
 
 Close calls, hits and flash grenades build stress. A less confident guard can duck, interrupt a burst or hesitate before peeking again. A guard who stops shooting can still finish a radio call. Once incoming fire lets up, guards recover faster while sheltered.
 
+## Morale and surrender
+
+Near misses, injuries, flash grenades and finding a fallen teammate can shake a guard’s resolve. A guard who panics breaks off their attack and interrupts any unfinished call. Watch for **FALLING BACK** and **REGROUPING**. A retreating guard can return to the fight after reaching safety.
+
+An isolated guard under close pressure may drop their weapon and raise both hands, especially if wounded or cornered. You need to be facing each other with a clear line of sight. There’s no extra key to press. A guard marked **SURRENDERED** stays out of combat for the rest of the mission and remains vulnerable to gunfire.
+
+In **Last Watch**, surrendered guards count toward clearance. The map highlights the final two remaining threats. The debrief lists living surrenders, and the replay marks them with teal rings.
+
 ## Breaking contact
 
 Guards pay closer attention to places where they recently heard footsteps, caught a glimpse of you, or found a body or damaged equipment. A second faint step can turn a moment of listening into a search. Break sight and relocate quietly. Doubling back past the same guard too soon makes you easier to recognize.

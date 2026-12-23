@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 3A, Individual guards\
-**Next milestone** — Phase 3A, Step 19 — Morale, panic, retreat and surrender\
-**Last gameplay release** — [#34](https://github.com/0-ev3n0dd/night-shift/pull/34) integrated stealth and local clues. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51265492977) succeeded at `7202ebd`.\
-**In review** — [#35](https://github.com/0-ev3n0dd/night-shift/pull/35) adds individual traits and stress responses. Awaiting deployment.
+**Next milestone** — Phase 3A, Step 20 — Search memory and responses to wounded teammates and disabled equipment\
+**Last gameplay release** — [#35](https://github.com/0-ev3n0dd/night-shift/pull/35) added individual guard traits and stress responses. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51265492977) succeeded at `22f5958`.\
+**In review** — [#36](https://github.com/0-ev3n0dd/night-shift/pull/36) adds morale, panic, retreat and surrender. Awaiting deployment.
 
-For Step 19, build morale decisions on guard traits and locally observed events. Test whether a shaken guard can safely withdraw or surrender, and how missions that require clearing guards handle surrender. Preserve limited knowledge and interrupted calls.
+For Step 20, have guards remember checked locations and adapt searches to visible wounded teammates and damaged equipment. Test repeated searches, interrupted calls and the difference between a personal observation and a squad report.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -91,8 +91,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 15. Phase 2B ventilation sound paths, machinery masking and electrical outages (deployed).
 16. Phase 2B temporary hearing impairment and alert-dependent ambience (deployed).
 17. Phase 2C stealth integration (deployed).
-18. Phase 3A individual guard traits and stress responses (implemented on branch).
-19. Phase 3A morale, panic, retreat and surrender (next).
+18. Phase 3A individual guard traits and stress responses (deployed).
+19. Phase 3A morale, panic, retreat and surrender (implemented on branch).
+20. Phase 3A search memory, wounded teammates and disabled equipment (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -125,7 +126,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 - [x] Gradual recognition, last-known-position searches, evidence discovery, cover, varied kits and suppression reactions.
 - [x] Confidence, aggression, experience, reaction timing, stress, hesitation and cover decisions under fire.
-- [ ] Morale, panic, retreat and surrender.
+- [x] Morale, panic, local retreat, regrouping and surrender. Last Watch accepts living surrenders.
 - [ ] Remember previous searches and adapt to wounded teammates and disabled equipment.
 
 ### 3B. Coordination
@@ -231,5 +232,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/stealth-step17` / `6156625` / [#34](https://github.com/0-ev3n0dd/night-shift/pull/34) | Phase 2C, Step 17 — Stealth integration | 37 Chromium scripts and pack round trip passed. Tested local clues, hard sight limits, partial smoke, CCTV, movement, stance, patrol beams and power states. In the Generator aisle, the same footfall became audible and first-frame recognition gain fell 29% after power loss. Each guard stores one position per clue type. Playtest tuning pending. Awaiting deployment. Next is Phase 3A, Step 18. |
 | `7202ebd` | Release of #34 | Pages deployment succeeded. The packed game matched the release blob and passed Chromium integration. The public URL returned HTTP 403 from this workspace. |
 | `feature/guard-traits-step18` / `c065af3` / [#35](https://github.com/0-ev3n0dd/night-shift/pull/35) | Phase 3A, Step 18 — Guard traits and stress | 38 Chromium scripts and byte-identical pack round trip passed. Matched carbine first shots took 60 versus 86 ticks at 120 Hz with fixed jitter. Tested cover choice, support, stress recovery, flash, radio continuity and stealth. Balance tuning pending. Awaiting deployment. Next is Step 19. |
+| `22f5958` | Release of #35 | Pages deployment succeeded. The packed game matched the release blob and passed Chromium integration. The public URL returned HTTP 403 from this workspace. |
+| `feature/morale-step19` / `4742c89` / [#36](https://github.com/0-ev3n0dd/night-shift/pull/36) | Phase 3A, Step 19 — Morale, panic, retreat and surrender | All 39 Chromium scripts passed after fixing navigation cell handling and morale changes during panic. Verified pack round trip, captured retreat and surrender footage and tested interrupted calls, blocked exits, smoke, support, regrouping and mixed Last Watch clearance. Single-room retreats and visual weapon drops. Balance tuning pending. Awaiting deployment. Next is Step 20. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

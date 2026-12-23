@@ -78,7 +78,7 @@ A briefing leads to entry selection and deployment. Pause supports resume, repla
 | 01 Paper Trail | Hold F to take the case in one of ten rooms. Hold F again at the marked exit, chosen from the three entrances farthest from the case. | Under 2:00 |
 | 02 Short Fuse | Disarm one of six possible pairs of charges in either order. Completing the first starts a 90-second fuse. Finish the second before detonation, then extract. | Under 3:20 |
 | 03 Open Channel | Link the relay in one of five rooms. Accumulate 25 seconds in that room within 205 world units of the relay. Leaving pauses progress. The relay alerts guards. Extract after completion. | Under 2:45 |
-| 04 Last Watch | Clear ten guards. The last two living contacts appear on the tactical map. Completion waits for their fall animations. No extraction required. | Under 5:00 |
+| 04 Last Watch | Clear ten guards by defeat or surrender. The final two active threats appear on the tactical map. Completion waits for falls and raised hands. No extraction required. | Under 5:00 |
 
 A win starts at B. Finish with at least 60 HP for one upgrade and beat the time limit for another. S needs both. Ghost records a winning run without visual detection. It is independent of rank. Best rank, fastest time and a Ghost clear are tracked separately per operation and difficulty. Recruit, Operator and Veteran change incoming damage (12, 20, 32) and initial reaction delay. Health starts at 100.
 
@@ -170,6 +170,10 @@ Run `python tests/footwork.py` for planted support, reversals, pivots, cover and
 Run `python tests/exertion.py` to compare armor loads on the same Receiving shuttle and verify collision, recovery, breath samples and vertical sight motion. `carriedMass` uses gameplay weights in kg for both loaded weapons and remaining equipment. `exertionStep` reads actual displacement after collision. Fatigue belongs to the operator and survives swaps and pauses. Breathing uses local audio without AI noise events.
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
+
+Run `python tests/morale.py` for Phase 3A, Step 19. `falter` depletes morale independently of immediate stress. `moraleStep` requires a recent personal sighting to start panic. It interrupts calls, clears duties and copies the last confirmed position. `withdrawal` searches at most 460 same-room navigation cells and favors cover. `crisisStep` resolves surrender, withdrawal or regrouping. A blocked guard without a visible threat can regroup in place. The guard scans before resuming patrol.
+
+`available` excludes guards in crisis from new responses. Surrendered guards retain HP and remain hittable. Their weapon drop is visual. Use `cleared` for counts, preserve the animation delay in `tickOps`, and keep surrendered guards separate from searchable bodies. The replay records crisis states and marks living surrenders. The debrief counts those still alive. Restraints and commands remain Phase 5 work.
 
 Run `python tests/traits.py` for Phase 3A, Step 18. `prepareGuards` shuffles three independent sets of ranks per deployment. Guard traits stay fixed until reset. `reactionDelay` runs after visual confirmation. Experience affects flinch, tracking and settling time. Confidence and experience buffer stress. Aggression influences `wantsCover`, the interval between volleys and time spent behind cover. Existing difficulty, friendly-fire checks and weapon burst limits still apply.
 
