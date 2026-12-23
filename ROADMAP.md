@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 2, Sensory simulation\
-**Next milestone** — Phase 2B, Step 16 — Temporary hearing impairment and alert-dependent ambience\
-**Last gameplay release** — [#31](https://github.com/0-ev3n0dd/night-shift/pull/31) added equipment rattle, water footsteps and directional reflections. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51260777078) succeeded at `eb3b1ae`.\
-**In review** — `feature/ventilation-step15` implements paired grilles, machinery masking and outage effects on hearing. Awaiting deployment.
+**Next milestone** — Phase 2C, Step 17 — Stealth integration\
+**Last gameplay release** — [#32](https://github.com/0-ev3n0dd/night-shift/pull/32) added ventilation and power-dependent machinery masking. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51263211195) succeeded at `dcfb1c3`.\
+**In review** — `feature/hearing-step16` implements temporary hearing impairment and alert-dependent ambience. Awaiting deployment.
 
-Continue Step 16 by testing recovery after loud events and blending ambient sound as the alert level changes. Preserve local guard knowledge and compare against the Step 15 blackout test before Phase 2C.
+For Step 17, test how guards combine lighting, movement, smoke, sound and evidence during a generator outage. Compare the same route under mains power, blackout and standby. Preserve the distinction between local clues and shared reports.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -88,8 +88,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 12. Phase 2 night vision, equipment tradeoffs and bright light exposure (deployed).
 13. Phase 2 moving shadows, overlapping light sources and character silhouettes (deployed).
 14. Phase 2B equipment rattle, water footsteps and directional reflections (deployed).
-15. Phase 2B ventilation sound paths, machinery masking and electrical outages (implemented on branch).
-16. Phase 2B temporary hearing impairment and alert-dependent ambience (next).
+15. Phase 2B ventilation sound paths, machinery masking and electrical outages (deployed).
+16. Phase 2B temporary hearing impairment and alert-dependent ambience (implemented on branch).
+17. Phase 2C stealth integration (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -108,7 +109,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Spatial weapon sounds, speed and surface-dependent footsteps, casing and glass disturbances, and door-dependent propagation.
 - [x] Equipment rattle based on load and movement, individual boot splashes and directional reflections from nearby surfaces and moving doors.
 - [x] Paired ventilation paths and local machinery masking for players and guards under mains, blackout and standby conditions.
-- [ ] Temporary hearing impairment and alert-dependent ambience.
+- [x] Temporary hearing impairment for players and guards, shared search radio traffic and power-dependent PA warnings.
 
 ### 2C. Stealth integration
 
@@ -221,5 +222,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/acoustics-step14` | Phase 2B, Step 14 — Environmental acoustics | 34 Chromium scripts and pack round trip passed. Checked wet and dry boot contacts, load and speed, muted guard hearing through open and closed doors, material filtering, reflected stereo energy and the South Yard puddle. Rendered a stereo demo. Two early returns per sound at most. Human mix tuning pending. Awaiting deployment. Continue with ventilation and machinery masking. |
 | `eb3b1ae` | Release of #31 | Pages deployment succeeded. The release blob matched the packed game and passed Chromium integration. Public access returned HTTP 403 from this workspace. |
 | `feature/ventilation-step15` | Phase 2B, Step 15 — Ventilation and machinery masking | 35 Chromium scripts and pack round trip passed. Checked grille clearance, delayed stereo returns, local investigations, fan and pump masking, standby and power restoration. Rendered a stereo comparison. One duct hop per sound. Headphone tuning pending. Awaiting deployment. Next is Step 16. |
+| `dcfb1c3` | Release of #32 | Pages deployment succeeded. The packed game matched the release blob and passed Chromium integration. Direct public access returned HTTP 403 from this workspace. |
+| `feature/hearing-step16` | Phase 2B, Step 16 — Hearing and facility alerts | 36 Chromium scripts and pack round trip passed. Checked suppression, occlusion, flash exposure, guard recovery, local suspicion, power cuts, rendered filtering, radio and PA. Rendered stereo demo. Facility-wide loops approximate speakers and radio traffic. Headphone tuning pending. Awaiting deployment. Next is Phase 2C, Step 17. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
