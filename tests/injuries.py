@@ -38,7 +38,9 @@ with sync_playwright() as runner:
       check(p.injuries.torso===16,'crouched leaning center');
       p.action={lift:12};shootAt(p,0,20,10);p.action=null;
       check(p.injuries.leg===24,'vault height');
-      hud();useGear();
+      hud();keys.KeyG=true;useGear();
+      check(p.dressing&&charges===2,"medkit held while bleeding");
+      for(let i=0;i<198;i++)dressingStep(dt);keys.KeyG=false;
       check(p.hp===90&&Math.abs(p.injuries.arm-2)<.001,'medkit proportional relief');
       gearDelay=0;useGear();
       check(p.hp===100&&!p.injuries&&!charges,'full recovery');

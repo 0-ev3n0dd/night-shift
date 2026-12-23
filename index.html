@@ -736,7 +736,7 @@ function reloadAudio(o,before,after){
  }
 }
 function tickReload(o,left,dt){
- const arm=o===p?weapon:o.loadout.gun,next=max(0,left-dt);
+ const arm=o===p?weapon:o.loadout.gun,next=max(0,left-dt*(1-.26*trauma(o)));
  const cycle=Math.ceil(left/arm.load);
  reloadAudio(o,cycle-left/arm.load,cycle-next/arm.load);
  return next
@@ -2488,7 +2488,7 @@ const bindingGroups=[
  ['WEAPONS & GEAR',[
   ['Mouse0','Fire'],['Mouse2','Focus aim'],['KeyR','Reload'],['KeyX','Swap weapons'],
   ['Digit1','Primary weapon'],['Digit2','Sidearm'],['KeyG','Equipment / NVG'],['KeyL','Flashlight'],
-  ['KeyT','Cycle range drill'],['KeyB','Search / drag / armory'],['KeyZ','Switch shoulder']
+  ['KeyT','Stop bleed / drill'],['KeyB','Search / drag / armory'],['KeyZ','Switch shoulder']
  ]],
  ['VIEW & SYSTEM',[
   ['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Tab','Map'],['KeyV','Camera feeds'],
@@ -2549,6 +2549,7 @@ function openBindings(){
 function releaseInput(code){
  const k=actionFor(code);
  if(!k)return;
+ if(p.dressing?.key===k)p.dressing=null;
  if(k==='KeyB')releaseBody();
  if(k==='KeyF')doorInput(true);
  if(k==='KeyH')releaseDoor();
@@ -2565,6 +2566,7 @@ function releaseInput(code){
  }
 }
 function mode(s){
+ if(p)p.dressing=null;
  if(p?.action?.body)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
@@ -2663,6 +2665,8 @@ function gameplayInput(e,physical){
  if(!k)return;
  if(p.action?.vault&&!['KeyP','KeyM','BracketLeft','BracketRight','Mouse2','KeyW','KeyA','KeyS','KeyD'].includes(k))return;
  keys[k]=true;
+ if(p.dressing&&['KeyW','KeyA','KeyS','KeyD','Mouse0','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.dressing=null;
+ if(k==='KeyT'&&!training&&state==='live'){startDressing(k);return}
  if(p.action?.body){
   if(k==='KeyB')return;
   if(['Mouse0','Mouse2','Tab','KeyR','KeyX','Digit1','Digit2','ShiftLeft','KeyG','Space','KeyC','KeyF','KeyH'].includes(k))p.action=null
@@ -2709,7 +2713,7 @@ function gameplayInput(e,physical){
  if(k==='ShiftLeft'){releaseCover();p.crouch=false}
  if(k==='KeyR')loadGun();
  if(k==='Digit1'||k==='Digit2'||k==='KeyX')switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
- if(k==='KeyG'&&!keys.Tab&&!keys.KeyV){
+ if(k==='KeyG'&&!keys.Tab&&!keys.KeyV&&!p.dressing){
   if(kit[6]===1||kit[6]===4||!charges)useGear();
   else if(!gearDelay&&!p.action&&!reload&&!swap){primed=true;fire=false}
  }
@@ -3283,6 +3287,7 @@ function useGear(){
   return
  }
  if(kit[6]===1){
+  if(p.bleed){startDressing('KeyG');return}
   if(p.hp===100){notice='FULL HEALTH';ttl=.85;return}
   const restored=restoreHealth(p,40);notice='+'+restored+' HP';ttl=.8;play('cloth',.23);play('snap',.19,null,{delay:.15})
  }else{
@@ -3412,9 +3417,10 @@ function weaponMotion(dt,dx,dy){
  g.rise=(g.rise+vertical*dt)*decay;
  g.riseSpeed=(g.riseSpeed-w*vertical*dt)*decay;
  supportStep(dt,hypot(dx,dy));
- const sway=weapon.sway*(1+1.25*severity(p,'arm'))*(1-.22*p.duck)*(1-.48*g.support)*(1-.64*g.steady);
- g.bob=sway*(.023*p.wind*sin(p.respiration)+.006*sin(time*1.65)+.0018*sin(time*4.3)+g.pace*(.016*sin(2*step)+.005*sin(step)));
- g.sway=sway*(.014*p.wind*cos(p.respiration)+.005*sin(time*2.2)+.002*sin(time*4.9)
+ const sway=weapon.sway*(1+1.25*severity(p,'arm')+.8*trauma(p))*(1-.22*p.duck)*(1-.48*g.support)*(1-.64*g.steady);
+ const shock=p.shock||0;
+ g.bob=.022*shock*sin(17*time)+sway*(.023*p.wind*sin(p.respiration)+.006*sin(time*1.65)+.0018*sin(time*4.3)+g.pace*(.016*sin(2*step)+.005*sin(step)));
+ g.sway=.031*shock*cos(13*time)+sway*(.014*p.wind*cos(p.respiration)+.005*sin(time*2.2)+.002*sin(time*4.9)
     +g.pace*(.029*sin(step)+.008*sin(2*step+.4))-.022*g.lean);
 }
 // Relative handling weights for the six weapon profiles. Camera input is
@@ -3613,11 +3619,99 @@ function impactZone(o,b){
  const offset=Math.abs((center.x-b.x)*b.dy-(center.y-b.y)*b.dx);
  return offset>=9&&height<=shoulders+4?'arm':'torso'
 }
+// Hemorrhage is measured in percentage points of maximum health per
+// second. Carry fractional loss so simulation frequency never rounds it away.
+function trauma(o){
+ if(!o.injuries||!o.hp)return 0;
+ return 1-ramp(o.hp/(o===p?100:2),.12,.35)
+}
+function openWound(o,zone,loss){
+ const fraction=loss/(o===p?100:2);
+ // Pellets that arrive in the same short burst count together.
+ if(!o.burstWound||time-o.burstWound.start>.2)o.burstWound={start:time,loss:0};
+ const burst=o.burstWound;
+ burst.loss+=fraction;
+ if(burst.loss<.12)return;
+ const rate=(zone==='torso'?1.3:1)*(.34+1.15*burst.loss);
+ o.bleed=min(2,(o.bleed||0)+rate);
+ burst.loss=0
+}
+function stabilize(o){
+ o.bleed=o.bloodDebt=0;
+ o.burstWound=null
+}
+function bloodStep(o,dt){
+ if(!o.hp||!o.bleed)return;
+ o.bloodDebt=(o.bloodDebt||0)+dt*o.bleed;
+ const points=Math.floor(o.bloodDebt+1e-9);
+ if(!points)return;
+ o.bloodDebt=max(0,o.bloodDebt-points);
+ const remaining=o.hp-points*(o===p?1:.02);
+ o.hp=remaining<1e-8?0:remaining;
+ if(!o.hp){
+  if(o===p)failure='Blood loss';
+  if(o.aid)endAid(o.aid);
+  stabilize(o)
+ }
+}
+function plateShock(absorbed){
+ if(!absorbed)return;
+ const dose=min(1,.19+absorbed/32);
+ p.shock=min(1,(p.shock||0)+dose);
+ p.earLoad=min(1,(p.earLoad||0)+dose*.36)
+}
+function startDressing(key){
+ if(!p.bleed||training||state!=='live'||p.dressing||p.action||p.doorPress||
+    reload||swap||primed||fire||keys.Tab||keys.KeyV||keys.KeyF)return;
+ p.dressing={key,held:0,duration:key==='KeyG'?1.65:3.6};
+ gun.pending=false;
+ play('cloth',.21)
+}
+function dressingStep(dt){
+ const job=p.dressing;
+ if(!job)return;
+ if(!p.hp||!p.bleed||!keys[job.key]||p.action||fire||reload||swap||
+    keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||hypot(p.mx,p.my)>dt*16){
+  p.dressing=null;return
+ }
+ job.held+=dt;
+ if(job.held+1e-9<job.duration)return;
+ p.dressing=null;
+ stabilize(p);
+ if(job.key==='KeyG'){
+  charges--;gearDelay=.78;
+  notice='STABILIZED   /   +'+restoreHealth(p,40)+' HP'
+ }else notice='BLEEDING STOPPED';
+ ttl=1.5;play('cloth',.23);play('snap',.15,null,{delay:.12})
+}
+function traumaStep(dt){
+ if(training||state!=='live')return;
+ if(p.shock)p.shock=max(0,p.shock-dt*.82);
+ bloodStep(p,dt);
+ for(const e of enemies)bloodStep(e,dt);
+ dressingStep(dt)
+}
+function traumaHUD(y){
+ const severe=trauma(p)>0,job=p.dressing;
+ if(!p.bleed&&!severe&&!p.shock)return;
+ const color=p.bleed||severe?'#ff886e':gold;
+ const status=job?(job.key==='KeyG'?'USING MEDKIT':'APPLYING PRESSURE'):
+  p.bleed?(severe?'CRITICAL BLEED':'BLEEDING'):severe?'CRITICAL':'ARMOR IMPACT';
+ box(26,y,268,25,'#0b141cef');box(26,y,3,25,color);
+ label(status,36,y+12,11,color,'left');
+ if(job){
+  box(169,y+10,115,5,'#43525a');
+  box(169,y+10,115*min(1,job.held/job.duration),5,teal)
+ }else if(p.bleed){
+  const hint='HOLD '+bindLabel('KeyT')+' PRESSURE';
+  label(hint,284,y+12,min(11,125/(hint.length*.65)),white,'right')
+ }else if(p.shock)box(169,y+10,115*p.shock,4,gold)
+}
 function wound(o,b,loss){
  if(loss<=0||!o.hp||training)return;
  const zone=impactZone(o,b);
  const injuries=o.injuries??={arm:0,leg:0,torso:0};
- injuries[zone]+=loss;
+ injuries[zone]+=loss;openWound(o,zone,loss);
  o.lastWound={zone,time}
 }
 function severity(o,zone){
@@ -3634,7 +3728,7 @@ function restoreHealth(o,amount){
  }
  return restored
 }
-function mobility(o){return 1-.36*severity(o,'leg')}
+function mobility(o){return (1-.36*severity(o,'leg'))*(1-.27*trauma(o))}
 function guardBreathing(e,dt){
  const chest=severity(e,'torso');
  if(!chest&&!e.wind)return;
@@ -3649,6 +3743,7 @@ function guardBreathing(e,dt){
  }
 }
 function injuryHUD(y){
+ traumaHUD(y-(p.injuries?27:0));
  if(!p.injuries)return;
  box(26,y,268,24,'#061019ef');
  let x=35;
@@ -3695,7 +3790,11 @@ function advanceRounds(dt){
    if(distance>=range||destructible)return false;
    if(body===p){
     if(p.action?.body)p.action=null;
-    play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);let absorb=min(armor,b.damage);armor-=absorb;p.hp=max(0,p.hp-b.damage+absorb);wound(p,b,b.damage-absorb);hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
+    play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);
+    const absorb=min(armor,b.damage);
+    armor-=absorb;plateShock(absorb);p.dressing=null;
+    p.hp=max(0,p.hp-b.damage+absorb);wound(p,b,b.damage-absorb);
+    hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
    }else if(body){
     if(!body.safe&&!b.group?.hit){stats.hits++;if(b.group)b.group.hit=true}
     if(training){
@@ -4485,7 +4584,7 @@ function aidStep(dt){
   job.held+=dt;
   if(!helper.action)helper.action={palm:pos(g),aid:true,age:0,span:2.6};
   if(job.held<2.4)continue;
-  restoreHealth(g,.6);g.stress=max(0,g.stress-.45);g.morale=min(g.resolve,g.morale+.18);
+  stabilize(g);restoreHealth(g,.6);g.stress=max(0,g.stress-.45);g.morale=min(g.resolve,g.morale+.18);
   g.treated=true;helper.spentAid=true;endAid(job);
   logIntel('FIRST AID',g);play('cloth',.34,g,{wet:.24})
  }
@@ -4788,7 +4887,7 @@ function pressureGuard(e,amount){
 function guardFire(e,d){
  const kit=e.loadout,g=kit.gun,origin=viewpoint(e),target=e.track||e.memory;
  const aim=atan2(target.x-origin.x,origin.y-target.y)+e.recoil;
- const spread=kit.spread*(1+.75*severity(e,'arm')+.35*(e.wind||0))*(1+max(0,d-kit.reach)/450)*(
+ const spread=kit.spread*(1+.75*severity(e,'arm')+.5*trauma(e)+.35*(e.wind||0))*(1+max(0,d-kit.reach)/450)*(
   1.12-.38*e.composure+.54*e.pressure+.13*e.shots+e.stress*(.48-.3*e.traits.experience));
  // Commit to a burst at the first shot. Distant contacts get shorter bursts.
  if(!e.shots)e.burst=d>kit.reach*1.55?1:kit.burst;
@@ -5469,7 +5568,7 @@ function update(dt){
  weaponMotion(dt,vaulting?0:p.x-oldX,vaulting?0:p.y-oldY);
  if((outside(oldX,oldY))!==(outside(p.x,p.y)))ambience();
  near=training?null:doors.find(d=>!d.ruined&&(overlap(p.x,p.y,d,53)||touches(p.x,p.y,d,46)));
- tickFX(dt);advanceRounds(dt);
+ tickFX(dt);advanceRounds(dt);traumaStep(dt);
  if(!p.hp){mode("lost");return}
  handlingStep(dt);
  if(fire||gun.pending&&!gun.ready){
@@ -7701,7 +7800,7 @@ function drawGear(){
   ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim'][kit[3]],
   ['Standard handling','25% faster recovery • slower movement','32% less sway • more recoil'][kit[4]],
   ['No protection • +9% speed','20 armor • standard speed','60 armor • −16% speed'][kit[5]],
-  ['Stuns exposed guards for 2.7 seconds','Restores up to 40 health per use','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive'][kit[6]],
+  ['Stuns exposed guards for 2.7 seconds','Heal 40 HP • hold when bleeding','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive'][kit[6]],
   ['Default penetration and kick','More penetration • 18% more kick','Breaks cover faster • low penetration • no bounce'][kit[7]||0]
  ];
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
@@ -7973,7 +8072,7 @@ function hud(){
    box(m-54,y+16,108,3,'#435458');
    box(m-54,y+16,108*(1-overload),3,color)
   }
- }else if(gun.steady<.35)label((kit[6]===1?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
+ }else if(gun.steady<.35)label((kit[6]===1&&!p.bleed?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
  let msg=swap?'SWITCHING':reload?'RELOADING':ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
  if(p.action?.manual){
   const a=p.action;
