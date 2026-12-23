@@ -2030,9 +2030,10 @@ function lightingStep(dt){
  if(goggles||overload)exposureStep(dt,eye,dim,direct)
 }
 function concealment(){return darkness(room(p))*(1-beamExposure)}
-function drawLighting(){
+function drawLighting(casters=shadowActors()){
  for(const f of fixtures)if(f.exterior&&powered(f.zone)&&!f.broken){
   c.save();c.globalCompositeOperation='lighter';
+  castShadows(casters,f,237);
   glow(f.x,f.y+35,202,'#ff921e58');glow(f.x,f.y,68,'#ff7912a0');glow(f.x,f.y,22,'#ffad44');
   c.restore()
  }
@@ -2045,12 +2046,15 @@ function drawLighting(){
   if(backup){
    c.globalCompositeOperation='lighter';
    box(x,y,X-x,Y-y,'#ff651414');
+   castShadows(casters,backup,329);
    glow(backup.x,backup.y+74,255,'#ff701b51');
    glow(backup.x,backup.y+24,113,'#ffa1356b')
   }
   if(powered(zone))for(const f of lamps)if(!f.broken){
-   c.globalCompositeOperation='lighter';
-   glow(f.x,f.y+55,195,'#a9e1ff38');glow(f.x,f.y,78,'#d7faff47')
+   c.save();c.globalCompositeOperation='lighter';
+   castShadows(casters,f,250);
+   glow(f.x,f.y+55,195,'#a9e1ff38');glow(f.x,f.y,78,'#d7faff47');
+   c.restore()
   }
   c.restore()
  }
@@ -5596,7 +5600,81 @@ function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80
   return {dx,dy,d:smokeLimit(origin,dx,dy,max(0,ray(origin,dx,dy,reach,origin.z)-.15))}
  })
 }
-function patrolLights(){
+// Only visible actors may give away a silhouette. Share this list between
+// sources for the frame, but trace illumination separately from each light.
+function shadowActors(){
+ const actors=[p],eye=viewpoint();
+ for(const e of enemies){
+  if(!e.hp)continue;
+  const v=viewpoint(e),x=v.x-eye.x,y=v.y-eye.y,d=hypot(x,y);
+  if(d>950||d>=110&&x*sin(p.a)-y*cos(p.a)<=.215*d)continue;
+  if(sightLine(p,e))actors.push(e)
+ }
+ return actors
+}
+// Work in a light-relative frame: -Y points away from the emitter.
+// Each actor subtracts from the current clip. Combining all outlines in
+// one even-odd path would turn overlapping shadows back into light.
+function cutSilhouette(o,angle,length){
+ const duck=o.duck||0,turn=o.a-angle,u=cos(turn),v=sin(turn);
+ const lean=(o.peek||0)*u;
+ const width=12+6*Math.abs(u),hip=lean*.34;
+ const foot=k=>{
+  const b=bootPose(o,k);
+  return {x:b.x*u+b.y*v,y:b.x*v-b.y*u-b.liftFoot*7}
+ };
+ let left=foot(-1),right=foot(1);
+ if(left.x>right.x)[left,right]=[right,left];
+ const lift=o.action?.lift||0;
+ c.translate(o.x,o.y);c.rotate(angle);
+ const mask=new Path2D();
+ mask.rect(-1600,-1600,3200,3200);
+ const L=length,neck=-L*.8,waist=-L*.39;
+ const bootY=b=>max(-L*.18,b.y-lift*.5);
+ const head=lean+v*4;
+ mask.moveTo(left.x-5,bootY(left));
+ mask.lineTo(hip-12,waist);mask.lineTo(lean-width,-L*.63);
+ mask.quadraticCurveTo(lean-width-2,neck,head-8,neck);
+ mask.bezierCurveTo(head-11,-L*1.06,head+11,-L*1.06,head+8,neck);
+ mask.quadraticCurveTo(lean+width+2,neck,lean+width,-L*.63);
+ mask.lineTo(hip+12,waist);mask.lineTo(right.x+5,bootY(right));
+ mask.lineTo(right.x-4,bootY(right));mask.lineTo(hip,-L*.12);
+ mask.lineTo(left.x+4,bootY(left));mask.closePath();
+ c.clip(mask,'evenodd');
+ const arm=o===p?weapon:o.loadout?.gun;
+ if(arm&&!o.reload&&!(o===p&&(reload||swap))&&!o.action){
+  const barrel=new Path2D(),side=o===p&&gun.left?-1:1;
+  const x=lean+side*6*u,y=-L*.65;
+  const reach=min(40,arm.len)*(1-.25*duck);
+  const tip=x+v*reach,end=y-u*reach*.42;
+  barrel.rect(-1600,-1600,3200,3200);
+  barrel.moveTo(x-5*u,y-5*v);barrel.lineTo(tip-2*u,end-2*v);
+  barrel.lineTo(tip+2*u,end+2*v);barrel.lineTo(x+5*u,y+5*v);barrel.closePath();
+  c.clip(barrel,'evenodd')
+ }
+ c.rotate(-angle);c.translate(-o.x,-o.y)
+}
+function castShadows(actors,source,reach,owner=null,a=0,width=PI){
+ for(const o of actors){
+  if(o===owner)continue;
+  const eye=viewpoint(o),dx=eye.x-source.x,dy=eye.y-source.y,d=hypot(dx,dy);
+  if(d<6||d>=reach||dx*sin(a)-dy*cos(a)<d*cos(width)-24)continue;
+  const h=gunHeight(o)+9,z=source.z??shoulder;
+  if(obscured(source,eye)||ray(source,dx/d,dy/d,d+.1,z,(h-z)/d)<=d)continue;
+  const angle=atan2(o.x-source.x,source.y-o.y);
+  // High fixtures cast short shadows near the mount. Horizontal beams
+  // already have a visibility polygon clipped to doors, corners and smoke.
+  let length=min(164,h*2.85);
+  if(!owner){
+   length=min(length,d*h/max(1,z-h));
+   const x=sin(angle),y=-cos(angle);
+   length=smokeLimit(o,x,y,ray(o,x,y,length,2))
+  }
+  if(owner===p)source.shadows.push({x:dx,y:dy,h,spread:12+6*Math.abs(cos(o.a-angle))});
+  if(length>12)cutSilhouette(o,angle,length)
+ }
+}
+function patrolLights(casters=shadowActors()){
  for(const e of enemies){
   const power=torchStrength(e);
   if(!power||dist(e,p)>950+patrolReach)continue;
@@ -5605,15 +5683,7 @@ function patrolLights(){
   for(const b of beamPath(o,e.a,patrolReach,patrolCone,32))
    c.lineTo(o.x+b.dx*b.d,o.y+b.dy*b.d);
   c.closePath();c.clip();
-  // Cut the operator's moving silhouette out of this light alone.
-  if(beamIntensity(e,viewpoint())>0){
-   const angle=atan2(p.x-o.x,o.y-p.y),length=86-38*p.duck;
-   c.translate(p.x,p.y);c.rotate(angle);
-   c.beginPath();c.rect(-600,-600,1200,1200);
-   c.moveTo(-10,1);c.lineTo(-19,-length*.65);c.lineTo(-8,-length);
-   c.lineTo(8,-length);c.lineTo(19,-length*.65);c.lineTo(10,1);c.closePath();
-   c.clip('evenodd');c.rotate(-angle);c.translate(-p.x,-p.y)
-  }
+  castShadows(casters,o,patrolReach,e,e.a,patrolCone);
   c.translate(o.x,o.y);c.rotate(e.a);
   c.globalAlpha=power;c.globalCompositeOperation='lighter';
   const wash=c.createLinearGradient(0,0,0,-patrolReach);
@@ -5623,10 +5693,13 @@ function patrolLights(){
   c.restore()
  }
 }
-function lightFloor(origin){
+function lightFloor(origin,casters=shadowActors()){
  c.save();c.beginPath();c.moveTo(origin.x,origin.y);
  for(let b of beamPath(origin))c.lineTo(origin.x+b.dx*b.d,origin.y+b.dy*b.d);
- c.closePath();c.clip();c.translate(origin.x,origin.y);c.rotate(lampBearing());
+ c.closePath();c.clip();
+ origin.shadows=[];
+ castShadows(casters,origin,lampReach(),p,lampBearing(),cone);
+ c.translate(origin.x,origin.y);c.rotate(lampBearing());
  c.globalCompositeOperation='lighter';
  // Feather the cone using overlapping pools entirely inside the visibility mask.
  for(let [y,w,h,col] of [[-128,67,187,'#fff1c536'],[-253,110,270,'#ffefd646'],[-394,156,215,'#e7f3ff29'],[-248,64,143,'#fff9da39']]){
@@ -5649,7 +5722,18 @@ function lightFace(X,Y,dx,dy,len,height,origin){
   let rx=x+t*dx,ry=y+t*dy,r=hypot(rx,ry);
   if(r>lampReach()||smokeLimit(origin,rx/r,ry/r,r)<r||ray(origin,rx/r,ry/r,r,origin.z)<r-.02)continue;
   lo=min(lo,i*delta);hi=max(hi,(i+1)*delta);
-  c.rect(i*delta,0,delta,height)
+  // Project each lit guard onto this column of wall or swinging door.
+  // A crouched guard leaves the upper part of the beam clear.
+  let bottom=0;
+  for(const actor of origin.shadows||[]){
+   const fraction=(actor.x*rx+actor.y*ry)/(r*r);
+   if(fraction<=0||fraction>=1)continue;
+   const side=Math.abs(actor.x*ry-actor.y*rx)/r;
+   if(side>actor.spread)continue;
+   const top=actor.h-(side<9?0:side<actor.spread-3?12:19);
+   bottom=max(bottom,origin.z+(top-origin.z)/fraction)
+  }
+  if(bottom<height)c.rect(i*delta,bottom,delta,height-bottom)
  }
  if(hi>lo){
   c.clip();let mid=(hi+lo)*.5,d=max(0,ax+mid*bx),w=18+.32*d;
@@ -5709,8 +5793,8 @@ function objectiveStrip(){
 
 
 function scene({distance:d,body,origin}){
- let eyePos=viewpoint();
- c.drawImage(map,0,0);stageLights();drawLighting();thresholdLights();renderSecurity();drawDevices();
+ let eyePos=viewpoint(),casters=shadowActors();
+ c.drawImage(map,0,0);stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
@@ -5737,13 +5821,13 @@ function scene({distance:d,body,origin}){
  // Keep an unseen patrol's cone inside the player's visible floor polygon.
  if(enemies.some(torchStrength)){
   c.save();c.clip(viewMask);c.rotate(-p.a);c.translate(-eyePos.x,-eyePos.y);
-  patrolLights();c.restore();
+  patrolLights(casters);c.restore();
  }
  c.save();viewMask.rect(-2300,-2300,4600,4600);c.clip(viewMask,'evenodd');
  let fog=c.createLinearGradient(0,-150,0,165);fog.addColorStop(0,'#010710ad');fog.addColorStop(1,'#0409171a');
  box(-2300,-2300,4600,4600,fog);c.restore();
  c.restore();
- if(lamp)lightFloor(origin);
+ if(lamp)lightFloor(origin,casters);
  if(outside(p.x,p.y))for(let i=0;i<210;i++){
   let x=40+(i*463.34)%(MW-80),y=40+(i*i*78.391)%(MH-80),t=(weather*.0013+i*.763)%1;
   if(!outside(x,y))continue;c.globalAlpha=(1-t)*.22;c.strokeStyle='#d9edff';c.lineWidth=.85;
