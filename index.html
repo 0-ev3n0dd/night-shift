@@ -2575,7 +2575,7 @@ function releaseInput(code){
  }
 }
 function mode(s){
- if(p)p.dressing=null;
+ if(p)p.dressing=p.care=null;
  if(p?.action?.body||p?.action?.pickup)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
@@ -2680,7 +2680,7 @@ function gameplayInput(e,physical){
   if(d){startRecovery(d,k==='KeyX');return}
  }
  if(p.dressing&&['KeyW','KeyA','KeyS','KeyD','Mouse0','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.dressing=null;
- if(k==='KeyI'){if(checkingMag())play('cloth',.13);return}
+ if(k==='KeyI'){if(checkingMag()){p.care=null;play('cloth',.13)}return}
  if(k==='KeyF'&&droppedMags.length){
   const d=nearestMag();
   if(d&&(checkingMag()||!magConflict())){
@@ -3399,7 +3399,13 @@ function magHUD(w,h){
   }
   const location=kit[6]===4?'HELMET':'UTILITY';
   label(location+'  /  '+gearOptions[6][kit[6]+1].split(' ×')[0].toUpperCase(),x+14,y+177,12,white,'left');
-  for(let j=0;j<equipmentCount();j++)box(x+266-j*25,y+173,20,8,j<charges?gearColor():'#34444a');
+  if(p.medSlots.length){
+   for(const [i,item] of p.medSlots.entries()){
+    const left=x+162+64*i;
+    box(left,y+166,60,22,item?'#522829':'#182833');
+    label(item?(item.source==='guard'?'FOUND':'ISSUED'):'EMPTY',left+30,y+177,10,item?white:'#859ca7')
+   }
+  }else for(let j=0;j<equipmentCount();j++)box(x+266-j*25,y+173,20,8,j<charges?gearColor():'#34444a');
   box(x+14,y+197,272,1,'#34444a');
   const f=weapon.feed,internal=f.cylinder||f.tube;
   const full=internal?ammo===f.cap:f.inserted?.rounds===f.cap;
@@ -3514,6 +3520,8 @@ function issueKit(){
  equipped=[buildGun(0),buildGun(1)];slot=0;weapon=equipped[0];ammo=weapon.cap;
  for(const arm of equipped)arm.feed=issueFeed(arm);
  armor=armorMax=[0,20,60][kit[5]];charges=equipmentCount();
+ p.dressing=p.care=null;
+ p.medSlots=kit[6]===1?Array.from({length:charges},(_,slot)=>({slot,source:'issue'})):[];
  goggles=false;overload=0;
  swap=gearDelay=0;swapLength=.3;tosses=[];clouds=[];primed=false
 }
@@ -3657,9 +3665,29 @@ function throwGuide(){
  });
  c.restore()
 }
+// A selected packet stays in the carried inventory until use commits.
+// Its slot is reserved even while the dressing is visible in the hand.
+function spendPacket(packet){
+ if(!packet||p.medSlots[packet.slot]!==packet)return false;
+ p.medSlots[packet.slot]=null;
+ charges=p.medSlots.filter(Boolean).length;
+ gearDelay=.78;return true
+}
+function canRestock(body){
+ return !!(body.aidPacket&&!body.spentAid&&p.medSlots.includes(null))
+}
+function restock(body){
+ if(!canRestock(body))return false;
+ const slot=p.medSlots.indexOf(null);
+ const packet=body.aidPacket;
+ body.aidPacket=null;body.spentAid=true;
+ packet.slot=slot;p.medSlots[slot]=packet;
+ charges=p.medSlots.filter(Boolean).length;
+ return true
+}
 function useGear(){
  if(!charges){notice='EQUIPMENT EMPTY';ttl=.8;return}
- if(gearDelay||p.action||reload||swap)return;
+ if(gearDelay||p.action||reload||swap||p.dressing||!p.hp)return;
  if(kit[6]===4){
   if(training)return;
   goggles=!goggles;
@@ -3670,8 +3698,10 @@ function useGear(){
  if(kit[6]===1){
   if(p.bleed){startDressing('KeyG');return}
   if(p.hp===100){notice='FULL HEALTH';ttl=.85;return}
-  p.care={zone:p.lastWound?.zone||'torso',kit:true,phase:0,weight:1,quick:true};
-  const restored=restoreHealth(p,40);notice='+'+restored+' HP';ttl=.8;play('cloth',.23);play('snap',.19,null,{delay:.15})
+  const packet=p.medSlots.find(Boolean);
+  if(!spendPacket(packet))return;
+  p.care={zone:p.lastWound?.zone||'torso',kit:true,packet,phase:0,weight:1,quick:true};
+  const restored=restoreHealth(p,40);notice='+'+restored+' HP';ttl=.8;play('cloth',.23);play('snap',.19,null,{delay:.15});return
  }else{
   const {dx,dy,d}=throwPlan();
   tosses.push({x:p.x,y:p.y,dx,dy,left:d,distance:d,height:gunHeight(p),age:0,smoke:kit[6]===3,decoy:kit[6]===2,pulses:0,burst:0});
@@ -4063,7 +4093,7 @@ function careMotion(dt){
  const job=p.dressing,pose=p.care;
  if(!job&&(fire||reload||swap||p.action||!p.hp))p.care=null;
  if(job){
-  p.care={zone:job.zone,kit:job.key==='KeyG',phase:job.held/job.duration,weight:1};
+  p.care={zone:job.zone,kit:!!job.packet,packet:job.packet,phase:job.held/job.duration,weight:1};
  }else if(pose){
   if(pose.quick&&pose.phase<1)pose.phase=min(1,pose.phase+dt/.98);
   else pose.weight=max(0,pose.weight-dt/.2);
@@ -4076,12 +4106,15 @@ function treatmentPose(o){
  const t=care.phase,weight=care.weight;
  const lower=ramp(t,0,.23)*(1-ramp(t,.79,1))*weight;
  const press=ramp(t,.27,.44)*(1-ramp(t,.73,.86))*weight;
- return {t,lower,press,weight,kit:care.kit,zone:care.zone}
+ return {t,lower,press,weight,kit:care.kit,zone:care.zone,packet:care.packet,
+  drawn:!!care.packet&&t>=.23&&(care.quick?t<.82:weight>.45)}
 }
 function startDressing(key){
  if(!p.bleed||training||state!=='live'||p.dressing||p.action||p.doorPress||
     reload||swap||primed||fire||keys.Tab||keys.KeyV||keys.KeyF)return;
- p.dressing={key,zone:p.lastWound?.zone||'torso',held:0,duration:key==='KeyG'?1.65:3.6};
+ const packet=key==='KeyG'?p.medSlots.find(Boolean):null;
+ if(key==='KeyG'&&!packet)return;
+ p.dressing={key,packet,zone:p.lastWound?.zone||'torso',held:0,duration:packet?1.65:3.6};
  gun.pending=false;
  play('cloth',.21)
 }
@@ -4092,12 +4125,14 @@ function dressingStep(dt){
     keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||hypot(p.mx,p.my)>dt*16){
   p.dressing=null;return
  }
+ const before=job.held;
  job.held+=dt;
+ if(job.packet&&before<job.duration*.23&&job.held>=job.duration*.23)play('cloth',.18,p,{pan:.16});
  if(job.held+1e-9<job.duration)return;
  p.dressing=null;
+ if(job.packet&&!spendPacket(job.packet))return;
  stabilize(p);
- if(job.key==='KeyG'){
-  charges--;gearDelay=.78;
+ if(job.packet){
   notice='STABILIZED   /   +'+restoreHealth(p,40)+' HP'
  }else notice='BLEEDING STOPPED';
  ttl=1.5;play('cloth',.23);play('snap',.15,null,{delay:.12})
@@ -4113,7 +4148,7 @@ function traumaHUD(y){
  const severe=trauma(p)>0,job=p.dressing;
  if(!p.bleed&&!severe&&!p.shock)return;
  const color=p.bleed||severe?'#ff886e':gold;
- const status=job?(job.key==='KeyG'?'USING MEDKIT':'APPLYING PRESSURE'):
+ const status=job?(job.packet?(job.held<job.duration*.23?'DRAWING KIT ':'TREATING ')+(job.packet.slot+1)+'/2':'APPLYING PRESSURE'):
   p.bleed?(severe?'CRITICAL BLEED':'BLEEDING'):severe?'CRITICAL':'ARMOR IMPACT';
  box(26,y,268,25,'#0b141cef');box(26,y,3,25,color);
  label(status,36,y+12,11,color,'left');
@@ -4210,7 +4245,7 @@ function advanceRounds(dt){
     if(p.action?.body||p.action?.pickup)p.action=null;
     play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);
     const absorb=min(armor,b.damage);
-    armor-=absorb;plateShock(absorb);p.dressing=null;
+    armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
     p.hp=max(0,p.hp-b.damage+absorb);wound(p,b,b.damage-absorb);
     hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
    }else if(body){
@@ -4446,6 +4481,7 @@ function prepareGuards(){
   e.order=e.receipt=null;e.orderSerial=e.orderUntil=e.nextRadio=0;
   e.handoff=null;e.speaking=0;
   e.aid=null;e.nextAid=0;e.spentAid=e.treated=false;
+  e.aidPacket={source:'guard',slot:null};
   e.checked=[];e.observed=new WeakSet();e.woundNotice=null;
   e.clues={};e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
   e.id=i;e.home=pos(e);e.index=0;e.detour=0;
@@ -5005,7 +5041,7 @@ function aidStep(dt){
   if(!helper.action)helper.action={palm:pos(g),aid:true,age:0,span:2.6};
   if(job.held<2.4)continue;
   stabilize(g);restoreHealth(g,.6);g.stress=max(0,g.stress-.45);g.morale=min(g.resolve,g.morale+.18);
-  g.waitAid=0;g.treated=true;helper.spentAid=true;endAid(job);
+  g.waitAid=0;g.treated=true;helper.spentAid=true;helper.aidPacket=null;endAid(job);
   logIntel('FIRST AID',g);play('cloth',.34,g,{wet:.24})
  }
 }
@@ -5941,7 +5977,7 @@ function handleBody(){
 function releaseBody(){
  const a=p.action;
  if(!a?.body||a.search)return;
- if(a.age<gripTime&&!a.body.searched)a.search=true;
+ if(a.age<gripTime&&(!a.body.searched||canRestock(a.body)))a.search=true;
  else p.action=null
 }
 function bodyStep(dt){
@@ -5949,13 +5985,19 @@ function bodyStep(dt){
  if(!clearView(p,b)||dist(p,b)>55||b.hp){p.action=null;return}
  a.age=min(a.span,a.age+dt);
  if(!a.search||a.age<a.span)return;
- b.searched=true;p.action=null;
+ p.action=null;
+ const found=restock(b);
+ if(b.searched){
+  if(found){notice='MEDKIT +1';ttl=1.5;play('cloth',.22)}
+  return
+ }
+ b.searched=true;
  const repair=min(10,armorMax-armor);
  armor+=repair;
  // A roster gives an assigned post, never live tracking.
  const contact=enemies.find(e=>e.hp&&!surrendered(e)&&e.home&&!e.postKnown);
  if(contact)contact.postKnown=true;
- notice=[repair?'ARMOR +'+repair:'',contact?'POST MARKED ON '+bindLabel('Tab'):''].filter(Boolean).join('   /   ')||'NO USABLE KIT';
+ notice=[found?'MEDKIT +1':'',repair?'ARMOR +'+repair:'',contact?'POST MARKED ON '+bindLabel('Tab'):''].filter(Boolean).join('   /   ')||'NO USABLE KIT';
  ttl=2;play('snap',.21,p)
 }
 function pullBody(oldX,oldY){
@@ -6566,7 +6608,10 @@ function operator(o,origin){
  // Follow the weapon still in hand until it passes onto the sling or belt.
  const handsUp=!own&&surrendered(o)?ramp(time-o.crisis.yielded,0,.42):0;
  const medical=own?treatmentPose(o):null;
- const draw=own?drawProgress()+((.44-slot)*(medical?.lower||0)):0;
+ const retrieving=own&&o.action?.search&&canRestock(o.action.body);
+ const transfer=retrieving?o.action.age/o.action.span:0;
+ const lowerKit=retrieving?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
+ const draw=own?drawProgress()+((.44-slot)*lowerKit):0;
  const sidearm=own&&draw>=.5;
  const model=own?equipped[Number(sidearm)]:o.loadout.gun;
  const length=model.len+(sidearm?14:0);
@@ -6793,6 +6838,9 @@ function operator(o,origin){
    const u=side?-7+i*6+beltSwing:(i-1)*6.6,v=side?9+beltDrop:11;
    return [center[0]+u*cos(a)-v*sin(a),center[1]+u*sin(a)+v*cos(a)]
   }
+  function medicalPocket(i){
+   return [hips[0]+5+i*5+beltSwing,hips[1]+8+beltDrop]
+  }
   function drawRig(){
    for(const side of [1,0]){
     const f=equipped[side].feed;
@@ -6815,17 +6863,27 @@ function operator(o,origin){
     }
    }
    if(kit[6]===4)return;
+   if(p.medSlots.length){
+    for(const [i,item] of p.medSlots.entries())local(...medicalPocket(i),roll*.42,()=>{
+     box(-2.5,-5,5,11,dark);box(-2,-4,4,9,'#202c2a');
+     const drawing=medical?.packet?.slot===i;
+     if(item&&!(drawing&&medical.drawn)){
+      box(-2,-4,4,8,'#a63830');box(-1.65,-1.7,3.3,1.2,white);box(-.6,-3,1.2,4,white);
+      box(-2,3,4,1,item.source==='guard'?teal:'#d1bb8a')
+     }
+     box(-2,4,4,1,edge);
+     if(drawing)box(-2,-5,4,1,gold)
+    });
+    return
+   }
    local(hips[0]+7+beltSwing,hips[1]+8+beltDrop,roll*.42,()=>{
     box(-5,-4,11,10,dark);box(-4,-3,9,8,charges?pack:'#1e2625');
     if(!charges)return;
-    if(kit[6]===1){
-     box(-3,-3,7,6,'#963e32');box(-2,-1,5,2,white);box(0,-3,1.6,6,white)
-    }else for(let j=0;j<charges;j++){
+    for(let j=0;j<charges;j++){
      const x=-3+j*(kit[6]===2?3:4);
      box(x,-5,2.5,9,'#192227');box(x,-4,2,2,gearColor());box(x,-1,2,4,'#7d876f')
     }
     box(-4,3,9,1,edge);
-    if(kit[6]===1)for(let j=0;j<charges;j++)box(-3+j*4,4,3,1.5,white)
    })
   }
   function vest(){
@@ -7054,8 +7112,8 @@ function operator(o,origin){
     }
     if(medical){
      const {t,lower,press,zone,weight,kit}=medical;
-     const pick=ramp(t,.09,.24)*(1-ramp(t,.30,.46))*weight;
-     const belt=joint(k*21,-5,26);
+     const pick=ramp(t,.09,.23)*(1-ramp(t,.32,.47))*weight;
+     const belt=medicalPocket(medical.packet?.slot||0);
      // Present the affected arm across the abdomen, or press the
      // dressing against the flank or upper thigh.
      const pad=zone==='leg'?joint(10+k*5,7,16):
@@ -7063,8 +7121,19 @@ function operator(o,origin){
      pad[1]+=1.2*sin(t*36)*press;
      const guide=joint(k*19,12,36);
      hand=blend(hand,guide,lower);
-     if(kit&&k===(zone==='arm'?-1:1))hand=blend(hand,belt,pick);
+     if(kit&&k===1){
+      // Clear the pouch along the outside of the belt before lifting.
+      const out=ramp(t,.23,.34);
+      hand=blend(hand,[belt[0]+12*out,belt[1]-3*out],pick)
+     }
      hand=blend(hand,pad,press)
+    }
+    if(retrieving&&k===1){
+     const d=action.body,dx=d.x-o.x,dy=d.y-o.y,r=min(1,24/max(1,hypot(dx,dy)));
+     const source=joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,13,'contact');
+     const target=medicalPocket(p.medSlots.indexOf(null));
+     const lift=blend(source,[target[0]+11,target[1]-6],ramp(transfer,.36,.63));
+     hand=blend(hand,blend(lift,target,ramp(transfer,.63,.81)),lowerKit)
     }
     if(handsUp)hand=blend(hand,joint(shift+k*22,lean+5,eye+26),handsUp);
     let elbow;
@@ -7096,18 +7165,22 @@ function operator(o,origin){
     }
     // The upper sleeve covers the forearm, glove and carried ammo
     // while reaching back to the belt, sling or holster.
-    const reachingBack=(medical?.lower>.3&&(medical.t<.4||medical.zone==='leg'))||(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
+    const reachingBack=(retrieving&&lowerKit>.25)||(medical?.lower>.3&&(medical.t<.4||medical.zone==='leg'))||(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
     if(handsUp)elbow=blend(elbow,joint(shift+k*29,lean+2,eye+3),handsUp);
     if(!reachingBack)limb(shoulderPt,elbow,10,coat,edge);
     limb(elbow,hand,8,coat,'#737661');
     if(k<0&&loading)heldAmmo(hand);
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
-    if((medical?.kit&&k===(medical.zone==='arm'?-1:1)&&medical.t>.22&&medical.t<.81)||(action?.aid&&k<0)){
-     const alpha=medical?medical.lower*ramp(medical.t,.22,.29)*(1-ramp(medical.t,.71,.81)):reach;
+    const stowing=retrieving&&k===1&&transfer>.34&&transfer<.85;
+    if(stowing||(medical?.drawn&&k===1)||(action?.aid&&k<0)){
+     const alpha=stowing?lowerKit:medical?medical.lower*ramp(medical.t,.22,.28)*(1-ramp(medical.t,.71,.81)):reach;
      local(hand[0]+(medical?.zone==='arm'?4:0),hand[1]+2,.25,()=>{
       c.globalAlpha*=alpha;
-      box(-6,-4,12,9,dark);box(-5,-3,10,7,'#e5e1c7');
-      box(-1,-2,2,5,'#b43029');box(-3,0,6,1.7,'#b43029')
+      const open=stowing?0:medical?ramp(medical.t,.33,.49):1;
+      const half=3+open*2;
+      box(-half-1,-4,2*half+2,9,dark);box(-half,-3,2*half,7,open<.5?'#a63830':'#e5e1c7');
+      const cross=open<.5?white:'#b43029';
+      box(-1,-2,2,5,cross);box(-2.5,0,5,1.7,cross)
      })
     }
     if(reachingBack)limb(shoulderPt,elbow,10,coat,edge);
@@ -7152,6 +7225,8 @@ function operator(o,origin){
   if(!own&&Math.abs(sin(delta))>.65){
    const nearSide=sin(delta)>0?1:-1;
    arms(-nearSide);vest();if(front)head();rifle();arms(nearSide);if(!front)head()
+  }else if(own&&lowerKit>.25&&(retrieving||medical?.kit)){
+   rifle();arms(-1);vest();arms(1);head()
   }else if(front){vest();head();arms();rifle()}
   else if(own&&draw<.11&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
   else{rifle();arms();vest();head()}
@@ -8369,7 +8444,7 @@ function drawGear(){
   ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim'][kit[3]],
   ['Standard handling','25% faster recovery • slower movement','32% less sway • more recoil'][kit[4]],
   ['No protection • +9% speed','20 armor • standard speed','60 armor • −16% speed'][kit[5]],
-  ['Stuns exposed guards for 2.7 seconds','Heal 40 HP • hold when bleeding','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive'][kit[6]],
+  ['Stuns exposed guards for 2.7 seconds','2 × 0.75 kg • heal 40 HP • hold for bleeds','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive'][kit[6]],
   ['Default penetration and kick','More penetration • 18% more kick','Breaks cover faster • low penetration • no bounce'][kit[7]||0]
  ];
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
@@ -8645,6 +8720,9 @@ function hud(){
    box(m-54,y+16,108,3,'#435458');
    box(m-54,y+16,108*(1-overload),3,color)
   }
+ }else if(p.dressing?.packet){
+  const job=p.dressing;
+  label('HOLD '+bindLabel('KeyG')+'   /   '+job.zone.toUpperCase()+'   '+(job.duration-job.held).toFixed(1)+' s',m,y+3,14,teal)
  }else if(gun.steady<.35)label((kit[6]===1&&!p.bleed?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
  let msg=swap?'SWITCHING':reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):weapon.feed.job?bindLabel('KeyR')+'  RESUME RELOAD':!ammo&&!reserve(weapon.feed)?emptyPrompt():ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
  if(p.action?.manual){
@@ -8670,8 +8748,8 @@ function hud(){
  if(task&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyF')}    /    `+task.action;
  if(primed)msg=`RELEASE ${bindLabel('KeyG')} THROW   /   ${bindLabel('Mouse2')} SHORT   /   ${bindLabel('Mouse0')} CANCEL`;
  const body=!p.action&&!primed&&!reload&&!swap&&!focus&&!fire&&!task&&!atConsole()&&nearbyBody();
- if(p.action?.body)msg=p.action.search?'SEARCHING GUARD':p.action.age<gripTime?'TAKING HOLD':'RELEASE '+bindLabel('KeyB')+'   /   DROP BODY';
- else if(body&&ttl<=0)msg=(body.searched?'':bindLabel('KeyB')+'  SEARCH    ')+'HOLD '+bindLabel('KeyB')+'  DRAG';
+ if(p.action?.body)msg=p.action.search?(canRestock(p.action.body)?'RECOVERING MEDKIT':'SEARCHING GUARD'):p.action.age<gripTime?'TAKING HOLD':'RELEASE '+bindLabel('KeyB')+'   /   DROP BODY';
+ else if(body&&ttl<=0)msg=(canRestock(body)?bindLabel('KeyB')+'  MEDKIT    ':body.searched?'':bindLabel('KeyB')+'  SEARCH    ')+'HOLD '+bindLabel('KeyB')+'  DRAG';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
  if(msg&&state==='live'){
  const l=msg.length*8+32,aiming=gun.steady>=.35;
