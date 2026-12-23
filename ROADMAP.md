@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 1, Physical simulation\
-**Next milestone** — Physical simulation, step 6, controlled door movement (1D)\
+**Next milestone** — Physical simulation, step 6, door resistance and momentum (1D)\
 **Last gameplay release** — [#16](https://github.com/0-ev3n0dd/night-shift/pull/16) added shoulder switching and revised footwork. Pages confirmed at `cfab93a`.\
-**In review** — [#17](https://github.com/0-ev3n0dd/night-shift/pull/17) adds corner turns. [#18](https://github.com/0-ev3n0dd/night-shift/pull/18) adds weapon support on top of #17. `feature/low-vault` adds mission vaults on top of #18. All three await deployment.
+**In review** — [#17](https://github.com/0-ev3n0dd/night-shift/pull/17) adds corner turns. [#18](https://github.com/0-ev3n0dd/night-shift/pull/18) adds weapon support on top of #17. [#19](https://github.com/0-ev3n0dd/night-shift/pull/19) adds mission vaults. `feature/controlled-doors` adds slow door movement on top of #19. All four await deployment.
 
-Next, prototype slow manual opening and closing. Let the player stop a hinged door at a narrow gap and check that sight, bullets and movement respect its actual angle. Preserve tap F to interact and hold F to kick. Test obstruction from either side.
+Next, add resistance and momentum to doors pushed by moving characters. Start with an unlocked, partially open door. Test slow pressure, a sprint and a guard bracing from the other side. Preserve the exact angle when a player releases a controlled grip and keep locks, kicks and vault clearance intact.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -59,7 +59,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 ### 1D. Doors and interactions
 
-- [ ] **Partial** — Extend hinged doors with slow opening and closing, controlled gaps, peeking, physical pushing, resistance, momentum and obstruction handling.
+- [x] Ease doors open and shut, stop at a gap, peek through it and stop the swing against characters.
+- [ ] Add physical pushing, resistance and momentum to hinged doors.
 - [ ] **Partial** — Expand electronic locks and observation panels. Add keycards, lockpicking and wedges.
 - [ ] Let guards open, close, lock and secure doors as appropriate. Animate hand contact for both sides.
 - [ ] Move or overturn furniture and account for its position in collision, cover and navigation.
@@ -77,7 +78,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 3. Stamina, breathing and equipment weight (deployed).
 4. Foot placement and equipment animation (deployed).
 5. Shoulder switching (deployed), connected cover, weapon support and low vaults (on branches).
-6. Door physics and contextual interactions.
+6. Door physics and contextual interactions (controlled swings on branch, physical pushing next).
 7. Body dragging and environmental interactions.
 8. Remaining ballistics and destruction.
 9. Phase 1 integration, regression testing and optimization.
@@ -187,5 +188,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/connected-cover` | 1C step 5 — Inside and outside corner turns | 19 Chromium suites passed. Reviewed a scripted two-turn South Yard clip at normal speed. Requires a usable perpendicular face of the same cover class. Human timing feedback pending. Not deployed. Next up is weapon support. |
 | `feature/weapon-support` | 1C step 5 — Fore-end support at ledges and corners | 20 Chromium suites passed. Matched 18-shot MX-4 groups on plate 02 measured 1.08 and 0.71 world units RMS radius unsupported and supported. Reviewed both range poses. Results are for this test sequence. Human tuning pending. Not deployed. Next up is vaulting. |
 | `feature/low-vault` | 1C step 5 — Low-cover vaulting | 21 Chromium suites passed, including South Yard approaches from four sides, the Dispatch desk, obstruction checks and stance recovery at 30, 60 and 144 Hz. Reviewed scripted South Yard footage. Limited to shallow mission crates and desks. Human animation and combat tuning pending. Not deployed. Next up is controlled door movement. |
+| `feature/controlled-doors` | 1D step 6 — Controlled door swings | 22 Chromium suites passed. Checked both directions at 30, 60 and 144 Hz, blocked opening and closing, sight and shot clearance, movement, hearing and guard takeover. Reviewed a scripted Receiving clip. Hand reach is capped and human timing feedback is pending. Not deployed. Next up is pressure and momentum. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
