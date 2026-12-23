@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 1, Physical simulation\
-**Next milestone** — Physical simulation, step 5, weapon support on cover (1C)\
+**Next milestone** — Physical simulation, step 5, low-cover vaulting (1C)\
 **Last gameplay release** — [#16](https://github.com/0-ev3n0dd/night-shift/pull/16) added shoulder switching and revised footwork. Pages confirmed at `cfab93a`.\
-**In review** — `feature/connected-cover` adds deliberate corner turns. Try the South Yard shipping container and the pallet stacks near Receiving.
+**In review** — [#17](https://github.com/0-ev3n0dd/night-shift/pull/17) adds corner turns. `feature/weapon-support` builds on that branch and adds support for focused primary weapons. Both changes await deployment.
 
-Next, check whether the primary weapon can rest on a nearby ledge or against a corner while focused. Link the stability benefit to visible contact, clear it during turns and reloads, and compare supported and unsupported groups at the range. Verify aim and clearance on both shoulders.
+Next, prototype a deliberate vault over suitable low cover. Check the landing and full path for actors, walls and doors before leaving cover. Release weapon support during traversal and restore the previous stance on landing. Preserve interaction, cover and corner controls.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -52,7 +52,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Player high ready near walls, low ready during sprints and weapon inertia during rapid turns.
 - [x] Switch primary shoulders with a rebindable key. Adjust automatic peeks for the selected shoulder.
 - [x] Turn between connected inside and outside faces of the same cover class while preserving automatic attachment and minimum-exposure peeks.
-- [ ] Add weapon support and vaulting.
+- [x] Support focused primary weapons on reachable ledges and corners.
+- [ ] Add vaulting over low cover.
 - [ ] **Partial** — Refine procedural arm placement and contextual transitions for players and guards.
 - [ ] **Partial** — Preserve interrupted reload stages and distinguish tactical and emergency reloads. Connect magazine accounting in 4A.
 
@@ -75,7 +76,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 2. Weapon inertia and ready positions (deployed).
 3. Stamina, breathing and equipment weight (deployed).
 4. Foot placement and equipment animation (deployed).
-5. Shoulder switching (deployed), connected cover (on branch), weapon support and vaulting.
+5. Shoulder switching (deployed), connected cover and weapon support (on branches), then vaulting.
 6. Door physics and contextual interactions.
 7. Body dragging and environmental interactions.
 8. Remaining ballistics and destruction.
@@ -184,5 +185,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#16](https://github.com/0-ev3n0dd/night-shift/pull/16) | 1C step 5 — Primary shoulder transfer, mirrored cover and focused HUD | 18 Chromium suites passed. Reviewed Receiving clip. Matching the left corner reduced lateral lean from 28.5 to 18 units. Right-hand firing grip and sidearm retained. Human playtesting pending. Pages confirmed. |
 | [#16](https://github.com/0-ev3n0dd/night-shift/pull/16) | 1B step 4 revision — Slower gait and synchronized footfalls for players and guards | 18 Chromium suites passed. At 177 units/s, forward and lateral cadence now average 2.4 steps/s, previously 7.1 and 10.9. Reviewed 1× side-by-side Receiving footage. Ground lock covers midstance only, so fast strafes may still slide. Human timing feedback pending. Pages confirmed. Direct verification blocked by HTTP 403. |
 | `feature/connected-cover` | 1C step 5 — Inside and outside corner turns | 19 Chromium suites passed. Reviewed a scripted two-turn South Yard clip at normal speed. Requires a usable perpendicular face of the same cover class. Human timing feedback pending. Not deployed. Next up is weapon support. |
+| `feature/weapon-support` | 1C step 5 — Fore-end support at ledges and corners | 20 Chromium suites passed. Matched 18-shot MX-4 groups on plate 02 measured 1.08 and 0.71 world units RMS radius unsupported and supported. Reviewed both range poses. Results are for this test sequence. Human tuning pending. Not deployed. Next up is vaulting. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

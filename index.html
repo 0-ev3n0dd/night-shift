@@ -1426,6 +1426,7 @@ function findPlayerCover(dx=0,dy=0){
  return best
 }
 function releaseCover(){
+ unbraceWeapon();
  if(p.brace)p.crouch=p.brace.before;
  p.brace=null
 }
@@ -1488,7 +1489,7 @@ function startCorner(b,turn){
   }
   from=to
  }
- turn.held=movementMask();b.turn=turn;p.vx=p.vy=0
+ unbraceWeapon();turn.held=movementMask();b.turn=turn;p.vx=p.vy=0
 }
 function advanceCorner(b,dt){
  const {next,path}=b.turn;
@@ -1676,12 +1677,14 @@ function stanceHUD(w,h){
  let msg=b?(b.low?'LOW COVER':'HARD COVER')+'   /   '+mode:mode;
  if(Math.abs(s)>3)msg+=s<0?'   ‹ LEFT':'   RIGHT ›';
  let hint=b?`${bindLabel('Space')}  LEAVE`:findPlayerCover()?`${bindLabel('Space')}  COVER`:p.crouch?`${bindLabel('ControlLeft')}  STAND`:`${bindLabel('ControlLeft')}  CROUCH`;
+ if(gun.contact)msg=(b.low?'LEDGE':'CORNER')+'   /   '+supportLabel();
  if(b?.turn){msg='TURNING CORNER';hint=bindLabel('Space')+'  LEAVE'}
  else if(b&&connectedCorner(b))hint=canTurnCorner()?bindLabel('Space')+'  TURN CORNER':'RELEASE MOVEMENT TO LEAVE';
  else if(b&&b.low&&p.crouch)hint+=`    ${bindLabel('Mouse2')}  RISE`;
  else if(b&&!b.low&&cornerSide(b,edge))hint+=`    ${bindLabel('Mouse2')}  PEEK`;
  else hint+=`    ${bindLabel('KeyQ')} / ${bindLabel('KeyE')}  LEAN`;
  box(26,h-145,268,45,'#061019cb');box(26,h-145,3,45,b?teal:gold);
+ if(gun.contact)box(29,h-102,265*gun.support,2,teal);
  label(msg,39,h-131,12,b?teal:white,'left');label(hint,39,h-112,11,'#b6cad5','left')
 }
 
@@ -1871,7 +1874,7 @@ function reset(destination='mission'){
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.type==="crate"){r.ruined=false;r.wear=0}
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
- gun={left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
+ gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
   Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
@@ -1961,7 +1964,7 @@ function releaseInput(code){
   if(state==='live'&&!training&&!keys.Tab&&!keys.KeyV)useGear()
  }
  if(k==='Mouse0')fire=false;
- if(k==='Mouse2')focus=false;
+ if(k==='Mouse2'){focus=false;unbraceWeapon()}
  keys[k]=false;
  if(p.brace&&['KeyW','KeyA','KeyS','KeyD'].includes(k)){
   p.brace.exitHeld=0;
@@ -2066,7 +2069,7 @@ function gameplayInput(e,physical){
  keys[k]=true;
  if(k==='KeyZ'){
   if(!slot&&!swap&&!reload&&!primed&&!p.action&&!keys.Tab&&!keys.KeyV){
-   gun.left=!gun.left;play('cloth',.12)
+   unbraceWeapon();gun.left=!gun.left;play('cloth',.12)
   }
   return
  }
@@ -2289,7 +2292,7 @@ function issueKit(){
 function switchTo(i){
  if(i===slot||swap||p.action)return;
  magazines[slot]=ammo;slot=i;weapon=equipped[i];ammo=magazines[i];
- swap=swapLength=i?.88:1.04;fire=false;reload=0;focus=false;
+ unbraceWeapon();swap=swapLength=i?.88:1.04;fire=false;reload=0;focus=false;
  gun.pending=false;gun.ready=gun.present=gun.trail=0;
  gun.heat=gun.yaw=gun.velocity=gun.rise=gun.riseSpeed=gun.liftPeak=gun.liftTime=gun.bob=gun.kick=0;cool=0;
  stopAudio('mag');play('cloth',.21);
@@ -2486,8 +2489,53 @@ function renderGear(){
 }
 function loadGun(continuing=false){
  if(ammo>=weapon.cap||reload||p.action||swap)return;
- gun.continuing=continuing;reload=weapon.load;stopAudio('mag')
+ unbraceWeapon();gun.continuing=continuing;reload=weapon.load;stopAudio('mag')
 }
+
+// The support hand can bridge a small gap under the fore-end or beside
+// it at a corner. Never shift the bore, aim ray or player hitbox to fit.
+function supportContact(){
+ const b=p.brace,g=gun;
+ if(!b||b.turn||!focus||slot||swap||reload||primed||p.action||g.ready||
+    state!=='live'||keys.Tab||keys.KeyV||g.steady<.75||g.pace>.06||
+    g.transfer!==Number(g.left)||Math.abs(g.trail)>.012||
+    Math.abs(p.leanSpeed||0)>5||training&&!downrange())return;
+ const a=bearing(),dx=sin(a),dy=-cos(a);
+ if(dx*b.nx+dy*b.ny>-.55)return;
+ const origin=weaponOrigin();
+ if(origin.tuck>.03||Math.abs(origin.offset)<9)return;
+ const along=min(26,weapon.len-13);
+ if(barrel(origin)<along+2||ray(origin,dx,dy,along+3,origin.z,origin.slope)<along+3)return;
+ const x=origin.x+dx*along,y=origin.y+dy*along,z=origin.z+along*origin.slope;
+ // Joined crates share a slide rail. Check the actual top below the hand
+ // rather than granting support over a seam or a destroyed member.
+ const surface=b.low&&b.r.type==='crate'?solid.find(r=>r.type==='crate'&&!r.ruined&&
+  (b.nx?r.x+(b.nx>0?r.w:0):r.y+(b.ny>0?r.h:0))===b.face&&overlap(x,y,r,0)):b.r;
+ if(!surface||surface.ruined||!solid.includes(surface))return;
+ const height=coverHeight(surface);
+ if(b.low){
+  if(!overlap(x,y,surface,0)||z-height<2||z-height>11)return;
+  return {surface,x,y,z:height+3,along}
+ }
+ if(Math.abs(p.peek)<4||z>height-2)return;
+ const edgeX=max(surface.x,min(surface.x+surface.w,x));
+ const edgeY=max(surface.y,min(surface.y+surface.h,y));
+ const gap=hypot(edgeX-x,edgeY-y);
+ if(gap<1||gap>14)return;
+ const reach=max(0,1-3/gap);
+ return {surface,x:x+(edgeX-x)*reach,y:y+(edgeY-y)*reach,z:z-1,along}
+}
+function unbraceWeapon(){
+ gun.contact=null;gun.support=0
+}
+function supportStep(dt,travel){
+ const contact=travel<.001&&supportContact();
+ if(!contact){unbraceWeapon();return}
+ if(gun.contact?.surface!==contact.surface)gun.support=0;
+ gun.contact=contact;
+ gun.support=min(1,gun.support+dt*5/swingWeight())
+}
+function supportLabel(){return gun.support===1?'SUPPORTED':'SETTLING'}
 
 // Weapon motion is independent of the heading used for movement and the camera.
 function weaponMotion(dt,dx,dy){
@@ -2507,7 +2555,8 @@ function weaponMotion(dt,dx,dy){
  g.velocity=(g.velocity-w*horizontal*dt)*decay;
  g.rise=(g.rise+vertical*dt)*decay;
  g.riseSpeed=(g.riseSpeed-w*vertical*dt)*decay;
- const sway=weapon.sway*(1-.22*p.duck)*(p.brace?.83:1)*(1-.64*g.steady);
+ supportStep(dt,hypot(dx,dy));
+ const sway=weapon.sway*(1-.22*p.duck)*(1-.48*g.support)*(1-.64*g.steady);
  g.bob=sway*(.023*p.wind*sin(p.respiration)+.006*sin(time*1.65)+.0018*sin(time*4.3)+g.pace*(.016*sin(2*step)+.005*sin(step)));
  g.sway=sway*(.014*p.wind*cos(p.respiration)+.005*sin(time*2.2)+.002*sin(time*4.9)
     +g.pace*(.029*sin(step)+.008*sin(2*step+.4))-.022*g.lean);
@@ -2521,6 +2570,7 @@ function swingWeight(){
 function turnOperator(delta){
  p.a+=delta;
  if(!delta||swap)return;
+ if(Math.abs(delta)>.04)unbraceWeapon();
  const weight=swingWeight(),gain=weight*(1-.54*gun.steady);
  const cap=.105*gain;
  gun.trail=max(-cap,min(cap,gun.trail-delta*.32*gain))
@@ -2657,6 +2707,7 @@ function shoot(carry=0){
  if(reload)return;
  if(!ammo){loadGun();return}
  if(gun.ready){gun.pending=true;return}
+ if(gun.support&&!supportContact())unbraceWeapon();
  gun.present=.28;
  if(training&&course)beginRun();
  let group={hit:false};
@@ -2677,7 +2728,7 @@ function shoot(carry=0){
 function recoilDuration(){return min(.135,weapon.interval*.83)}
 function recoilImpulse(){
  const g=gun;
- const force=weapon.recoil*(1-.15*p.duck)*(p.brace?.87:1)*(1+.25*g.pace);
+ const force=weapon.recoil*(1-.15*p.duck)*(1-.32*g.support)*(1+.25*g.pace);
  const kick=force*(1-.48*g.steady)*(1+.36*g.heat);
  // The first shot has already left the muzzle. Impart a signed recovery
  // error for the following shots, leaving the laser and bullet on one ray.
@@ -3584,7 +3635,7 @@ reset('boot');
 // World-space velocity keeps the feet moving along the original path when
 // the view turns. Integrate the ramp and any time at full speed separately.
 function stopMovement(){
- if(gun){gun.pending=false;gun.ready=gun.present=gun.trail=0}
+ if(gun){unbraceWeapon();gun.pending=false;gun.ready=gun.present=gun.trail=0}
  p.vx=p.vy=p.loadX=p.loadY=0;
  p.gait=null;p.phase=0;p.right=p.forward=p.paceEnergy=0
 }
@@ -4211,8 +4262,8 @@ function operator(o,origin){
     x+=pelvis+reachSide*.33*spine;
     h-=amount*(2+spine*2);
    }
-   if(part!=='gun'&&part!=='boot')y+=o.duck*(h<21?5:h<30?-6:3);
-   h-=o.duck*min(22,max(0,(h-5)*.58))
+   if(part!=='gun'&&part!=='boot'&&part!=='contact')y+=o.duck*(h<21?5:h<30?-6:3);
+   if(part!=='contact')h-=o.duck*min(22,max(0,(h-5)*.58))
   }
   if(fall>0){
    let angle=fall*1.54,d=h-24;
@@ -4552,6 +4603,15 @@ function operator(o,origin){
     else if(!swap)hand=sidearm?pistolPoint(30-k,k*2,-5):primaryHand(primaryPoint,k);
     else hand=swapHand(k);
     if(k<0){
+     if(own&&gun.contact){
+      // Project the palm at the support point independently of weapon kick.
+      const rest=gun.contact,x=rest.x-p.x,y=rest.y-p.y;
+      const palm=joint(x*cos(p.a)+y*sin(p.a),x*sin(p.a)-y*cos(p.a),rest.z,'contact');
+      const t=ramp(gun.support,0,1);
+      hand=blend(hand,palm,t);
+      const grip=primaryPoint(rest.along,0,-1);
+      if(t>.5)limb(hand,blend(hand,grip,t),5,glove,'#737661')
+     }
      if(loading||tilt)hand=service(hand);
      if(reach){
       let d=action.door,dx=d.hx+d.u*74-p.x,dy=d.hy+d.v*74-p.y;
@@ -5470,8 +5530,10 @@ function rangeHUD(){
  }else{
   const cover=p.brace||findPlayerCover();
   if(cover){
-   const hint=p.brace?(cover.low?`${bindLabel('Mouse2')}   RISE`:`${bindLabel('Mouse2')}   PEEK`)+`     ${bindLabel('Space')}   LEAVE`:`${bindLabel('Space')}   TAKE COVER`;
-   box(w/2-161,h-124,322,34,'#07151df0');label(hint,w/2,h-107,14,teal)
+   const hint=gun.contact?weapon.name.toUpperCase()+'   /   '+supportLabel():p.brace?(cover.low?`${bindLabel('Mouse2')}   RISE`:`${bindLabel('Mouse2')}   PEEK`)+`     ${bindLabel('Space')}   LEAVE`:`${bindLabel('Space')}   TAKE COVER`;
+   const left=26,top=h-139,width=gun.contact?202:272;
+   box(left,top,width,34,'#07151df0');label(hint,left+width/2,top+17,14,teal);
+   if(gun.contact)box(left,top+32,width*gun.support,2,teal)
   }
   if(!cover){
    const a=atan2(bay.x-p.x,p.y-bay.door)-p.a;

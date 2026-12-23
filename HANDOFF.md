@@ -168,6 +168,8 @@ Run `python tests/exertion.py` to compare armor loads on the same Receiving shut
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
+Run `python tests/support.py` for ledge and corner contact, both shoulders, interruptions and a matched pair of 18-shot groups at the range. `supportContact` checks the actual fore-end position against a surface, including individual crates on a shared ledge. `supportStep` blends the support hand pose and stability bonus. Keep `weaponOrigin` independent of the hand adjustment. Support changes sway and recoil only.
+
 Run `python tests/corners.py` for outside and inside turns, low cover, blocked routes, cancellation, both shoulders and a remapped two-corner South Yard route. `connectedCorner` selects a perpendicular face of the same cover class. `startCorner` checks the route. `advanceCorner` waits for the lean to retract, rechecks collision at every step and transfers attachment. The original strafe input is ignored for detachment until it changes.
 
 Run `python tests/movement.py` to check movement in Paper Trail, the hub, practice lanes and Breakwater. `movePlayer` integrates world velocity and removes blocked components. `slideCover` uses intended direction for attachment and release. Keep footfalls and sway driven by actual travel. The visual weight shift moves the hips, vest and shoulders independently of the firing ray. The test simulates frame intervals and does not measure rendering performance.
