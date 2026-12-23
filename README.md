@@ -54,6 +54,10 @@ Holding the right mouse button while walking slows you down and softens each foo
 
 Stereo headphones help you locate footsteps and reloads. Open doors let more sound through. Muting the game with M leaves guard hearing unchanged.
 
+## Moving shadows
+
+Player and guard beams, room lamps, emergency lighting and exterior fixtures cast separate floor shadows. Watch the shape change as a guard turns, steps, leans, crouches or lowers a weapon to reload. Your flashlight also projects silhouettes onto nearby walls and doors. Another beam can illuminate a shadow. Night vision preserves the effect. A character's shadow alone does not hide you from guards.
+
 ## Night vision
 
 Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys or medkits. They are reusable and stay raised in the hub and training areas.
