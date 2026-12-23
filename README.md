@@ -22,7 +22,11 @@ You start each mission with three spare primary magazines and two spare pistol m
 
 Press **R** to insert the fullest available magazine. You keep the partial magazine and any chambered round. For example, an MX-4 showing **30 / 30** and **CHAMBER +1** has 31 shots ready. The bars show the rounds left in each spare.
 
-Hold **I** to check both weapons, chamber status, spare counts and how many magazines you left behind. With a detachable magazine, press **Y** to reload in 30% less time. The outgoing magazine falls to the floor with its remaining rounds. Its impact can alert nearby guards.
+Hold **I** to see your current load in kilograms, chamber status, spare counts, remaining equipment and dropped magazines. The three vest pockets hold primary magazines or six shells each. Two belt pockets hold pistol magazines or six revolver rounds each. A dash marks a vacant pocket. A magazine marked **0** still weighs something.
+
+The armory shows the weight of a fresh kit. Firing, dropping magazines and spending equipment lighten your load. Recovery adds back the magazine and its remaining rounds. Weight affects sprint speed, exertion, recovery and equipment noise. Night vision stays on the helmet even when switched off.
+
+With a detachable magazine, press **Y** to reload in 30% less time. The outgoing magazine falls to the floor with its remaining rounds. Its impact can alert nearby guards.
 
 Press **F** within reach to recover a magazine for its original weapon, even when that weapon is holstered. At doors, objectives and stations, hold **I** and press **F** to prioritize recovery. At the range, F recovers a nearby magazine before resetting the drill. When you run out of spares in training, the next reload recycles the oldest matching drop.
 
