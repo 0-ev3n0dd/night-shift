@@ -64,7 +64,15 @@ function partition(vertical,axis,start,end,breaks=[],thick=24,external=false){
  let at=start;
  function segment(to){
   if(to<=at)return;
-  if(vertical)wall(axis-thick/2,at,thick,to-at);
+  // Keep structural jambs and fixture mounts intact. Each timber
+  // infill panel owns its wear and leaves a low sill after collapse.
+  if(vertical&&!external&&[640,820,1280,2380].includes(axis)&&to-at>=164){
+   const edge=(to-at-98)/2;
+   wall(axis-thick/2,at,thick,edge);
+   wall(axis-thick/2,at+edge,thick,98);
+   props.at(-1).panel=true;
+   wall(axis-thick/2,to-edge,thick,edge)
+  }else if(vertical)wall(axis-thick/2,at,thick,to-at);
   else wall(at,axis-thick/2,to-at,thick)
  }
  for(let gap of breaks){
@@ -546,6 +554,7 @@ function tickReload(o,left,dt){
  return next
 }
 function surfaceKind(r){
+ if(r?.panel)return 'wood';
  if(!r||r.type==='wall')return 'stone';
  if(['crate','door','desk'].includes(r.type))return 'wood';
  return 'metal'
@@ -566,6 +575,7 @@ function drawScars(r,X,Y,dx,dy,len){
  const list=scars.get(r.source||r);
  if(!list)return;
  for(const m of list){
+  if(m.z>coverHeight(r)+.01)continue;
   let x=m.x,y=m.y;
   if(r.type==='door'){
    x=r.hx+m.x*r.u-m.y*r.v;y=r.hy+m.x*r.v+m.y*r.u
@@ -1910,6 +1920,33 @@ function inPane(r,o,dx,dy,z,slope,t){
  return Math.abs(u)<26&&h>40&&h<62
 }
 const penetration={'MX-4':86,Atlas:140,Kite:26,'P-17':23,Rook:54,Forge:10};
+function softCover(r){
+ return r&&!r.ruined&&r.access!=='sealed'&&r!==consoleDesk&&
+  (r.panel||r.type==='desk'||r.type==='door'||r.type==='crate')
+}
+function attenuate(b,fraction){
+ b.energy*=fraction;b.speed*=Math.sqrt(fraction);b.force*=fraction;
+ b.damage=b.own?b.damage*fraction:max(1,Math.round(b.damage*fraction))
+}
+// One grazing rebound per shot. Steeper hits, soft surfaces and
+// frangible rounds stop here. The outgoing sweep uses the remaining time.
+function rebound(b,hit){
+ const r=hit.surface;
+ if(training||!r||r.ruined||r.type==='door'||r===consoleDesk||
+    b.bounced||b.frangible||!(b.energy>12))return false;
+ const material=surfaceKind(r),metal=material==='metal';
+ const limit=metal?.36:material==='stone'?.18:0;
+ const axis=hit.axis==='x'?'dx':'dy',normal=Math.abs(b[axis]);
+ if(normal>=limit||normal<.00001)return false;
+ surfaceImpact(b,material,r);
+ if(b.tracer&&b.travel>tracerStart)effects.push({trace:{...b},life:.042,duration:.042});
+ b[axis]*=-1;b.bounced=true;b.bounceAt=b.travel;
+ b.x+=b.dx*.01;b.y+=b.dy*.01;
+ // A reflected round can cross previously penetrated cover again.
+ b.crossed=undefined;
+ attenuate(b,(metal?.56:.31)*(1-.6*normal/limit));
+ return true
+}
 function strikeCover(b,hit){
  const r=hit.surface;
  if(hit.fixture){breakFixture(hit.fixture,b);return false}
@@ -1921,7 +1958,7 @@ function strikeCover(b,hit){
  }else{
   surfaceImpact(b,'wood',r);
   r.wear=(r.wear||0)+b.force;
-  if(r.wear>=(door?5:6)){
+  if(r.wear>=(r.panel?8:r.type==='desk'?4:door?5:6)){
    for(const item of casings)if(item.floor&&touches(item.x,item.y,r,item.r))item.asleep=false;
    r.ruined=true;
    if(door){
@@ -1935,18 +1972,17 @@ function strikeCover(b,hit){
  }
  // Charge once for the complete path through the slab, even when the
  // projectile will not exit it until a later simulation step.
- const cost=pane?4:8+hit.thickness*(door?.78:1);
+ const density=r.panel?.88:r.type==='desk'?.65:door?.78:1;
+ const cost=pane?4:8+hit.thickness*density;
  if(cost>=b.energy)return false;
- const fraction=1-cost/b.energy;
- b.energy-=cost;b.speed*=Math.sqrt(fraction);
- b.damage=b.own?b.damage*fraction:max(1,Math.round(b.damage*fraction));b.force*=fraction;
+ attenuate(b,1-cost/b.energy);
  (b.crossed??=new Set()).add(r);
  return true
 }
 function reset(destination='mission'){
  training=destination==='range'||destination==='hub';
  planOps();fixtures=[];circuits=[];
- for(const r of props)if(r.type==="crate"){r.ruined=false;r.wear=0}
+ for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){r.ruined=false;r.wear=0}
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
@@ -2537,7 +2573,7 @@ function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null){
  let t=max(min(x,X),min(y,Y),0);
  let end=min(max(x,X),max(y,Y),range);
  if(t>=range||t>end)continue;
- if(z>0&&(r.type==='desk'||r.type==='crate')){
+ if(z>0&&(r.ruined||r.type==='desk'||r.type==='crate')){
   let top=coverHeight(r);
   if(z+slope*t>top){
    if(slope>=0||z+slope*end>top)continue;
@@ -2549,7 +2585,13 @@ function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null){
  const exit=min(max(x,X),max(y,Y));
  const pane=r.type==='door'&&r.access!=='sealed'&&z>0&&inPane(r,o,dx,dy,z,slope,t)&&inPane(r,o,dx,dy,z,slope,exit);
  if(pane&&r.shattered)continue;
- if(hit){hit.surface=r;hit.thickness=exit-t;hit.pane=pane}
+ if(hit){
+  hit.surface=r;hit.pane=pane;
+  // An ascending round can leave a low desk through its top.
+  const low=r.type==='desk'||r.type==='crate';
+  hit.thickness=(low&&slope>0?min(exit,(coverHeight(r)-z)/slope):exit)-t;
+  hit.axis=min(x,X)>min(y,Y)?'x':'y'
+ }
  range=t
  }
  return range
@@ -2570,11 +2612,13 @@ const arsenal=[
 const gearOptions=[
  ['Primary',...arsenal.slice(0,4).map(g=>g.name)],['Secondary','P-17','Rook'],
  ['Muzzle','Standard','Suppressor','Brake'],['Sight','Iron','Reflex','Scope'],
- ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2']
+ ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2'],
+ ['Primary ammo','Standard','Barrier','Frangible']
 ];
-let kit=[0,0,0,1,0,1,0],armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
+let kit=[0,0,0,1,0,1,0,0],armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
 try{
  let saved=JSON.parse(localStorage.getItem('nightshift.gear.v1'));
+ if(Array.isArray(saved)&&saved.length===7)saved.push(0);
  if(Array.isArray(saved)&&saved.length===kit.length&&saved.every((n,i)=>Number.isInteger(n)&&n>=0&&n<gearOptions[i].length-1))kit=saved
 }catch{}
 let slot,weapon,equipped,magazines,armor,armorMax,charges,tosses,swap,swapLength,gearDelay;
@@ -2583,6 +2627,9 @@ function buildGun(which){
  w.zoom=which?1.13:[1.12,1.22,1.47][kit[3]];
  w.aim=which?15:[11,16,6][kit[3]];
  if(!which){
+  w.ammunition=kit[7]||0;
+  if(w.ammunition===1)w.recoil*=1.18;
+  if(w.ammunition===2)w.recoil*=.9;
   w.muzzle=kit[2];w.sight=kit[3];w.grip=kit[4];
   if(kit[2]===1){w.quiet=true;w.noise*=.48;w.len+=8;w.move*=.97}
   if(kit[2]===2){w.recoil*=.74;w.noise*=1.21}
@@ -3001,7 +3048,9 @@ function launch(o,a,own,group=null,extra=false,spreadZ=0){
  // Count cartridges before the shooter decrements the magazine.
  const ordinal=gunUsed.cap-(own?ammo:o.rounds)+1;
  const tracer=!!gunUsed.tracerEvery&&ordinal%gunUsed.tracerEvery===0;
- shots.push({x,y,z,slope,dx,dy,tracer,energy:penetration[gunUsed.name],force:gunUsed.damage,speed:gunUsed.speed,pellet:!!gunUsed.pellets,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
+ const frangible=gunUsed.ammunition===2;
+ const energy=penetration[gunUsed.name]*(frangible?.24:gunUsed.ammunition===1?1.65:1);
+ shots.push({x,y,z,slope,dx,dy,tracer,energy,frangible,force:gunUsed.damage*(frangible?1.6:1),speed:gunUsed.speed,pellet:!!gunUsed.pellets,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
  if(extra)return;
  effects.push({x,y,z,a,life:own&&weapon.quiet?.012:.056,duration:.056,flash:true});
  if(own)stats.fired++;else o.kickback=7;
@@ -3068,11 +3117,10 @@ function advanceRounds(dt){
    }
    b.x+=distance*b.dx;b.y+=distance*b.dy;b.travel+=distance;b.z=(b.z??shoulder)+distance*(b.slope||0);
    if(distance>=range&&b.travel<4500)return true;
-   const destructible=!body&&distance<range&&(strike.fixture||!training&&b.energy&&
-    !strike.surface?.ruined&&strike.surface?.access!=='sealed'&&['door','crate'].includes(strike.surface?.type));
-   if(destructible){
+   const destructible=!body&&distance<range&&(strike.fixture||!training&&b.energy&&softCover(strike.surface));
+   if(!body&&distance<range){
     const spent=distance/b.speed;
-    if(strikeCover(b,strike)){remaining-=spent;continue}
+    if(destructible?strikeCover(b,strike):rebound(b,strike)){remaining-=spent;continue}
    }
    // Retain only a visual exposure after collision. At close range the
    // projectile can complete its entire flight between display frames.
@@ -4346,6 +4394,8 @@ function structure(r,origin){
     box(len-17,33,8,13,'#2a241f');box(len-24,39,13,3,gold);
     box(5,5,len-10,5,'#332f2a')
    }
+  }else if((r.source||r).ruined){
+   box(0,0,len,height,'#463427')
   }else if(type==='desk'){
    box(0,0,len,height,'#363c3e');box(0,height-6,len,6,'#927e63');
    for(let k=3;k<=len-40;k+=42){box(k,3,39,28,'#53585a');for(let j=7;j<30;j+=10){box(k,j,39,1,'#242e36');box(k+12,j+2,13,2,'#94938c')}}
@@ -4446,9 +4496,14 @@ function structure(r,origin){
     for(let j=0;j<3;j++)box(62,33+j*4,13,2,'#988561')
    }
   }
-  if((door||crate)&&height>15){
+  if(r.panel&&height>15){
+   box(0,0,len,height,'#775d45');
+   for(let i=0;i<len;i+=14){box(i,0,2,height,'#372b24');box(i+2,0,1,height,'#ab8f70')}
+   for(const z of [24,32])box(0,z,len,4,'#e9bc70')
+  }
+  if((door||crate||r.panel||type==='desk')&&height>15){
    for(let j=0;j<Math.floor((r.source||r).wear||0);j++){
-    const u=10+j*11;line(u,4,u+7,22,'#311b11',2);line(u+7,22,u+3,height-2,'#25180e',1.5)
+    const u=10+j*11;if(u+7>len)break;line(u,4,u+7,22,'#311b11',2);line(u+7,22,u+3,height-2,'#25180e',1.5)
    }
   }
   if(training)annexFace(r,len,height);
@@ -4481,7 +4536,10 @@ function structure(r,origin){
   if(training)annexTop(r);else c.drawImage(map,x,y,w,h,x,y,w,h);
   if(src.ruined){
    box(x,y,w,h,'#241a15');
-   for(let j=0;j<6;j++)box(x+3+j*10,y+3+j%3*5,8,h-8-j%3*7,'#876849')
+   for(let j=3;j<w-8;j+=10)box(x+j,y+3+j%3*3,7,max(3,h-9-j%3*4),'#876849')
+  }else if(src.panel){
+   box(x,y,w,h,'#684f3d');
+   for(const offset of [7,14])box(x+offset,y,3,h,'#e9bc70')
   }
   if(!training&&!wall){
    const dim=darkness(sector(x+w/2,y+h/2));
@@ -5402,7 +5460,7 @@ function scene({distance:d,body,origin}){
 // The visible streak spans a fixed exposure time, never untraveled space.
 const tracerStart=unitsPerMetre*1.4;
 function drawTracer(b,fade){
- const span=min(b.travel-tracerStart,b.speed*.006);
+ const span=min(b.travel-max(tracerStart,b.bounceAt||0),b.speed*.006);
  if(span<=0)return;
  const slope=b.slope||0;
  const at=d=>({x:b.x-b.dx*d,y:b.y-b.dy*d,z:b.z-slope*d});
@@ -6106,12 +6164,12 @@ function openGear(value){
  button.textContent=value?'SAVE KIT   ›':'▶   DEPLOY'
 }
 function gearKey(code){
- if(code==='ArrowUp'||code==='ArrowDown')gearRow=(gearRow+(code==='ArrowDown'?1:6))%7;
+ if(code==='ArrowUp'||code==='ArrowDown')gearRow=(gearRow+(code==='ArrowDown'?1:gearOptions.length-1))%gearOptions.length;
  else{
   let n=gearOptions[gearRow].length-1;
   kit[gearRow]=(kit[gearRow]+(code==='ArrowRight'?1:n-1))%n
  }
- if(gearRow<5)previewSlot=Number(gearRow===1);
+ if(gearRow<5||gearRow===7)previewSlot=Number(gearRow===1);
  gearHover=-1
 }
 function hitGear(x,y){return gearAreas.findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)}
@@ -6119,7 +6177,7 @@ function pickGear(i){
  let a=gearAreas[i];if(!a)return;
  if(a.row<0){closeArmory(false);return}
  gearRow=a.row;kit[a.row]=a.option;
- if(a.row<5)previewSlot=Number(a.row===1)
+ if(a.row<5||a.row===7)previewSlot=Number(a.row===1)
 }
 // Profile coordinates are shared by the armory and held weapons. Each solid
 // has a half-width so its top, sides and ends project with the operator.
@@ -6323,7 +6381,8 @@ function drawGear(){
   ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim'][kit[3]],
   ['Standard handling','25% faster recovery • slower movement','32% less sway • more recoil'][kit[4]],
   ['No protection • +9% speed','20 armor • standard speed','60 armor • −16% speed'][kit[5]],
-  ['Stuns exposed guards for 2.7 seconds','Restores up to 40 health per use','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s'][kit[6]]
+  ['Stuns exposed guards for 2.7 seconds','Restores up to 40 health per use','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s'][kit[6]],
+  ['Default penetration and kick','More penetration • 18% more kick','Breaks cover faster • low penetration • no bounce'][kit[7]||0]
  ];
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
  glow(810,220,620,'#19394caa');
@@ -6334,8 +6393,8 @@ function drawGear(){
   gearAreas.push({x:x0+x*s,y:y0+y*s,w:width*s,h:height*s,row,option});
   return gearHover===id
  }
- for(let i=0;i<7;i++){
-  let row=gearOptions[i],y=69+i*78,n=row.length-1,l=572/n;
+ for(let i=0;i<gearOptions.length;i++){
+  let row=gearOptions[i],y=60+i*68,n=row.length-1,l=572/n;
   label(row[0].toUpperCase(),0,y+7,14,i===gearRow?gold:white,'left');
   label(hints[i],568,y+7,13,dim,'right');
   for(let j=0;j<n;j++){
