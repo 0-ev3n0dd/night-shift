@@ -50,6 +50,10 @@ Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to
 
 ## Moving quietly
 
+Nearby gunfire, kicked doors and flash grenades briefly muffle your hearing. Repeated shots build up the effect. Suppressors, distance and solid cover reduce it. Guards can miss quiet footsteps while their hearing recovers. A close flash takes about three seconds to clear.
+
+Listen for short bursts of radio static when guards share a report. A confirmed sighting can bring up a two-note PA warning. Cutting power in your room or Security silences the speakers. Guards keep their radios. Both sounds fade as the search winds down.
+
 Hold Tab during a mission to find paired ventilation grilles V1–V6. Listen near a grille for muffled footsteps from the room at the other end. A guard who hears your footsteps through a duct may check the opening on their side.
 
 Powered fans and machinery can hide quiet movement. Try walking between the pumps, then repeat with the Pump Room breaker off. Darkness makes you harder to see, but the silence makes you easier to hear. Standby lights leave the pumps off. The Generator room gets louder as backup power starts.

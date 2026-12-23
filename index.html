@@ -328,6 +328,26 @@ function beginAudio(){
   mixer();ambience();play('cloth',.12);play('bolt',.23,null,{delay:.13})
  }catch(error){audioUnavailable(error)}
 }
+// Short radio squelches and a two-note PA call. Fixed noise keeps audio
+// independent of patrol, damage and layout randomization.
+function alertLoop(pa){
+ const hz=24000,buf=ac.createBuffer(1,hz*(pa?4:7),hz),data=buf.getChannelData(0);
+ let seed=193,low=0,high=0;
+ for(const [start,duration,freq] of pa?[[.16,.33,392],[.61,.46,330]]:
+     [[.08,.45,710],[.62,.21,640],[2.74,.73,550],[4.33,.32,790],[5.38,.66,630]]){
+  for(let i=0;i<duration*hz;i++){
+   const t=i/hz,env=ramp(t,0,.018)*(1-ramp(t,duration*.73,duration));
+   const phase=2*PI*freq*t;
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const noise=seed/2147483648-1;
+   low+=.55*(noise-low);high+=.12*(noise-high);
+   data[Math.round(start*hz)+i]=env*(pa?
+    (.6*sin(phase)+.14*sin(2*phase))*Math.exp(-3*t):
+    (low-high)*(.61+.23*sin(42*t)+.14*sin(71*t))+.15*sin(phase)*Math.exp(-45*t))
+  }
+ }
+ return buf
+}
 function mixer(){
  if(!ac||master)return;
  master=ac.createGain();master.gain.value=muted?0:mixVolume;
@@ -341,8 +361,8 @@ function mixer(){
    convolver.connect(worldBus);verb[id]=convolver
   }catch(error){console.warn('Using direct sound for '+id,error)}
  }
- bed=['rain','machinery'].map(name=>{
-  let src=ac.createBufferSource(),gain=ac.createGain();src.buffer=sample(name,0,true);src.loop=true;
+ bed=['rain','machinery','radio','pa'].map((name,i)=>{
+  let src=ac.createBufferSource(),gain=ac.createGain();src.buffer=i<2?sample(name,0,true):alertLoop(i===3);src.loop=true;
   const eq=ac.createBiquadFilter(),pan=ac.createStereoPanner();
   eq.Q.value=.2;gain.gain.value=0;
   src.connect(eq);eq.connect(gain);gain.connect(pan);pan.connect(worldBus);src.start();
@@ -372,7 +392,10 @@ function adjustBeds(){
  }
  bedLevel(bed[0],out?.088:.012+.057*leak,out?16000:1300+8200*leak,direction*leak);
  bedLevel(bed[1],(training?.052:out?.014:.021)+.34*plant.level,
-          1800+8400*plant.level,plant.pan)
+          1800+8400*plant.level,plant.pan);
+ bedLevel(bed[2],.104*radioActivity,out?1550:3400,0);
+ bedLevel(bed[3],.086*paActivity,out?1050:2600,0);
+ applyHearing(live)
 }
 function spaceAt(pt){
  if(training||state==='hub')return 'hall';
@@ -492,11 +515,50 @@ function ventSend(src,mix,level){
 function maskedLevel(level,mask){
  return level*(1-.64*mask*(1-ramp(level,.18,.68)))
 }
+// Physical exposure runs on the simulation clock even with audio disabled.
+let radioActivity=0,paActivity=0;
+function exposeEars(source,amount,radius,height){
+ function expose(o){
+  const d=dist(source,o);
+  if(d>=radius)return;
+  let dose=amount*(1-d/radius)**1.6;
+  if(d>16&&ray(o,(source.x-o.x)/d,(source.y-o.y)/d,d,headHeight(o),(height-headHeight(o))/d)<d-4)dose*=.19;
+  const prior=o.earLoad||0;
+  o.earLoad=min(1,prior+dose*(1-.68*prior))
+ }
+ expose(p);
+ if(!training)for(const e of enemies)if(e.hp)expose(e)
+}
+function hearingStep(dt){
+ const decay=Math.exp(-dt*1.08);
+ function recover(o){
+  if(o.earLoad)o.earLoad=max(0,o.earLoad*decay-.047*dt)
+ }
+ recover(p);
+ if(training)return;
+ let contact=false;
+ for(const e of enemies)if(e.hp){
+  recover(e);
+  if(e.alert&&e.role)contact=true
+ }
+ // A private sighting or a footstep never starts the facility speakers.
+ const camera=security.alarm>time&&!security.offline;
+ const traffic=report?(contact||camera?1:.55):0;
+ const call=powered(7)&&powered(room(p))&&!security.offline&&
+   (camera||report&&report.radio>0&&(contact||time<report.radio));
+ radioActivity+=(traffic-radioActivity)*(1-Math.exp(-dt*(traffic>radioActivity?3:.8)));
+ paActivity+=((call?1:0)-paActivity)*(1-Math.exp(-dt*(call?4:1.6)))
+}
+function applyHearing(live){
+ const load=live?p.earLoad||0:0;
+ // Leave UI cues and the score on the master bus. No sustained ringing tone.
+ worldBus.frequency.setTargetAtTime(19500*Math.exp(-3.17*load),ac.currentTime,.035)
+}
 function updateAudio(){
  if(!master||muted||ac.currentTime<mixAt)return;
  const t=ac.currentTime;mixAt=t+.05;
  try{
-  if(t>=bedAt){adjustBeds();bedAt=t+.13}
+  if(t>=bedAt){adjustBeds();bedAt=t+.13}else applyHearing(true);
   const mask=machineField(p).level;
   for(const voice of activeSounds){
    const {source,options,g,pan,eq,level,send,amount}=voice;
@@ -636,6 +698,7 @@ function hearStep(force){
 function reportSound(o,own){
  const arm=own?weapon:o.loadout.gun,name=arm.name,quiet=arm.quiet,brake=arm.muzzle===2;
  const power={'MX-4':.96,Kite:.76,Forge:1.12,Atlas:1.15,'P-17':.69,Rook:1.04}[name];
+ exposeEars(o,power*(quiet?.024:brake?.31:.21),quiet?155:460,gunHeight(o));
  play((quiet?'sub_':'')+name,power*(quiet?.38:brake?1.11:1),o,
   {height:gunHeight(o),wet:quiet?.31:brake?.93:.76,reflect:quiet?.1:brake?.28:.21});
  if(name!=='Forge'&&name!=='Rook')
@@ -2367,13 +2430,14 @@ function strikeCover(b,hit){
  return true
 }
 function reset(destination='mission'){
+ radioActivity=paActivity=0;
  ripples=[];standby=adaptation=beamExposure=0;
  training=destination==='range'||destination==='hub';
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){r.ruined=false;r.wear=0}
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
- p=entryPoint(entryIndex);p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
+ p=entryPoint(entryIndex);p.earLoad=0;p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
   Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,secured:null,lockGate:null,breached:false,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
@@ -2904,6 +2968,7 @@ function animateDoors(dt){
    play(d.kick?'breach':'hinge',d.kick?.94:.17,point(d.cx,d.cy),{wet:.65,impact:true,reflect:.19});
    if(d.kick){
     if(d.defender)yieldDoor(d.defender,d,true);
+    exposeEars(point(d.cx,d.cy),.18,240,42);
     emitNoise(point(d.cx,d.cy),'kick',p);
     debris(d.cx,d.cy,p.x-d.cx,p.y-d.cy,32,'wood');shake=5;
     for(let e of enemies)if(hypot(e.x-d.cx,e.y-d.cy)<265)e.stun=1.4
@@ -3216,6 +3281,7 @@ function tickGear(dt){
    signal(pos(t),t.decoy?'decoy':'flash',p);
    if(!t.decoy){
     for(let e of enemies)if(e.hp&&dist(t,e)<215&&clearView(t,e))e.stun=max(e.stun,2.7);
+    exposeEars(t,1.55,580,6);
     play('blast',.83,t,{wet:1.1,reflect:.26})
    }
    if(t.decoy)play('Hostile',.78,t,{wet:.68})
@@ -3987,7 +4053,7 @@ function acousticField(origin){
  direct.path=(e,radius=0)=>{
   const duct=ductPath(origin,e),normal=direct(e);
   const via=duct&&duct.cost<normal?duct:null;
-  const penalty=machineField(e).level*110*(1-.85*ramp(radius,340,900));
+  const penalty=(machineField(e).level*110+155*(e.earLoad||0))*(1-.85*ramp(radius,340,900));
   return {cost:(via?via.cost:normal)+penalty,at:via?via.outlet:origin,via,normal:normal+penalty}
  };
  return direct
@@ -4781,7 +4847,7 @@ function movePlayer(dt){
 function update(dt){
  if(!training){capture();animateDoors(dt)}
  time+=dt;cool-=dt;ttl-=dt;hit-=dt;hurt-=dt;shake*=Math.exp(-22*dt);
- tickGear(dt);
+ hearingStep(dt);tickGear(dt);
  if(reload){
   reload=tickReload(p,reload,dt);
   if(!reload){
