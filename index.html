@@ -819,7 +819,7 @@ function caseActor(b,o){
  const x=dx*u+dy*v,y=dx*v-dy*u;
  for(const k of [-1,1]){
   const foot=bootPose(o,k);
-  if((k>0&&o.action?.kick)||foot.liftFoot>.44||Math.abs(x-foot.x)>5+b.r||Math.abs(y-foot.y-4)>7+b.r)continue;
+  if(o.action?.vault||(k>0&&o.action?.kick)||foot.liftFoot>.44||Math.abs(x-foot.x)>5+b.r||Math.abs(y-foot.y-4)>7+b.r)continue;
   const side=rt*89+k*(15+rand()*30),ahead=fw*94+rand()*40-20;
   b.vx=side*u+ahead*v;b.vy=side*v-ahead*u;
   b.vz=(15+rand()*48)*min(1.4,speed);b.spin=k*(8+rand()*23);
@@ -1382,7 +1382,7 @@ function coverHeight(r){
  if((r.source||r).ruined)return 9;
  return r.type==='desk'?38:r.type==='crate'?42:r.type==='wall'?98:r.type==='door'?84:r.type==='rack'?89:r.type==='plant'?74:r.type==='locker'?85:91
 }
-function gunHeight(o){return shoulder-22*(o.duck||0)}
+function gunHeight(o){return shoulder-22*(o.duck||0)+(o.action?.lift||0)}
 function headHeight(o){return gunHeight(o)+11}
 function viewpoint(o=p){
  const s=o.peek||0;
@@ -1425,11 +1425,177 @@ function findPlayerCover(dx=0,dy=0){
  }
  return best
 }
+// A vault crosses one short face normal to the obstacle. Test the full
+// swept footprint, including the run-out, before dropping cover.
+function vaultPlan(b){
+ if(training||!b?.low||b.turn||b.ny*cos(p.a)-b.nx*sin(p.a)<.86)return;
+ const t=b.nx?p.y:p.x,sign=b.nx||b.ny;
+ const gap=((b.nx?p.x:p.y)-b.face)*sign;
+ if(gap<15||gap>33)return;
+ // A merged crate rail can be wider than its original member.
+ for(const r of solid){
+  if(r.ruined||(r.type!=='crate'&&r.type!=='desk'))continue;
+  const w=b.nx?r.w:r.h,lo=b.nx?r.y:r.x,hi=lo+(b.nx?r.h:r.w);
+  if(w>76||t<lo+15||t>hi-15||(b.nx?r.x:r.y)+(sign>0?w:0)!==b.face)continue;
+  const range=gap+w+22;
+  return {vault:true,r,x:p.x,y:p.y,dx:-b.nx,dy:-b.ny,range,gap,top:coverHeight(r),
+          age:0,span:.66+range*.0022,lift:0}
+ }
+}
+function vaultDistance(v,x,y){
+ const along=max(0,min(v.range,(x-v.x)*v.dx+(y-v.y)*v.dy));
+ return hypot(x-v.x-v.dx*along,y-v.y-v.dy*along)
+}
+function vaultObstacle(v,r){
+ if(r===v.r)return false;
+ if(r.type==='door'){
+  if(r.ruined||vaultDistance(v,r.cx,r.cy)>64)return false;
+  // Account for the actual door angle and both endpoints.
+  const n=Math.ceil(v.range/3);
+  for(let i=0;i<=n;i++){
+   const d=v.range*i/n;
+   if(touches(v.x+v.dx*d,v.y+v.dy*d,r,15.1))return true
+  }
+  return false
+ }
+ const x=v.x+v.dx*v.range,y=v.y+v.dy*v.range;
+ return min(x,v.x)<r.x+r.w+15&&max(x,v.x)>r.x-15&&
+        min(y,v.y)<r.y+r.h+15&&max(y,v.y)>r.y-15
+}
+function beginVault(){
+ if(training||!canTurnCorner()||fire||p.doorPress||keys.KeyF)return;
+ const v=vaultPlan(p.brace||findPlayerCover());
+ if(!v){notice='FACE A LOW CRATE OR DESK';ttl=.9;return}
+ if(solid.some(r=>vaultObstacle(v,r))||enemies.some(e=>e.hp&&vaultDistance(v,e.x,e.y)<32)){
+  notice='VAULT BLOCKED';ttl=.9;return
+ }
+ releaseCover();stopMovement();
+ v.crouch=p.crouch;p.crouch=false;p.action=v;
+ gun.pace=gun.lean=0;focus=fire=false;held=ttl=0;
+ play('cloth',.28,p)
+}
+function advanceVault(dt){
+ const v=p.action;
+ v.age=min(v.span,v.age+dt);
+ const t=v.age/v.span;
+ const d=v.range*ramp(t,.12,.89);
+ p.x=v.x+v.dx*d;p.y=v.y+v.dy*d;
+ // Tuck the legs over the lip and compress the torso on landing.
+ v.lift=(v.top-13)*ramp(t,.04,.32)*(1-ramp(t,.68,.92));
+ if(!v.planted&&t>=.21){
+  v.planted=true;play('cloth',.3,p);play('floor',.16,p,{rate:.8})
+ }
+ if(!v.landed&&t>=.91){
+  v.landed=true;p.crouch=v.crouch;
+  p.paceEnergy=1.5;footContact(p,210*dt,dt,1);
+  play('cloth',.24,p,{rate:.86})
+ }
+ if(t===1){
+  p.action=null;p.crouch=v.crouch;focus=!!keys.Mouse2;stopMovement()
+ }
+}
 function releaseCover(){
+ unbraceWeapon();
  if(p.brace)p.crouch=p.brace.before;
  p.brace=null
 }
+// Resolve movement in the same world axes as slideCover. The tangent
+// selects a corner, independent of which way the camera is facing.
+function coverDirection(b){
+ const right=Number(!!keys.KeyD)-Number(!!keys.KeyA);
+ const back=Number(!!keys.KeyS)-Number(!!keys.KeyW);
+ const dx=right*cos(p.a)-back*sin(p.a),dy=right*sin(p.a)+back*cos(p.a);
+ const along=b.nx?dy:dx;
+ if(Math.abs(along)<.5||dx*b.nx+dy*b.ny>.45*hypot(dx,dy))return 0;
+ return Math.sign(along)
+}
+function connectedCorner(b){
+ const dir=coverDirection(b);
+ if(!dir||b.turn||b.r.ruined)return;
+ // t runs along the current face, n across it. A concave corner meets
+ // us on the near side. A convex one wraps around the end of the face.
+ const t=b.nx?p.y:p.x,n=b.nx?p.x:p.y,sign=b.nx||b.ny;
+ if(Math.abs(n-b.face-17*sign)>2)return;
+ const end=dir>0?b.hi:b.lo,inset=b.low?6:16;
+ const atEnd=(end-t)*dir<=inset+4;
+ const xy=(along,normal)=>b.nx?point(normal,along):point(along,normal);
+ let outside;
+ for(const r of training?solid:props){
+  if(r.ruined||r.type==='door'||(coverHeight(r)<shoulder)!==b.low)continue;
+  const lo=b.nx?r.x:r.y,hi=lo+(b.nx?r.w:r.h);
+  if(hi-lo<38)continue;
+  const start=b.nx?r.y:r.x,stop=start+(b.nx?r.h:r.w);
+  const near=dir>0?start:stop,far=dir>0?stop:start;
+  const gap=(near-t)*dir;
+  const inside=gap>=15&&gap<=20&&b.face>=lo-4&&b.face<=hi+4&&n>=lo&&n<=hi;
+  if(!inside&&(!atEnd||far!==end||Math.abs((sign>0?hi:lo)-b.face)>4))continue;
+  const face=inside?near:far,normal=inside?-dir:dir;
+  const next={r,nx:b.nx?0:normal,ny:b.nx?normal:0,lo,hi,face,low:b.low};
+  const line=face+17*normal;
+  if(inside)return {next,path:[xy(line,n)]};
+  // The game's collision body uses a square footprint against boxes.
+  // Clear both faces at the elbow before proceeding along the new side.
+  outside={next,path:[xy(line,n),xy(line,(sign>0?hi:lo)-sign*inset)]}
+ }
+ return outside
+}
+function cornerBlocked(x,y){
+ return solid.some(r=>touches(x,y,r,15))||
+  !training&&enemies.some(e=>e.hp&&hypot(e.x-x,e.y-y)<32)
+}
+function movementMask(){
+ return (keys.KeyW?1:0)|(keys.KeyA?2:0)|(keys.KeyS?4:0)|(keys.KeyD?8:0)
+}
+function startCorner(b,turn){
+ let from=p;
+ for(const to of turn.path){
+  const steps=Math.ceil(dist(from,to)/2);
+  for(let i=1;i<=steps;i++){
+   const t=i/steps;
+   if(cornerBlocked(from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t)){
+    notice='CORNER BLOCKED';ttl=.9;return
+   }
+  }
+  from=to
+ }
+ unbraceWeapon();turn.held=movementMask();b.turn=turn;p.vx=p.vy=0
+}
+function advanceCorner(b,dt){
+ const {next,path}=b.turn;
+ if(next.r.ruined||b.r.ruined){releaseCover();return [0,0]}
+ if(Math.abs(p.peek)>.5)return [0,0];
+ const to=path[0],distance=dist(p,to);
+ if(distance<.001){
+  path.shift();
+  if(!path.length){
+   attachCover(next);next.before=b.before;
+   // The same strafe now points away from an outside corner. Consume
+   // that input until it changes so holding it cannot undo the turn.
+   next.exitHeld=b.turn.held
+  }
+  return [0,0]
+ }
+ const scale=min(1,dt*weapon.move*(focus?58:96)/distance);
+ const dx=(to.x-p.x)*scale,dy=(to.y-p.y)*scale;
+ if(cornerBlocked(p.x+dx,p.y+dy)){
+  b.turn=null;notice='CORNER BLOCKED';ttl=.9;
+  const t=b.nx?p.y:p.x;
+  if(t<b.lo||t>b.hi)releaseCover();
+  return [0,0]
+ }
+ return [dx,dy]
+}
+function canTurnCorner(){
+ return !p.action&&!reload&&!swap&&!primed&&!keys.Tab&&!keys.KeyV
+}
 function toggleCover(){
+ if(p.brace){
+  const turn=connectedCorner(p.brace);
+  if(turn){
+   if(canTurnCorner())startCorner(p.brace,turn);
+   return
+  }
+ }
  if(p.brace){p.detached=p.brace;releaseCover();return}
  let b=findPlayerCover();
  if(!b){notice='MOVE CLOSER TO COVER';ttl=1;return}
@@ -1443,7 +1609,7 @@ function attachCover(b){
   while(more){
    more=false;
    for(let r of training?solid:props){
-    if(r.type!=='crate')continue;
+    if(r.type!=='crate'||r.ruined)continue;
     let face=b.nx?r.x+(b.nx>0?r.w:0):r.y+(b.ny>0?r.h:0);
     let lo=b.nx?r.y:r.x,hi=lo+(b.nx?r.h:r.w);
     if(face!==b.face||lo>b.hi+4||hi<b.lo-4)continue;
@@ -1466,7 +1632,10 @@ function slideCover(x,y,dt,intentX=x,intentY=y){
  if(!b)return [x,y];
  let {nx,ny,lo,hi,face}=b,t=nx?p.y:p.x;
  let gap=((nx?p.x:p.y)-face)*(nx||ny);
- if(nx*intentX+ny*intentY>.45*speed||gap>53||gap<14||t<lo-1||t>hi+1){releaseCover();return [x,y]}
+ const away=nx*intentX+ny*intentY;
+ if(b.exitHeld&&movementMask()!==b.exitHeld)b.exitHeld=0;
+ if(b.turn&&away<=.45*speed)return advanceCorner(b,dt);
+ if((away>.45*speed&&!b.exitHeld)||gap>53||gap<14||t<lo-1||t>hi+1){releaseCover();return [x,y]}
  // Keep the 16-unit body radius inside tall cover before the player peeks.
  const inset=b.low?6:16;
  const normal=max(-dt*154,min(dt*154,17-gap));
@@ -1552,13 +1721,13 @@ function leanLimit(sign,distance,o=p){
 function updatePosture(dt){
  p.peek??=0;p.duck??=0;
  let b=p.brace,t=b&&(b.nx?p.y:p.x);
- let pop=b?.low&&focus&&!reload&&!p.action;
+ let pop=b?.low&&!b.turn&&focus&&!reload&&!p.action;
  let target=p.crouch&&!pop?1:0;
  p.duck+=(target-p.duck)*(1-Math.exp(-18*dt));
  let side=Number(!!keys.KeyE)-Number(!!keys.KeyQ);
  let goal=side*31;
  if(!side&&b&&!b.low&&focus)goal=cornerPeek(b,t);
- if(p.action||keys.ShiftLeft||reload||swap)goal=0;
+ if(p.action||keys.ShiftLeft||reload||swap||b?.turn)goal=0;
  // A critically damped weight transfer eases both the step and the recovery.
  let err=p.peek-goal,rate=23,v=(p.leanSpeed||0)+rate*err,decay=Math.exp(-rate*dt);
  let s=goal+(err+v*dt)*decay;
@@ -1576,11 +1745,19 @@ function stanceHUD(w,h){
  if(Math.abs(gun.ready)>.55&&!reload&&!swap)mode=gun.ready>0?'HIGH READY':'LOW READY';
  let msg=b?(b.low?'LOW COVER':'HARD COVER')+'   /   '+mode:mode;
  if(Math.abs(s)>3)msg+=s<0?'   ‹ LEFT':'   RIGHT ›';
- let hint=b?`${bindLabel('Space')}  LEAVE`:findPlayerCover()?`${bindLabel('Space')}  COVER`:p.crouch?`${bindLabel('ControlLeft')}  STAND`:`${bindLabel('ControlLeft')}  CROUCH`;
- if(b&&b.low&&p.crouch)hint+=`    ${bindLabel('Mouse2')}  RISE`;
+ const nearby=b||findPlayerCover();
+ let hint=b?`${bindLabel('Space')}  LEAVE`:nearby?`${bindLabel('Space')}  COVER`:p.crouch?`${bindLabel('ControlLeft')}  STAND`:`${bindLabel('ControlLeft')}  CROUCH`;
+ if(gun.contact)msg=(b.low?'LEDGE':'CORNER')+'   /   '+supportLabel();
+ if(p.action?.vault){msg='VAULTING';hint='CROSSING LOW COVER'}
+ else if(b?.turn){msg='TURNING CORNER';hint=bindLabel('Space')+'  LEAVE'}
+ else if(b&&connectedCorner(b))hint=canTurnCorner()?bindLabel('Space')+'  TURN CORNER':'RELEASE MOVEMENT TO LEAVE';
+ else if(b&&b.low&&p.crouch)hint+=`    ${bindLabel('Mouse2')}  RISE`;
  else if(b&&!b.low&&cornerSide(b,edge))hint+=`    ${bindLabel('Mouse2')}  PEEK`;
  else hint+=`    ${bindLabel('KeyQ')} / ${bindLabel('KeyE')}  LEAN`;
+ if(!p.action&&!reload&&!swap&&!primed&&vaultPlan(nearby)&&!(b&&connectedCorner(b)))
+  hint=bindLabel('KeyC')+'  VAULT    '+bindLabel('Space')+(b?'  LEAVE':'  COVER');
  box(26,h-145,268,45,'#061019cb');box(26,h-145,3,45,b?teal:gold);
+ if(gun.contact)box(29,h-102,265*gun.support,2,teal);
  label(msg,39,h-131,12,b?teal:white,'left');label(hint,39,h-112,11,'#b6cad5','left')
 }
 
@@ -1750,7 +1927,7 @@ function strikeCover(b,hit){
     r.access=null;r.moving=false;r.open=true;
     solid=solid.filter(s=>s!==r);if(near===r)near=null
    }
-   if(p.brace?.r===r)releaseCover();
+   if(p.brace?.r===r||p.brace?.turn?.next.r===r)releaseCover();
    for(const e of enemies)if(e.cover&&dist(e.cover.hide,b)<145)resumePost(e);
    fragments(b,'wood',15);play('breach',.6,b,{wet:.46});disturb(b,630)
   }else fragments(b,'wood',2)
@@ -1770,10 +1947,10 @@ function reset(destination='mission'){
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.type==="crate"){r.ruined=false;r.wear=0}
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
- gun={left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
+ gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
-  Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
+  Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
@@ -1788,7 +1965,7 @@ const bindingGroups=[
  ['MOVEMENT',[
   ['KeyW','Move forward'],['KeyS','Move backward'],['KeyA','Strafe left'],['KeyD','Strafe right'],
   ['ShiftLeft','Sprint'],['ControlLeft','Crouch'],['Space','Take / leave cover'],
-  ['KeyQ','Lean left'],['KeyE','Lean right'],['KeyF','Interact / hold to kick']
+  ['KeyQ','Lean left'],['KeyE','Lean right'],['KeyF','Interact / hold to kick'],['KeyC','Vault low cover']
  ]],
  ['WEAPONS & GEAR',[
   ['Mouse0','Fire'],['Mouse2','Focus aim'],['KeyR','Reload'],['KeyX','Swap weapons'],
@@ -1798,7 +1975,7 @@ const bindingGroups=[
  ['VIEW & SYSTEM',[
   ['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Tab','Map'],['KeyV','Camera feeds'],
   ['KeyP','Pause'],['KeyM','Mute'],['BracketLeft','Volume down'],['BracketRight','Volume up'],
-  ['Minus','Sensitivity down'],['Equal','Sensitivity up']
+  ['Minus','Sensitivity down'],['Equal','Sensitivity up'],['KeyH','Ease door (hold)']
  ]]
 ];
 const bindingNames=Object.fromEntries(bindingGroups.flatMap(g=>g[1]));
@@ -1815,10 +1992,10 @@ const keyName=k=>keyNames[k]||k.replace(/^(Key|Digit)/,'').replace('Numpad','NUM
 let bindings=defaultBindings(),capturing='',bindingStatus='',sessionBindings=false;
 try{
  const saved=JSON.parse(localStorage.getItem(bindingStore));
- // Profiles saved before shoulder switching may already use Z.
- if(saved&&!Object.hasOwn(saved,'KeyZ')){
+ // Preserve existing remaps when adding a default to an older profile.
+ for(const key of ['KeyZ','KeyC','KeyH'])if(saved&&!Object.hasOwn(saved,key)){
   const used=new Set(Object.values(saved));
-  saved.KeyZ=['KeyZ',...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
+  saved[key]=[key,...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
    ...actions].find(code=>!used.has(code))
  }
  if(saved&&actions.every(k=>bindable(saved[k]))&&new Set(actions.map(k=>saved[k])).size===actions.length)
@@ -1855,15 +2032,21 @@ function releaseInput(code){
  const k=actionFor(code);
  if(!k)return;
  if(k==='KeyF')doorInput(true);
+ if(k==='KeyH')releaseDoor();
  if(k==='KeyG'&&primed){
   primed=false;
   if(state==='live'&&!training&&!keys.Tab&&!keys.KeyV)useGear()
  }
  if(k==='Mouse0')fire=false;
- if(k==='Mouse2')focus=false;
- keys[k]=false
+ if(k==='Mouse2'){focus=false;unbraceWeapon()}
+ keys[k]=false;
+ if(p.brace&&['KeyW','KeyA','KeyS','KeyD'].includes(k)){
+  p.brace.exitHeld=0;
+  if(p.brace.turn)p.brace.turn.held=0
+ }
 }
 function mode(s){
+ if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
  primed=false;
  capturing="";
@@ -1958,10 +2141,13 @@ function gameplayInput(e,physical){
  if(physical==='Escape'){mode(state==='hub'?'home':'paused');return}
  if(state==='hub'&&physical==='Enter'){useStation(nearestStation());return}
  if(!k)return;
+ if(p.action?.vault&&!['KeyP','KeyM','BracketLeft','BracketRight','Mouse2','KeyW','KeyA','KeyS','KeyD'].includes(k))return;
  keys[k]=true;
+ if(k==='KeyC'){beginVault();return}
+ if(p.action?.vault&&k==='Mouse2')return;
  if(k==='KeyZ'){
   if(!slot&&!swap&&!reload&&!primed&&!p.action&&!keys.Tab&&!keys.KeyV){
-   gun.left=!gun.left;play('cloth',.12)
+   unbraceWeapon();gun.left=!gun.left;play('cloth',.12)
   }
   return
  }
@@ -1975,6 +2161,8 @@ function gameplayInput(e,physical){
   if(k==='KeyM'){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:mixVolume,ac.currentTime,.025);persist()}
   return
  }
+ if(k==='KeyH'){gripDoor();return}
+ if(p.action?.manual&&['Mouse0','KeyR','KeyX','Digit1','Digit2','KeyG','Tab','ShiftLeft'].includes(k))releaseDoor();
  if(primed&&k==='Mouse0'){primed=false;return}
  if(['KeyR','KeyX','Digit1','Digit2','KeyF','Tab','KeyV'].includes(k))primed=false;
  if(k==='Mouse0'||k==='Mouse2'){
@@ -2025,7 +2213,58 @@ function touches(x,y,d,r){
  let a=max(0,Math.abs(dx*d.u+dy*d.v)-45),b=max(0,Math.abs(dy*d.u-dx*d.v)-8);
  return a*a+b*b<r*r
 }
+// A stopped partial leaf stays available to guards and to the normal open
+// command. Its signed angle determines which side of the frame it occupies.
+function closeOnGrip(d){return d.open||!!d.turn&&d.easeClose}
+function gripDoor(){
+ const d=near;
+ if(training||!d||d.ruined||d.access||d.moving||p.doorPress||!canTurnCorner()||
+    keys.KeyF||keys.ShiftLeft||fire||nearTask()||atConsole())return;
+ d.pushRate=0;
+ const closing=closeOnGrip(d);
+ const side=(p.y-d.hy)*cos(d.base)-(p.x-d.hx)*sin(d.base);
+ d.sign=Math.sign(d.turn)||(side>=0?-1:1);
+ p.action={manual:true,door:d,age:0,span:.36,closing};
+ gun.pending=false;unbraceWeapon();
+ play(d.turn?'cloth':'latch',.14,point(d.cx,d.cy),{impact:true})
+}
+function releaseDoor(){
+ const a=p.action;
+ if(!a?.manual)return;
+ if(a.moved)a.door.easeClose=!a.closing;
+ // Let the support hand return without delaying a shot or a second grip.
+ p.handReturn={door:a.door,start:time,weight:sin(PI*.5*a.age/(a.span*.28))};
+ p.action=null
+}
+function doorObstructed(d){
+ return (p.action?.vault&&vaultObstacle(p.action,d))||
+  [p,...enemies].some(o=>o.hp&&touches(o.x,o.y,d,14.99))
+}
+function easeDoor(dt){
+ const a=p.action,d=a.door;
+ if(!keys.KeyH||near!==d||d.ruined||d.access||d.moving||nearTask()||atConsole()){
+  releaseDoor();return
+ }
+ // Reach first. Integrate only the part of this tick after contact.
+ const reach=a.span*.28;
+ a.age+=dt;
+ if(a.age<=reach)return;
+ const old=d.turn,step=min(dt,a.age-reach)*PI/4;
+ a.age=reach;
+ const angle=a.closing?max(0,Math.abs(old)-step):min(PI/2,Math.abs(old)+step);
+ orient(d,d.sign*angle);
+ if(doorObstructed(d)){
+  orient(d,old);notice='DOOR BLOCKED';ttl=.8;releaseDoor();return
+ }
+ if(!a.moved)play('hinge',.085,point(d.cx,d.cy),{wet:.6,rate:.8});
+ a.moved=true;d.angularSpeed=(d.turn-old)/dt;d.open=angle===PI/2;
+ if(!angle||d.open){
+  if(!angle)play('latch',.16,point(d.cx,d.cy),{impact:true});
+  releaseDoor()
+ }
+}
 function interact(d,kick,actor=p){
+ if(p.action?.manual&&p.action.door===d)return;
  if(d.ruined||actor.action||actor===p&&reload||kick&&d.open)return;
  if(d.access){
   if(actor!==p)return;
@@ -2045,17 +2284,70 @@ function interact(d,kick,actor=p){
  }
  if(!d.open){
   let side=(actor.y-d.hy)*cos(d.base)-(actor.x-d.hx)*sin(d.base);
-  d.sign=side>=0?-1:1
+  d.sign=Math.sign(d.turn)||(side>=0?-1:1)
  }
- d.open=!d.open;d.kick=kick;d.moving=true;d.clock=0;d.from=d.turn;
+ d.pushRate=0;d.open=!d.open;d.kick=kick;d.moving=true;d.clock=0;d.from=d.turn;
  d.to=d.open?d.sign*PI/2:0;
  d.delay=kick?.14:.055;d.duration=kick?.245:d.open?.56:.48;
  actor.action={kick,age:0,span:kick?.52:.39,door:d};
  play(kick?'cloth':'latch',kick?.24:.28,point(d.cx,d.cy),{impact:true})
 }
+// Only drive the opening face of an unlatched door. The attempted step
+// supplies the impact speed before collision removes blocked velocity.
+function pressDoor(d,dx,dy,dt,tx,ty){
+ if(!d||!d.turn||d.open||d.moving||d.ruined||d.access||p.brace||p.doorPress||
+    !touches(p.x+dx,p.y+dy,d,15))return;
+ const sign=Math.sign(d.turn),x=p.x-d.hx,y=p.y-d.hy;
+ const along=x*d.u+y*d.v,side=(y*d.u-x*d.v)*sign;
+ const speed=(dy*d.u-dx*d.v)*sign/dt;
+ if(side>=0||along<8||speed<=0)return;
+ if(p.action?.manual){
+  if(p.action.door!==d||p.action.closing)return;
+  releaseDoor()
+ }
+ // A push near the hinge transfers less momentum. Let the player catch
+ // up to the panel after the initial impact instead of snapping it open.
+ const leverage=min(1,along/48);
+ // A blocked step loses velocity, but sustained pressure still turns the hinge.
+ const pressure=max(speed,.72*(ty*d.u-tx*d.v)*sign);
+ const rate=min(5.4,pressure*leverage/max(36,along));
+ if(rate>d.pushRate){
+  const first=!d.pushRate;
+  d.pushRate=rate;
+  if(first&&!d.angularSpeed){
+   coastDoor(d,dt);
+   if(d.pushRate&&time>=d.hingeReady){
+    play('hinge',min(.29,.05+pressure*.0008),point(d.cx,d.cy),{wet:.55});
+    d.hingeReady=time+.55
+   }
+  }
+ }
+ return d.pushRate>0
+}
+function coastDoor(d,dt){
+ if(d.moving||d.ruined||d.access||!d.turn||d.open){d.pushRate=0;return}
+ const old=d.turn,rate=d.pushRate;
+ // Constant hinge friction gives a short nudge at walking speed and a
+ // longer follow-through on a sprint. Never cross a body or a vault path.
+ const end=max(0,rate-9*dt);
+ const angle=min(PI/2,Math.abs(old)+(rate+end)*.5*min(dt,rate/9));
+ orient(d,Math.sign(old)*angle);
+ if(doorObstructed(d)){
+  orient(d,old);d.pushRate=0;return
+ }
+ d.angularSpeed=(d.turn-old)/dt;
+ d.easeClose=true;d.open=angle===PI/2;
+ d.pushRate=d.open?0:end;
+ if(d.open)play('slam',.08+.07*rate,point(d.cx,d.cy),{impact:true,wet:.58})
+}
 function animateDoors(dt){
- if(p.action&&(p.action.age+=dt)>p.action.span)p.action=null;
- for(const d of doors)d.angularSpeed=0;
+ for(const d of doors){
+  d.angularSpeed=0;
+  if(d.pushRate)coastDoor(d,dt)
+ }
+ if(p.handReturn&&time-p.handReturn.start>.18)p.handReturn=null;
+ if(p.action?.manual)easeDoor(dt);
+ else if(p.action&&!p.action.vault&&(p.action.age+=dt)>p.action.span)p.action=null;
  for(let d of doors)if(d.moving){
   d.clock+=dt;
   if(d.clock<d.delay)continue;
@@ -2071,7 +2363,7 @@ function animateDoors(dt){
   let f=d.kick?1-(1-t)**3+.05*sin(PI*2*t)*sin(PI*t):t*t*(3-2*t);
   let old=d.turn;
   orient(d,d.from+(d.to-d.from)*f);
-  if([p,...enemies].some(o=>o.hp&&touches(o.x,o.y,d,14.99))){
+  if(doorObstructed(d)){
    orient(d,old);
    if(!d.open){
     d.open=true;d.from=old;d.to=d.sign*PI/2;d.clock=0;d.delay=0;d.duration=.35
@@ -2091,7 +2383,8 @@ function move(o,x,y){
  let startX=o.x,startY=o.y;
  for(let k of ['x','y']){
  let prev=o[k];o[k]+=k==='x'?x:y;
- if(solid.some(r=>touches(o.x,o.y,r,15))||!training&&[p,...enemies].some(b=>b!==o&&b.hp&&hypot(b.x-o.x,b.y-o.y)<32))o[k]=prev
+ if((o!==p&&p.action?.vault&&vaultDistance(p.action,o.x,o.y)<32)||
+    solid.some(r=>touches(o.x,o.y,r,15))||!training&&[p,...enemies].some(b=>b!==o&&b.hp&&hypot(b.x-o.x,b.y-o.y)<32))o[k]=prev
  }
  o.mx=o.x-startX;o.my=o.y-startY
 }
@@ -2184,7 +2477,7 @@ function issueKit(){
 function switchTo(i){
  if(i===slot||swap||p.action)return;
  magazines[slot]=ammo;slot=i;weapon=equipped[i];ammo=magazines[i];
- swap=swapLength=i?.88:1.04;fire=false;reload=0;focus=false;
+ unbraceWeapon();swap=swapLength=i?.88:1.04;fire=false;reload=0;focus=false;
  gun.pending=false;gun.ready=gun.present=gun.trail=0;
  gun.heat=gun.yaw=gun.velocity=gun.rise=gun.riseSpeed=gun.liftPeak=gun.liftTime=gun.bob=gun.kick=0;cool=0;
  stopAudio('mag');play('cloth',.21);
@@ -2381,8 +2674,53 @@ function renderGear(){
 }
 function loadGun(continuing=false){
  if(ammo>=weapon.cap||reload||p.action||swap)return;
- gun.continuing=continuing;reload=weapon.load;stopAudio('mag')
+ unbraceWeapon();gun.continuing=continuing;reload=weapon.load;stopAudio('mag')
 }
+
+// The support hand can bridge a small gap under the fore-end or beside
+// it at a corner. Never shift the bore, aim ray or player hitbox to fit.
+function supportContact(){
+ const b=p.brace,g=gun;
+ if(!b||b.turn||!focus||slot||swap||reload||primed||p.action||g.ready||
+    state!=='live'||keys.Tab||keys.KeyV||g.steady<.75||g.pace>.06||
+    g.transfer!==Number(g.left)||Math.abs(g.trail)>.012||
+    Math.abs(p.leanSpeed||0)>5||training&&!downrange())return;
+ const a=bearing(),dx=sin(a),dy=-cos(a);
+ if(dx*b.nx+dy*b.ny>-.55)return;
+ const origin=weaponOrigin();
+ if(origin.tuck>.03||Math.abs(origin.offset)<9)return;
+ const along=min(26,weapon.len-13);
+ if(barrel(origin)<along+2||ray(origin,dx,dy,along+3,origin.z,origin.slope)<along+3)return;
+ const x=origin.x+dx*along,y=origin.y+dy*along,z=origin.z+along*origin.slope;
+ // Joined crates share a slide rail. Check the actual top below the hand
+ // rather than granting support over a seam or a destroyed member.
+ const surface=b.low&&b.r.type==='crate'?solid.find(r=>r.type==='crate'&&!r.ruined&&
+  (b.nx?r.x+(b.nx>0?r.w:0):r.y+(b.ny>0?r.h:0))===b.face&&overlap(x,y,r,0)):b.r;
+ if(!surface||surface.ruined||!solid.includes(surface))return;
+ const height=coverHeight(surface);
+ if(b.low){
+  if(!overlap(x,y,surface,0)||z-height<2||z-height>11)return;
+  return {surface,x,y,z:height+3,along}
+ }
+ if(Math.abs(p.peek)<4||z>height-2)return;
+ const edgeX=max(surface.x,min(surface.x+surface.w,x));
+ const edgeY=max(surface.y,min(surface.y+surface.h,y));
+ const gap=hypot(edgeX-x,edgeY-y);
+ if(gap<1||gap>14)return;
+ const reach=max(0,1-3/gap);
+ return {surface,x:x+(edgeX-x)*reach,y:y+(edgeY-y)*reach,z:z-1,along}
+}
+function unbraceWeapon(){
+ gun.contact=null;gun.support=0
+}
+function supportStep(dt,travel){
+ const contact=travel<.001&&supportContact();
+ if(!contact){unbraceWeapon();return}
+ if(gun.contact?.surface!==contact.surface)gun.support=0;
+ gun.contact=contact;
+ gun.support=min(1,gun.support+dt*5/swingWeight())
+}
+function supportLabel(){return gun.support===1?'SUPPORTED':'SETTLING'}
 
 // Weapon motion is independent of the heading used for movement and the camera.
 function weaponMotion(dt,dx,dy){
@@ -2402,7 +2740,8 @@ function weaponMotion(dt,dx,dy){
  g.velocity=(g.velocity-w*horizontal*dt)*decay;
  g.rise=(g.rise+vertical*dt)*decay;
  g.riseSpeed=(g.riseSpeed-w*vertical*dt)*decay;
- const sway=weapon.sway*(1-.22*p.duck)*(p.brace?.83:1)*(1-.64*g.steady);
+ supportStep(dt,hypot(dx,dy));
+ const sway=weapon.sway*(1-.22*p.duck)*(1-.48*g.support)*(1-.64*g.steady);
  g.bob=sway*(.023*p.wind*sin(p.respiration)+.006*sin(time*1.65)+.0018*sin(time*4.3)+g.pace*(.016*sin(2*step)+.005*sin(step)));
  g.sway=sway*(.014*p.wind*cos(p.respiration)+.005*sin(time*2.2)+.002*sin(time*4.9)
     +g.pace*(.029*sin(step)+.008*sin(2*step+.4))-.022*g.lean);
@@ -2414,8 +2753,10 @@ function swingWeight(){
  return handling[weapon.name]+(weapon.quiet?.12:0)+(weapon.sight===2?.04:0)
 }
 function turnOperator(delta){
+ if(p.action?.vault)return;
  p.a+=delta;
  if(!delta||swap)return;
+ if(Math.abs(delta)>.04)unbraceWeapon();
  const weight=swingWeight(),gain=weight*(1-.54*gun.steady);
  const cap=.105*gain;
  gun.trail=max(-cap,min(cap,gun.trail-delta*.32*gain))
@@ -2522,7 +2863,7 @@ function contact(o,x,y,limit,own,slope=o.slope||0,hit=null){
   if(disc<0||along<0&&u*u+v*v>256)continue;
   let entry=max(0,along-Math.sqrt(disc));
   let h=z+entry*slope;
-  if(entry<distance&&h>=0&&h<=gunHeight(b)+13){distance=entry;body=b}
+  if(entry<distance&&h>=(b.action?.lift||0)&&h<=gunHeight(b)+13){distance=entry;body=b}
  }
  return {distance,body}
 }
@@ -2552,6 +2893,7 @@ function shoot(carry=0){
  if(reload)return;
  if(!ammo){loadGun();return}
  if(gun.ready){gun.pending=true;return}
+ if(gun.support&&!supportContact())unbraceWeapon();
  gun.present=.28;
  if(training&&course)beginRun();
  let group={hit:false};
@@ -2572,7 +2914,7 @@ function shoot(carry=0){
 function recoilDuration(){return min(.135,weapon.interval*.83)}
 function recoilImpulse(){
  const g=gun;
- const force=weapon.recoil*(1-.15*p.duck)*(p.brace?.87:1)*(1+.25*g.pace);
+ const force=weapon.recoil*(1-.15*p.duck)*(1-.32*g.support)*(1+.25*g.pace);
  const kick=force*(1-.48*g.steady)*(1+.36*g.heat);
  // The first shot has already left the muzzle. Impart a signed recovery
  // error for the following shots, leaving the laser and bullet on one ray.
@@ -2841,7 +3183,7 @@ function walkRoute(e,dt,speed,aim){
   }
   if(!d.open&&crossing&&dist(gate,e)<65&&e.path.slice(0,4).some(a=>overlap(a.x,a.y,d,17))){
    if(!aim)facePoint(e,gate,dt);
-   if(!d.moving){
+   if(!d.moving&&!d.pushRate&&!(p.action?.manual&&p.action.door===d)){
     interact(d,false,e);e.path=null
    }
    return false
@@ -2875,7 +3217,7 @@ function acousticField(origin){
   let j=-1;
   for(let i=0;i<cost.length;i++)if(!done.has(i)&&(j<0||cost[i]<cost[j]))j=i;
   done.add(j);
-  let g=portals[j];cost[j]+=g.d?(g.d.open?15:145):0;
+  let g=portals[j];if(g.d)cost[j]+=g.d.ruined?15:145-130*Math.abs(sin(g.d.turn));
   for(let [i,b] of portals.entries())if(!done.has(i)&&g.rooms.some(n=>b.rooms.includes(n)))
    cost[i]=min(cost[i],cost[j]+dist(g,b))
  }
@@ -3479,7 +3821,7 @@ reset('boot');
 // World-space velocity keeps the feet moving along the original path when
 // the view turns. Integrate the ramp and any time at full speed separately.
 function stopMovement(){
- if(gun){gun.pending=false;gun.ready=gun.present=gun.trail=0}
+ if(gun){unbraceWeapon();gun.pending=false;gun.ready=gun.present=gun.trail=0}
  p.vx=p.vy=p.loadX=p.loadY=0;
  p.gait=null;p.phase=0;p.right=p.forward=p.paceEnergy=0
 }
@@ -3546,14 +3888,30 @@ function movePlayer(dt){
  dx+=p.vx*left;dy+=p.vy*left;
 
  const oldX=p.x,oldY=p.y;
+ let pushing=false;
  if(state==='hub'||training&&course)move(p,dx,dy);
- else move(p,...slideCover(dx,dy,dt,tx*dt,ty*dt));
+ else{
+  let [mx,my]=slideCover(dx,dy,dt,tx*dt,ty*dt);
+  if(!training&&(mx||my))pushing=pressDoor(near,mx,my,dt,tx,ty);
+  if(pushing&&touches(p.x+mx,p.y+my,near,15)){
+   // Follow a resisting panel up to contact rather than dropping the whole step.
+   let lo=0,hi=1;
+   for(let i=0;i<9;i++){
+    const t=(lo+hi)/2;
+    if(touches(p.x+mx*t,p.y+my*t,near,15))hi=t;else lo=t
+   }
+   // Slide along the face toward the free edge, including near the hinge.
+   const slide=max(0,mx*near.u+my*near.v)*(1-lo);
+   mx=mx*lo+near.u*slide;my=my*lo+near.v*slide
+  }
+  move(p,mx,my)
+ }
  if(training)drillStep(dt,x||y);
  // Never store a blocked component or convert a cover snap into momentum.
  p.mx=p.x-oldX;p.my=p.y-oldY;
  exertionStep(dt,running,load);
- if(Math.abs(p.mx-dx)>1e-6||p.brace?.nx)p.vx=0;
- if(Math.abs(p.my-dy)>1e-6||p.brace?.ny)p.vy=0;
+ if(Math.abs(p.mx-dx)>1e-6||p.brace?.nx)p.vx=pushing?p.mx/dt:0;
+ if(Math.abs(p.my-dy)>1e-6||p.brace?.ny)p.vy=pushing?p.my/dt:0;
 
  // Smooth the weight transfer through the hips and vest. Impacts are
  // bounded so hitting a wall cannot throw the pose through the weapon.
@@ -3575,9 +3933,12 @@ function update(dt){
  }
  turnOperator(((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*(focus?1.25:2.8));
  const oldX=p.x,oldY=p.y;
- movePlayer(dt);
+ const vaulting=p.action?.vault;
+ if(vaulting)advanceVault(dt);else movePlayer(dt);
  shoulderStep(dt);updatePosture(dt);
- motion(p,dt);weaponMotion(dt,p.x-oldX,p.y-oldY);if((outside(oldX,oldY))!==(outside(p.x,p.y)))ambience();
+ if(!vaulting)motion(p,dt);
+ weaponMotion(dt,vaulting?0:p.x-oldX,vaulting?0:p.y-oldY);
+ if((outside(oldX,oldY))!==(outside(p.x,p.y)))ambience();
  near=training?null:doors.find(d=>!d.ruined&&(overlap(p.x,p.y,d,53)||touches(p.x,p.y,d,46)));
  tickFX(dt);advanceRounds(dt);
  if(!p.hp){mode("lost");return}
@@ -4060,8 +4421,10 @@ function operator(o,origin){
  const f=o.fall||0,fall=f*f*(3-2*f);
  const action=o.action,progress=action?action.age/action.span:0;
  const cycle=progress<.28?.5*progress/.28:.5+.5*(progress-.28)/.72;
- const extend=action?sin(PI*cycle):0;
- const kick=action?.kick?extend:0,reach=action&&!action.kick?extend:0;
+ const vault=action?.vault?action:null;
+ const tuckLegs=vault?ramp(progress,.1,.32)*(1-ramp(progress,.69,.91)):0;
+ const extend=vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
+ const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault?extend:0;
  const arm=o.loadout?.gun;
  const loading=own?(reload?1-reload/weapon.load:0):o.reload?1-o.reload/guardLoadTime(arm):0;
  const tube=model.pellets,rook=model.name==='Rook';
@@ -4077,8 +4440,8 @@ function operator(o,origin){
  const load=own?(p.brace?.28:1)*(1-.45*steady)*(1-.3*o.duck):0;
  const sideLoad=own?load*(o.loadX*cos(o.a)+o.loadY*sin(o.a)):0;
  const push=own?load*(o.loadX*sin(o.a)-o.loadY*cos(o.a)):0;
- const lean=2.3*fw-9*kick-4*reaction+steady*2+4*push;
- const shift=1.8*rt+3.2*sideLoad+stride*sin(phase)*1.4-7*kick;
+ const lean=6*tuckLegs+2.3*fw-9*kick-4*reaction+steady*2+4*push;
+ const shift=-4*tuckLegs+1.8*rt+3.2*sideLoad+stride*sin(phase)*1.4-7*kick;
  const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
  const aim=own?bearing()-p.a:o.recoil||0;
@@ -4106,9 +4469,10 @@ function operator(o,origin){
     x+=pelvis+reachSide*.33*spine;
     h-=amount*(2+spine*2);
    }
-   if(part!=='gun'&&part!=='boot')y+=o.duck*(h<21?5:h<30?-6:3);
-   h-=o.duck*min(22,max(0,(h-5)*.58))
+   if(part!=='gun'&&part!=='boot'&&part!=='contact')y+=o.duck*(h<21?5:h<30?-6:3);
+   if(part!=='contact')h-=o.duck*min(22,max(0,(h-5)*.58))
   }
+  if(vault&&part!=='contact')h+=vault.lift;
   if(fall>0){
    let angle=fall*1.54,d=h-24;
    h=max(2,24-20*fall+d*cos(angle)+y*sin(angle)*.15);
@@ -4178,11 +4542,17 @@ function operator(o,origin){
     y+=kickLeg*min(0,(dx*sin(o.a)-dy*cos(o.a))*.75)
    }
    let plant=sin(lead*PI)*3;
+   if(vault){
+    const sweep=sin(PI*progress);
+    x+=k*5*tuckLegs+6*tuckLegs;
+    y+=k*11*sweep+7*tuckLegs;
+    plant+=tuckLegs*(17+3*k)+max(0,k)*6*sweep
+   }
    let ankle=joint(x,y,5+liftFoot*6+max(0,footRoll)*2+kickLeg*25+plant,'boot');
    let toe=joint(x+k*(1.8+amount*2),y+8,3+liftFoot*6+max(0,-footRoll)*2+kickLeg*31+plant,'boot');
    let hip=joint(k*7+shift*.4,-3,25+bob*.55);
-   let knee=joint(k*9+(x-k*8)*.48+kickLeg*3+k*(lead*7-trail*6),4+y*.52+liftFoot*5+lead*3,16+liftFoot*5+kickLeg*17-amount*2,'leg');
-   dot(joint(x,y,0,'boot'),7,3,'#05081080');
+   let knee=joint(k*9+(x-k*8)*.48+kickLeg*3+k*(lead*7-trail*6),4+y*.52+liftFoot*5+lead*3,16+liftFoot*5+kickLeg*17-amount*2+11*tuckLegs,'leg');
+   if(!vault)dot(joint(x,y,0,'boot'),7,3,'#05081080');
    limb(ankle,toe,8,'#161c1e','#39403e');
    limb(ankle,knee,9,'#29322e','#434d41');
    limb(hip,knee,11,own?'#434d3e':'#443c37','#606652');
@@ -4447,11 +4817,29 @@ function operator(o,origin){
     else if(!swap)hand=sidearm?pistolPoint(30-k,k*2,-5):primaryHand(primaryPoint,k);
     else hand=swapHand(k);
     if(k<0){
+     if(vault){
+      // Keep the support palm on the top while the body passes it.
+      const d=vault.gap+14-vault.range*ramp(progress,.12,.89);
+      const x=vault.dx*d+vault.dy*10,y=vault.dy*d-vault.dx*10;
+      const palm=joint(x*cos(o.a)+y*sin(o.a),x*sin(o.a)-y*cos(o.a),vault.top+3,'contact');
+      hand=blend(hand,palm,ramp(progress,.02,.22)*(1-ramp(progress,.46,.62)))
+     }
+     if(own&&gun.contact){
+      // Project the palm at the support point independently of weapon kick.
+      const rest=gun.contact,x=rest.x-p.x,y=rest.y-p.y;
+      const palm=joint(x*cos(p.a)+y*sin(p.a),x*sin(p.a)-y*cos(p.a),rest.z,'contact');
+      const t=ramp(gun.support,0,1);
+      hand=blend(hand,palm,t);
+      const grip=primaryPoint(rest.along,0,-1);
+      if(t>.5)limb(hand,blend(hand,grip,t),5,glove,'#737661')
+     }
      if(loading||tilt)hand=service(hand);
-     if(reach){
-      let d=action.door,dx=d.hx+d.u*74-p.x,dy=d.hy+d.v*74-p.y;
+     const returning=own&&!action&&!loading&&!swap&&p.handReturn;
+     if(reach||returning){
+      const d=(action||returning).door,dx=d.hx+d.u*74-o.x,dy=d.hy+d.v*74-o.y;
+      const weight=returning?returning.weight*(1-ramp(time-returning.start,0,.18)):reach;
       let r=min(1,39/max(1,hypot(dx,dy)));
-      hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,38),reach)
+      hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,38),weight)
      }
     }
     let elbow;
@@ -5365,8 +5753,10 @@ function rangeHUD(){
  }else{
   const cover=p.brace||findPlayerCover();
   if(cover){
-   const hint=p.brace?(cover.low?`${bindLabel('Mouse2')}   RISE`:`${bindLabel('Mouse2')}   PEEK`)+`     ${bindLabel('Space')}   LEAVE`:`${bindLabel('Space')}   TAKE COVER`;
-   box(w/2-161,h-124,322,34,'#07151df0');label(hint,w/2,h-107,14,teal)
+   const hint=gun.contact?weapon.name.toUpperCase()+'   /   '+supportLabel():p.brace?(cover.low?`${bindLabel('Mouse2')}   RISE`:`${bindLabel('Mouse2')}   PEEK`)+`     ${bindLabel('Space')}   LEAVE`:`${bindLabel('Space')}   TAKE COVER`;
+   const left=26,top=h-139,width=gun.contact?202:272;
+   box(left,top,width,34,'#07151df0');label(hint,left+width/2,top+17,14,teal);
+   if(gun.contact)box(left,top+32,width*gun.support,2,teal)
   }
   if(!cover){
    const a=atan2(bay.x-p.x,p.y-bay.door)-p.a;
@@ -5757,7 +6147,7 @@ function floorPlan(print=false,layout=null){
  for(let d of doors){
   
   if(!layout&&!print&&d.ruined)continue;
-  if(!layout&&!print&&d.open){
+  if(!layout&&!print&&d.turn){
    local(d.hx,d.hy,d.angle,()=>box(0,-6,90,12,'#8da7b2'))
   }else box(d.x,d.y,d.w,d.h,'#e7e0ce')
  }
@@ -5855,6 +6245,12 @@ function hud(){
  drawWeapon(weapon,w-195,y-5,95,true);
  if(gun.steady<.35)label((kit[6]===1?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
  let msg=swap?'SWITCHING':reload?'RELOADING':ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
+ if(p.action?.manual){
+  const a=p.action;
+  msg=(a.closing?'CLOSING':'OPENING')+'  '+Math.round(Math.abs(a.door.turn)*180/PI)+'°    RELEASE '+bindLabel('KeyH')+' TO STOP'
+ }else if(near&&!near.access&&!near.moving&&!reload&&!swap&&ttl<=0&&ammo&&!p.action){
+  msg+='    HOLD '+bindLabel('KeyH')+(closeOnGrip(near)?' EASE SHUT':' EASE OPEN')
+ }
  let task=nearTask();
  if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':`LOCKED   /   HOLD ${bindLabel('KeyF')}   BREACH`;
  if(atConsole()&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyV')}   FEEDS     ${bindLabel('KeyF')}   CUT CCTV + LOCKS`;
@@ -5870,6 +6266,7 @@ function hud(){
  const l=msg.length*8+32,aiming=gun.steady>=.35;
  const cx=aiming?w-32-l/2:m,top=aiming?h-147:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
+ if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
  if(p.doorPress)box(cx-l/2,top+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
  if(held)box(cx-l/2,top+30,l*held,3,teal);
  if(reload)box(cx-l/2,top+30,l*(1-reload/weapon.load),2,gold)
@@ -6095,17 +6492,18 @@ function uiDraw(now){
   ['MOUSE / '+group('ArrowLeft','ArrowRight'),'Turn the operator and camera together.'],
   [group('Mouse0','Mouse2'),'Fire / Hold to look farther downrange.'],
   [bindLabel('KeyF'),'Interact or open quietly. Hold to kick a closed door.'],
+  ['HOLD '+bindLabel('KeyH'),'Ease a door. Release to stop. Hold again to reverse.'],
   ['HOLD '+bindLabel('KeyF'),'Complete a marked objective or extract.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
   [group('KeyG','KeyL'),'Hold to aim throw or use medkit / Flashlight.'],
   [group('Tab','KeyV'),'Hold for tactical map / View feeds at the security desk.'],
   [group('KeyM','BracketLeft','BracketRight','Minus','Equal'),'Mute, volume and mouse sensitivity.'],
   [bindLabel('KeyP')+' / ESC','Pause and access settings.'],
-  [group('ControlLeft','KeyQ','KeyE'),'Toggle crouch / Lean left / Lean right.'],
-  [group('Space','KeyZ'),'Toggle cover / Switch primary shoulder.'],
+  [group('ControlLeft','KeyQ','KeyE','KeyC'),'Crouch / Lean left / Lean right / Vault low cover.'],
+  [group('Space','KeyZ'),'Cover or turn while moving at edge / Switch shoulder.'],
   [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
  ];
- rows.forEach(([a,b],i)=>{mono(a,0,192+i*28,min(15,495/a.length),gold);txt(b,324,192+i*28,16)});
+ rows.forEach(([a,b],i)=>{mono(a,0,187+i*26,min(15,495/a.length),gold);txt(b,324,187+i*26,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{
  let won=state==='won',kills=enemies.filter(e=>!e.hp).length;
