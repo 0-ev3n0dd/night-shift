@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 4A, Physical inventory\
-**Next milestone** — Phase 4A, Step 28 — Magazine inspection, retention and recoverable dropped magazines\
-**Last gameplay release** — [#43](https://github.com/0-ev3n0dd/night-shift/pull/43) added treatment animations, medic requests and wounded guard decisions. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51276806237) succeeded at `c596489`.\
-**In review** — [#44](https://github.com/0-ev3n0dd/night-shift/pull/44) adds individual magazines, persistent ammunition counts and chamber state. Awaiting deployment.
+**Next milestone** — Phase 4A, Step 29 — Vest and belt slots, carried weight and equipment placement\
+**Last gameplay release** — [#44](https://github.com/0-ev3n0dd/night-shift/pull/44) added individual magazines, persistent ammunition counts and chamber state. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51278426767) succeeded at `71b1337`.\
+**In review** — [#45](https://github.com/0-ev3n0dd/night-shift/pull/45) adds inspection, emergency reloads and magazine recovery. Awaiting deployment.
 
-For Step 28, add a magazine check and a choice between retaining a partial magazine and dropping it for a faster reload. Preserve identity and round count through drops and recovery. Test interruption, pickup and ammunition conservation.
+For Step 29, assign carried magazines and equipment to vest and belt positions. Reflect occupancy on the operator and update carried weight when ammunition is used, dropped or recovered. Avoid double counting during interrupted reloads and swaps.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -55,7 +55,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Support focused primary weapons on reachable ledges and corners.
 - [x] Vault shallow mission crates and desks with a clear landing.
 - [ ] **Partial** — Refine procedural arm placement and contextual transitions for players and guards.
-- [ ] **Partial** — Reloads retain their stage and ammunition through swaps. Add emergency magazine drops in 4A.
+- [x] Reloads retain their stage and ammunition through swaps. Players can retain magazines or drop them in an emergency.
 
 ### 1D. Doors and interactions
 
@@ -100,8 +100,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 24. Phase 3C localized injuries for players and guards (deployed).
 25. Phase 3C armor impacts, bleeding and severe injury effects (deployed).
 26. Phase 3C treatment animations and wounded guard decisions (deployed).
-27. Phase 4A individual magazines, persistent round counts and chamber state (implemented on branch).
-28. Phase 4A magazine inspection, retention and recoverable dropped magazines (next).
+27. Phase 4A individual magazines, persistent round counts and chamber state (deployed).
+28. Phase 4A magazine inspection, retention and recoverable dropped magazines (implemented on branch).
+29. Phase 4A vest and belt slots, carried weight and equipment placement (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -158,7 +159,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 4A. Physical inventory
 
 - [x] Individual magazines, persistent ammunition counts, automatic retention and chamber state.
-- [ ] Inspection, manual retention decisions and recoverable dropped magazines.
+- [x] Inspection, manual retention decisions and recoverable dropped magazines.
 - [ ] Vest and belt slots, weight distribution, weapon recovery, medical supplies and inventory animations.
 
 ### 4B. Equipment
@@ -254,6 +255,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/injuries-step24` / `beccbf8` / [#41](https://github.com/0-ev3n0dd/night-shift/pull/41) | Phase 3C, Step 24 — Localized injuries | 44 Chromium scripts passed during development. Verified posture, absorption, guard fire, movement, breathing, treatment and byte-identical packing. Three approximate regions, no individual limb tracking. Deployed at `171874f` in Pages run 51274386175. The proxy blocked direct public verification. |
 | `feature/trauma-step25` / `79a8b2e` / [#42](https://github.com/0-ev3n0dd/night-shift/pull/42) | Phase 3C, Step 25 — Armor impacts, bleeding and severe injury effects | 45 Chromium scripts passed during development. Verified armor, bleeding at four simulation rates, pause, treatment interruption, guard aid, death, restart and byte-identical packing. Armor shock applies to the armored player. Deployed at `6e7ccac` in Pages run 51275321291. The proxy blocked direct public verification. |
 | `feature/treatment-step26` / `f56f3d4` / [#43](https://github.com/0-ev3n0dd/night-shift/pull/43) | Phase 3C, Step 26 — Treatment animations and wounded guard decisions | 46 Chromium scripts passed across runs. Fixed evidence retry regression and reran ten scripts. Verified interrupted poses, morale paths, local and failed relay calls, aid and pack round trip. Recorded a scripted preview. One helper per request, three treatment regions. Deployed at `c596489`. Pages succeeded, release file matched the tested build and integration passed. The workspace proxy returned HTTP 403 for the public URL. |
-| `feature/magazines-step27` / `4de8af0` / [#44](https://github.com/0-ev3n0dd/night-shift/pull/44) | Phase 4A, Step 27 — Individual magazines and chamber state | Players and guards retain partial magazines and chambered rounds. Reserves reset per deployment and replenish in training. All 47 Chromium scripts passed across runs, including six-weapon depletion, interrupted swaps and tracer order. Reran 12 after final adjustments. Syntax and pack round trip passed. Awaiting deployment. Next is Step 28 for inspection, retention choices and recoverable drops. |
+| `feature/magazines-step27` / `4de8af0` / [#44](https://github.com/0-ev3n0dd/night-shift/pull/44) | Phase 4A, Step 27 — Individual magazines and chamber state | Players and guards retain partial magazines and chambered rounds. Reserves reset per deployment and replenish in training. All 47 Chromium scripts passed across runs, including six-weapon depletion, interrupted swaps and tracer order. Reran 12 after final adjustments. Syntax and pack round trip passed. Deployed at `71b1337`. Pages succeeded, the release blob matched and integration passed. The workspace proxy returned HTTP 403 for the public URL. |
+| `feature/retention-step28` / `f9ab6ab` / [#45](https://github.com/0-ev3n0dd/night-shift/pull/45) | Phase 4A, Step 28 — Inspection, retention, emergency reloads and recovery | Added remappable controls and noisy drops. Guards retain magazines and training recycles drops. All 48 Chromium scripts passed across runs. Checked interruptions, identity, depletion, wall obstruction, remapped door interactions, training and pack round trip. Awaiting deployment. Next is Step 29 for vest and belt slots, weight and placement. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

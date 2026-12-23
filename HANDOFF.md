@@ -171,9 +171,13 @@ Run `python tests/exertion.py` to compare armor loads on the same Receiving shut
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
+Run `python tests/retention.py` for Phase 4A, Step 28. Hold I for inspection, press R for retention or Y for a faster exchange and F for pickup. I + F prioritizes recovery at another interaction. Both new commands use the bindings migration. Guards still retain magazines. The Forge and Rook keep their standard reload.
+
+`planLoad` stores the duration and drop decision on the reload job. `loadStage` moves the outgoing magazine into either spares or `droppedMags` at removal. Each drop stores the original weapon and magazine references. Include dropped rounds when checking conservation, exclude them from carried weight. `nearestMag` checks distance and a clear ground path. Training can recycle drops and `issueKit` clears them.
+
 Run `python tests/magazines.py` for Phase 4A, Step 27. Each issued weapon owns a feed. Guards initialize theirs through `feedFor`. The `ammo` and `rounds` counters mirror loaded totals through `syncLoad`. Use `expend` in fixtures to preserve cartridge order. A nonzero chamber stores the round’s original magazine position for tracers. The Forge holds five in the tube and one chambered. The Rook has only its cylinder.
 
-`planLoad` selects the fullest spare. `tickReload` advances `loadStage` through removal at 18%, insertion at 60% and chambering at 83%. The pending incoming magazine remains in the spare list until insertion. Count it once. Swapping pauses the job on the weapon. New deployments reissue ammunition. Magazine inspection and dropping magazines remain open.
+`planLoad` selects the fullest spare. `tickReload` advances `loadStage` through removal at 18%, insertion at 60% and chambering at 83%. The pending incoming magazine remains in the spare list until insertion. Count it once. Swapping pauses the job on the weapon. New deployments reissue ammunition.
 
 Run `python tests/treatment.py` alongside the morale, search, radio, trauma and welfare scripts for Step 26. `careMotion` and `treatmentPose` use the dressing clock and existing weapon carry poses. Releasing treatment fades the pose over 0.2 seconds. Combat actions can take priority immediately. The quick non-bleeding medkit pose is cosmetic. Zones follow the most recent wound without left/right tracking.
 
