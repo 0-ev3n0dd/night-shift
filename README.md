@@ -58,7 +58,17 @@ When a shot gets through armor, three bars above your stance show where you’re
 
 Guards suffer the same types of impairment. An impact low on a standing guard can hit the torso when the guard crouches. The game estimates impact zones from height and lateral offset. Both arms share one bar, as do both legs.
 
-Equip a medkit in the armory and press **G** to restore up to 40 HP. Healing half your missing health cuts each injury in half. A guard has to finish giving first aid for their teammate to benefit.
+## Stopping blood loss
+
+Armor can briefly knock your aim off target and muffle nearby sounds. Only damage that gets through can cause bleeding. A hard hit or several hits in quick succession can start blood loss. Further wounds can speed it up. Below 35% health, injured players and guards move more slowly, reload more slowly and have more trouble aiming.
+
+When **BLEEDING** appears, get to safety and stop moving. Blood loss continues during treatment.
+
+- **Hold T for 3.6 seconds** to apply pressure with any loadout. This stops bleeding and leaves your health unchanged. In training, T still cycles drills.
+- **Hold G for 1.65 seconds** with a medkit equipped to stop bleeding and restore up to 40 HP. When you aren’t bleeding, tap G for immediate healing.
+- Releasing the key, moving, firing, taking a hit or pausing cancels treatment without spending a charge. Your bindings appear in the HUD.
+
+Healing half your missing health cuts each injury in half. Guards can bleed out too. A teammate must finish first aid to stop the bleeding and restore health.
 
 ## Reading the guards
 
