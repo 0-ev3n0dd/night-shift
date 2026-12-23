@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 3B, Coordination\
-**Next milestone** — Phase 3B, Step 22 — Audible guard communication and coordinated room searches\
-**Last gameplay release** — [#37](https://github.com/0-ev3n0dd/night-shift/pull/37) added personal search memory and evidence responses. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51269047545) succeeded at `4928339`.\
-**In review** — [#38](https://github.com/0-ev3n0dd/night-shift/pull/38) adds delayed reports, per-guard orders, radio disruptions and replay feedback. Awaiting deployment.
+**Next milestone** — Phase 3B, Step 23 — Missing patrol checks, reinforcements and wounded teammate assistance\
+**Last gameplay release** — [#38](https://github.com/0-ev3n0dd/night-shift/pull/38) added squad reports and radio disruptions. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51271013387) succeeded at `3eebaba`.\
+**In review** — [#39](https://github.com/0-ev3n0dd/night-shift/pull/39) adds audible guard communication and paired room searches. Awaiting deployment.
 
-For Step 22, build audible calls and coordinated room searches around the guards who actually received a report. Check split squads, duplicate search assignments and interrupted handoffs. Preserve private search history and isolated guards’ stale orders.
+For Step 23, use missed check-ins to trigger local welfare checks. Route responders from actual posts and coordinate assistance for wounded guards. Verify isolation during outages, interrupted assistance and depleted posts.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -94,8 +94,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 18. Phase 3A individual guard traits and stress responses (deployed).
 19. Phase 3A morale, panic, retreat and surrender (deployed).
 20. Phase 3A search memory, wounded teammates and disabled equipment (deployed).
-21. Phase 3B squad information sharing and radio disruptions (implemented on branch).
-22. Phase 3B audible guard communication and coordinated room searches (next).
+21. Phase 3B squad information sharing and radio disruptions (deployed).
+22. Phase 3B audible guard communication and coordinated room searches (implemented on branch).
+23. Phase 3B missing patrol checks, reinforcements from actual posts and wounded teammate assistance (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -135,7 +136,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 - [x] Interruptible radio calls, coordinated investigation and flanking, monitored CCTV and replay feedback.
 - [x] Per-recipient radio delivery, limited short-range handsets, Security repeater outages, delayed reports and replay feedback.
-- [ ] Audible guard communication and coordinated room searches.
+- [x] Audible contact, evidence and search calls, interruptible local handoffs and paired room searches.
 - [ ] Missing patrol checks, reinforcements arriving from real locations and assistance for wounded teammates.
 
 ### 3C. Injuries and treatment
@@ -240,6 +241,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `691d01c` | Release of #36 | Pages deployment succeeded. The packed game matched the release blob and passed Chromium integration. Direct public access returned HTTP 403 from this workspace. |
 | `feature/search-step20` / `f8f9685` / [#37](https://github.com/0-ev3n0dd/night-shift/pull/37) | Phase 3A, Step 20 — Search memory and evidence | 40 Chromium scripts and byte-identical pack round trip passed. Checked incomplete sweeps, expiry, redirection, frozen wound reports, casualty exclusion, cameras, monitors and security console. Captured a scripted three-stop search. Maximum eight remembered checks per guard. Medical assistance remains open. Awaiting deployment. Next is Step 21. |
 | `4928339` | Release of #37 | Pages deployment succeeded. The packed game matched the release blob and passed Chromium integration. Direct public access returned HTTP 403 from this workspace. |
-| `feature/radio-step21` / `b5a1429` / [#38](https://github.com/0-ev3n0dd/night-shift/pull/38) | Phase 3B, Step 21 — Squad information sharing and radio disruptions | 41 Chromium scripts and byte-identical pack round trip passed. Checked latency, interrupted calls, in-flight outages, stale orders, recovery and replay. Captured three scripted transmissions. Handset range uses an indoor distance approximation. Awaiting deployment. Next is Step 22. |
+| `feature/radio-step21` / `b5a1429` / [#38](https://github.com/0-ev3n0dd/night-shift/pull/38) | Phase 3B, Step 21 — Squad information sharing and radio disruptions | 41 Chromium scripts and byte-identical pack round trip passed. Checked latency, interrupted calls, in-flight outages, stale orders, recovery and replay. Captured three scripted transmissions. Handset range uses an indoor distance approximation. Deployed at `3eebaba` in Pages run 51271013387. The network proxy blocked direct public verification. |
+| `feature/search-step22` / `9bdf0f9` / [#39](https://github.com/0-ev3n0dd/night-shift/pull/39) | Phase 3B, Step 22 — Audible communication and coordinated room searches | 42 Chromium scripts and byte-identical pack round trip passed. Checked stereo output, split squads, lost callers, distinct search sites and private histories. Two synthetic voices, one pair per order. Awaiting deployment. Next is Step 23. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
