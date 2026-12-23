@@ -1567,6 +1567,9 @@ function securityMap(plan,unit,live){
   const col=access==='lock'?gold:'#ff6252';
   box(x-unit,y-unit,unit*2,unit*2,'#06111b');label(live&&d.secured?'A':access==='lock'?'L':'×',x,y,unit*1.8,col)
  }
+ if(live)for(const d of doors)if(d.wedge){
+  box(d.cx-unit,d.cy-unit,unit*2,unit*2,'#06111b');label('W',d.cx,d.cy,unit*1.8,teal)
+ }
  if(plan.exit!==null&&(!live||!exitZone)){
   const at=entryPoint(plan.exit);
   oval(at.x,at.y,unit*1.25,unit*1.25,teal);label('X',at.x,at.y,unit*1.8,'#06111b')
@@ -2004,7 +2007,7 @@ function updatePosture(dt){
  p.peek??=0;p.duck??=0;
  let b=p.brace,t=b&&(b.nx?p.y:p.x);
  let pop=b?.low&&!b.turn&&focus&&!reload&&!p.action;
- let target=p.action?.body||p.action?.pickup?1:p.crouch&&!pop?1:0;
+ let target=p.action?.body||p.action?.pickup||p.action?.wedge?1:p.crouch&&!pop?1:0;
  p.duck+=(target-p.duck)*(1-Math.exp(-18*dt));
  let side=Number(!!keys.KeyE)-Number(!!keys.KeyQ);
  let goal=side*31;
@@ -2452,6 +2455,7 @@ function strikeCover(b,hit){
    for(const item of casings)if(item.floor&&touches(item.x,item.y,r,item.r))item.asleep=false;
    r.ruined=true;
    if(door){
+    r.wedge=null;if(p.action?.wedge&&p.action.door===r)p.action=null;
     r.access=null;r.secured=r.lockGate=null;r.moving=false;r.open=true;
     solid=solid.filter(s=>s!==r);if(near===r)near=null
    }
@@ -2479,7 +2483,7 @@ function reset(destination='mission'){
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.earLoad=0;p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
-  Object.assign(d,{open:false,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,secured:null,lockGate:null,breached:false,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
+  Object.assign(d,{open:false,wedge:null,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,secured:null,lockGate:null,breached:false,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
@@ -2565,6 +2569,7 @@ function releaseInput(code){
  if(k==='KeyB')releaseBody();
  if(k==='KeyF')doorInput(true);
  if(k==='KeyH')releaseDoor();
+ if(k==='KeyG'&&p.action?.wedge)p.action=null;
  if(k==='KeyG'&&primed){
   primed=false;
   if(state==='live'&&!training&&!keys.Tab&&!keys.KeyV)useGear()
@@ -2579,7 +2584,7 @@ function releaseInput(code){
 }
 function mode(s){
  if(p)p.dressing=p.care=null;
- if(p?.action?.body||p?.action?.pickup)p.action=null;
+ if(p?.action?.body||p?.action?.pickup||p?.action?.wedge)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
  primed=false;
@@ -2677,6 +2682,7 @@ function gameplayInput(e,physical){
  if(!k)return;
  if(p.action?.vault&&!['KeyP','KeyM','BracketLeft','BracketRight','Mouse2','KeyW','KeyA','KeyS','KeyD'].includes(k))return;
  keys[action]=true;
+ if(p.action?.wedge&&['KeyW','KeyA','KeyS','KeyD','Mouse0','Mouse2','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.action=null;
  if(p.action?.pickup&&['Mouse0','Mouse2','KeyX','KeyR','Digit1','Digit2','KeyG','Tab','KeyV','ShiftLeft','KeyF'].includes(k))p.action=null;
  if((action==='KeyX'||action==='KeyR')&&checkingMag()){
   const d=nearestKit();
@@ -2738,7 +2744,7 @@ function gameplayInput(e,physical){
  if(k==='KeyR')loadGun(false,action==='KeyY');
  if(k==='Digit1'||k==='Digit2'||k==='KeyX')switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
  if(k==='KeyG'&&!keys.Tab&&!keys.KeyV&&!p.dressing){
-  if(kit[6]===1||kit[6]===4||!charges)useGear();
+  if(kit[6]===5||kit[6]===1||kit[6]===4||!charges)useGear();
   else if(!gearDelay&&!p.action&&!reload&&!swap){primed=true;fire=false}
  }
  if(k==='KeyL'){lamp=!lamp; play('snap',.12)}
@@ -2773,9 +2779,55 @@ function touches(x,y,d,r){
 // A stopped partial leaf stays available to guards and to the normal open
 // command. Its signed angle determines which side of the frame it occupies.
 function closeOnGrip(d){return d.open||!!d.turn&&d.easeClose}
+// The stop belongs to the leaf, independently of electrical access.
+// Only a guard who has tried this particular stop knows to route around it.
+function wedgeSide(d){return Math.sign((p.y-d.hy)*d.u-(p.x-d.hx)*d.v)}
+function wedgePoint(d,side){
+ return point(d.hx+63*d.u-15*side*d.v,d.hy+63*d.v+15*side*d.u)
+}
+function wedgeProblem(d){
+ if(!d||d.ruined||d.open||d.turn||d.moving||d.pushRate)return 'FIND A CLOSED DOOR';
+ if(d.access||d.defender||enemies.some(e=>e.lockJob?.g?.d===d||e.action?.door===d))return 'DOOR UNAVAILABLE';
+ const side=wedgeSide(d),at=wedgePoint(d,side);
+ if(!side||dist(p,at)>48||!clearView(p,at))return 'MOVE CLOSER TO THE LATCH';
+ if(d.wedge&&side!==d.wedge.side)return 'WEDGE ON FAR SIDE';
+ if(!d.wedge&&!charges)return 'NO WEDGES LEFT';
+ return ''
+}
+function startWedge(){
+ if(training||gearDelay||p.action||reload||swap||p.dressing||!p.hp||p.doorPress||fire||keys.ShiftLeft)return;
+ if(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD){notice='STOP TO USE WEDGE';ttl=.8;return}
+ const problem=wedgeProblem(near);
+ if(problem){notice=problem;ttl=1;return}
+ releaseCover();stopMovement();focus=false;ttl=0;
+ const side=wedgeSide(near);
+ p.action={wedge:true,door:near,side,palm:wedgePoint(near,side),remove:near.wedge,age:0,span:near.wedge ? .55 : .85};
+ play('cloth',.16,p)
+}
+function wedgeDrawn(){
+ const a=p.action;
+ return !!(a?.wedge&&!a.remove&&a.age>=a.span*.23)
+}
+function wedgeLifted(){
+ const a=p.action;
+ return !!(a?.wedge&&a.remove&&a.age>=a.span*.3)
+}
+function wedgeStep(dt){
+ const a=p.action,d=a.door;
+ if(!keys.KeyG||!p.hp||near!==d||wedgeProblem(d)||wedgeSide(d)!==a.side||d.wedge!==a.remove){
+  p.action=null;return
+ }
+ if((a.age+=dt)<a.span)return;
+ d.wedge=a.remove?null:{side:a.side,seen:new Set()};
+ charges+=a.remove?1:-1;
+ p.action=null;d.crossing=null;
+ notice=a.remove?'WEDGE RECOVERED':'DOOR WEDGED';ttl=.85;
+ play('latch',.24,a.palm,{rate:a.remove?1.2:.8});disturb(a.palm,78)
+}
+function wedgeKnown(d,actor){return d.wedge&&(!actor||d.wedge.seen.has(actor))}
 function gripDoor(){
  const d=near;
- if(training||!d||d.ruined||d.access||d.moving||p.doorPress||!canTurnCorner()||
+ if(training||!d||d.ruined||d.wedge||d.access||d.moving||p.doorPress||!canTurnCorner()||
     keys.KeyF||keys.ShiftLeft||fire||nearTask()||atConsole())return;
  d.pushRate=0;
  const closing=closeOnGrip(d);
@@ -2797,7 +2849,7 @@ function releaseDoor(){
 // panel is local evidence, never a sighting or a radio fix on the player.
 function contestDoor(d){
  d.lastPush=time;
- if(d.defender||(d.open&&!d.moving)||d.access||d.ruined||Math.abs(d.turn)>.95)return;
+ if(d.defender||(d.open&&!d.moving)||d.wedge||d.access||d.ruined||Math.abs(d.turn)>.95)return;
  const nx=-d.v*d.sign,ny=d.u*d.sign;
  let best=null,cost=Infinity;
  for(const e of enemies){
@@ -2862,7 +2914,7 @@ function respondAtDoor(e,dt){
  const along=min(76,max(32,x*d.u+y*d.v));
  const palm=point(d.hx+along*d.u+8*nx,d.hy+along*d.v+8*ny);
  const gap=dist(e,palm);
- if(d.ruined||d.access||e.stun>0||e.reload||e.flinch||e.pressure>.6||
+ if(d.ruined||d.wedge||d.access||e.stun>0||e.reload||e.flinch||e.pressure>.6||
     d.defender!==e||x*nx+y*ny<19||Math.abs(d.turn)>1.08||
     time-duty.start>3.4||time-d.lastPush>1.3||(!e.action&&time-duty.start>.95)){
   yieldDoor(e,d);return e.stun<=0
@@ -2894,7 +2946,7 @@ function doorObstructed(d){
 }
 function easeDoor(dt){
  const a=p.action,d=a.door;
- if(!keys.KeyH||near!==d||d.ruined||d.access||d.moving||nearTask()||atConsole()){
+ if(!keys.KeyH||near!==d||d.ruined||d.wedge||d.access||d.moving||nearTask()||atConsole()){
   releaseDoor();return
  }
  // Reach first. Integrate only the part of this tick after contact.
@@ -2924,6 +2976,14 @@ function easeDoor(dt){
 function interact(d,kick,actor=p){
  if(p.action?.manual&&p.action.door===d)return;
  if(d.ruined||actor.action||actor===p&&reload||kick&&d.open)return;
+ if(d.wedge){
+  if(actor!==p){
+   if(!d.wedge.seen.has(actor))play('latch',.3,point(d.cx,d.cy));
+   d.wedge.seen.add(actor);actor.path=null;d.crossing=null;return
+  }
+  if(!kick){notice='DOOR WEDGED';ttl=.85;return}
+  d.wedge=null
+ }
  if(d.access){
   if(actor!==p)return;
   if(d.access==='sealed'||!kick){
@@ -2959,7 +3019,7 @@ function interact(d,kick,actor=p){
 // Only drive the opening face of an unlatched door. The attempted step
 // supplies the impact speed before collision removes blocked velocity.
 function pressDoor(d,dx,dy,dt,tx,ty){
- if(!d||!d.turn||d.open||d.moving||d.ruined||d.access||p.brace||p.doorPress||
+ if(!d||!d.turn||d.open||d.moving||d.ruined||d.wedge||d.access||p.brace||p.doorPress||
     !touches(p.x+dx,p.y+dy,d,15))return;
  const sign=Math.sign(d.turn),x=p.x-d.hx,y=p.y-d.hy;
  const along=x*d.u+y*d.v,side=(y*d.u-x*d.v)*sign;
@@ -2991,7 +3051,7 @@ function pressDoor(d,dx,dy,dt,tx,ty){
  return d.pushRate>0
 }
 function coastDoor(d,dt){
- if(d.moving||d.ruined||d.access||!d.turn||d.open){d.pushRate=0;return}
+ if(d.moving||d.ruined||d.wedge||d.access||!d.turn||d.open){d.pushRate=0;return}
  const old=d.turn,rate=d.pushRate;
  // Constant hinge friction gives a short nudge at walking speed and a
  // longer follow-through on a sprint. Never cross a body or a vault path.
@@ -3015,7 +3075,8 @@ function animateDoors(dt){
   if(d.pushRate)coastDoor(d,dt)
  }
  if(p.handReturn&&time-p.handReturn.start>.18)p.handReturn=null;
- if(p.action?.pickup)recoveryStep(dt);
+ if(p.action?.wedge)wedgeStep(dt);
+ else if(p.action?.pickup)recoveryStep(dt);
  else if(p.action?.body)bodyStep(dt);
  else if(p.action?.manual)easeDoor(dt);
  else if(p.action&&!p.action.vault&&(p.action.age+=dt)>p.action.span)p.action=null;
@@ -3129,7 +3190,7 @@ const arsenal=[
 const gearOptions=[
  ['Primary',...arsenal.slice(0,4).map(g=>g.name)],['Secondary','P-17','Rook'],
  ['Muzzle','Standard','Suppressor','Brake'],['Sight','Iron','Reflex','Scope'],
- ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2','Night vision'],
+ ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2','Night vision','Wedge ×2'],
  ['Primary ammo','Standard','Barrier','Frangible']
 ];
 let kit=[0,0,0,1,0,1,0,0],armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
@@ -3377,7 +3438,7 @@ function magHUD(w,h){
  const d=nearestMag();
  const check=checkingMag(),x=w-325,y=h-530;
  // The readout stays live during actions without changing the pose.
- const monitoring=keys.KeyI&&!keys.Tab&&!keys.KeyV&&(reload||swap||p.dressing||primed);
+ const monitoring=keys.KeyI&&!keys.Tab&&!keys.KeyV&&(reload||swap||p.dressing||primed||p.action?.wedge);
  const fit=min(1,max(.45,(h-220)/423));
  c.save();
  c.translate(w*(1-fit),(h-212)*(1-fit));c.scale(fit,fit);
@@ -3415,7 +3476,7 @@ function magHUD(w,h){
     box(left,y+246,60,22,item?'#522829':'#182833');
     label(item===p.dressing?.packet&&packetDrawn()?'IN USE':item?(item.source==='guard'?'FOUND':'ISSUED'):'EMPTY',left+30,y+257,10,item?white:'#859ca7')
    }
-  }else for(let j=0;j<equipmentCount();j++)box(x+266-j*25,y+253,20,8,j<charges-Number(primed)?gearColor():'#34444a');
+  }else for(let j=0;j<equipmentCount();j++)box(x+266-j*25,y+253,20,8,j<charges-Number(primed||wedgeDrawn())?gearColor():'#34444a');
   box(x+14,y+277,272,1,'#34444a');
   const f=weapon.feed,internal=f.cylinder||f.tube;
   const full=internal?ammo===f.cap:f.inserted?.rounds===f.cap;
@@ -3425,7 +3486,7 @@ function magHUD(w,h){
   else if(!training&&!reserve(f))hint='NO RESERVE';
   else if(!training&&!internal&&nextMagazine(f).rounds<=f.inserted.rounds)hint='FULLEST MAGAZINE LOADED';
   if(groundKits.length&&nearestKit())hint='RELEASE '+bindLabel('KeyI')+' FOR NORMAL CONTROLS';
-  if(monitoring)hint=reload?'RELOADING':swap?'SWITCHING':primed?'THROW READY':'TREATING';
+  if(monitoring)hint=p.action?.wedge?'WEDGE':reload?'RELOADING':swap?'SWITCHING':primed?'THROW READY':'TREATING';
   label(hint,x+14,y+298,12,gold,'left')
  }
  c.restore()
@@ -3700,6 +3761,7 @@ function restock(body){
  return true
 }
 function useGear(){
+ if(kit[6]===5){startWedge();return}
  if(!charges){notice='EQUIPMENT EMPTY';ttl=.8;return}
  if(gearDelay||p.action||reload||swap||p.dressing||!p.hp)return;
  if(kit[6]===4){
@@ -4257,7 +4319,7 @@ function advanceRounds(dt){
    }
    if(distance>=range||destructible)return false;
    if(body===p){
-    if(p.action?.body||p.action?.pickup)p.action=null;
+    if(p.action?.body||p.action?.pickup||p.action?.wedge)p.action=null;
     play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);
     const absorb=min(armor,b.damage);
     armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
@@ -4365,9 +4427,9 @@ for(let a of cells)if(a.free)for(let dir of dirs){
  if(offset&&a.y!==b.y&&(!cells[a.i+offset].free||!cells[b.i-offset].free))continue;
  a.links.push(b)
 }
-function blocked(cell){
+function blocked(cell,actor){
  if(!cell.gates)cell.gates=doors.filter(d=>(cell.x-d.hx)**2+(cell.y-d.hy)**2<120*120);
- return cell.gates.some(d=>(d.access||d.open&&!d.moving)&&touches(cell.x,cell.y,d,16))
+ return cell.gates.some(d=>(d.access||wedgeKnown(d,actor)||d.open&&!d.moving)&&touches(cell.x,cell.y,d,16))
 }
 function closestCell(pt){
  let base=Math.floor(pt.y/20)*strideN+Math.floor(pt.x/20),best,score=Infinity;
@@ -4393,7 +4455,7 @@ function route(e,goal){
   if(cost<score){best=a;score=cost}
   if(!cost)break;
   for(let b of a.links){
-   if(parent[b.i]||blocked(b)||(e.task==="patrol"&&room(e)<15&&room(b)>=15)||avoid.some(o=>dist(b,o)<35))continue;
+   if(parent[b.i]||blocked(b,e)||(e.task==="patrol"&&room(e)<15&&room(b)>=15)||avoid.some(o=>dist(b,o)<35))continue;
    parent[b.i]=a.i;queue.push(b)
   }
  }
@@ -4519,7 +4581,7 @@ function closeBehind(e,dt){
  const pass=e.passage,{g,side}=pass,d=g.d;
  const u=cos(d.base),v=sin(d.base);
  const across=side*((e.y-g.y)*u-(e.x-g.x)*v);
- if(time>pass.until||d.ruined||d.access||e.doorDuty||e.reload||e.flinch||
+ if(time>pass.until||d.ruined||d.wedge||d.access||e.doorDuty||e.reload||e.flinch||
     e.alert||e.stun>0||e.task!=='patrol'&&e.task!=='anchor'&&e.task!=='flank'){
   e.passage=null;return false
  }
@@ -4555,10 +4617,10 @@ function releaseLocks(){
 function canSecure(g,e){
  const d=g.d;
  if(!d||!report||g===report.gate||!g.rooms.every(n=>n<rooms.length)||
-    !lockPowered(g)||d.access||d.turn||d.moving||d.ruined||d.breached||
+    !lockPowered(g)||d.wedge||d.access||d.turn||d.moving||d.ruined||d.breached||
     trafficAt(g,e)||doors.filter(b=>b.secured).length>=2)return false;
  // Recheck at latch time. Another anchor may have locked a different door.
- const closed=new Set(doors.filter(b=>b.access));
+ const closed=new Set(doors.filter(b=>b.access||b.wedge));
  closed.add(d);
  return linkedInterior(closed)
 }
@@ -4591,7 +4653,7 @@ function secureRoute(e,dt){
  const job=e.lockJob,{g,at}=job,d=g.d;
  if(!e.hp||e.task!=='anchor'||e.role!=='anchor'||report!==e.lockReport||!report||
     time>job.until||e.alert||e.stun>0||e.flinch||e.reload||e.doorDuty||
-    d.ruined||d.access||d.moving||d.turn||!lockPowered(g)){
+    d.ruined||d.wedge||d.access||d.moving||d.turn||!lockPowered(g)){
   finishLockJob(e);return false
  }
  if(dist(e,at)>16){
@@ -4650,7 +4712,7 @@ function walkRoute(e,dt,speed,aim){
  let target=e.path[0];
  for(let gate of portals){
   let d=gate.d;
-  if(d.access||dist(gate,e)>142)continue;
+  if(d.access||wedgeKnown(d,e)||dist(gate,e)>142)continue;
   // Give a crossing guard the doorway. The oncoming guard clears the
   // swing by waiting beside the latch, not in the middle of the opening.
   let nx=-sin(d.base),ny=cos(d.base);
@@ -4785,7 +4847,7 @@ function flankPlan(e,at,axis,avoidGate){
    if(value<score){best=a;score=value}
   }
   for(let b of a.links){
-   if(parent[b.i]||blocked(b)||dist(b,at)<min(170,dist(e,at)*.8))continue;
+   if(parent[b.i]||blocked(b,e)||dist(b,at)<min(170,dist(e,at)*.8))continue;
    if(avoidGate&&dist(b,avoidGate)<72)continue;
    parent[b.i]=a.i;depths[b.i]=len+1;queue.push(b)
   }
@@ -5916,8 +5978,8 @@ function stopMovement(){
 // Balance values in kg for loaded weapons, fittings, armor and remaining gear.
 // Both weapons stay on the operator, even during a swap.
 const kitMass=[[3.4,2.5,3.8,5.1],[.9,1.3],[0,.45,.12],[0,.2,.65],
- [0,.12,.08],[2,6,11],[.45,.75,.28,.55,.72]];
-function gearColor(){return ['#edb85d','#d75a46','#63dccc','#b2c4d5','#80edab'][kit[6]]}
+ [0,.12,.08],[2,6,11],[.45,.75,.28,.55,.72,.18]];
+function gearColor(){return ['#edb85d','#d75a46','#63dccc','#b2c4d5','#80edab','#58e4d4'][kit[6]]}
 function equipmentCount(){return kit[6]===2?3:kit[6]===4?1:2}
 // Grams per cartridge and empty detachable magazine, in arsenal order.
 // kitMass already includes one loaded weapon. Only add the difference.
@@ -5951,8 +6013,9 @@ function loadDistribution(count=charges,arms=equipped,config=kit){
  }
  // Held treatment reserves a packet until completion. Quick care has
  // already spent its packet. Unreleased throws remain carried.
- const drawn=arms&&count&&(primed||gear===1&&packetDrawn())?1:0;
- grams.transfer+=unit*drawn;
+ const drawn=arms&&count&&(primed||gear===5&&wedgeDrawn()||gear===1&&packetDrawn())?1:0;
+ // Recovery is reversible until the stop reaches the pouch.
+ grams.transfer+=unit*(drawn+Number(!!arms&&gear===5&&wedgeLifted()));
  grams[gear===4?'helmet':'belt']+=unit*(count-drawn);
  grams.total=grams.primary+grams.sidearm+grams.vest+grams.belt+grams.helmet+grams.transfer;
  return grams
@@ -6095,7 +6158,7 @@ function movePlayer(dt){
  const running=keys.ShiftLeft&&!focus&&!fire&&!gun.pending&&!gun.present&&!p.crouch&&!p.brace&&(x||y);
  const rig=loadDistribution(),load=rig.total/1000;
  const tending=p.action?.body;
- const pace=tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
+ const pace=p.action?.wedge?0:tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
  const speed=weapon.move*pace*mobility(p)*
   (p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1)/(hypot(x,y)||1);
  const tx=(x*cos(p.a)-y*sin(p.a))*speed,ty=(x*sin(p.a)+y*cos(p.a))*speed;
@@ -6382,6 +6445,11 @@ function structure(r,origin){
   c.restore()
  }
  if(door){
+  if(r.wedge&&!(p.action?.remove===r.wedge&&wedgeLifted()))local(r.hx,r.hy,r.angle,()=>{
+   c.scale(1,r.wedge.side);
+   box(55,6,16,20,'#0a1518');box(56,9,14,14,'#296865');
+   box(57,19,12,4,teal);box(59,12,8,3,'#102324')
+  });
   let {hx,hy,u,v}=r,normal=u*cy+v*sx,along=v*cy-u*sx;
   let k=normal>0?8:-8;
   if(Math.abs(normal)>.0001)face(hx-v*k,hy+u*k,u,v,90,false);
@@ -6679,8 +6747,9 @@ function operator(o,origin){
  const handsUp=!own&&surrendered(o)?ramp(time-o.crisis.yielded,0,.42):0;
  const medical=own?treatmentPose(o):null;
  const retrieving=own&&o.action?.search&&canRestock(o.action.body);
- const transfer=retrieving?o.action.age/o.action.span:0;
- const lowerKit=retrieving?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
+ const placing=own&&o.action?.wedge;
+ const transfer=retrieving||placing?o.action.age/o.action.span:0;
+ const lowerKit=retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
  const draw=own?drawProgress()+((.44-slot)*lowerKit):0;
  const sidearm=own&&draw>=.5;
  const model=own?equipped[Number(sidearm)]:o.loadout.gun;
@@ -6695,7 +6764,7 @@ function operator(o,origin){
  const tuckLegs=vault?ramp(progress,.1,.32)*(1-ramp(progress,.69,.91)):0;
  const brace=action?.bracing?ramp(progress,0,1):0;
  const dragging=action?.body?ramp(progress,0,.27):0;
- const extend=action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
+ const extend=placing?0:action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
  const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault&&!action.body?extend:0;
  const arm=o.loadout?.gun;
  const cycles=o.feed?.job?.cycles||3;
@@ -6950,7 +7019,7 @@ function operator(o,origin){
    local(hips[0]+7+beltSwing,hips[1]+8+beltDrop,roll*.42,()=>{
     box(-5,-4,11,10,dark);box(-4,-3,9,8,charges?pack:'#1e2625');
     if(!charges)return;
-    for(let j=0;j<charges-Number(primed);j++){
+    for(let j=0;j<charges-Number(primed||wedgeDrawn());j++){
      const x=-3+j*(kit[6]===2?3:4);
      box(x,-5,2.5,9,'#192227');box(x,-4,2,2,gearColor());box(x,-1,2,4,'#7d876f')
     }
@@ -7199,6 +7268,16 @@ function operator(o,origin){
      }
      hand=blend(hand,pad,press)
     }
+    // The right hand carries the stop out of the utility pouch.
+    // Reverse the same arc on recovery, keeping the wrist outside the hip.
+    const wedgeTime=placing&&action.remove?1-transfer:transfer;
+    if(placing&&k===1){
+     const dx=action.palm.x-o.x,dy=action.palm.y-o.y,r=min(1,39/max(1,hypot(dx,dy)));
+     const floor=joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,5,'contact');
+     const belt=medicalPocket(action.remove?charges:charges-1);
+     const lift=blend(belt,[belt[0]+13,belt[1]-6],ramp(wedgeTime,.23,.42));
+     hand=blend(hand,blend(lift,floor,ramp(wedgeTime,.4,.7)),lowerKit)
+    }
     if(retrieving&&k===1){
      const d=action.body,dx=d.x-o.x,dy=d.y-o.y,r=min(1,24/max(1,hypot(dx,dy)));
      const source=joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,13,'contact');
@@ -7236,12 +7315,17 @@ function operator(o,origin){
     }
     // The upper sleeve covers the forearm, glove and carried ammo
     // while reaching back to the belt, sling or holster.
-    const reachingBack=(retrieving&&lowerKit>.25)||(medical?.lower>.3&&(medical.t<.4||medical.zone==='leg'))||(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
+    const reachingBack=(placing&&k===1&&wedgeTime<.43)||(retrieving&&lowerKit>.25)||(medical?.lower>.3&&(medical.t<.4||medical.zone==='leg'))||(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
     if(handsUp)elbow=blend(elbow,joint(shift+k*29,lean+2,eye+3),handsUp);
     if(!reachingBack)limb(shoulderPt,elbow,10,coat,edge);
     limb(elbow,hand,8,coat,'#737661');
     if(k<0&&loading)heldAmmo(hand);
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
+    if(placing&&k===1&&(wedgeDrawn()||wedgeLifted())){
+     local(hand[0]+2,hand[1]+2,.35,()=>{
+      box(-4,-3,9,6,dark);box(-3,-2,7,4,'#296865');box(1,-2,3,4,teal)
+     })
+    }
     const stowing=retrieving&&k===1&&transfer>.34&&transfer<.85;
     if(stowing||(medical?.drawn&&k===1)||(action?.aid&&k<0)){
      const alpha=stowing?lowerKit:medical?medical.lower*ramp(medical.t,.22,.28)*(1-ramp(medical.t,.71,.81)):reach;
@@ -7296,7 +7380,7 @@ function operator(o,origin){
   if(!own&&Math.abs(sin(delta))>.65){
    const nearSide=sin(delta)>0?1:-1;
    arms(-nearSide);vest();if(front)head();rifle();arms(nearSide);if(!front)head()
-  }else if(own&&lowerKit>.25&&(retrieving||medical?.kit)){
+  }else if(own&&lowerKit>.25&&(retrieving||placing||medical?.kit)){
    rifle();arms(-1);vest();arms(1);head()
   }else if(front){vest();head();arms();rifle()}
   else if(own&&draw<.11&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
@@ -8515,7 +8599,7 @@ function drawGear(){
   ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim'][kit[3]],
   ['Standard handling','25% faster recovery • slower movement','32% less sway • more recoil'][kit[4]],
   ['No protection • +9% speed','20 armor • standard speed','60 armor • −16% speed'][kit[5]],
-  ['Stuns exposed guards for 2.7 seconds','2 × 0.75 kg • heal 40 HP • hold for bleeds','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive'][kit[6]],
+  ['Stuns exposed guards for 2.7 seconds','2 × 0.75 kg • heal 40 HP • hold for bleeds','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive','Hold '+bindLabel('KeyG')+' at latch • recover on same side'][kit[6]],
   ['Default penetration and kick','More penetration • 18% more kick','Breaks cover faster • low penetration • no bounce'][kit[7]||0]
  ];
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
@@ -8536,7 +8620,7 @@ function drawGear(){
    let a=kit[i]===j,hover=area(j*l,y+23,l-6,38,i,j);
    box(j*l,y+23,l-6,38,hover?'#284650':a?'#153d40':'#172630');
    if(a)box(j*l,y+59,l-6,2,mint);
-   label(row[j+1],j*l+l*.5-3,y+42,15,a?mint:hover?white:dim,'center','Arial')
+   label(row[j+1],j*l+l*.5-3,y+42,i===6?13:15,a?mint:hover?white:dim,'center','Arial')
   }
  }
  const left=618;
@@ -8796,7 +8880,7 @@ function hud(){
  }else if(p.dressing?.packet){
   const job=p.dressing;
   label('HOLD '+bindLabel('KeyG')+'   /   '+job.zone.toUpperCase()+'   '+(job.duration-job.held).toFixed(1)+' s',m,y+3,14,teal)
- }else if(gun.steady<.35)label((kit[6]===1&&!p.bleed?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
+ }else if(gun.steady<.35)label((kit[6]===1&&!p.bleed?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE','NVG','WEDGE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
  let msg=swap?'SWITCHING':reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):weapon.feed.job?bindLabel('KeyR')+'  RESUME RELOAD':!ammo&&!reserve(weapon.feed)?emptyPrompt():ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
  if(p.action?.manual){
   const a=p.action;
@@ -8823,13 +8907,21 @@ function hud(){
  const body=!p.action&&!primed&&!reload&&!swap&&!focus&&!fire&&!task&&!atConsole()&&nearbyBody();
  if(p.action?.body)msg=p.action.search?(canRestock(p.action.body)?'RECOVERING MEDKIT':'SEARCHING GUARD'):p.action.age<gripTime?'TAKING HOLD':'RELEASE '+bindLabel('KeyB')+'   /   DROP BODY';
  else if(body&&ttl<=0)msg=(canRestock(body)?bindLabel('KeyB')+'  MEDKIT    ':body.searched?'':bindLabel('KeyB')+'  SEARCH    ')+'HOLD '+bindLabel('KeyB')+'  DRAG';
+ if(near&&!reload&&!swap&&!p.action&&ttl<=0&&kit[6]===5&&!near.moving&&!near.open&&!near.turn&&!near.access){
+  if(near.wedge)msg='WEDGED   /   HOLD '+bindLabel('KeyF')+' KICK';
+  const problem=wedgeProblem(near);
+  if(!near.wedge&&!problem)msg=bindLabel('KeyF')+' OPEN    HOLD '+bindLabel('KeyH')+' EASE';
+  if(!problem)msg+='    HOLD '+bindLabel('KeyG')+(near.wedge?' RECOVER':' WEDGE');
+  else if(near.wedge)msg+='    '+problem
+ }
+ if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
  if(msg&&state==='live'){
  const l=msg.length*8+32,aiming=gun.steady>=.35;
  const cx=aiming?w-32-l/2:m,top=aiming?h-190:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
  if(p.action?.body)box(cx-l/2,top+30,l*min(1,p.action.age/(p.action.search?p.action.span:gripTime)),3,teal);
- if(p.action?.pickup)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
+ if(p.action?.pickup||p.action?.wedge)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
  if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
  if(p.doorPress)box(cx-l/2,top+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
  if(held)box(cx-l/2,top+30,l*held,3,teal);
@@ -9062,7 +9154,7 @@ function uiDraw(now){
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
   [group('KeyI','KeyY','KeyF'),'Hold to inspect ammo / Drop and reload / Recover magazine.'],
   [bindLabel('KeyI')+' + '+group('KeyX','KeyR'),'Near a ground kit, swap primaries or take compatible ammo.'],
-  [group('KeyG','KeyL'),'Throw, medkit or toggle NVG / Flashlight.'],
+  [group('KeyG','KeyL'),'Throw, treat, wedge or toggle NVG / Light.'],
   [group('Tab','KeyV'),'Hold for tactical map / View feeds at the security desk.'],
   [group('KeyM','BracketLeft','BracketRight','Minus','Equal'),'Mute, volume and mouse sensitivity.'],
   [bindLabel('KeyP')+' / ESC','Pause and access settings.'],

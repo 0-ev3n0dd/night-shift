@@ -284,6 +284,10 @@ Run `python tests/door_guards.py` for contested doors. `contestDoor` selects a n
 
 Run `python tests/door_push.py` for player contact, hinge clearance, coasting, obstructions and grip recovery. `pressDoor` reads attempted movement before collision. `coastDoor` advances the swing with friction and checks actors and vaults. An H grip takes back control and cancels momentum. Guard navigation waits for the swing to settle.
 
+Run `python tests/wedges.py` for Phase 4B, Step 33. Wedges use equipment index 5. The hold uses the existing equipment binding. `wedgeProblem` validates the closed leaf, side, reach and line of sight. `wedgeStep` commits one charge only on completion. During recovery, `wedgeLifted` moves weight onto the operator while the door stays blocked until completion. Cancellation restores the previous state. The door owns the wedge independently of powered locks. A kick, destruction or mission reset clears it.
+
+Each wedge remembers which guards have tried it. Route and flank planning pass the guard into `blocked` so an unfamiliar stop does not give away the player. An individual guard can reroute but cannot remove a wedge. The live map shows W. Mission planning omits placed equipment.
+
 Run `python tests/doors.py` for controlled swings at Receiving and West Transfer. `gripDoor`, `easeDoor` and `releaseDoor` share `orient` and `doorObstructed` with normal door interactions. Use the signed `d.turn` for geometry and sound. A stationary partial door keeps `d.open` false so guards can finish opening it. During normal automatic swings `d.open` represents the target state.
 
 Run `python tests/vault.py` for the South Yard crate, Dispatch desk, landing sounds, blocked paths and control migration. `vaultPlan` selects the obstacle. `beginVault` checks clearance before releasing cover. During `advanceVault`, moving doors and guards respect the reserved path. The hub and training areas keep their existing boundaries.

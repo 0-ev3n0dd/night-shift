@@ -155,9 +155,15 @@ Player and guard beams, room lamps, emergency lighting and exterior fixtures cas
 
 ## Night vision
 
-Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys or medkits. They are reusable and stay raised in the hub and training areas.
+Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys, wedges or medkits. They are reusable and stay raised in the hub and training areas.
 
 The green image brightens dark rooms and dims the edges of your view. The bar below **NVG** shows available gain. If it falls and **GLARE** appears, turn away from the source or take cover while the image recovers. Guard beams, nearby lamps, restored mains power, your own flashlight and muzzle flashes can wash out detail. A suppressor reduces your muzzle flash. Reduced Motion softens glare and removes the extra flash response. Smoke and solid cover still obstruct sight.
+
+## Door wedges
+
+Select **Armory → Equipment → Wedge ×2**. Each wedge weighs 180 g. Stop beside the latch of a fully closed, unlocked door and hold **G** for 0.85 seconds. A teal stop appears under the door and **W** marks it on the mission map. Hold **G** on the same side for 0.55 seconds to recover it, even with an empty belt. Release early or move to cancel.
+
+The wedge blocks ordinary opening from either side. A guard who tries the door will look for a detour. The latch makes a small sound that nearby guards can investigate. If you return from the opposite side, hold **F** to kick through. Breaching or destroying the door costs you the wedge. Cutting power leaves it in place.
 
 ## Throwing equipment
 
