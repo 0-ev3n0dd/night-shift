@@ -99,6 +99,7 @@ Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate 
 | Ctrl · hold Q or E | Toggle crouch and lean left or right. |
 | C | Vault a shallow crate or desk in a mission. Face the obstacle near the middle of its edge. |
 | Space | Walk into tall cover to attach automatically. Space toggles cover, including desks and crates. Keep moving toward the corner and tap Space at the prompt to follow the next face. Tap Space without moving or back away to leave. |
+| B in missions | Tap to search a fallen guard. Hold to drag and release to drop. Ctrl slows the pull and reduces noise. |
 | Hold H | Ease an unlocked door. Release to stop, hold again to reverse. Tap F to finish opening a partial door or walk into its opening face. |
 | F · hold F | Tap to open or close a door. Hold for 0.35 s to kick a closed door. A blocked swing can be reversed. |
 | Hold F | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
@@ -169,6 +170,8 @@ Run `python tests/footwork.py` for planted support, reversals, pivots, cover and
 Run `python tests/exertion.py` to compare armor loads on the same Receiving shuttle and verify collision, recovery, breath samples and vertical sight motion. `carriedMass` uses gameplay weights in kg for both loaded weapons and remaining equipment. `exertionStep` reads actual displacement after collision. Fatigue belongs to the operator and survives swaps and pauses. Breathing uses local audio without AI noise events.
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
+
+Run `python tests/bodies.py` for Step 7. `nearbyBody` checks reach and clearance. `bodyStep` handles search timing and rewards. `pullBody` moves the original guard with a short tether and collision checks. `inspectScene` sees the current location, while `beginCall` snapshots the sighting. Patrol post markers use the guard’s fixed home position.
 
 Run `python tests/secure_routes.py` for patrol traffic and dynamic locks. `closeBehind` checks crossing direction and occupancy before using the regular hinge animation. `assignLock` sends at most two supporting guards to reachable interior latches. `canSecure` checks connectivity at selection and again before locking. `releaseLocks` tracks report and circuit state independently of the mission’s original restrictions. Live maps use current door access, while the briefing retains the initial plan.
 
