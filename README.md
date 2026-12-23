@@ -52,7 +52,9 @@ Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to
 
 Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
 
-Stereo headphones help you locate footsteps and reloads. Open doors let more sound through. Muting the game with M leaves guard hearing unchanged.
+Listen for equipment rattling just after each boot lands. Heavier loads and changes of pace make it louder. Standing water adds splashes and ripples where each foot lands. Try the puddle in front of Dock 09 in the South Yard, then cross the same spot crouched. Guards can investigate the noise without seeing you.
+
+Stereo headphones help you locate footsteps and reloads. Nearby surfaces reflect footsteps, gunfire and impacts. Metal gives a brighter return than wood. Opening a door changes the direction of its reflection and lets more sound through. Muting the game with M leaves guard hearing unchanged.
 
 ## Moving shadows
 
