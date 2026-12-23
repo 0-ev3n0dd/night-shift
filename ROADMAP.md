@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 1, Physical simulation\
-**Next milestone** — Physical simulation, step 6, securing doors (1D)\
-**Last gameplay release** — [#17](https://github.com/0-ev3n0dd/night-shift/pull/17) through [#21](https://github.com/0-ev3n0dd/night-shift/pull/21) added corner turns, weapon support, vaults, controlled doors and body pressure. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51244631456) succeeded at `b66bc69`.\
-**In review** — `feature/guard-bracing` adds local guard decisions to brace or yield at a contested door. Awaiting deployment.
+**Next milestone** — Physical simulation, step 6, door wedges (1D)\
+**Last gameplay release** — [#22](https://github.com/0-ev3n0dd/night-shift/pull/22) added guard bracing and yielding. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51245603554) succeeded at `3e177a0`.\
+**In review** — `feature/guard-locks` adds patrol closures and temporary alert locks. Awaiting deployment.
 
-Next, teach guards to close doors behind a patrol and secure selected routes during an alert. Respect friendly crossings, avoid trapping the player and check every mission for reachable objectives and exits.
+Next, prototype a recoverable door wedge. Check placement from both sides, guard discovery and rerouting, removal, forced entry and mission reset. Protect entry and extraction routes.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -63,7 +63,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Let the player push through partially open doors with speed, hinge resistance and momentum.
 - [x] Give guards deliberate bracing and yielding behavior.
 - [ ] **Partial** — Expand electronic locks and observation panels. Add keycards, lockpicking and wedges.
-- [ ] **Partial** — Guards open and brace doors with hand contact. Add closing, locking and securing behavior.
+- [x] Guards open and brace doors, close clear doors behind patrols and secure alternate interior routes during alerts.
 - [ ] Move or overturn furniture and account for its position in collision, cover and navigation.
 
 ### 1E. Remaining physical interactions
@@ -79,7 +79,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 3. Stamina, breathing and equipment weight (deployed).
 4. Foot placement and equipment animation (deployed).
 5. Shoulder switching, connected cover, weapon support and low vaults (deployed).
-6. Door physics and contextual interactions (controlled swings and player pressure deployed, guard bracing on branch).
+6. Door physics and contextual interactions (guard bracing deployed, patrol closures and alert locks on branch).
 7. Body dragging and environmental interactions.
 8. Remaining ballistics and destruction.
 9. Phase 1 integration, regression testing and optimization.
@@ -193,5 +193,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/body-push` | 1D step 6 — Walk through a partial door | 23 Chromium suites passed. Checked Receiving from both sides, hinge and latch approaches, West Transfer, crouch, walk, sprint, regripping, locks and an obstructing guard. Reviewed a scripted Receiving clip. Guards obstruct physically but do not deliberately brace yet. Human tuning pending. Not deployed. Next up is guard response. |
 | `b66bc69` | Release of #17–21 | GitHub confirmed the Pages deployment. The published commit’s game blob matched GitHub and loaded in Chromium. Network restrictions prevented direct verification of the public page and Pages artifact. |
 | `feature/guard-bracing` | 1D step 6 — Contested doors | 24 Chromium suites passed. Tested both sides of Receiving and West Transfer, patrol recovery, pressure, interruption and kicks. Reviewed scripted footage. Rechecked the door and guard behavior after HUD and smoke adjustments. Human timing feedback pending. Not deployed. Next up is securing doors. |
+| `3e177a0` | Release of #22 | GitHub confirmed deployment. The game blob matched the deployed commit and opened in Chromium. The public URL returned HTTP 403 from the workspace. |
+| `feature/guard-locks` | 1D step 6 — Patrol closure and alert security | 25 Chromium suites passed. Checked 36 mission and entrance combinations with added locks, radio assignments, patrol traffic, interruption, power loss, console release and breach. Reviewed scripted Receiving footage. Guards skip closures when the panel swings away from their destination or the crossing is busy. Human pacing review pending. Not deployed. Next up is door wedges. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
