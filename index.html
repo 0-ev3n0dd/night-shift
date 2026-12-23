@@ -1230,7 +1230,8 @@ function capture(force=false){
  const smoke=clouds.map(({x,y,opacity,rim})=>({x,y,opacity,rim}));
  // Replays use recorded endpoints, even if a responder has since moved.
  const links=enemies.map(e=>e.receipt).filter(r=>r&&time-r.received<.8);
- track.push({time,smoke,event:intel.event,links,received:intel.received,dropped:intel.dropped,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const posts=enemies.filter(g=>g.station).map(g=>({...g.station,ready:!!readyPost(g)}));
+ track.push({time,smoke,posts,event:intel.event,links,received:intel.received,dropped:intel.dropped,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1255,6 +1256,11 @@ function replayFrame(dt){
  for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
  c.beginPath();for(let j=max(0,i-70);j<=i;j++)c.lineTo(...track[j].agents[0].slice(0,2));
  c.strokeStyle=teal;c.lineWidth=9;c.stroke();
+ for(const post of a.posts){
+  const col=post.ready?teal:'#ff9464';
+  c.strokeStyle=col;c.lineWidth=5;c.strokeRect(post.x-45,post.y-45,90,90);
+  label(post.ready?'READY':'AWAY',post.x,post.y-65,26,col)
+ }
  for(const link of a.links){
   const {source,to,received,local}=link;
   c.save();c.globalAlpha=1-ramp(replayAt-received,.35,.8);
@@ -2469,7 +2475,7 @@ function reset(destination='mission'){
  if(training){setupRange();return}
  installLayout(destination!=='boot');installFixtures();
  enemies=rollSquad();
- prepareGuards();postOperator()
+ prepareGuards();postOperator();staffPosts()
 }
 // The simulation uses the original action codes. Only the input boundary
 // translates physical buttons, keeping held-state checks and releases paired.
@@ -3863,6 +3869,7 @@ function prepareGuards(){
   e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
   e.order=e.receipt=null;e.orderSerial=e.orderUntil=e.nextRadio=0;
   e.handoff=null;e.speaking=0;
+  e.aid=null;e.nextAid=0;e.spentAid=e.treated=false;
   e.checked=[];e.observed=new WeakSet();e.woundNotice=null;
   e.clues={};e.glimpse=0;e.call=null;e.radioOpen=false;e.checkAt=i*.023;e.reported=false;
   e.id=i;e.home=pos(e);e.index=0;e.detour=0;
@@ -4231,6 +4238,8 @@ function receiveOrder(e,order,cost,id=sequence){
 function transmit(at,kind,actor,details,sent){
  const camera=kind==='camera',evidence=kind==='evidence';
  const online=repeaterOnline(),source=pos(actor),field=acousticField(source);
+ // A completed transmission also accounts for the caller, not the target.
+ if(actor.roll&&online&&onDesk())checkIn(actor);
  // Repeating a stationary sighting can keep a plan alive, but a broken
  // link must not reassign members of a previously connected squad.
  const repeat=kind==='sight'&&report?.kind===kind&&report.sender===actor.id&&
@@ -4242,7 +4251,7 @@ function transmit(at,kind,actor,details,sent){
  const id=++sequence;
  if(!camera&&receiveOrder(actor,order,dist(actor,at)))assignTeam(false,order);
  const targets=enemies.filter(g=>g!==actor&&available(g)&&g.stun<=0&&
-   g.task!=='monitor'&&g.id!==details?.casualty&&!engaged(g))
+   g.task!=='monitor'&&!atStation(g)&&g.id!==details?.casualty&&!engaged(g))
    .sort((a,b)=>dist(a,at)-dist(b,at)).slice(0,camera?3:evidence?2:5);
  for(const g of targets){
   const range=dist(source,g),local=!camera&&range<360&&field(g)<440;
@@ -4250,13 +4259,16 @@ function transmit(at,kind,actor,details,sent){
   transmissions.push({id,order,source,to:g,sent,local,from:actor.id,
    due:sent+(local?.095:.21)+min(range,3200)/7800})
  }
+ if(!evidence&&online&&time>=security.nextBackup&&dispatchPost(order.at,'backup'))
+  security.nextBackup=time+12
 }
 function deliverRadio(){
  if(!transmissions.length)return;
  const changed=new Set();
  transmissions=transmissions.filter(msg=>{
   const {id,order,to:g,sent,local,source}=msg;
-  if(!available(g)||g.stun>0||(!local&&!repeaterOnline())){
+  if(!available(g)||g.stun>0||(!local&&!repeaterOnline())||
+     msg.dispatch&&(!onDesk()||!readyPost(g)||msg.roll&&!msg.roll.late)){
    intel.dropped++;return false
   }
   if(time<msg.due)return true;
@@ -4267,6 +4279,7 @@ function deliverRadio(){
   }
   g.receipt={id,at:pos(order.at),source,to:pos(g),sent,received:time,from:msg.from,local,kind:order.kind};
   intel.received++;
+  if(msg.dispatch){leavePost(g,msg);return false}
   if(receiveOrder(g,order,dist(g,order.at),id))changed.add(order);
   play('snap',.12,g,{rate:1.24,wet:.16});
   return false
@@ -4313,6 +4326,119 @@ function emitNoise(source,kind,actor){
   if(room(approx)===room(at)&&!solid.some(r=>touches(approx.x,approx.y,r,15)))at=approx
  }
  signal(at,kind,actor)
+}
+// Two existing guards hold opposite posts. Security only knows the start
+// and the last position each patrol actually checked in from.
+function staffPosts(){
+ const roster=enemies.filter(g=>g!==security.operator);
+ const first=roster.at(-1);
+ const second=roster.slice(0,-1).sort((a,b)=>dist(first,b)-dist(first,a))[0];
+ security.nextBackup=0;
+ for(const g of roster){
+  if(g===first||g===second){
+   g.station=pos(g);g.until=Infinity
+  }else g.roll={at:pos(g),due:15+g.id*1.3}
+ }
+}
+function atStation(g){
+ return g.station&&g.task==='guard'&&dist(g,g.station)<25
+}
+function readyPost(g){
+ return atStation(g)&&available(g)&&g.hp>=2&&g.stun<=0&&!g.role&&!g.call&&
+  !g.action&&!g.aid&&!g.alert&&!g.glimpse&&!g.reload&&!g.doorDuty
+}
+function onDesk(){
+ const g=security.operator;
+ return repeaterOnline()&&enemies.includes(g)&&available(g)&&g.stun<=0&&
+  g.task==='monitor'&&dist(g,security.desk)<58
+}
+function dispatchPost(at,kind,roll=null){
+ if(!onDesk())return false;
+ const g=enemies.filter(b=>readyPost(b)&&!transmissions.some(m=>m.to===b))
+  .sort((a,b)=>dist(a,at)-dist(b,at))[0];
+ if(!g)return false;
+ const desk=security.operator;
+ transmissions.push({id:++sequence,order:newOrder(at,kind),source:pos(desk),to:g,
+  sent:time,local:false,from:desk.id,due:time+.65,dispatch:true,roll});
+ return true
+}
+function checkIn(g){
+ Object.assign(g.roll,{at:pos(g),due:time+20,late:0,sent:false})
+}
+function rollCall(){
+ const online=onDesk();
+ for(const g of enemies){
+  const r=g.roll;
+  if(!r||time<r.due)continue;
+  // A failed network can't distinguish individual absences. Give the
+  // shift a fresh response window once the desk comes back online.
+  if(!online){r.late=0;r.due=time+2;continue}
+  if(available(g)&&g.stun<=0&&!g.call&&!g.alert&&!surrendered(g)){
+   checkIn(g);continue
+  }
+  if(r.sent){r.due=time+2;continue}
+  if(!r.late){r.late=time+5;continue}
+  if(time<r.late)continue;
+  if(transmissions.some(m=>m.roll===r))continue;
+  if(!dispatchPost(r.at,'missing',r))r.due=time+2
+ }
+}
+function leavePost(g,msg){
+ const {order,roll,id}=msg;
+ if(roll)roll.sent=true;
+ g.orderSerial=id;g.memory=pos(order.at);g.search=0;g.threat=true;
+ g.listenUntil=time+.22;
+ changeTask(g,'investigate',order.at,32);
+ logIntel(roll?'PATROL OVERDUE':'BACKUP DISPATCHED',g.station);
+ play('snap',.16,g,{wet:.22})
+}
+
+// Recovery is local and one-use. No tracking a patient through walls.
+function safeForAid(g){
+ return available(g)&&!surrendered(g)&&!g.alert&&!g.glimpse&&!g.call&&g.stun<=0&&
+  !g.flinch&&!g.reload&&!g.passage&&!g.doorDuty&&!g.lockJob&&g.pressure<.25&&
+  (!g.action||g.action.aid)&&['guard','patrol','watch','investigate','scan'].includes(g.task)
+}
+function endAid(job){
+ const {helper,patient}=job;
+ if(helper.action?.aid)helper.action=null;
+ helper.aid=patient.aid=null
+}
+function aidStep(dt){
+ for(const helper of enemies){
+  const job=helper.aid;
+  if(!job||job.helper!==helper)continue;
+  const g=job.patient;
+  if(!safeForAid(helper)||!safeForAid(g)||g.hp>=2||dist(helper,g)>74||
+     !clearView(helper,g)||obscured(helper,g)){
+   endAid(job);continue
+  }
+  if(!facePoint(helper,g,dt,5))continue;
+  const gap=dist(helper,g);
+  if(gap>42){
+   const step=min(68*dt,gap-41)/gap;
+   move(helper,(g.x-helper.x)*step,(g.y-helper.y)*step);
+   helper.path=null;
+   if(time-job.start>1.5){helper.nextAid=time+3;endAid(job)}
+   continue
+  }
+  job.held+=dt;
+  if(!helper.action)helper.action={palm:pos(g),aid:true,age:0,span:2.6};
+  if(job.held<2.4)continue;
+  g.hp=min(2,g.hp+.6);g.stress=max(0,g.stress-.45);g.morale=min(g.resolve,g.morale+.18);
+  g.treated=true;helper.spentAid=true;endAid(job);
+  logIntel('FIRST AID',g);play('cloth',.34,g,{wet:.24})
+ }
+}
+function tryAid(e){
+ if(e.aid||e.spentAid||e.hp<2||!safeForAid(e)||time<e.nextAid)return;
+ e.nextAid=time+.2;
+ for(const g of enemies){
+  if(g===e||g.hp>=2||g.treated||g.aid||!safeForAid(g)||dist(e,g)>70)continue;
+  if(!e.observed.has(g.woundNotice)&&e.lead?.casualty!==g.id)continue;
+  if(!clearView(e,g)||obscured(e,g))continue;
+  e.aid=g.aid={helper:e,patient:g,held:0,start:time};return
+ }
 }
 function teamTick(){
  for(const e of enemies)if(e.hp&&e.role&&e.order&&!e.alert&&time>e.orderUntil)release(e);
@@ -4429,7 +4555,7 @@ function hideGuard(e){
 }
 function guardPosture(e,dt){
  const c=e.cover,exposed=e.task==='peek'||e.task==='fight';
- const duckAway=!c&&e.task==='fight'&&(e.pressure>.45&&e.flinch>0||time<e.hesitateUntil);
+ const duckAway=!!e.aid||!c&&e.task==='fight'&&(e.pressure>.45&&e.flinch>0||time<e.hesitateUntil);
  if(!c&&!duckAway&&!e.duck&&!e.peek)return;
  const crouch=duckAway||c?.low&&!exposed&&dist(e,c.hide)<32;
  let lean=0;
@@ -4743,7 +4869,7 @@ function investigateLead(e,at,lead,duration){
  if(lead&&lead.kind!=='body'){
   let score=Infinity;
   for(let i=0;i<12;i++){
-   const a=i*PI/6,offset=lead.kind==='wounded'?72:54;
+   const a=i*PI/6,offset=lead.kind==='wounded'?48:54;
    const cell=closestCell(point(at.x+sin(a)*offset,at.y-cos(a)*offset));
    if(!cell||room(cell)!==room(at)||dist(cell,at)<38||dist(cell,at)>95||occupied(e,cell))continue;
    const cost=dist(e,cell)+(clearView(cell,at)?0:160);
@@ -4971,7 +5097,8 @@ function guardThink(e,dt){
   }
  }
  
- if(!e.alert&&!e.glimpse)inspectScene(e);
+ if(!e.aid&&!e.alert&&!e.glimpse){inspectScene(e);tryAid(e)}
+ if(e.aid&&safeForAid(e))return;
  if(e.task==='monitor')return;
  if(e.lockJob&&e.task!=='anchor')finishLockJob(e);
  if(e.passage&&closeBehind(e,dt))return;
@@ -5069,6 +5196,10 @@ function guardThink(e,dt){
   }
  }else if(e.task==='guard'){
   e.a+=sin(time*1.7+e.id)*dt*.38;
+  if(e.station){
+   if(!atStation(e)&&time>=e.until)changeTask(e,'patrol',e.station,30);
+   return
+  }
   if(time>=e.until){
    e.index=(e.index+1)%e.loop.length;changeTask(e,'patrol',e.loop[e.index],17)
   }
@@ -5278,10 +5409,10 @@ function update(dt){
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
- powerStep(dt);lightingStep(dt);teamTick();releaseLocks();
+ powerStep(dt);lightingStep(dt);teamTick();releaseLocks();rollCall();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
- radioTick();
+ aidStep(dt);radioTick();
 }
 // Orthographic projection. Height travels opposite the camera's ground vector.
 readProfile();
@@ -5601,6 +5732,15 @@ function drawGuard(e,scenery,render=operator){
  drawOccluded(e,scenery,render);
  // Alert icons are HUD elements, so keep them readable above the cover.
  const eye=viewpoint(e);
+ if(e.hp&&e.aid?.helper===e){
+  local(eye.x,eye.y,p.a,()=>{
+   c.scale(1,1/pitch());
+   const y=-83+16*e.duck;
+   box(-32,y-8,64,18,'#051018ee');label('FIRST AID',0,y,10,teal);
+   box(-32,y+8,64*min(1,e.aid.held/2.4),2,teal)
+  });
+  return
+ }
  if(e.hp&&e.crisis){
   local(eye.x,eye.y,p.a,()=>{
    c.scale(1,1/pitch());
@@ -5773,7 +5913,7 @@ function operator(o,origin){
  const tuckLegs=vault?ramp(progress,.1,.32)*(1-ramp(progress,.69,.91)):0;
  const brace=action?.bracing?ramp(progress,0,1):0;
  const dragging=action?.body?ramp(progress,0,.27):0;
- const extend=action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
+ const extend=action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
  const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault&&!action.body?extend:0;
  const arm=o.loadout?.gun;
  const loading=own?(reload?1-reload/weapon.load:0):o.reload?1-o.reload/guardLoadTime(arm):0;
@@ -5799,7 +5939,7 @@ function operator(o,origin){
  const tuck=own?origin.tuck:0;
  const clearance=own?origin.clearance:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
  const close=own?0:max(0,(reachLen-clearance)/(reachLen-12));
- const drop=max(extend*.94,close*.98)+fall*.88;
+ const drop=max(extend*(action?.aid?1.48:.94),close*.98)+fall*.88;
  const ready=own?gun.ready:0;
  const lowReady=max(0,-ready),highReady=max(0,ready);
  const gunAngle=aim+(drop+pose.angle)*(1-tuck)+.64*lowReady+.18*highReady;
@@ -6201,7 +6341,7 @@ function operator(o,origin){
       const dx=(action?.palm?.x??d.hx+d.u*74)-o.x,dy=(action?.palm?.y??d.hy+d.v*74)-o.y;
       const weight=returning?returning.weight*(1-ramp(time-returning.start,0,.18)):reach;
       let r=min(1,39/max(1,hypot(dx,dy)));
-      hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,38),weight)
+      hand=blend(hand,joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,action?.aid?27+2*sin(time*9):38),weight)
      }
     }
     if(handsUp)hand=blend(hand,joint(shift+k*22,lean+5,eye+26),handsUp);
