@@ -57,12 +57,17 @@ with sync_playwright() as runner:
       step(93);
       check(surrendered(g)&&g.hp===2&&!g.rounds&&!g.role&&!g.torch,'living disarmed guard');
       check(!tickOps(dt),'wait for hands up');
+      const remaining=loaded(g.feed||groundKits[0].arm.feed);
       step(65);capture(true);
+      check(g.disarmed&&groundKits.length===1&&remaining>0&&
+        loaded(groundKits[0].arm.feed)===remaining,'surrender preserves ammunition');
       check(tickOps(dt)&&objective().endsWith('1/1')&&track.at(-1).agents[1][5]==='surrender',
         'surrender counts for Last Watch and replay');
       signal(p,'shot',p);disturb(p,500);hearStep(2);lightingStep(dt);step(300);
       check(surrendered(g)&&!g.alert&&!g.role&&!report&&!shots.length,'no reactivation');
       scene(frameAim(dt));floorPlan();mode('won');uiDraw(0);review();replayFrame(dt);
+      g.hp=0;motion(g,.5);
+      check(groundKits.length===1,'no second drop after surrender');
       setup();scare();
       // Three sides blocked. The only remaining exit runs toward the threat.
       solid.push({type:'wall',x:580,y:305,w:20,h:180},
