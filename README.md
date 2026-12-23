@@ -49,7 +49,7 @@ Aim at the center of a plate and hold fire. The operator corrects the initial ki
 
 In a mission, **hold B** near a fallen guard and move away to drag them. Release B to drop them. Dragging costs stamina and makes noise. Toggle crouch with Ctrl for a slower, quieter pull. Use solid cover to hide a body from a patrol. A guard who has already seen it can still report where it was.
 
-**Tap B** and wait for the search to finish. Each guard can be searched once. You can recover up to 10 points of damaged armor and mark another guard’s assigned post with **P** on the Tab map. The marker stays at that post when the guard moves. B still opens the range armory during practice.
+**Tap B** and wait for the search to finish. Each guard gives armor and intelligence only once. You can recover up to 10 points of damaged armor and mark another guard’s assigned post with **P** on the Tab map. The marker stays at that post when the guard moves. B still opens the range armory during practice.
 
 ## Movement and cover
 
@@ -87,15 +87,17 @@ Guards suffer the same types of impairment. An impact low on a standing guard ca
 
 Armor can briefly knock your aim off target and muffle nearby sounds. Only damage that gets through can cause bleeding. A hard hit or several hits in quick succession can start blood loss. Further wounds can speed it up. Below 35% health, injured players and guards move more slowly, reload more slowly and have more trouble aiming.
 
+Selecting **Medkit ×2** in the armory puts two 0.75 kg packets on your belt. Hold **I** to see which slots are issued, found or empty. Tap **B** near a fallen guard to recover an unused packet if you have an empty medical slot. If both slots are full, you can return for the packet later. Guards who finished treating a teammate have already used theirs.
+
 When **BLEEDING** appears, get to safety and stop moving. Blood loss continues during treatment.
 
 - **Hold T for 3.6 seconds** to apply pressure with any loadout. This stops bleeding and leaves your health unchanged. In training, T still cycles drills.
 - **Hold G for 1.65 seconds** with a medkit equipped to stop bleeding and restore up to 40 HP. When you aren’t bleeding, tap G for immediate healing.
-- Releasing the key, moving, firing, taking a hit or pausing cancels treatment without spending a charge. Your bindings appear in the HUD.
+- During bleeding treatment, releasing the key, moving, firing, taking a hit or pausing cancels the action and preserves the packet. Your bindings appear in the HUD.
 
 Healing half your missing health cuts each injury in half. Guards can bleed out too. A teammate must finish first aid to stop the bleeding and restore health.
 
-During treatment the operator slings the rifle or holsters the sidearm, then reaches for the most recent wound. Medkits show a dressing in hand. Applying pressure uses bare gloves. The short animation after a non-bleeding medkit use leaves the immediate heal unchanged.
+During treatment the operator slings the rifle or holsters the sidearm, then reaches for the most recent wound. Medkits show a dressing in hand. Applying pressure uses bare gloves. A quick heal spends a packet immediately. Interrupting the follow-up animation leaves both the healing and the weight change in place.
 
 ## Reading the guards
 
@@ -157,7 +159,7 @@ The green image brightens dark rooms and dims the edges of your view. The bar be
 
 ## Throwing equipment
 
-Pick **Smoke ×2** in the armory to carry two smoke grenades. Tap G for a quick throw. Hold G to preview a throw, turn to aim and release G to throw. Hold right mouse for a shorter throw. Left mouse cancels the preview without firing. Flash grenades and decoys use the same controls. Medkits still activate immediately.
+Pick **Smoke ×2** in the armory to carry two smoke grenades. Tap G for a quick throw. Hold G to preview a throw, turn to aim and release G to throw. Hold right mouse for a shorter throw. Left mouse cancels the preview without firing. Flash grenades and decoys use the same controls. Medkits activate immediately when you are not bleeding.
 
 The dotted arc shows the landing point and distance. For smoke, the outlined area estimates the full spread with the doors in their current positions. Smoke builds over about 1.5 seconds, then fades away by 9 seconds after ignition. Thick smoke interrupts guard and CCTV vision, including your own view through the camera feeds. It can hide a fallen guard from a patrol. Close silhouettes can still be visible. Shots and sound pass through, and a nearby guard may investigate the hiss. Smoke cannot undo a confirmed sighting or cancel a radio call.
 
