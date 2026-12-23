@@ -48,6 +48,18 @@ The armory displays the combined weight of your weapons, attachments, armor and 
 
 Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to recover. As you tire, your sprint slows toward a jog and your breathing moves the sights. Walk to recover or stop for faster recovery. Focus helps steady the weapon while you catch your breath. Guards can hear your footsteps. The breathing cue is for you alone.
 
+## Reading injuries
+
+When a shot gets through armor, three bars above your stance show where you’re hurt. Longer bars mean greater impairment. The most recent injury briefly lights up.
+
+- **Arm** hits increase weapon sway and recoil. Focus and weapon support still help.
+- **Torso** hits make sprints more tiring and slow recovery. Listen for strained breathing from wounded guards nearby.
+- **Leg** hits slow movement, including crouched movement and sprinting.
+
+Guards suffer the same types of impairment. An impact low on a standing guard can hit the torso when the guard crouches. The game estimates impact zones from height and lateral offset. Both arms share one bar, as do both legs.
+
+Equip a medkit in the armory and press **G** to restore up to 40 HP. Healing half your missing health cuts each injury in half. A guard has to finish giving first aid for their teammate to benefit.
+
 ## Reading the guards
 
 Each shift mixes confidence, aggression and experience independently of equipment. Two guards carrying the same carbine can react differently. An experienced guard tends to steady their aim sooner. An aggressive guard may stay exposed for another burst while a cautious one heads for cover.

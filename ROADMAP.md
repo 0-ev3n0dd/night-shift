@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 3C, Injuries and treatment\
-**Next milestone** — Phase 3C, Step 24 — Localized injuries for players and guards\
-**Last gameplay release** — [#39](https://github.com/0-ev3n0dd/night-shift/pull/39) added audible calls and coordinated searches. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51271955162) succeeded at `1567d6a`.\
-**In review** — [#40](https://github.com/0-ev3n0dd/night-shift/pull/40) adds patrol checks, physical reinforcements and first aid. Awaiting deployment.
+**Next milestone** — Phase 3C, Step 25 — Armor impacts, bleeding and severe injury effects\
+**Last gameplay release** — [#40](https://github.com/0-ev3n0dd/night-shift/pull/40) added patrol checks, reserve posts and first aid. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51273568197) succeeded at `6e9ca7f`.\
+**In review** — [#41](https://github.com/0-ev3n0dd/night-shift/pull/41) adds localized injuries for players and guards. Awaiting deployment.
 
-For Step 24, connect hit locations to arm stability, leg mobility and torso stamina for players and guards. Preserve armor behavior and verify interactions with interrupted treatment.
+For Step 25, add temporary disorientation from armor impacts and define bleeding, severe impairment and stabilization for players and guards. Check interruption, pause, mission reset and damage over time across frame rates.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -96,8 +96,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 20. Phase 3A search memory, wounded teammates and disabled equipment (deployed).
 21. Phase 3B squad information sharing and radio disruptions (deployed).
 22. Phase 3B audible guard communication and coordinated room searches (deployed).
-23. Phase 3B missing patrol checks, reinforcements from actual posts and wounded teammate assistance (implemented on branch).
-24. Phase 3C localized injuries for players and guards (next).
+23. Phase 3B missing patrol checks, reinforcements from actual posts and wounded teammate assistance (deployed).
+24. Phase 3C localized injuries for players and guards (implemented on branch).
+25. Phase 3C armor impacts, bleeding and severe injury effects (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -142,8 +143,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 ### 3C. Injuries and treatment
 
-- [ ] **Partial** — Extend health, armor and medkits with localized injuries for players and guards.
-- [ ] Arm instability, leg mobility loss, torso stamina and breathing effects, armor disorientation, bleeding and severe impairment.
+- [x] Localized injuries for players and guards with armor absorption, medkits and guard first aid.
+- [x] Arm instability, leg mobility loss, torso stamina and breathing effects.
+- [ ] Armor disorientation, bleeding and severe impairment.
 - [ ] Treatment animations and guard decisions to fight, retreat, call for help or surrender.
 
 ## Phase 4 — Equipment simulation
@@ -244,6 +246,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `4928339` | Release of #37 | Pages deployment succeeded. The packed game matched the release blob and passed Chromium integration. Direct public access returned HTTP 403 from this workspace. |
 | `feature/radio-step21` / `b5a1429` / [#38](https://github.com/0-ev3n0dd/night-shift/pull/38) | Phase 3B, Step 21 — Squad information sharing and radio disruptions | 41 Chromium scripts and byte-identical pack round trip passed. Checked latency, interrupted calls, in-flight outages, stale orders, recovery and replay. Captured three scripted transmissions. Handset range uses an indoor distance approximation. Deployed at `3eebaba` in Pages run 51271013387. The network proxy blocked direct public verification. |
 | `feature/search-step22` / `9bdf0f9` / [#39](https://github.com/0-ev3n0dd/night-shift/pull/39) | Phase 3B, Step 22 — Audible communication and coordinated room searches | 42 Chromium scripts and byte-identical pack round trip passed. Checked stereo output, split squads, lost callers, distinct search sites and private histories. Two synthetic voices, one pair per order. Deployed at `1567d6a` in Pages run 51271955162. The proxy blocked direct public verification. |
-| `feature/welfare-step23` / `5e1d7d4` / [#40](https://github.com/0-ev3n0dd/night-shift/pull/40) | Phase 3B, Step 23 — Patrol checks, reinforcements and assistance | 43 Chromium scripts passed during development. Verified dispatch isolation, physical travel, depleted posts, aid interruption and a byte-identical pack round trip. Two reserve posts and one treatment per guard. Awaiting deployment. Next is Step 24. |
+| `feature/welfare-step23` / `5e1d7d4` / [#40](https://github.com/0-ev3n0dd/night-shift/pull/40) | Phase 3B, Step 23 — Patrol checks, reinforcements and assistance | 43 Chromium scripts passed during development. Verified dispatch isolation, physical travel, depleted posts, aid interruption and a byte-identical pack round trip. Two reserve posts and one treatment per guard. Deployed at `6e9ca7f` in Pages run 51273568197. Direct verification was blocked by the proxy. |
+| `feature/injuries-step24` / `beccbf8` / [#41](https://github.com/0-ev3n0dd/night-shift/pull/41) | Phase 3C, Step 24 — Localized injuries | 44 Chromium scripts passed during development. Verified posture, absorption, guard fire, movement, breathing, treatment and byte-identical packing. Three approximate regions, no individual limb tracking. Awaiting deployment. Next is Step 25. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
