@@ -30,6 +30,8 @@ Your weapon lowers during a sprint and lifts when the muzzle gets close to a wal
 
 To round a corner, keep moving along cover toward the edge. When **TURN CORNER** appears, tap **Space**. The operator pulls out of the peek, checks the path and follows the adjoining face. This works between two tall faces or two low faces. Release movement and tap Space to detach, or back away. Sprinting also breaks contact.
 
+In a mission, face a shallow crate or desk up close and press **C** when **VAULT** appears. You can start from cover or while standing free. A blocked path keeps you in place. You cannot fire during the crossing, and guards can hear you land. You return to your previous stance on the other side.
+
 To steady a primary weapon, stop while attached to cover and hold focus. The support hand settles on a low ledge or against a corner within reach. Watch for **SUPPORTED** before firing. Movement, a reload, a shoulder change or loss of contact interrupts the bonus. Try the left crate and the outer edges of the right locker at the practice range. Sidearms stay unsupported.
 
 Players and guards take longer strides as they pick up speed. Side steps follow the same rhythm as forward steps at a given speed. Each footfall lines up with a boot landing. Direction changes and braking shift belt pouches. The holster and slung weapon settle as you stop. Boots use the same positions for drawing and contact with loose casings.
@@ -78,6 +80,10 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 Check the briefing before choosing an entrance. Paper Trail moves the case between ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
 
 Hold Q or E to lean left or right. Ctrl toggles crouch. Tap F to open or close a door and hold F for 0.35 seconds to kick it. Hold F at objectives and extraction.
+
+To push through a door, crack it with **H**, release, then walk into the panel from the side it swings away from. Your body pushes it farther open. Crouch for a gentle nudge or sprint for more momentum. Someone standing behind the door can stop it. A fully shut door still needs an interaction.
+
+Hold **H** near an unlocked door to move it slowly. Release at the angle you want. Hold H again to reverse, or tap F to finish opening a partially open door. Use Q or E to check the gap. A narrow opening can let a shot through before you can fit through it. Guards can see through the same gap and hear more as it widens.
 
 Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or press F to disable surveillance and release the locks.
 
