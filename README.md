@@ -28,9 +28,18 @@ The armory shows the weight of a fresh kit. Firing, dropping magazines and spend
 
 With a detachable magazine, press **Y** to reload in 30% less time. The outgoing magazine falls to the floor with its remaining rounds. Its impact can alert nearby guards.
 
-Press **F** within reach to recover a magazine for its original weapon, even when that weapon is holstered. At doors, objectives and stations, hold **I** and press **F** to prioritize recovery. At the range, F recovers a nearby magazine before resetting the drill. When you run out of spares in training, the next reload recycles the oldest matching drop.
+Press **F** within reach to recover a magazine for a compatible weapon with a free pocket, even when that weapon is holstered. At doors, objectives and stations, hold **I** and press **F** to prioritize recovery. At the range, F recovers a nearby magazine before resetting the drill. When you run out of spares in training, the next reload recycles the oldest matching drop.
 
 Switching weapons pauses a reload. Switch back and press **R** to resume. With the magazine out, you can still fire a chambered round once. The Forge loads one shell at a time and the Rook tops up its cylinder.
+
+## Recovering weapons
+
+Fallen and surrendering guards leave their primary kits on the ground. Stand close with a clear path and hold **I** to compare the nearest kit with yours.
+
+- **I + X** exchanges the whole primary kit, including its attachments, chamber, magazine and reserves. Your old kit stays on the floor. You keep your sidearm.
+- **I + R** takes a compatible spare or trades your least loaded spare for a fuller one. The Forge takes only as many shells as fit. The weapon model and ammunition variant must match. Finish any paused reload before transferring spares.
+
+Release **I** for normal swap and reload controls. Moving out of reach, taking a hit or firing interrupts the pickup. Field changes last for this mission. The next deployment uses your saved armory kit.
 
 ## Controlling bursts
 

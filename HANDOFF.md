@@ -99,6 +99,7 @@ Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate 
 | Ctrl · hold Q or E | Toggle crouch and lean left or right. |
 | C | Vault a shallow crate or desk in a mission. Face the obstacle near the middle of its edge. |
 | Space | Walk into tall cover to attach automatically. Space toggles cover, including desks and crates. Keep moving toward the corner and tap Space at the prompt to follow the next face. Tap Space without moving or back away to leave. |
+| Hold I near a dropped weapon | X exchanges the primary and reserves. R takes compatible ammunition or trades spare magazines. |
 | B in missions | Tap to search a fallen guard. Hold to drag and release to drop. Ctrl slows the pull and reduces noise. |
 | Hold H | Ease an unlocked door. Release to stop, hold again to reverse. Tap F to finish opening a partial door or walk into its opening face. |
 | F · hold F | Tap to open or close a door. Hold for 0.35 s to kick a closed door. A blocked swing can be reversed. |
@@ -171,6 +172,8 @@ Run `python tests/exertion.py` to compare armor loads on the same Receiving shut
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
+Run `python tests/recovery.py` and `python tests/morale.py` for Phase 4A, Step 30. `releasePrimary` transfers the guard feed once after a fall or surrender. `groundKits` owns dropped primaries, including paused reloads. `recoveryStep` verifies reach and visibility before exchanging weapon references or moving reserves. `spareOffer` checks the weapon model, ammo variant, pocket capacity and reload state. Empty pockets accept spares. A full vest can trade a less loaded spare. The Forge caps loose shells at 18. Player weight and handling follow the recovered weapon. Armory previews use the saved kit. `issueKit` clears both drop lists.
+
 Run `python tests/rig.py` and `python tests/retention.py` for Phase 4A, Step 29. A spare has a stable zero-based `pocket` on its weapon feed. A negative index means it is outside a pocket. During retention the outgoing magazine enters the spare list at removal and trades positions with the incoming magazine at 38%. Emergency draws free the pocket at 18% to allow immediate recovery after a swap. `stowDrop` fills the first vacancy. Loose ammunition occupies groups of six. `pocketPoint` positions the player's pouches and reload hand. The utility pouch follows charges and NVG stays mounted.
 
 `issueMass` previews a fresh loadout independently of the live inventory. `ammoDelta` subtracts the loaded ammunition and one magazine already included in each weapon’s base weight before counting actual rounds and detachable magazines. Only count inserted magazines and the spare list, including any hand transfer. The default patrol reference is 13.408 kg. Cartridge and magazine masses are game balance values. Slot assignment is automatic and the guard models retain their existing pouches.
@@ -213,7 +216,7 @@ Run `python tests/search.py` for Phase 3A, Step 20. Each guard owns a bounded `c
 
 Run `python tests/morale.py` for Phase 3A, Step 19. `falter` depletes morale independently of immediate stress. `moraleStep` requires a recent personal sighting to start panic. It interrupts calls, clears duties and copies the last confirmed position. `withdrawal` searches at most 460 same-room navigation cells and favors cover. `crisisStep` resolves surrender, withdrawal or regrouping. A blocked guard without a visible threat can regroup in place. The guard scans before resuming patrol.
 
-`available` excludes guards in crisis from new responses. Surrendered guards retain HP and remain hittable. Their weapon drop is visual. Use `cleared` for counts, preserve the animation delay in `tickOps`, and keep surrendered guards separate from searchable bodies. The replay records crisis states and marks living surrenders. The debrief counts those still alive. Restraints and commands remain Phase 5 work.
+`available` excludes guards in crisis from new responses. Surrendered guards retain HP and remain hittable. Their primary kit becomes recoverable as their hands rise. Use `cleared` for counts, preserve the animation delay in `tickOps`, and keep surrendered guards separate from searchable bodies. The replay records crisis states and marks living surrenders. The debrief counts those still alive. Restraints and commands remain Phase 5 work.
 
 Run `python tests/traits.py` for Phase 3A, Step 18. `prepareGuards` shuffles three independent sets of ranks per deployment. Guard traits stay fixed until reset. `reactionDelay` runs after visual confirmation. Experience affects flinch, tracking and settling time. Confidence and experience buffer stress. Aggression influences `wantsCover`, the interval between volleys and time spent behind cover. Existing difficulty, friendly-fire checks and weapon burst limits still apply.
 
