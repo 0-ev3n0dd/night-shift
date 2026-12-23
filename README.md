@@ -114,9 +114,17 @@ With your flashlight off (L), distant guards need time to recognize you. Crouchi
 
 - **Being watched** means you can still break sight and keep Ghost. A long glimpse may send a guard to investigate the last place they saw you.
 - **Spotted / Radio** means the guard recognized you. Stun or stop the caller before the bar fills to interrupt the report. A confirmed sighting already costs Ghost. Gunshots, other guards and CCTV can still raise the alarm.
-- **Position reported** means a guard shared your last visible position. Move out of sight to avoid updating it.
+- **Position reported** means a guard transmitted your last visible position. Delivery takes additional time. Move out of sight to avoid updating it.
 
 Patrols can also discover fallen guards and broken cameras, lights, monitors or breakers. They report the evidence location and can bring two nearby teammates to search. A discovery alone preserves Ghost. Review the replay to see where reports and interruptions happened.
+
+## Disrupting squad radios
+
+Hold Tab to check the Security repeater. With the link up, guards can send reports across Dock 09. Nearby guards can also reach one another directly. Distance, walls and closed doors limit that short-range connection.
+
+Cut the Security room breaker to disable the repeater until power returns. The standby lights leave the repeater off. Shutting down the Security console also disables the repeater for the rest of the mission. The **Short range** warning means nearby guards can still get the call. They can also hear footsteps and gunfire.
+
+A guard who misses an update keeps searching the last location they received. Restoring power allows fresh calls through. It won’t deliver missed reports. In the replay, gold lines show direct delivery and teal lines show repeater delivery. The counters track individual recipients, so one call can have several deliveries and misses.
 
 ## Changing the environment
 

@@ -84,7 +84,7 @@ A win starts at B. Finish with at least 60 HP for one upgrade and beat the time 
 
 Each plan closes seven interior doors, prioritizing routes near the objective. All rooms must remain connected without opening any of the seven. Holding F breaches a yellow lock. A red × means a barricade that forces a detour. Hold Tab to check current access.
 
-One of ten guards monitors five sweeping cameras in Security. Sustained exposure for about 1.1 seconds costs Ghost and radios the three nearest available guards. Stunning the operator or drawing them away stops new reports. At the desk hold V for live tactical feeds. Time keeps running. Press F to shut down cameras and release remaining locks. Barricades stay in place.
+One of ten guards monitors five sweeping cameras in Security. Sustained exposure for about 1.1 seconds costs Ghost and radios the three nearest available guards. Stunning the operator or drawing them away stops new reports. At the desk hold V for live tactical feeds. Time keeps running. Press F to shut down cameras and the radio repeater and release remaining locks. Barricades stay in place.
 
 ### Controls
 
@@ -170,6 +170,10 @@ Run `python tests/footwork.py` for planted support, reversals, pivots, cover and
 Run `python tests/exertion.py` to compare armor loads on the same Receiving shuttle and verify collision, recovery, breath samples and vertical sight motion. `carriedMass` uses gameplay weights in kg for both loaded weapons and remaining equipment. `exertionStep` reads actual displacement after collision. Fatigue belongs to the operator and survives swaps and pauses. Breathing uses local audio without AI noise events.
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
+
+Run `python tests/radio.py` for Phase 3B, Step 21. `transmit` snapshots the sender and observation. It selects up to five recipients for contact, three for CCTV and two for evidence. Direct calls require less than 360 units from the sender and under 440 units of acoustic travel. CCTV always uses the powered Security repeater. `deliverRadio` checks the link and recipient again, rejects outdated information, and stores per-guard receipts. Silence, pause and volume settings do not control delivery.
+
+Only guards with the same order participate in `assignTeam`. Read the receiving guard’s order when replanning. A new global report cannot replace an isolated guard’s memory. Unrefreshed orders expire after 17 seconds outside visual contact. Physical sounds and the Open Channel objective signal retain their own propagation. The fixed handset thresholds approximate indoor reception. Replay links use recorded endpoints and counters count recipient attempts, including skipped stale messages.
 
 Run `python tests/search.py` for Phase 3A, Step 20. Each guard owns a bounded `checked` list. `rememberSweep` requires arrival near the goal, a completed scan and at least one second of useful visibility. `searchArea` filters nearby checked positions, and `reopenSearch` allows fresh evidence to override a previous check. Snapshots use simulation time and never follow moving actors.
 
