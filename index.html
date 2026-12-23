@@ -1840,7 +1840,21 @@ function installFixtures(){
   fixtures.push(cam,cam.screen)
  }
 }
-function powered(zone){return !circuits[zone]?.panel?.broken}
+function powered(zone){
+ const panel=circuits[zone]?.panel;
+ return !panel?.broken&&!panel?.off
+}
+function reachableBreaker(){
+ const f=circuits[room(p)]?.panel;
+ if(f&&!f.broken&&dist(f,p)<58&&clearView(p,f))return f
+}
+function switchBreaker(f){
+ f.off=!f.off;
+ for(const cam of security.cameras)if(!connected(cam))cam.tracking=false;
+ if(!security.cameras.some(connected))security.exposure=0;
+ notice=rooms[f.zone][4]+(f.off?'  /  POWER CUT':'  /  POWER RESTORED');ttl=1.4;
+ play('latch',.42,f);disturb(f,128)
+}
 function connected(cam){
  return !!cam&&!security.offline&&!cam.broken&&!cam.screen?.broken&&powered(cam.zone)&&powered(7)
 }
@@ -1848,8 +1862,43 @@ function darkness(zone){
  const grid=circuits[zone];
  if(!grid)return 0;
  if(!powered(zone))return 1;
- return grid.lamps.reduce((sum,f)=>sum+Number(!!f.broken),0)/max(1,grid.lamps.length)
+ let out=0;
+ for(const f of grid.lamps)if(f.broken)out++;
+ return out/max(1,grid.lamps.length)
 }
+// Perception uses world illumination. Adaptation only changes the player's view.
+let adaptation=0,beamExposure=0;
+const patrolReach=445,patrolCone=.32;
+function torchStrength(e){
+ return e.hp>0&&!(e.stun>0)?ramp(e.torch||0,.22,.55):0
+}
+function beamIntensity(e,target){
+ const power=torchStrength(e);
+ if(!power)return 0;
+ const o=viewpoint(e),dx=target.x-o.x,dy=target.y-o.y,d=hypot(dx,dy);
+ if(!d||d>=patrolReach)return 0;
+ const facing=(dx*sin(e.a)-dy*cos(e.a))/d;
+ if(facing<=cos(patrolCone)||obscured(o,target)||ray(o,dx/d,dy/d,d+.1,o.z)<=d)return 0;
+ return power*ramp(facing,cos(patrolCone),cos(.16))*(1-ramp(d,300,patrolReach))
+}
+function lightingStep(dt){
+ const dim=darkness(room(p)),eye=viewpoint();
+ adaptation+=(dim-adaptation)*(1-Math.exp(-dt*(dim>adaptation?.65:4)));
+ beamExposure=0;
+ for(const e of enemies){
+  if(!e.hp||e.stun>0){e.torch=0;continue}
+  let dark=darkness(room(e));
+  // Look into an unlit doorway before crossing the threshold.
+  if(!dark){
+   const x=sin(e.a),y=-cos(e.a);
+   dark=darkness(sector(e.x+x*120,e.y+y*120));
+   if(dark&&ray(viewpoint(e),x,y,120,gunHeight(e))<120)dark=0
+  }
+  e.torch=max(0,min(.55,(e.torch||0)+(dark?dt:-2*dt)));
+  if(dim)beamExposure=max(beamExposure,beamIntensity(e,eye))
+ }
+}
+function concealment(){return darkness(room(p))*(1-beamExposure)}
 function drawLighting(){
  for(const f of fixtures)if(f.exterior&&powered(f.zone)&&!f.broken){
   c.save();c.globalCompositeOperation='lighter';
@@ -1860,12 +1909,28 @@ function drawLighting(){
   const [x,y,X,Y]=rooms[zone],dim=darkness(zone);
   if(p.x<x-1100||p.x>X+1100||p.y<y-1100||p.y>Y+1100)continue;
   c.save();c.beginPath();c.rect(x,y,X-x,Y-y);c.clip();
-  if(dim){c.globalAlpha=.76*dim;box(x,y,X-x,Y-y,'#010819');c.globalAlpha=1}
+  if(dim){c.globalAlpha=(.81-.17*adaptation)*dim;box(x,y,X-x,Y-y,'#010819');c.globalAlpha=1}
   if(powered(zone))for(const f of lamps)if(!f.broken){
    c.globalCompositeOperation='lighter';
    glow(f.x,f.y+55,195,'#a9e1ff38');glow(f.x,f.y,78,'#d7faff47')
   }
   c.restore()
+ }
+}
+// A threshold glow is a visual clue only. A closed leaf still blocks sight.
+function thresholdLights(){
+ for(const {x,y,d,rooms:[a,b]} of portals){
+  if(d.ruined||d.access==='sealed'||Math.abs(d.turn)>.1||Math.abs(x-p.x)>950||Math.abs(y-p.y)>950)continue;
+  const delta=darkness(b)-darkness(a);
+  if(!delta)continue;
+  const vertical=d.w===16;
+  local(x,y,vertical?-PI/2:0,()=>{
+   c.scale(1,Math.sign(delta));c.globalCompositeOperation='lighter';
+   c.globalAlpha=Math.abs(delta)*(1-Math.abs(d.turn)*10);
+   c.beginPath();c.rect(-62,8,124,48);c.clip();
+   c.scale(1.45,1);glow(0,8,42,'#ffe4a155');
+   box(-27,8,54,2,'#ffe9baad')
+  })
  }
 }
 function drawFixture(f){
@@ -2005,6 +2070,7 @@ function strikeCover(b,hit){
  return true
 }
 function reset(destination='mission'){
+ adaptation=beamExposure=0;
  training=destination==='range'||destination==='hub';
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){r.ruined=false;r.wear=0}
@@ -2264,7 +2330,11 @@ function gameplayInput(e,physical){
  if(['KeyM','Minus','Equal','BracketLeft','BracketRight'].includes(k))persist();
  if(k==='KeyF'&&!keys.Tab&&!p.action&&!reload&&!swap&&!nearTask()){
   if(atConsole()){cutSecurity();return}
-  if(!near)return;
+  if(!near){
+   const f=reachableBreaker();
+   if(f)switchBreaker(f);
+   return
+  }
   if(near.open||near.blocked||near.access==='sealed')interact(near,false);
   else if(!near.moving)p.doorPress={door:near,start:performance.now()}
  }
@@ -3916,7 +3986,7 @@ function recognize(e,seen,d,visible,dt){
   return true
  }
  const speed=min(1.5,hypot(p.forward||0,p.right||0));
- const seconds=(.18+d/740)*(.95+.55*p.duck+.7*darkness(room(p)))*
+ const seconds=(.18+d/740)*(.95+.55*p.duck+.7*concealment())*
   [1.25,1,.76][difficulty]*(e.threat?.52:1)/(1+.72*speed);
  e.lastGlimpse=pos(seen);
  e.glimpse=min(1,e.glimpse+dt/seconds);
@@ -3935,7 +4005,10 @@ function inspectScene(e){
  function inspect(item,z,kind){
   if(item.reported)return false;
   const x=item.x-eye.x,y=item.y-eye.y,d=hypot(x,y);
-  if(d<1||d>(kind==='body'?355:245)*(1-.6*darkness(room(item))))return false;
+  const reach=kind==='body'?355:245;
+  if(d<1||d>reach)return false;
+  const dim=darkness(room(item));
+  if(dim&&d>reach*(1-.6*dim*(1-beamIntensity(e,item))))return false;
   if(d>48&&x*sin(e.a)-y*cos(e.a)<d*.42)return false;
   if(obscured(eye,item)||ray(eye,x/d,y/d,d+.1,eye.z,(z-eye.z)/d)<=d)return false;
   beginCall(e,kind,item,item);
@@ -4013,7 +4086,7 @@ function guardThink(e,dt){
  if(e.doorDuty&&respondAtDoor(e,dt))return;
  if(e.stun>0){e.glimpse=0;e.radioOpen=false;e.alert=false;e.shots=0;return}
  let seen=viewpoint(),eye=viewpoint(e),d=dist(eye,seen),was=e.alert,angle=atan2(seen.x-eye.x,eye.y-seen.y);
- const visible=d<560*(1-(lamp?.12:.57)*darkness(room(p)))&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
+ const visible=d<560*(1-(lamp?.12:.57)*concealment())&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15))&&sightLine(e,p);
  e.alert=recognize(e,seen,d,visible,dt);
  if(e.glimpse>0&&!engaged(e)){
   facePoint(e,e.lastGlimpse,dt,3.5);
@@ -4337,7 +4410,7 @@ function update(dt){
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
- teamTick();releaseLocks();
+ lightingStep(dt);teamTick();releaseLocks();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  radioTick();
@@ -5301,6 +5374,11 @@ function operator(o,origin){
      box(k*9-2,-5,4,11,'#192121');box(k*11-2,-3,4,8,'#0d1417');box(k*11-1,-2,2,5,'#48534b');
      box(k*5-1,-8,2,14,'#11161582')
     }
+    if(!own&&torchStrength(o)){
+     box(-5,-13,10,6,dark);box(-4,-13,8,3,'#b6a778');
+     c.save();c.globalAlpha*=torchStrength(o);c.globalCompositeOperation='lighter';
+     glow(0,-12,17,'#ffda8280');box(-3,-13,6,2,'#fff8dc');c.restore()
+    }
     box(-5,-11,10,5,dark);box(-3,-11,6,2,'#58615c');box(-5,6,10,4,'#152121');box(-3,7,6,1.6,own?gold:'#fb5540')
    })
   }
@@ -5320,28 +5398,55 @@ function lampBearing(){
  let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
  return bearing()+hand+.64*max(0,-gun.ready)+.18*max(0,gun.ready)+(reload?reloadPose(1-reload/weapon.load,weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
 }
-function beamPath(origin){
- const reach=lampReach();
- let a=lampBearing(),u=sin(a),v=-cos(a),angles=[-cone,cone];
+function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80){
+ let u=sin(a),v=-cos(a),angles=[-width,width];
  function corner(x,y){
   x-=origin.x;y-=origin.y;
   let along=x*u+y*v,across=y*u-x*v;
   if(along<=0||along>reach+3||Math.abs(across)>along*.45)return;
   let b=atan2(across,along);
-  if(Math.abs(b)<cone)angles.push(b-.00001,b,b+.00001)
+  if(Math.abs(b)<width)angles.push(b-.00001,b,b+.00001)
  }
  for(let r of solid){
   if(r.type==='door'){
-   for(let x of [0,90])for(let y of [-8,8])corner(r.hx+r.u*x-r.v*y,r.hy+r.v*x+r.u*y)
+   const pane=r.shattered&&origin.z>40&&origin.z<62&&r.access!=='sealed';
+   for(let x of pane?[0,19,71,90]:[0,90])for(let y of [-8,8])corner(r.hx+r.u*x-r.v*y,r.hy+r.v*x+r.u*y)
   }else{
    corner(r.x,r.y);corner(r.x+r.w,r.y);corner(r.x,r.y+r.h);corner(r.x+r.w,r.y+r.h)
   }
  }
- for(let j=1;j<80;j++)angles.push(cone*(j/40-1));
+ for(let j=1;j<samples;j++)angles.push(width*(2*j/samples-1));
  return angles.sort((x,y)=>x-y).map(b=>{
   let dx=sin(a+b),dy=-cos(a+b);
   return {dx,dy,d:smokeLimit(origin,dx,dy,max(0,ray(origin,dx,dy,reach,origin.z)-.15))}
  })
+}
+function patrolLights(){
+ for(const e of enemies){
+  const power=torchStrength(e);
+  if(!power||dist(e,p)>950+patrolReach)continue;
+  const o=viewpoint(e);
+  c.save();c.beginPath();c.moveTo(o.x,o.y);
+  for(const b of beamPath(o,e.a,patrolReach,patrolCone,32))
+   c.lineTo(o.x+b.dx*b.d,o.y+b.dy*b.d);
+  c.closePath();c.clip();
+  // Cut the operator's moving silhouette out of this light alone.
+  if(beamIntensity(e,viewpoint())>0){
+   const angle=atan2(p.x-o.x,o.y-p.y),length=86-38*p.duck;
+   c.translate(p.x,p.y);c.rotate(angle);
+   c.beginPath();c.rect(-600,-600,1200,1200);
+   c.moveTo(-10,1);c.lineTo(-19,-length*.65);c.lineTo(-8,-length);
+   c.lineTo(8,-length);c.lineTo(19,-length*.65);c.lineTo(10,1);c.closePath();
+   c.clip('evenodd');c.rotate(-angle);c.translate(-p.x,-p.y)
+  }
+  c.translate(o.x,o.y);c.rotate(e.a);
+  c.globalAlpha=power;c.globalCompositeOperation='lighter';
+  const wash=c.createLinearGradient(0,0,0,-patrolReach);
+  wash.addColorStop(0,'#ffe7b12a');wash.addColorStop(.55,'#ffe6ac42');wash.addColorStop(1,'#ffe6ac00');
+  box(-150,-patrolReach,300,patrolReach,wash);
+  c.scale(1,2.2);glow(0,-110,92,'#fff1c569');glow(0,-98,47,'#fff8dd58');
+  c.restore()
+ }
 }
 function lightFloor(origin){
  c.save();c.beginPath();c.moveTo(origin.x,origin.y);
@@ -5430,7 +5535,7 @@ function objectiveStrip(){
 
 function scene({distance:d,body,origin}){
  let eyePos=viewpoint();
- c.drawImage(map,0,0);stageLights();drawLighting();renderSecurity();drawDevices();
+ c.drawImage(map,0,0);stageLights();drawLighting();thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
@@ -5447,16 +5552,21 @@ function scene({distance:d,body,origin}){
  }
  for(let e of enemies)if(!e.hp&&e.fall>=1&&!obscured(eyePos,e))operator(e);
  c.save();c.translate(eyePos.x,eyePos.y);c.rotate(p.a);
- c.beginPath();
+ const viewMask=new Path2D();
  for(let i=0;i<=480;i++){
  let a=(i/480-.5)*tau,x=sin(a),y=-cos(a),r=ray(eyePos,sin(a+p.a),-cos(a+p.a),950,eyePos.z);
  if(Math.abs(a)>1.35)r=min(r,105+max(0,1.8-Math.abs(a))*160);
- c.lineTo(x*r,y*r)
+ viewMask.lineTo(x*r,y*r)
  }
- c.closePath();c.save();c.rect(-2300,-2300,4600,4600);c.clip('evenodd');
+ viewMask.closePath();
+ // Keep an unseen patrol's cone inside the player's visible floor polygon.
+ if(enemies.some(torchStrength)){
+  c.save();c.clip(viewMask);c.rotate(-p.a);c.translate(-eyePos.x,-eyePos.y);
+  patrolLights();c.restore();
+ }
+ c.save();viewMask.rect(-2300,-2300,4600,4600);c.clip(viewMask,'evenodd');
  let fog=c.createLinearGradient(0,-150,0,165);fog.addColorStop(0,'#010710ad');fog.addColorStop(1,'#0409171a');
  box(-2300,-2300,4600,4600,fog);c.restore();
- c.clip('evenodd');c.globalCompositeOperation='lighter';
  c.restore();
  if(lamp)lightFloor(origin);
  if(outside(p.x,p.y))for(let i=0;i<210;i++){
@@ -6666,6 +6776,8 @@ function hud(){
   msg+='    HOLD '+bindLabel('KeyH')+(closeOnGrip(near)?' EASE SHUT':' EASE OPEN')
  }
  let task=nearTask();
+ const breaker=!near&&!reload&&!swap&&!p.action&&reachableBreaker();
+ if(breaker)msg=bindLabel('KeyF')+(breaker.off?'   RESTORE POWER':'   CUT POWER');
  if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':`${near.secured?'ALERT LOCK':'LOCKED'}   /   HOLD ${bindLabel('KeyF')}   BREACH`;
  if(atConsole()&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyV')}   FEEDS     ${bindLabel('KeyF')}   CUT CCTV + LOCKS`;
  awarenessHUD(m);

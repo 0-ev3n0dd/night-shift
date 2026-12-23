@@ -6,12 +6,12 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — 1, Physical simulation, awaiting Step 9 release\
-**Next milestone** — Step 10, begin Phase 2, sensory simulation (2A lighting)\
-**Last gameplay release** — [#25](https://github.com/0-ev3n0dd/night-shift/pull/25) added ammunition choices, penetration, ricochets and destruction. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51250296168) succeeded at `f2a9f8a`.\
-**In review** — `feature/integration-step9` covers cross-mode regression testing and firefight performance. Awaiting deployment.
+**Active phase** — 2, Sensory simulation\
+**Next milestone** — Phase 2A, emergency lighting, backup generation and guard responses to outages\
+**Last gameplay release** — [#26](https://github.com/0-ev3n0dd/night-shift/pull/26) integrated Phase 1 and optimized casing and particle updates. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51251185133) succeeded at `630052e`.\
+**In review** — `feature/lighting-step10` implements dynamic lighting and stealth. Awaiting deployment.
 
-Start Phase 2 with guard flashlights in dark rooms. Test detection through open, partially open and closed doors, power loss and restoration. Keep unchecked Phase 1 extensions in the backlog unless explicitly reprioritized.
+Continue 2A by linking emergency lights to outages, then model backup power and local investigations. Preserve permanent fixture damage and keep information local to witnesses. Keep unchecked Phase 1 extensions in the backlog unless explicitly reprioritized.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -19,8 +19,8 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 
 | Phase | Priority | Original systems | Current state |
 | --- | --- | --- | --- |
-| 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | In progress |
-| 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Partially implemented |
+| 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | Integration deployed, extensions open |
+| 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | In progress |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Foundation established |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Early foundation |
@@ -82,8 +82,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 6. Door physics and contextual interactions (deployed).
 7. Body dragging and environmental interactions (deployed).
 8. Remaining ballistics and destruction (deployed).
-9. Phase 1 integration, regression testing and optimization (implemented on branch).
-10. Begin the remaining Phase 2 work.
+9. Phase 1 integration, regression testing and optimization (deployed).
+10. Phase 2 dynamic lighting and stealth (implemented on branch).
 
 ## Phase 2 — Sensory simulation
 
@@ -92,7 +92,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 2A. Lighting
 
 - [x] Shootable fixtures, room breakers, player flashlight and reduced detection in darkness.
-- [ ] Enemy flashlights, moving shadows, light beneath doors and gradual adaptation to darkness.
+- [x] Guard flashlights, beam-dependent recognition, reversible room breakers, light beneath doors and gradual visual adaptation.
+- [ ] **Partial** — Geometry clips moving beams and the operator casts a shadow in guard light. Extend moving shadows to other actors and sources.
 - [ ] **Partial** — Connect emergency lighting, backup generation and outage investigations to patrol behavior.
 - [ ] Night vision with visual and equipment tradeoffs.
 
@@ -201,5 +202,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/ballistics-step8` | Phase 1, Step 8 — Ballistics and destruction | 27 Chromium suites passed, including saved kit migration, multi-frame penetration, cover collapse, player and guard ricochets, tracer paths and resets. Reviewed scripted Admin footage. Training skips ricochets and destruction. Only the primary gets ammunition choices. Human balance testing pending. Awaiting deployment. Continue with Step 9. |
 | `f2a9f8a` | Release of #25 | Pages deployment succeeded. The packed game matched the release blob and ran in Chromium. The public URL returned HTTP 403 from this workspace. |
 | `feature/integration-step9` | Phase 1, Step 9 — Integration and performance | 27 existing suites, cross-mode integration and seeded firefights passed. Checked the build round trip. Indexed casing collisions, reused particle storage and cleared lingering range particles. Median combined simulation time fell 16% over three runs. Rendering and audio excluded. Human animation review remains open. Awaiting deployment. Next is Step 10, Phase 2A. |
+| `630052e` | Release of #26 | Pages deployment succeeded. The packed game matched the release blob and passed the Chromium integration test. The public URL returned HTTP 403 from this workspace. |
+| `feature/lighting-step10` | Phase 2, Step 10 — Dynamic lighting and stealth | All 30 Chromium scripts and the pack round trip passed. Tested lamp activation, darkness adaptation, recognition, cover, smoke, stun, power cycling, camera recovery and rendered pixels at multiple door angles. Reviewed a scripted Receiving blackout and restoration. Shadows cover the operator in guard beams. Human stealth balance testing remains open. Awaiting deployment. Continue 2A with emergency power. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
