@@ -75,6 +75,8 @@ Patrols can also discover fallen guards and broken cameras, lights, monitors or 
 In a mission, hold right mouse and line up the reticle with a wall light, breaker, camera or security monitor. The weapon adjusts elevation when the device name appears. A nearer guard takes priority.
 
 - Shoot a light to dim the room. Walk up to an intact lightning-bolt panel and press F to switch room power and local camera feeds off or on. Shooting the panel disables it for the mission. Restoring power leaves broken fixtures and disabled surveillance offline.
+- A blackout starts the shared generator. After four seconds, one surviving fixture per affected room glows amber. Guards can see farther in this light than in a blackout. Cameras and locks receive no backup power. Switch off the **GEN** panel in the Generator room to isolate the supply, or shoot it to disable backup for the mission.
+- A local patrol can walk to a switched-off breaker and turn it back on. A guard needs time and a clear path to the panel. Stuns interrupt the reset and damage makes it impossible.
 - Switch your flashlight off with L to make yourself harder to spot. Guards turn on helmet lights in dim rooms and when looking into dark doorways. A beam can expose you to other guards with a clear view. Smoke, doors and tall cover block the beam. Your view gradually adjusts to darkness. Look for light under doors to judge the next room.
 - Each monitor at Security controls one feed. Cutting power in Security takes down all feeds. Use F at the console to release electronic locks.
 - Shoot a door window while standing to open a sightline in both directions. Crouch to hit the wood below it. Repeated hits can destroy ordinary doors and collapse wooden crates to low pallets. Barricades stay intact.

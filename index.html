@@ -353,7 +353,7 @@ function adjustBeds(){
   pan.pan.setTargetAtTime(side,t,.11)
  }
  bedLevel(bed[0],out?.088:.012+.057*leak,out?16000:1300+8200*leak,direction*leak);
- bedLevel(bed[1],(out?.019:.052)+.12*(plant?.level||0),plant?1800+plant.cutoff*.58:3900,
+ bedLevel(bed[1],(out?.019:.052)+(.12+.15*standby/startupSeconds)*(plant?.level||0),plant?1800+plant.cutoff*.58:3900,
           plant?plant.pan*min(.75,plant.level*2):0)
 }
 function spaceAt(pt){
@@ -1848,12 +1848,86 @@ function reachableBreaker(){
  const f=circuits[room(p)]?.panel;
  if(f&&!f.broken&&dist(f,p)<58&&clearView(p,f))return f
 }
-function switchBreaker(f){
- f.off=!f.off;
+// One shared standby supply. The Generator room breaker isolates its output.
+// Only emergency luminaires are connected to this feed.
+const generatorZone=4,startupSeconds=4;
+let standby=0;
+function emergencyLamp(grid){
+ if(standby<startupSeconds||!powered(generatorZone)||powered(grid.zone))return;
+ return grid.lamps.find(f=>!f.broken)
+}
+function powerStep(dt){
+ let demand=false;
+ for(const grid of circuits){
+  if(powered(grid.zone)){grid.outage=null;continue}
+  if(grid.zone!==generatorZone)demand=true;
+  const job=grid.outage??={age:0,next:1.25};
+  job.age+=dt;
+  if(job.age>=job.next&&!job.assigned){
+   job.next=job.age+.5;
+   dispatchOutage(grid,job)
+  }
+ }
+ if(!demand||!powered(generatorZone)){standby=0;return}
+ if(standby>=startupSeconds)return;
+ const source=circuits[generatorZone].panel;
+ if(!standby)play('latch',.7,source,{rate:.65});
+ standby=min(startupSeconds,standby+dt);
+ if(standby===startupSeconds)play('snap',.65,source,{rate:.68})
+}
+function dispatchOutage(grid,job){
+ const f=grid.panel;
+ // Only a guard in the affected room witnesses the lighting change.
+ // A sound investigation at this same switch can become a physical check.
+ let best;
+ for(const e of enemies){
+  if(!e.hp||e.stun>0||e.reload||e.alert||e.glimpse||e.threat||e.call||e.role||
+     e.action||e.doorDuty||e.passage||room(e)!==grid.zone)continue;
+  if(e.task!=='patrol'&&e.task!=='guard'&&
+     !((e.task==='investigate'||e.task==='scan')&&e.memory&&dist(e.memory,f)<12))continue;
+  if(!best||dist(e,f)<dist(best,f))best=e
+ }
+ if(!best)return;
+ const point=closestCell(f);
+ if(!point||room(point)!==grid.zone||!clearView(point,f))return;
+ job.assigned=true;
+ best.memory=pos(f);best.search=2;best.listenUntil=0;
+ changeTask(best,'breaker',point,14);
+ best.service={grid,job,held:0}
+}
+function checkBreaker(e,dt){
+ const service=e.service,{grid,job}=service,f=grid.panel;
+ if(grid.outage!==job||powered(grid.zone)||time>=e.until){
+  release(e);return
+ }
+ if(dist(e,f)>40||!clearView(e,f)){
+  service.held=0;
+  if(walkRoute(e,dt,94,false))release(e);
+  return
+ }
+ if(!facePoint(e,f,dt)||e.flinch||e.reload||e.stun>0){service.held=0;return}
+ if(f.broken){
+  // Physical damage remains evidence for the ordinary visual/radio checks.
+  e.sweep=e.a;changeTask(e,'scan',null,1.65);return
+ }
+ if(obscured(e,f)){service.held=0;return}
+ service.held+=dt;
+ if(service.held>=1&&!e.action)e.action={palm:f,service:true,age:0,span:.9};
+ if(service.held>=1.3&&e.action?.service){
+  e.action.service=false; // Finish retracting the hand after closing the switch.
+  switchBreaker(f,e);
+  e.sweep=e.a;changeTask(e,'scan',null,1.65)
+ }
+}
+function switchBreaker(f,actor=p){
+ f.off=!f.off;circuits[f.zone].outage=null;
  for(const cam of security.cameras)if(!connected(cam))cam.tracking=false;
  if(!security.cameras.some(connected))security.exposure=0;
- notice=rooms[f.zone][4]+(f.off?'  /  POWER CUT':'  /  POWER RESTORED');ttl=1.4;
- play('latch',.42,f);disturb(f,128)
+ if(actor===p||room(p)===f.zone){
+  notice=rooms[f.zone][4]+(f.off?'  /  POWER CUT':'  /  POWER RESTORED');ttl=1.4
+ }
+ play('latch',.42,f);
+ if(actor===p)disturb(f,128)
 }
 function connected(cam){
  return !!cam&&!security.offline&&!cam.broken&&!cam.screen?.broken&&powered(cam.zone)&&powered(7)
@@ -1861,7 +1935,7 @@ function connected(cam){
 function darkness(zone){
  const grid=circuits[zone];
  if(!grid)return 0;
- if(!powered(zone))return 1;
+ if(!powered(zone))return emergencyLamp(grid) ? .68 : 1;
  let out=0;
  for(const f of grid.lamps)if(f.broken)out++;
  return out/max(1,grid.lamps.length)
@@ -1910,6 +1984,13 @@ function drawLighting(){
   if(p.x<x-1100||p.x>X+1100||p.y<y-1100||p.y>Y+1100)continue;
   c.save();c.beginPath();c.rect(x,y,X-x,Y-y);c.clip();
   if(dim){c.globalAlpha=(.81-.17*adaptation)*dim;box(x,y,X-x,Y-y,'#010819');c.globalAlpha=1}
+  const backup=emergencyLamp(circuits[zone]);
+  if(backup){
+   c.globalCompositeOperation='lighter';
+   box(x,y,X-x,Y-y,'#ff651414');
+   glow(backup.x,backup.y+74,255,'#ff701b51');
+   glow(backup.x,backup.y+24,113,'#ffa1356b')
+  }
   if(powered(zone))for(const f of lamps)if(!f.broken){
    c.globalCompositeOperation='lighter';
    glow(f.x,f.y+55,195,'#a9e1ff38');glow(f.x,f.y,78,'#d7faff47')
@@ -1942,12 +2023,20 @@ function drawFixture(f){
    box(-10,-19,20,2,'#97a3aa');box(-8,-13,16,18,'#20272d');
    label('ϟ',0,-4,16,gold);box(-8,9,16,6,'#091015');
    box(-6,10,12,3,on?teal:'#491c16');
-   if(on)glow(0,11,18,'#52ffdd63')
+   if(on)glow(0,11,18,'#52ffdd63');
+   if(f.zone===generatorZone){
+    label('GEN',0,-30,10,gold);
+    if(on&&standby>0)box(-6,10,12,3,gold)
+   }
   }else{
    box(-20,-8,40,16,'#0b141a');box(-18,-7,36,3,'#667981');
    if(on){
     c.globalCompositeOperation='lighter';glow(0,0,74,'#a3eaff55');glow(0,0,26,'#cbf4ff91');
     box(-16,-3,32,6,'#e5ffff')
+   }else if(emergencyLamp(circuits[f.zone])===f){
+    c.globalCompositeOperation='lighter';
+    glow(0,0,66,'#ff681298');glow(0,0,23,'#ffad45db');
+    box(-13,-3,26,6,'#ffd27c')
    }
   }
   if(f.broken){oval(0,0,8,6,'#020609');line(-6,-6,3,3,'#a4b1b6',1);line(3,3,-3,15,'#1b1614',2)}
@@ -2070,7 +2159,7 @@ function strikeCover(b,hit){
  return true
 }
 function reset(destination='mission'){
- adaptation=beamExposure=0;
+ standby=adaptation=beamExposure=0;
  training=destination==='range'||destination==='hub';
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){r.ruined=false;r.wear=0}
@@ -3317,6 +3406,10 @@ function facePoint(e,target,dt,speed=5){
  return cos(delta)>.999
 }
 function changeTask(e,task,goal,duration=0){
+ if(e.service){
+  e.service=null;
+  if(e.action?.service)e.action=null
+ }
  e.task=task;e.goal=goal&&pos(goal);e.path=null;e.until=time+duration;e.stuck=0;
 }
 // Use the interior navigation mesh as the source of patrol stops. Keep
@@ -3505,7 +3598,7 @@ function secureRoute(e,dt){
 }
 function walkRoute(e,dt,speed,aim){
  let goal=e.goal;if(!goal)return true;
- if(dist(e,goal)<(e.task==='cover'||e.task==='peek'?3:16)&&clearView(e,goal))return true;
+ if(dist(e,goal)<(e.task==='cover'||e.task==='peek'||e.task==='breaker'?3:16)&&clearView(e,goal))return true;
  if(!e.path&&e.task==='flank'&&report){
   let plan=flankPlan(e,report.at,report.axis,report.gate);
   if(!plan){
@@ -4071,7 +4164,10 @@ function awarenessHUD(m){
 }
 function guardThink(e,dt){
  e.stun-=dt;
- if(e.stun>0){e.passage=null;if(e.lockJob)finishLockJob(e)}
+ if(e.stun>0){
+  if(e.service){e.service.held=0;if(e.action?.service)e.action=null}
+  e.passage=null;if(e.lockJob)finishLockJob(e)
+ }
  e.flinch=max(0,e.flinch-dt);
  e.pressure=max(0,e.pressure-dt*.48);
  e.recoil*=Math.exp(-dt*5);
@@ -4186,6 +4282,7 @@ function guardThink(e,dt){
      (e.shots||e.composure>=(e.loadout.gun.mode==='SEMI'?.58:.21)))guardFire(e,d);
   return
  }
+ if(e.task==='breaker'){checkBreaker(e,dt);return}
  if(e.task==='investigate'){
   if(walkRoute(e,dt,109,false)||time>e.until){
    e.sweep=e.a;changeTask(e,'scan',null,1.65)
@@ -4410,7 +4507,7 @@ function update(dt){
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
- lightingStep(dt);teamTick();releaseLocks();
+ powerStep(dt);lightingStep(dt);teamTick();releaseLocks();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  radioTick();
@@ -6737,7 +6834,13 @@ function hud(){
  label('DOCK 09',32,72,13,gold,'left');label(' /  '+objective(),94,72,13,fuse?gold:white,'left');
  if(state==='live'&&w>860){
   let area=rooms[sector(p.x,p.y)]?.[4]||['SOUTH YARD','NORTH ROAD','WEST LANE','EAST LANE'][sector(p.x,p.y)-15];
-  label(area+`   /   ${bindLabel('Tab')}  MAP`,32,96,11,'#adbec6','left')
+  label(area+`   /   ${bindLabel('Tab')}  MAP`,32,96,11,'#adbec6','left');
+  const grid=circuits[room(p)];
+  if(grid&&!powered(grid.zone)){
+   const status=emergencyLamp(grid)?'EMERGENCY LIGHTING':
+    standby>0&&standby<startupSeconds?'GENERATOR STARTING':'POWER OUT';
+   label(status,32,115,11,gold,'left')
+  }
  }
  objectiveStrip();stanceHUD(w,h);staminaHUD(h-171);let seconds=Math.floor(time),pad=n=>String(n).padStart(2,'0');
  label(pad(Math.floor(seconds/60))+':'+pad(seconds%60),w-32,40,22,white,'right');
@@ -6777,7 +6880,8 @@ function hud(){
  }
  let task=nearTask();
  const breaker=!near&&!reload&&!swap&&!p.action&&reachableBreaker();
- if(breaker)msg=bindLabel('KeyF')+(breaker.off?'   RESTORE POWER':'   CUT POWER');
+ if(breaker)msg=bindLabel('KeyF')+(breaker.zone===generatorZone?
+  (breaker.off?'   RESTORE GENERATOR':'   CUT GENERATOR'):(breaker.off?'   RESTORE POWER':'   CUT POWER'));
  if(near?.access&&!reload&&!swap)msg=near.access==='sealed'?'BARRICADED   /   DETOUR':`${near.secured?'ALERT LOCK':'LOCKED'}   /   HOLD ${bindLabel('KeyF')}   BREACH`;
  if(atConsole()&&!reload&&!swap)msg=`HOLD ${bindLabel('KeyV')}   FEEDS     ${bindLabel('KeyF')}   CUT CCTV + LOCKS`;
  awarenessHUD(m);

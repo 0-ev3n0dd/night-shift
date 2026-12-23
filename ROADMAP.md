@@ -7,11 +7,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — 2, Sensory simulation\
-**Next milestone** — Phase 2A, emergency lighting, backup generation and guard responses to outages\
-**Last gameplay release** — [#26](https://github.com/0-ev3n0dd/night-shift/pull/26) integrated Phase 1 and optimized casing and particle updates. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51251185133) succeeded at `630052e`.\
-**In review** — `feature/lighting-step10` implements dynamic lighting and stealth. Awaiting deployment.
+**Next milestone** — Phase 2A, night vision and its equipment and visibility tradeoffs\
+**Last gameplay release** — [#27](https://github.com/0-ev3n0dd/night-shift/pull/27) added guard lighting, visual adaptation and reversible room power. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51252496981) succeeded at `d9589d9`.\
+**In review** — `feature/emergency-step11` implements emergency lighting, backup power and local outage investigations. Awaiting deployment.
 
-Continue 2A by linking emergency lights to outages, then model backup power and local investigations. Preserve permanent fixture damage and keep information local to witnesses. Keep unchecked Phase 1 extensions in the backlog unless explicitly reprioritized.
+Continue 2A with night vision. Check transitions between mains light, blackout, backup lighting and flashlight exposure. Keep the remaining moving-shadow work visible before moving on to acoustics. Keep unchecked Phase 1 extensions in the backlog unless explicitly reprioritized.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -83,7 +83,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 7. Body dragging and environmental interactions (deployed).
 8. Remaining ballistics and destruction (deployed).
 9. Phase 1 integration, regression testing and optimization (deployed).
-10. Phase 2 dynamic lighting and stealth (implemented on branch).
+10. Phase 2 dynamic lighting and stealth (deployed).
+11. Phase 2 emergency power and outage response (implemented on branch).
 
 ## Phase 2 — Sensory simulation
 
@@ -94,7 +95,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Shootable fixtures, room breakers, player flashlight and reduced detection in darkness.
 - [x] Guard flashlights, beam-dependent recognition, reversible room breakers, light beneath doors and gradual visual adaptation.
 - [ ] **Partial** — Geometry clips moving beams and the operator casts a shadow in guard light. Extend moving shadows to other actors and sources.
-- [ ] **Partial** — Connect emergency lighting, backup generation and outage investigations to patrol behavior.
+- [x] Shared standby generator, amber emergency lighting, Generator room isolation and local guard inspections of failed circuits.
 - [ ] Night vision with visual and equipment tradeoffs.
 
 ### 2B. Acoustics
@@ -204,5 +205,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/integration-step9` | Phase 1, Step 9 — Integration and performance | 27 existing suites, cross-mode integration and seeded firefights passed. Checked the build round trip. Indexed casing collisions, reused particle storage and cleared lingering range particles. Median combined simulation time fell 16% over three runs. Rendering and audio excluded. Human animation review remains open. Awaiting deployment. Next is Step 10, Phase 2A. |
 | `630052e` | Release of #26 | Pages deployment succeeded. The packed game matched the release blob and passed the Chromium integration test. The public URL returned HTTP 403 from this workspace. |
 | `feature/lighting-step10` | Phase 2, Step 10 — Dynamic lighting and stealth | All 30 Chromium scripts and the pack round trip passed. Tested lamp activation, darkness adaptation, recognition, cover, smoke, stun, power cycling, camera recovery and rendered pixels at multiple door angles. Reviewed a scripted Receiving blackout and restoration. Shadows cover the operator in guard beams. Human stealth balance testing remains open. Awaiting deployment. Continue 2A with emergency power. |
+| `d9589d9` | Release of #27 | Pages deployment succeeded. The packed game matched the release blob and passed the Chromium integration test. The public URL returned HTTP 403 from this workspace. |
+| `feature/emergency-step11` | Phase 2, Step 11 — Emergency power and outage response | 30 existing Chromium scripts and the new outage suite passed. Verified pack round trip and reviewed scripted Receiving footage. Tested shared startup, isolation, damaged lamps, local restoration, repeat outages, stun and task interruption. One assignment per outage. Human balance testing remains open. Awaiting deployment. Continue 2A with night vision. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
