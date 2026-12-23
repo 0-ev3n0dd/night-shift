@@ -44,7 +44,7 @@ Players and guards take longer strides as they pick up speed. Side steps follow 
 
 ## Stamina and kit weight
 
-The armory displays the combined weight of your weapons, attachments, armor and equipment. Both weapons count even when holstered or slung. Using equipment lightens the load.
+The armory displays the combined weight of your weapons, attachments, armor and equipment. Both weapons count even when holstered or slung. Using consumables lightens the load.
 
 Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to recover. As you tire, your sprint slows toward a jog and your breathing moves the sights. Walk to recover or stop for faster recovery. Focus helps steady the weapon while you catch your breath. Guards can hear your footsteps. The breathing cue is for you alone.
 
@@ -53,6 +53,12 @@ Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to
 Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
 
 Stereo headphones help you locate footsteps and reloads. Open doors let more sound through. Muting the game with M leaves guard hearing unchanged.
+
+## Night vision
+
+Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys or medkits. They are reusable and stay raised in the hub and training areas.
+
+The green image brightens dark rooms and dims the edges of your view. The bar below **NVG** shows available gain. If it falls and **GLARE** appears, turn away from the source or take cover while the image recovers. Guard beams, nearby lamps, restored mains power, your own flashlight and muzzle flashes can wash out detail. A suppressor reduces your muzzle flash. Reduced Motion softens glare and removes the extra flash response. Smoke and solid cover still obstruct sight.
 
 ## Throwing equipment
 
