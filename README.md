@@ -69,7 +69,9 @@ Players and guards take longer strides as they pick up speed. Side steps follow 
 
 ## Stamina and kit weight
 
-The armory displays the combined weight of your weapons, attachments, armor and equipment. Both weapons count even when holstered or slung. Using consumables lightens the load.
+The armory previews a fresh kit. Hold **I** in the field to see the current weight on your vest, belt, primary, sidearm and helmet. **In transit** accounts for items between slots, including magazines during interrupted reloads, loose rounds in hand, a primed throw or a drawn dressing. You can watch the readout during these actions. Both weapons count even when holstered or slung.
+
+A heavier vest or helmet adds to exertion and torso movement. A loaded belt swings and rattles more as you move. The gun in your hands turns a little more easily as you fire off its ammunition. Moving a magazine between pockets and the gun preserves the total. Dropping it lightens your kit by the weight of the magazine and its remaining rounds.
 
 Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to recover. As you tire, your sprint slows toward a jog and your breathing moves the sights. Walk to recover or stop for faster recovery. Focus helps steady the weapon while you catch your breath. Guards can hear your footsteps. The breathing cue is for you alone.
 

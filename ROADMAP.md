@@ -6,12 +6,12 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 4A, Physical inventory\
-**Next milestone** — Phase 4A, Step 32 — Weight distribution and physical inventory integration\
+**Active phase** — Phase 4B, Equipment\
+**Next milestone** — Phase 4B, Step 33 — Door wedges and contextual deployment\
 **Last gameplay release** — [#45](https://github.com/0-ev3n0dd/night-shift/pull/45) added magazine inspection, retention and recovery. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51409259449) succeeded at `e6f4a65`.\
-**In review** — [#46](https://github.com/0-ev3n0dd/night-shift/pull/46) adds Step 29 physical inventory. [#47](https://github.com/0-ev3n0dd/night-shift/pull/47) adds Step 30 recovery. [#48](https://github.com/0-ev3n0dd/night-shift/pull/48) adds Step 31 medical inventory. Deploy in that order and confirm each PR targets main before merging.
+**In review** — [#46](https://github.com/0-ev3n0dd/night-shift/pull/46) adds Step 29 physical inventory. [#47](https://github.com/0-ev3n0dd/night-shift/pull/47) adds Step 30 recovery. [#48](https://github.com/0-ev3n0dd/night-shift/pull/48) adds Step 31 medical inventory. [#49](https://github.com/0-ev3n0dd/night-shift/pull/49) adds Step 32 weight distribution. Deploy in that order and confirm each PR targets main before merging.
 
-For Step 32, separate the weight carried on the vest, belt and weapons. Preserve total mass through swaps, treatment, drops, recovery and interrupted transfers. Check movement and animation across all loadouts before moving to Phase 4B.
+For Step 33, add door wedges as physical belt equipment. Allow placement and recovery at a closed door. Check blocked movement and guard interactions from both sides, cancellation, destruction and inventory weight before moving on.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -105,7 +105,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 29. Phase 4A vest and belt slots, carried weight and equipment placement (implemented on branch).
 30. Phase 4A weapon recovery and ammunition compatibility (implemented on branch).
 31. Phase 4A medical supplies and inventory animations (implemented on branch).
-32. Phase 4A weight distribution and physical inventory integration (next).
+32. Phase 4A weight distribution and physical inventory integration (implemented on branch).
+33. Phase 4B door wedges and contextual deployment (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -166,7 +167,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Automatic vest and belt slots, visible player equipment, dynamic carried weight and reload hand placement.
 - [x] Recovery of guard primaries and compatible reserve ammunition, including full-pocket trades.
 - [x] Individual medical packets, visible belt slots, treatment and recovery animations, and one-use guard supplies.
-- [ ] Weight distribution and physical inventory integration.
+- [x] Live vest, belt, weapon, helmet and transfer weights with handling, exertion, motion and noise effects.
 
 ### 4B. Equipment
 
@@ -266,5 +267,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/rig-step29` / `5c7f625` / [#46](https://github.com/0-ev3n0dd/night-shift/pull/46) | Phase 4A, Step 29 — Vest and belt slots, weight and visible equipment | Automatic player pockets, gear occupancy, inspection and armory mass. Guard visuals unchanged. All 49 Chromium scripts passed across runs. Tested 40 kits and six weapon types. Fixed recovery after interrupted emergency draws and reran 12 scripts. Verified syntax, pack round trip and scripted previews. Awaiting deployment. Next is Step 30 for weapon recovery and compatibility. |
 | `feature/recovery-step30` / `708ee3b` / [#47](https://github.com/0-ev3n0dd/night-shift/pull/47) | Phase 4A, Step 30 — Weapon recovery and ammunition compatibility | Guard primary kits, compatible spare trades, shell limits and interrupted pickup. Saved kit unchanged. All 50 Chromium scripts passed across runs. Reran 12 after polish. Verified surrender, chamber state, mass, occlusion, pack round trip and scripted HUD preview. Primary weapons only. Awaiting #46 and deployment. Next is Step 31 for medical inventory. |
 | `feature/medical-step31` / `e49f939` / [#48](https://github.com/0-ev3n0dd/night-shift/pull/48) | Phase 4A, Step 31 — Medical supplies and inventory animations | Two physical packets on medkit loadouts, timed dressing and one-use recovery from guards. Quick heals remain immediate. All 51 Chromium scripts passed across runs. Reran 12 after visual adjustments. Checked 30, 60 and 144 Hz, interruption, mass, one-time rewards, guard aid, scripted animation preview and pack round trip. Awaiting #46, #47 and deployment. Next is Step 32 for weight distribution and integration. |
+| `feature/distribution-step32` / `5add912` / [#49](https://github.com/0-ev3n0dd/night-shift/pull/49) | Phase 4A, Step 32 — Weight distribution and physical inventory integration | Armory and live inspection share location weights. Transfers preserve mass. Load affects exertion, torso and belt motion, rattle and turn inertia. All 52 Chromium suites passed across runs, including issue, movement and drawing for 9,720 kits. Syntax and byte-identical repack passed. Weights are tuned for gameplay and placement is automatic. Pending review on Step 31. Next up is Step 33, door wedges. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
