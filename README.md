@@ -70,7 +70,13 @@ When **BLEEDING** appears, get to safety and stop moving. Blood loss continues d
 
 Healing half your missing health cuts each injury in half. Guards can bleed out too. A teammate must finish first aid to stop the bleeding and restore health.
 
+During treatment the operator slings the rifle or holsters the sidearm, then reaches for the most recent wound. Medkits show a dressing in hand. Applying pressure uses bare gloves. The short animation after a non-bleeding medkit use leaves the immediate heal unchanged.
+
 ## Reading the guards
+
+Listen for **“I need a medic!”** A wounded guard who has broken contact can request help and wait, crouched, at the reported position. A nearby handset can still reach a teammate during a repeater outage. A reply means a guard has accepted the request. They still have to reach the patient and complete first aid. The call provides the patient’s location only.
+
+A serious injury can push an already stressed guard to break off earlier. Confident guards may keep fighting. Isolated guards facing the player at close range may surrender. A guard with an escape route can fall back to regroup.
 
 Each shift mixes confidence, aggression and experience independently of equipment. Two guards carrying the same carbine can react differently. An experienced guard tends to steady their aim sooner. An aggressive guard may stay exposed for another burst while a cautious one heads for cover.
 
