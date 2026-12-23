@@ -88,6 +88,12 @@ One of ten guards monitors five sweeping cameras in Security. Sustained exposure
 
 ### Controls
 
+The interaction card and wheel share `interactionList`. Add contextual equipment there and dispatch it in `useInteraction`. Future tools should reuse Interact and show a single available action directly. Keep controls for common combat actions accessible without opening the wheel.
+
+Selection tracks a target and its displayed action. `using` remembers which held action owns the release, even when the operator moves. Keep that state clear on mode changes. Pointing uses relative movement under pointer lock. Scroll or unassigned Up and Down arrows cycle. Focus cancels the wheel. Outside a mission target, the wheel provides personal equipment choices. Existing shortcut codes remain compatible with saved profiles.
+
+Run `python tests/interactions.py` for wheel events, cancellation, overlapping targets, remapping, door and body holds, CCTV, recovery, range controls, and viewport sizes. Use `tests/bindings.py` and `tests/controls.py` to check direct controls.
+
 Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate physical codes to the original action codes. Use `bindLabel` for prompts. Ctrl and Shift each accept either side. Run `python tests/bindings.py` after packing to check swaps, cancellation, persistence, door timing and reset. The table lists defaults.
 
 | Input | Action |

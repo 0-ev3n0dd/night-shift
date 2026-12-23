@@ -4,6 +4,20 @@
 
 The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
 
+## One interaction control
+
+**F** uses the action shown on the card. Tap to open a door or search a guard. Hold to kick, drag, complete an objective or extract. Release to stop dragging.
+
+**Scroll** when the card offers several actions. Point at a segment or scroll to highlight it, then tap or hold **F** as shown in the center. Right-click to cancel. Up and Down also cycle choices if those arrows are unbound. The simulation continues while you choose. The wheel uses the current Interact and Focus bindings.
+
+- At a door, select **Ease** and hold F to control the opening. Release to stop. Select **Wedge** when equipped and within reach of a closed latch.
+- Near a guard, scroll between body handling, compatible ammo and swapping primary weapons. A nearby door or objective keeps its normal priority.
+- At the security console, scroll to **Feeds** and hold F to watch. A direct tap of F shuts down security.
+- Away from nearby objects, scroll for your kit. Inspect your load, change shoulder, toggle your light or choose a reload when you have a fuller magazine.
+- In free practice, scroll to change drills, reset targets or open the armory.
+
+The direct shortcuts below remain available. No new binding is required.
+
 ## Customize controls
 
 Open **Settings → Keybindings** from the main menu or while paused. Select an action, then press a key or mouse button. Escape cancels. An input already in use swaps the two actions. Changes save automatically in this browser. **Restore Defaults** resets only the bindings.
@@ -14,7 +28,7 @@ Use the arrow keys and Enter to navigate the editor. Menu and replay shortcuts s
 
 Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hold Tab for the floor plan. Press F at the central mission table, the armory on the left, or the shooting range on the right. The armory saves your kit in this browser.
 
-Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. X swaps weapons and R reloads anywhere on the deck. Press F at the range entrance for the timed **Breakwater** course and leaderboards. Use T to change practice drills, F to reset practice and P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
+Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. X swaps weapons and R reloads anywhere on the deck. Press F at the range entrance for the timed **Breakwater** course and leaderboards. Scroll to change practice drills, tap F to reset practice and press P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
 
 ## Managing ammunition
 
@@ -161,7 +175,7 @@ The green image brightens dark rooms and dims the edges of your view. The bar be
 
 ## Door wedges
 
-Select **Armory → Equipment → Wedge ×2**. Each wedge weighs 180 g. Stop beside the latch of a fully closed, unlocked door and hold **G** for 0.85 seconds. A teal stop appears under the door and **W** marks it on the mission map. Hold **G** on the same side for 0.55 seconds to recover it, even with an empty belt. Release early or move to cancel.
+Select **Armory → Equipment → Wedge ×2**. Each wedge weighs 180 g. Stop beside the latch of a fully closed, unlocked door. Scroll to **Wedge** and hold **F** for 0.85 seconds, or hold **G** directly. A teal stop appears under the door and **W** marks it on the mission map. Hold **G** on the same side for 0.55 seconds to recover it, even with an empty belt. Release early or move to cancel.
 
 The wedge blocks ordinary opening from either side. A guard who tries the door will look for a detour. The latch makes a small sound that nearby guards can investigate. If you return from the opposite side, hold **F** to kick through. Breaching or destroying the door costs you the wedge. Cutting power leaves it in place.
 
@@ -227,7 +241,7 @@ Hold Q or E to lean left or right. Ctrl toggles crouch. Tap F to open or close a
 
 To push through a door, crack it with **H**, release, then walk into the panel from the side it swings away from. Your body pushes it farther open. Crouch for a gentle nudge or sprint for more momentum. Someone standing behind the door can stop it. A fully shut door still needs an interaction.
 
-A nearby guard who notices the door moving can step in and brace it. When **DOOR BRACED** appears, hold **F** to kick, stun the guard or back away and wait for them to release. A passing patrol may step clear instead. Seeing the door move alone gives guards no confirmed sighting of you.
+A nearby guard who notices the door moving can step in and brace it. When **BRACED DOOR** appears, hold **F** to kick, stun the guard or back away and wait for them to release. A passing patrol may step clear instead. Seeing the door move alone gives guards no confirmed sighting of you.
 
 Hold **H** near an unlocked door to move it slowly. Release at the angle you want. Hold H again to reverse, or tap F to finish opening a partially open door. Use Q or E to check the gap. A narrow opening can let a shot through before you can fit through it. Guards can see through the same gap and hear more as it widens.
 
