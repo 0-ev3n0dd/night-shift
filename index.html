@@ -737,9 +737,9 @@ function reloadAudio(o,before,after){
 }
 function tickReload(o,left,dt){
  const arm=o===p?weapon:o.loadout.gun,next=max(0,left-dt*(1-.26*trauma(o)));
- const f=feedFor(o);
- for(let cycle=Math.ceil(left/arm.load);cycle>next/arm.load;cycle--){
-  const before=max(0,cycle-left/arm.load),after=min(1,cycle-next/arm.load);
+ const f=feedFor(o),duration=f.job?.duration||arm.load;
+ for(let cycle=Math.ceil(left/duration);cycle>next/duration;cycle--){
+  const before=max(0,cycle-left/duration),after=min(1,cycle-next/duration);
   reloadAudio(o,before,after);
   if(f.job)loadStage(o,f,before,after)
  }
@@ -2496,7 +2496,8 @@ const bindingGroups=[
  ['WEAPONS & GEAR',[
   ['Mouse0','Fire'],['Mouse2','Focus aim'],['KeyR','Reload'],['KeyX','Swap weapons'],
   ['Digit1','Primary weapon'],['Digit2','Sidearm'],['KeyG','Equipment / NVG'],['KeyL','Flashlight'],
-  ['KeyT','Stop bleed / drill'],['KeyB','Search / drag / armory'],['KeyZ','Switch shoulder']
+  ['KeyT','Stop bleed / drill'],['KeyB','Search / drag / armory'],['KeyZ','Switch shoulder'],
+  ['KeyI','Inspect ammo (hold)'],['KeyY','Emergency reload']
  ]],
  ['VIEW & SYSTEM',[
   ['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Tab','Map'],['KeyV','Camera feeds'],
@@ -2519,7 +2520,7 @@ let bindings=defaultBindings(),capturing='',bindingStatus='',sessionBindings=fal
 try{
  const saved=JSON.parse(localStorage.getItem(bindingStore));
  // Preserve existing remaps when adding a default to an older profile.
- for(const key of ['KeyZ','KeyC','KeyH'])if(saved&&!Object.hasOwn(saved,key)){
+ for(const key of ['KeyZ','KeyC','KeyH','KeyI','KeyY'])if(saved&&!Object.hasOwn(saved,key)){
   const used=new Set(Object.values(saved));
   saved[key]=[key,...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
    ...actions].find(code=>!used.has(code))
@@ -2665,15 +2666,22 @@ onkeydown=e=>{
  }
 }
 function gameplayInput(e,physical){
- const k=actionFor(physical);
+ const action=actionFor(physical),k=action==='KeyY'?'KeyR':action;
  if(k||physical==='Escape'||e.ctrlKey)e.preventDefault();
  if(e.repeat)return;
  if(physical==='Escape'){mode(state==='hub'?'home':'paused');return}
  if(state==='hub'&&physical==='Enter'){useStation(nearestStation());return}
  if(!k)return;
  if(p.action?.vault&&!['KeyP','KeyM','BracketLeft','BracketRight','Mouse2','KeyW','KeyA','KeyS','KeyD'].includes(k))return;
- keys[k]=true;
+ keys[action]=true;
  if(p.dressing&&['KeyW','KeyA','KeyS','KeyD','Mouse0','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.dressing=null;
+ if(k==='KeyI'){if(checkingMag())play('cloth',.13);return}
+ if(k==='KeyF'&&droppedMags.length){
+  const d=nearestMag();
+  if(d&&(checkingMag()||!magConflict())){
+   recoverMag(d);keys.KeyF=false;return
+  }
+ }
  if(k==='KeyT'&&!training&&state==='live'){startDressing(k);return}
  if(p.action?.body){
   if(k==='KeyB')return;
@@ -2691,7 +2699,7 @@ function gameplayInput(e,physical){
  if(state==='hub'){
   if(k==='Mouse2')focus=true;
   if(['Digit1','Digit2','KeyX'].includes(k))switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
-  if(k==='KeyR')loadGun();
+  if(k==='KeyR')loadGun(false,action==='KeyY');
   if(isCrouch(k))p.crouch=!p.crouch;
   if(k==='ShiftLeft')p.crouch=false;
   if(k==='KeyF'||(k==='Space'&&physical==='Space'))useStation(nearestStation());
@@ -2719,7 +2727,7 @@ function gameplayInput(e,physical){
  if(k==='Space'){e.preventDefault();toggleCover()}
  if(isCrouch(k)){p.crouch=!p.crouch;if(p.brace)p.brace.before=p.crouch;play('cloth',.1)}
  if(k==='ShiftLeft'){releaseCover();p.crouch=false}
- if(k==='KeyR')loadGun();
+ if(k==='KeyR')loadGun(false,action==='KeyY');
  if(k==='Digit1'||k==='Digit2'||k==='KeyX')switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
  if(k==='KeyG'&&!keys.Tab&&!keys.KeyV&&!p.dressing){
   if(kit[6]===1||kit[6]===4||!charges)useGear();
@@ -3177,10 +3185,99 @@ function expend(o){
  }
  syncLoad(o,f)
 }
+// A dropped magazine belongs to its original weapon even while holstered.
+const droppedMags=[];
+function dropMag(arm){
+ const a=p.a+(slot?1.13:-1.13),dx=sin(a),dy=-cos(a);
+ const reach=max(0,ray(p,dx,dy,38)-9);
+ droppedMags.push({arm,mag:arm.feed.inserted,x:p.x,y:p.y,dx:dx*reach,dy:dy*reach,
+  angle:a,age:0,h:36})
+}
+function tickMags(dt){
+ for(const d of droppedMags){
+  if(d.age>=.47)continue;
+  const before=d.age;
+  d.age=min(.47,before+dt);
+  const t=min(1,d.age/.32),step=t-min(1,before/.32);
+  d.x+=step*d.dx;d.y+=step*d.dy;
+  d.angle+=step*4.3;
+  d.h=d.age>=.47?0:36*(1-t*t)+3*sin(PI*max(0,d.age-.32)/.15);
+  if(before<.32&&d.age>=.32){
+   play('latch',.32,d,{rate:.76,height:1,wet:.24});
+   if(!training)disturb(d,95)
+  }
+ }
+}
+function nearestMag(){
+ if(reload||swap||p.action||p.dressing||keys.Tab||keys.KeyV||fire||primed)return;
+ let best,range=62;
+ for(const d of droppedMags){
+  const gap=dist(p,d);
+  if(d.age>=.47&&gap<range&&clearView(p,d)){best=d;range=gap}
+ }
+ return best
+}
+function recoverMag(d){
+ const index=droppedMags.indexOf(d);
+ if(index<0)return;
+ droppedMags.splice(index,1);
+ d.arm.feed.spare.push(d.mag);
+ play('cloth',.22);play('latch',.16,p,{rate:1.2});
+ notice=hubMessage=d.arm.name+'   M'+d.mag.id+'   /   '+d.mag.rounds+' RDS RECOVERED';ttl=1.25
+}
+function drawMag(d){
+ c.save();lift(d.h);
+ local(d.x,d.y,d.angle,()=>{
+  const w=d.arm.name==='P-17'?13:18;
+  box(-w/2,-5,w,10,'#04080a');
+  box(-w/2+1,-4,w-2,8,'#53616a');
+  for(let i=-2;i<=2;i+=2)box(3-w/2,i,w-6,1,'#202a32');
+  box(-w/2,-5,3,10,teal);
+  if(d.mag.rounds)box(w/2-2,-3,2,6,gold)
+ });
+ c.restore()
+}
+function checkingMag(){
+ return keys.KeyI&&!reload&&!swap&&!fire&&!p.action&&!p.dressing&&!primed&&!keys.Tab&&!keys.KeyV
+}
+function magHUD(w,h){
+ const d=nearestMag();
+ const check=checkingMag(),x=w-301,y=h-374;
+ if(check){
+  box(x,y,276,162,'#061018f7');box(x,y,3,162,teal);
+  label('AMMUNITION CHECK',x+14,y+17,13,teal,'left');
+  for(const [i,arm] of equipped.entries()){
+   const f=arm.feed,row=y+44+i*48;
+   label(arm.name,x+14,row,14,i===slot?gold:white,'left');
+   label(feedStatus(f),x+262,row,14,white,'right');
+   const loose=f.tube||f.cylinder;
+   label(loose?'LOOSE   '+f.loose:'SPARES   '+(f.spare.map(m=>'M'+m.id+'·'+m.rounds).join('  ')||'NONE'),x+14,row+17,11,'#b6cad5','left');
+   const count=droppedMags.filter(m=>m.arm===arm).length;
+   if(count)label(count+' DOWN',x+262,row+17,10,gold,'right')
+  }
+  const f=weapon.feed,internal=f.cylinder||f.tube;
+  const full=internal?ammo===f.cap:f.inserted?.rounds===f.cap;
+  let hint=bindLabel('KeyR')+(internal?'  TOP UP':'  KEEP      '+bindLabel('KeyY')+'  DROP & RELOAD');
+  if(f.job)hint=bindLabel('KeyR')+'  RESUME '+(f.job.drop?'EMERGENCY ':'')+'RELOAD';
+  else if(full)hint='FULL';
+  else if(!training&&!reserve(f))hint='NO RESERVE';
+  else if(!training&&!internal&&nextMagazine(f).rounds<=f.inserted.rounds)hint='FULLEST MAGAZINE LOADED';
+  label(hint,x+14,y+144,12,gold,'left')
+ }
+ if(d){
+  const key=magConflict()&&!check?bindLabel('KeyI')+' + ':'';
+  const msg=key+bindLabel('KeyF')+'  RECOVER  '+d.arm.name+'  M'+d.mag.id+'  ·  '+d.mag.rounds;
+  const width=msg.length*8+24,top=training?h-165:min(h-103,h*.765+36);
+  box(w/2-width/2,top,width,28,'#061018ed');label(msg,w/2,top+14,12,teal)
+ }
+}
+function magConflict(){
+ return training?state==='hub'&&nearestStation()>=0:near||nearTask()||atConsole()||reachableBreaker()
+}
 function nextMagazine(f){
  return f.spare.reduce((best,m)=>!best||m.rounds>best.rounds?m:best,null)
 }
-function planLoad(o){
+function planLoad(o,emergency=false){
  const f=feedFor(o),arm=o===p?weapon:o.loadout.gun,practice=o===p&&training;
  if(f.job)return f.job.left;
  let incoming=null,cycles=1;
@@ -3190,7 +3287,14 @@ function planLoad(o){
   if(!f.loose)return 0;
   if(f.tube&&o!==p)cycles=min(3,arm.cap-loaded(f),f.loose)
  }else{
+  if(f.inserted.rounds===arm.cap)return 0;
+  // Recycle the oldest matching range drop only when no spares remain.
+  if(practice&&!f.spare.length){
+   const i=droppedMags.findIndex(d=>d.arm===arm);
+   if(i>=0)f.spare.push(droppedMags.splice(i,1)[0].mag)
+  }
   incoming=nextMagazine(f);
+  if(!incoming)return 0;
   if(practice&&incoming.rounds<=f.inserted.rounds&&f.inserted.rounds<arm.cap){
    // Refill an existing training magazine rather than creating another.
    incoming=f.spare.reduce((a,b)=>a.rounds<=b.rounds?a:b);
@@ -3198,7 +3302,9 @@ function planLoad(o){
   }
   if(incoming.rounds<=f.inserted.rounds)return 0
  }
- f.job={incoming,rack:!f.chamber,left:arm.load*cycles,cycles};
+ const drop=!!incoming&&emergency&&o===p;
+ const duration=arm.load*(drop ? .7 : 1);
+ f.job={incoming,drop,duration,rack:!f.chamber,left:duration*cycles,cycles};
  return f.job.left
 }
 // Each transition is crossed once. A holstered weapon retains the job and
@@ -3212,7 +3318,8 @@ function loadStage(o,f,before,after){
   }
  }else{
   if(crossed(.18)){
-   f.spare.push(f.inserted);f.inserted=null
+   if(f.job.drop)dropMag(weapon);else f.spare.push(f.inserted);
+   f.inserted=null
   }
   if(crossed(.60)){
    f.inserted=f.job.incoming;
@@ -3242,6 +3349,7 @@ function ammoPanel(w,y){
  }
 }
 function issueKit(){
+ droppedMags.length=0;
  equipped=[buildGun(0),buildGun(1)];slot=0;weapon=equipped[0];ammo=weapon.cap;
  for(const arm of equipped)arm.feed=issueFeed(arm);
  armor=armorMax=[0,20,60][kit[5]];charges=equipmentCount();
@@ -3411,6 +3519,8 @@ function useGear(){
  charges--;gearDelay=.78
 }
 function tickGear(dt){
+ if(droppedMags.length)tickMags(dt);
+ p.checkLift=max(0,min(1,(p.checkLift||0)+dt*(checkingMag()?4:-7)));
  if(clouds.length)tickSmoke(dt);
  swap=max(0,swap-dt);gearDelay=max(0,gearDelay-dt);
  tosses=tosses.filter(t=>{
@@ -3465,9 +3575,10 @@ function emptyPrompt(){
  const other=equipped[1-slot].feed;
  return loaded(other)||reserve(other)?'EMPTY   /   '+bindLabel('KeyX')+'  SWAP':'OUT OF AMMUNITION'
 }
-function loadGun(continuing=false){
+function reloadProgress(){return 1-reload/(weapon.feed?.job?.duration||weapon.load)}
+function loadGun(continuing=false,emergency=false){
  if(reload||p.action||swap)return;
- reload=planLoad(p);
+ reload=planLoad(p,emergency);
  if(!reload){
   if(!ammo&&ttl<=0){notice=emptyPrompt();ttl=1.2}
   return
@@ -6052,7 +6163,9 @@ function drawArchitecture(origin,parts){
   }
   if(b.h===0)drawCase(b)
  }
+ for(const d of droppedMags)if(d.age>=.47)drawMag(d);
  for(let r of visible)structure(r,origin);
+ for(const d of droppedMags)if(d.age<.47)drawOccluded(d,visible,drawMag);
  for(const b of casings)if(b.h>0)drawOccluded(b,visible,drawCase);
  return visible
 }
@@ -6292,7 +6405,7 @@ function operator(o,origin){
  const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault&&!action.body?extend:0;
  const arm=o.loadout?.gun;
  const cycles=o.feed?.job?.cycles||3;
- const loading=own?(reload?1-reload/weapon.load:0):o.reload?1-o.reload/(arm.load*(arm.pellets?cycles:1)):0;
+ const loading=own?(reload?reloadProgress():0):o.reload?1-o.reload/(arm.load*(arm.pellets?cycles:1)):0;
  const tube=model.pellets,rook=model.name==='Rook';
  const profile=rook?null:weaponProfile(model);
  const shells=tube&&!own&&o.reload>0;
@@ -6300,6 +6413,9 @@ function operator(o,origin){
  const continuing=own?reload>0&&gun.continuing:shells&&loading>=1/cycles;
  const more=own?ammo+Number(loading<.64)<model.cap:shells&&loading<1-1/cycles;
  const pose=reloadPose(cycleTime,model,own?ammo:more?0:model.cap,sidearm,continuing);
+ if(own&&p.checkLift&&!reload&&!swap&&!fire&&!action){
+  pose.lift=.63*p.checkLift;pose.pull=12*pose.lift;pose.angle=.48*pose.lift
+ }
  const tilt=pose.lift;
  const steady=own?gun.steady:0, recoil=own?gun.kick:o.kickback||0;
  const bob=stride*(.95*cos(2*phase)-.95)+.8*breathe-(own?2.6*hypot(o.loadX,o.loadY):0);
@@ -6597,13 +6713,13 @@ function operator(o,origin){
    const pouch=joint((own?-18:-20)+beltSwing,4,26-beltDrop),out=joint(own?-19:-22,13,40);
    const well=rook?drum():gunPoint(sidearm?30:19,-5,-3);
    const bolt=gunPoint(sidearm?32:15,-4,4);
-   const rack=(own?weapon.feed:o.feed)?.job?.rack??true;
+   const job=(own?weapon.feed:o.feed)?.job,rack=job?.rack??true;
    const path=rook?
     [[0,hand],[.16,gunPoint(33,-14,1)],[.23,gunPoint(37,-11,1)],[.38,pouch],[.47,out],
      [.58,well],[.66,gunPoint(28,-14,0)],[.74,gunPoint(33,-15,3)],[.82,gunPoint(33,-5,2)],[1,hand]]:
     tube?
     [[0,continuing?well:hand],[.29,pouch],[.42,out],[.62,well],[.73,gunPoint(22,-3,-2)],[1,more?well:hand]]:
-    [[0,hand],[.14,well],[.26,out],[.38,pouch],[.46,out],[.60,well],
+    [[0,hand],...(job?.drop?[[.31,pouch]]:[[.14,well],[.26,out],[.38,pouch]]),[.46,out],[.60,well],
      [.66,gunPoint(sidearm?30:19,-4,0)],...(rack?[[.76,bolt],[.83,gunPoint(sidearm?25:10,-4,4)],[.91,bolt]]:[[.76,well]]),[1,hand]];
    for(let i=1;i<path.length;i++){
     const [end,to]=path[i],[start,from]=path[i-1];
@@ -6631,8 +6747,8 @@ function operator(o,origin){
      if(t<.58)for(let j=0;j<6;j++)
       dot([hand[0]+4.3*cos(j*tau/6),hand[1]+4.3*sin(j*tau/6)],1,1,'#edbd73')
     }
-   }else if(t>.14&&t<.62){
-    const fresh=t>.38;
+   }else if(t>(own&&weapon.feed?.job?.drop ? .31 : .14)&&t<.60){
+    const fresh=t>.38||own&&weapon.feed?.job?.drop;
     const tip=[hand[0]+4,hand[1]-10];
     limb(hand,tip,5,'#39464d','#8a979a');
     span([tip[0]-2,tip[1]-1],[tip[0]+2,tip[1]],2,fresh?gold:'#171f24')
@@ -6832,7 +6948,7 @@ const cone=.415,throwDist=610;
 function lampReach(){return throwDist*(1-.82*Math.abs(gun.ready))}
 function lampBearing(){
  let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
- return bearing()+hand+.64*max(0,-gun.ready)+.18*max(0,gun.ready)+(reload?reloadPose(1-reload/weapon.load,weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
+ return bearing()+hand+.64*max(0,-gun.ready)+.18*max(0,gun.ready)+(reload?reloadPose(reloadProgress(),weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
 }
 function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80){
  let u=sin(a),v=-cos(a),angles=[-width,width];
@@ -7186,7 +7302,7 @@ function drawPlayerAndFire(d,origin){
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
-  if(gun.ready||primed||treatmentPose(p)?.lower>.08||training&&!course&&!downrange())return;
+  if(checkingMag()||gun.ready||primed||treatmentPose(p)?.lower>.08||training&&!course&&!downrange())return;
   const drop=origin.slope*d*Math.SQRT2;
   const tx=-sin(p.a-a)*drop,ty=-d-cos(p.a-a)*drop;
   const muzzle=barrel(origin);
@@ -7195,7 +7311,7 @@ function drawPlayerAndFire(d,origin){
   c.translate(tx,ty);c.rotate(p.a-a);
   let size=min(1.4,max(.78,H/800))/z;c.scale(size,size/pitch());
   if(reload){
-   c.beginPath();c.arc(0,0,12,-PI/2,tau*(1-reload/weapon.load)-PI/2);
+   c.beginPath();c.arc(0,0,12,-PI/2,tau*reloadProgress()-PI/2);
    c.strokeStyle=gold;c.lineWidth=2;c.stroke();return
   }
   if(origin.fixture&&Math.abs(d-dist(origin,origin.fixture))<6)label(origin.fixture.kind.toUpperCase(),0,-24,11,gold);
@@ -7568,8 +7684,8 @@ function drawHub(dt){
   box(left-82,top+15,164,2,t.color);
   label((active?`${bindLabel('KeyF')}   `:'')+t.name,left,top,14,active?'#071117':white);
  }
- staminaHUD(h-96);shoulderHUD(w,h-85);
- label(weapon.name+'   '+feedStatus(weapon.feed)+'    '+(swap?'SWITCHING':reload?'RELOADING':'SAFE'),26,h-34,17,teal,'left');
+ staminaHUD(h-96);shoulderHUD(w,h-85);magHUD(w,h);
+ label(weapon.name+'   '+feedStatus(weapon.feed)+'    '+(swap?'SWITCHING':reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):'SAFE'),26,h-34,17,teal,'left');
  label(`${bindLabel('KeyX')}   `+buildGun(1-slot).name+'     '+gearOptions[5][kit[5]+1]+'   /   '+gearOptions[6][kit[6]+1],w/2,h-34,14,white);
  label(`${movementLabel()}   MOVE     ${bindLabel('KeyF')}   USE     ${bindLabel('ShiftLeft')}   RUN`,w-26,h-34,13,gold,'right');
  if(ttl>0||near>=0){
@@ -7768,12 +7884,12 @@ function rangeHUD(){
  const s=hubScale(),w=W/s,h=H/s;
  c.save();c.scale(s,s);
  box(0,0,w,66,'#061119ed');box(0,h-70,w,70,'#061119ed');
- staminaHUD(h-96);shoulderHUD(w,h-85);
+ staminaHUD(h-96);shoulderHUD(w,h-85);magHUD(w,h);
  label(course?'BREAKWATER   /   0'+(run.stage+1):['PRECISION','MOVING PLATES','REACTION'][rangeMode],26,33,20,gold,'left','Arial');
  label((course?run.plates+' / '+goalCount+' TARGETS':stats.hits+' HITS    '+stats.fired+' SHOTS')+'     '+Math.round(100*accuracy(stats))+'%',w/2,33,17,teal);
- label(course?duration(elapsed()):`${bindLabel('KeyT')}   DRILL     ${bindLabel('KeyF')}   RESET`,w-26,34,course?24:15,white,'right');
+ label(course?duration(elapsed()):`${bindLabel('KeyT')}   DRILL     ${bindLabel('KeyF')}   ${nearestMag()?'RECOVER':'RESET'}`,w-26,34,course?24:15,white,'right');
  label(weapon.name+'    '+feedStatus(weapon.feed),27,h-35,22,white,'left','Arial');
- label(reload?'RELOADING':swap?'SWITCHING':!ammo?`${bindLabel('KeyR')}   RELOAD`:course?`${bindLabel('ShiftLeft')}   RUN      ${bindLabel('ControlLeft')}   CROUCH      ${bindLabel('Tab')}   MAP      ${bindLabel('KeyP')}   PAUSE`:`${bindLabel('Mouse2')}   FOCUS     ${bindLabel('KeyR')}   RELOAD     ${bindLabel('KeyX')}   SWAP     ${bindLabel('KeyB')}   ARMORY     ${bindLabel('KeyP')}   PAUSE`,w-24,h-34,15,gold,'right');
+ label(reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):swap?'SWITCHING':!ammo?`${bindLabel('KeyR')}   RELOAD`:course?`${bindLabel('ShiftLeft')}   RUN      ${bindLabel('ControlLeft')}   CROUCH      ${bindLabel('Tab')}   MAP      ${bindLabel('KeyP')}   PAUSE`:`${bindLabel('Mouse2')}   FOCUS     ${bindLabel('KeyR')}   RELOAD     ${bindLabel('KeyX')}   SWAP     ${bindLabel('KeyB')}   ARMORY     ${bindLabel('KeyP')}   PAUSE`,w-24,h-34,15,gold,'right');
  if(course){
   const g=gates[run.stage]||{x:0,y:finishY};
   const dx=g.x-p.x,dy=g.y-p.y;
@@ -7925,7 +8041,7 @@ function heldWeapon(w,profile,g,angle,loading){
   const {xy,color}=part;
   if(part.width){
    width=side*part.width;
-   skip=part.mag&&loading>.14&&loading<.60
+   skip=part.mag&&(w.feed?!w.feed.inserted:loading>.14&&loading<.60)
   }
   if(skip||!part.width&&Math.abs(across)<=.18)continue;
   const face=[];
@@ -8292,7 +8408,7 @@ function hud(){
  for(let i=0;i<5;i++)box(33+i*31,y+18,28,5,i<p.hp/20?(p.hp<=40?'#ff614f':white):'#596066');
  label('ARMOR '+armor+'   /   '+['LIGHT','PATROL','HEAVY'][kit[5]],32,y-36,12,'#95cfe9','left');
  shoulderHUD(w,y-55);
- ammoPanel(w,h-151);
+ ammoPanel(w,h-151);magHUD(w,h);
  const inMag=weapon.feed.inserted?.rounds||0,capacity=weapon.cap-Number(weapon.feed.tube);
  let low=ammo<=max(1,weapon.cap*.2);
  label(String(inMag).padStart(2,'0'),w-76,y-3,39,low?gold:white,'right','Arial');
@@ -8309,7 +8425,7 @@ function hud(){
    box(m-54,y+16,108*(1-overload),3,color)
   }
  }else if(gun.steady<.35)label((kit[6]===1&&!p.bleed?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
- let msg=swap?'SWITCHING':reload?'RELOADING':weapon.feed.job?bindLabel('KeyR')+'  RESUME RELOAD':!ammo&&!reserve(weapon.feed)?emptyPrompt():ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
+ let msg=swap?'SWITCHING':reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):weapon.feed.job?bindLabel('KeyR')+'  RESUME RELOAD':!ammo&&!reserve(weapon.feed)?emptyPrompt():ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:near?.blocked?`BLOCKED   /   ${bindLabel('KeyF')}   REVERSE`:near&&!near.moving?(near.open?`${bindLabel('KeyF')}   CLOSE`:`${bindLabel('KeyF')}   OPEN     HOLD ${bindLabel('KeyF')}   KICK`):'';
  if(p.action?.manual){
   const a=p.action;
   msg=(a.closing?'CLOSING':'OPENING')+'  '+Math.round(Math.abs(a.door.turn)*180/PI)+'°    RELEASE '+bindLabel('KeyH')+' TO STOP'
@@ -8337,13 +8453,13 @@ function hud(){
  else if(body&&ttl<=0)msg=(body.searched?'':bindLabel('KeyB')+'  SEARCH    ')+'HOLD '+bindLabel('KeyB')+'  DRAG';
  if(msg&&state==='live'){
  const l=msg.length*8+32,aiming=gun.steady>=.35;
- const cx=aiming?w-32-l/2:m,top=aiming?h-147:h*.765;
+ const cx=aiming?w-32-l/2:m,top=aiming?h-190:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
  if(p.action?.body)box(cx-l/2,top+30,l*min(1,p.action.age/(p.action.search?p.action.span:gripTime)),3,teal);
  if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
  if(p.doorPress)box(cx-l/2,top+30,l*min(1,(performance.now()-p.doorPress.start)/kickDelay),3,gold);
  if(held)box(cx-l/2,top+30,l*held,3,teal);
- if(reload)box(cx-l/2,top+30,l*(1-reload/weapon.load),2,gold)
+ if(reload)box(cx-l/2,top+30,l*reloadProgress(),2,gold)
  }
  if(hurt>0)local(m,h*.62,angleHit-p.a,()=>{c.beginPath();c.arc(0,0,83,-1.96,-1.18);c.strokeStyle='#ff4935';c.lineWidth=5;c.stroke()});
  c.restore()
@@ -8538,17 +8654,17 @@ function uiDraw(now){
   const a=i*(width+18);
   mono(heading,a,174,14,gold);
   for(const [row,[action,name]] of items.entries()){
-   const b=191+row*36,n=buttons.length,waiting=capturing===action;
+   const b=191+row*31,n=buttons.length,waiting=capturing===action;
    const selected=capturing?waiting:selection===n,changed=bindings[action]!==action;
-   buttons.push({x:(x+a)*scale,y:(y+b)*scale,w:width*scale,h:35*scale,
+   buttons.push({x:(x+a)*scale,y:(y+b)*scale,w:width*scale,h:30*scale,
     fn:()=>{selection=n;capturing=action;bindingStatus=''}});
-   box(a,b,width,35,selected?gold:'#0c202bf5');
-   box(a,b,3,35,changed?teal:selected?white:'#365365');
-   txt(name,a+14,b+18,15,selected?dark:white);
+   box(a,b,width,30,selected?gold:'#0c202bf5');
+   box(a,b,3,30,changed?teal:selected?white:'#365365');
+   txt(name,a+14,b+15,15,selected?dark:white);
    const cap=waiting?'PRESS KEY':bindLabel(action);
    const size=max(46,cap.length*9+18);
-   box(a+width-size-8,b+5,size,25,selected?'#13252d':'#1b3440');
-   label(cap,a+width-size/2-8,b+18,14,waiting?gold:changed?teal:white)
+   box(a+width-size-8,b+3,size,24,selected?'#13252d':'#1b3440');
+   label(cap,a+width-size/2-8,b+15,14,waiting?gold:changed?teal:white)
   }
  }
  option('BACK',599,back,'',151);
@@ -8570,6 +8686,7 @@ function uiDraw(now){
   ['HOLD '+bindLabel('KeyH'),'Ease a door. Release to stop. Hold again to reverse.'],
   ['HOLD '+bindLabel('KeyF'),'Complete a marked objective or extract.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
+  [group('KeyI','KeyY','KeyF'),'Hold to inspect ammo / Drop and reload / Recover magazine.'],
   [group('KeyG','KeyL'),'Throw, medkit or toggle NVG / Flashlight.'],
   [group('Tab','KeyV'),'Hold for tactical map / View feeds at the security desk.'],
   [group('KeyM','BracketLeft','BracketRight','Minus','Equal'),'Mute, volume and mouse sensitivity.'],
@@ -8578,7 +8695,7 @@ function uiDraw(now){
   [group('Space','KeyZ'),'Cover or turn while moving at edge / Switch shoulder.'],
   [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
  ];
- rows.forEach(([a,b],i)=>{mono(a,0,184+i*24,min(15,495/a.length),gold);txt(b,324,184+i*24,16)});
+ rows.forEach(([a,b],i)=>{mono(a,0,184+i*23,min(15,495/a.length),gold);txt(b,324,184+i*23,16)});
  mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
  }else{
  let won=state==='won',totalCleared=enemies.filter(cleared).length;
