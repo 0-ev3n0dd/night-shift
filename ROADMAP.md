@@ -6,15 +6,14 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 4C, Armory\
-**Next milestone** — Phase 4C, Step 42 — Physical kit preparation (proposed)
+**Active phase** — Phase 5A, Civilians and non-lethal play\
+**Next milestone** — Phase 5A, Step 43 — Civilian behavior and threat reactions (proposed)
 
-**Last gameplay release** — [#58](https://github.com/0-ev3n0dd/night-shift/pull/58) includes Step 40 weapon inspection. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51662607855) succeeded at `5566657`.
+**Last gameplay release** — [#59](https://github.com/0-ev3n0dd/night-shift/pull/59) includes Step 41 attachment model detail. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51664748893) succeeded at `0167418`.
 
-**In development** — Step 41 is implemented on `feature/attachments-step41` and awaits release.
+**In development** — Step 42 is implemented on `feature/kit-prep-step42` and awaits release.
 
-For Step 42, show how the selected magazines and utility items fit on the vest and belt while preparing a kit at the workbench. Verify that saving equips the previewed arrangement and cancelling preserves the current kit.
-
+For Step 43, add identifiable civilians to Paper Trail. Have them react to nearby threats using local sight and sound, seek safety along open routes and stay distinct from hostile targets. Check blocked escape routes, loss of sight and mission resets.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +23,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | Integration deployed, extensions open |
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
-| 4. Equipment simulation | High | 8 Inventory and equipment management | Physical inventory deployed, equipment in progress |
+| 4. Equipment simulation | High | 8 Inventory and equipment management | Armory deployed through Step 41, physical kit preparation on branch |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Early foundation |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
@@ -116,8 +115,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 38. Phase 4C saved loadout presets (deployed).
 39. Phase 4C interactive armory workbench (deployed).
 40. Phase 4C weapon inspection (deployed).
-41. Phase 4C attachment model detail (implemented on branch).
-42. Phase 4C physical kit preparation (proposed next).
+41. Phase 4C attachment model detail (deployed).
+42. Phase 4C physical kit preparation (implemented on branch).
+43. Phase 5A civilian behavior and threat reactions (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -197,7 +197,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Interactive workbench with clickable primary fittings, model previews, handling stats and weight differences.
 - [x] Weapon inspection for all six weapons using the existing inventory hold, with a live view of the equipped weapon.
 - [x] Detailed sights, muzzle devices and grips across the workbench, player and guards.
-- [ ] Physical kit preparation. Primary ammo selection is available in the armory.
+- [x] Physical kit preparation with five selectable reserve pockets, utility and helmet previews, primary ammunition choice and saved packing per preset.
 
 ## Phase 5 — Living environments
 
@@ -316,5 +316,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/inspection-step40` | Phase 4C, Step 40 — Weapon inspection | Grip and receiver animation, current fittings and inventory controls. Checked six weapons at 30/60/144 Hz, interruption, paused reload, chamber preservation, remapping, wheel, HUD, mission simulations and byte-identical repack. Nearby obstacles can suppress the turn. Unpublished. Step 41 proposes attachment detail. |
 | [#58](https://github.com/0-ev3n0dd/night-shift/pull/58) / `5566657` | Phase 4C, Step 40 released | GitHub Pages confirmed the weapon inspection release. |
 | `feature/attachments-step41` | Phase 4C, Step 41 — Attachment model detail | Shared mounts for workbench markers and grip contact, projected optics and muzzle openings. Checked 108 primary combinations, both shoulders, guard poses, reloads, swaps, inspection, workbench, four missions and byte-identical repacking. Fine machining details appear in larger side views. Sidearm fittings remain fixed. Unpublished. Step 42 proposes physical kit preparation. |
+| [#59](https://github.com/0-ev3n0dd/night-shift/pull/59) / `0167418` | Phase 4C, Step 41 released | GitHub Pages confirmed the attachment model release. |
+| `feature/kit-prep-step42` | Phase 4C, Step 42 — Physical kit preparation | Pack or clear individual vest and belt reserves, preview equipment and weight, and save the arrangement per preset. Tested 256 layouts, reloads, vacant pocket recovery, all ten equipment previews, three viewport sizes, save and cancel. All 18 targeted suites, four mission simulations and byte-identical repacking passed. Pouches take a full magazine or six loose rounds. Utility quantities are fixed. Unpublished. Step 43 proposes civilian behavior and threat reactions. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
