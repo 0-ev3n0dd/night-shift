@@ -10,7 +10,7 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 The wheel remembers your last confirmed choice for each context in this browser. If it is unavailable, the card shows a fallback. Your choice returns when it becomes available again. Changing the Interact or Focus binding also changes the wheel controls.
 
-- At a door, the wheel surrounds the handle. Choose Open, Close, Kick, Ease or Wedge as available. Tap F again to stop easing. Hold **Sprint** and tap **Interact** (default **Shift + F**) to kick a closed door even from a standstill. This leaves your saved choice intact. Barricades still require a detour.
+- At a door, the wheel surrounds the handle. Choose a door action or use the equipped tool. Tap F again to stop easing. Hold **Sprint** and tap **Interact** (default **Shift + F**) to kick a closed door even from a standstill. This leaves your saved choice intact. Barricades still require a detour.
 - At a fallen guard, choose Search, Drag or a recovery action. Tap F again to stop a drag started from the wheel.
 - At the security console, choose Feeds to watch and tap F to exit. Choose Cut to disable security.
 - Away from objects, hold F for equipment, inspection, shoulder changes and reload options.
@@ -180,6 +180,14 @@ Player and guard beams, room lamps, emergency lighting and exterior fixtures cas
 Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys, lockpicks, wedges or medkits. They are reusable and stay raised in the hub and training areas.
 
 The green image brightens dark rooms and dims the edges of your view. The bar below **NVG** shows available gain. If it falls and **GLARE** appears, turn away from the source or take cover while the image recovers. Guard beams, nearby lamps, restored mains power, your own flashlight and muzzle flashes can wash out detail. A suppressor reduces your muzzle flash. Reduced Motion softens glare and removes the extra flash response. Smoke and solid cover still obstruct sight.
+
+## Under-door inspection
+
+Save **Armory → Equipment → Probe**. The reusable 350 g camera occupies your utility slot. Stop close to either side of a closed door, hold **F**, select **Inspect gap** and release. The wheel remembers the choice. Locked doors work, while barricades, wedges and moving doors block insertion.
+
+After 0.85 seconds, the closed door fades and the main view shifts toward the room beyond. Pan with the mouse or left and right arrows. Tap **F** again or move away to withdraw. Pressing Fire while inspecting puts the probe away without firing.
+
+The operator stays on the original side. The mission continues and nearby guards can hear the insertion. The low camera cannot see through cover or dense smoke. Darkness shortens its range. Opening or breaking the door interrupts the feed.
 
 ## Quiet entry
 
