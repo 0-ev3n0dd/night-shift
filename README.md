@@ -30,11 +30,17 @@ Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hol
 
 Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. X swaps weapons and R reloads anywhere on the deck. Press F at the range entrance for the timed **Breakwater** course and leaderboards. Scroll to change practice drills, tap F to reset practice and press P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
 
+## Reading the HUD
+
+The lower left shows HP beside a cross and armor beside a blue shield. The thin blue strip tracks the fraction of equipped armor left. Health fills the lower part of the bar, or the entire bar with light armor. The thin stamina line appears only during recovery or exertion.
+
+The large number beside the weapon counts loaded rounds, including the chamber. The magazine icon counts nonempty spares in pockets. The Forge shows loose shells and the Rook shows loose cartridges. Hold **I** for individual magazines, the chamber and injury details.
+
 ## Managing ammunition
 
 You start each mission with three spare primary magazines and two spare pistol magazines. The Forge carries 18 spare shells and the Rook carries 12 spare rounds instead. Training replenishes your supply.
 
-Press **R** to insert the fullest available magazine. You keep the partial magazine and any chambered round. For example, an MX-4 showing **30 / 30** and **CHAMBER +1** has 31 shots ready. The bars show the rounds left in each spare.
+Press **R** to insert the fullest available magazine. You keep the partial magazine and any chambered round. An MX-4 with a fresh 30-round magazine and a round already chambered shows **31**. Inspect to see each spare’s remaining rounds.
 
 Hold **I** to see your current load in kilograms, chamber status, spare counts, remaining equipment and dropped magazines. The three vest pockets hold primary magazines or six shells each. Two belt pockets hold pistol magazines or six revolver rounds each. A dash marks a vacant pocket. A magazine marked **0** still weighs something.
 
@@ -67,17 +73,17 @@ In a mission, **hold B** near a fallen guard and move away to drag them. Release
 
 ## Movement and cover
 
-Press **Z** to switch the primary weapon between shoulders. Hold focus near a corner and try the shoulder nearest the opening to expose less of your body. The HUD shows the active shoulder. Drawing a sidearm preserves your primary shoulder choice. Change the key in **Settings → Keybindings**.
+Press **Z** to switch the primary weapon between shoulders. Hold focus near a corner and try the shoulder nearest the opening to expose less of your body. Drawing a sidearm preserves your primary shoulder choice. Change the key in **Settings → Keybindings**.
 
 The operator builds speed when starting and brakes on release. Turning leaves a brief carry in the previous direction. Hold right mouse for slower steps, including in the hub. Walk into a tall wall to attach, move along it to a corner and hold focus to peek. Move away to detach. Sprinting bypasses automatic attachment.
 
 Your weapon lowers during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
 
-To round a corner, keep moving along cover toward the edge. When **TURN CORNER** appears, tap **Space**. The operator pulls out of the peek, checks the path and follows the adjoining face. This works between two tall faces or two low faces. Release movement and tap Space to detach, or back away. Sprinting also breaks contact.
+To round a corner, keep moving along cover toward the edge. At a connected corner, tap **Space**. The operator pulls out of the peek, checks the path and follows the adjoining face. This works between two tall faces or two low faces. Release movement and tap Space to detach, or back away. Sprinting also breaks contact.
 
 In a mission, face a shallow crate or desk up close and press **C** when **VAULT** appears. You can start from cover or while standing free. A blocked path keeps you in place. You cannot fire during the crossing, and guards can hear you land. You return to your previous stance on the other side.
 
-To steady a primary weapon, stop while attached to cover and hold focus. The support hand settles on a low ledge or against a corner within reach. Watch for **SUPPORTED** before firing. Movement, a reload, a shoulder change or loss of contact interrupts the bonus. Try the left crate and the outer edges of the right locker at the practice range. Sidearms stay unsupported.
+To steady a primary weapon, stop while attached to cover and hold focus. The support hand settles on a low ledge or against a corner within reach. Movement, a reload, a shoulder change or loss of contact interrupts the bonus. Try the left crate and the outer edges of the right locker at the practice range. Sidearms stay unsupported.
 
 Players and guards take longer strides as they pick up speed. Side steps follow the same rhythm as forward steps at a given speed. Each footfall lines up with a boot landing. Direction changes and braking shift belt pouches. The holster and slung weapon settle as you stop. Boots use the same positions for drawing and contact with loose casings.
 
@@ -91,7 +97,7 @@ Sprinting brings up the stamina bar. Heavier kits tire faster and take longer to
 
 ## Reading injuries
 
-When a shot gets through armor, three bars above your stance show where you’re hurt. Longer bars mean greater impairment. The most recent injury briefly lights up.
+After a hit, hold **I** to see three injury bars above your health. Longer bars mean greater impairment. The most recent injury briefly lights up.
 
 - **Arm** hits increase weapon sway and recoil. Focus and weapon support still help.
 - **Torso** hits make sprints more tiring and slow recovery. Listen for strained breathing from wounded guards nearby.
@@ -105,11 +111,11 @@ Armor can briefly knock your aim off target and muffle nearby sounds. Only damag
 
 Selecting **Medkit ×2** in the armory puts two 0.75 kg packets on your belt. Hold **I** to see which slots are issued, found or empty. Tap **B** near a fallen guard to recover an unused packet if you have an empty medical slot. If both slots are full, you can return for the packet later. Guards who finished treating a teammate have already used theirs.
 
-When **BLEEDING** appears, get to safety and stop moving. Blood loss continues during treatment.
+When **BLEEDING** appears beside HP, get to safety and stop moving. Hold **F** when the pressure prompt appears. If another interaction takes priority, choose pressure from the wheel or use **T** directly. Blood loss continues during treatment.
 
 - **Hold T for 3.6 seconds** to apply pressure with any loadout. This stops bleeding and leaves your health unchanged. In training, T still cycles drills.
 - **Hold G for 1.65 seconds** with a medkit equipped to stop bleeding and restore up to 40 HP. When you aren’t bleeding, tap G for immediate healing.
-- During bleeding treatment, releasing the key, moving, firing, taking a hit or pausing cancels the action and preserves the packet. Your bindings appear in the HUD.
+- During bleeding treatment, releasing the key, moving, firing, taking a hit or pausing cancels the action and preserves the packet.
 
 Healing half your missing health cuts each injury in half. Guards can bleed out too. A teammate must finish first aid to stop the bleeding and restore health.
 

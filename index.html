@@ -1939,11 +1939,6 @@ function shoulderStep(dt){
  const change=dt/(.255*swingWeight());
  gun.transfer=gun.left?min(1,gun.transfer+change):max(0,gun.transfer-change)
 }
-function shoulderHUD(w,y){
- if(slot||swap||!gun.left&&!gun.transfer)return;
- const side=gun.transfer>0&&gun.transfer<1?'SHIFTING':gun.left?'LEFT':'RIGHT';
- label('['+bindLabel('KeyZ')+']  '+side+' SHOULDER',w-32,y,12,gun.left?teal:'#b6cad5','right')
-}
 function cornerSide(b,t){
  const tangent=b.nx?sin(p.a):cos(p.a);
  if(b.ny*cos(p.a)-b.nx*sin(p.a)<.5)return 0;
@@ -2024,30 +2019,6 @@ function updatePosture(dt){
   if(Math.abs(p.peek-s)>.001)p.leanSpeed=0
  }else p.peek=0
 }
-function stanceHUD(w,h){
- let b=p.brace,s=p.peek,low=p.duck>.5,edge=b&&(b.nx?p.y:p.x);
- let mode=low?'CROUCHED':b&&focus&&(b.low?p.crouch:Math.abs(s)>1)?'PEEKING':'STANDING';
- if(Math.abs(gun.ready)>.55&&!reload&&!swap)mode=gun.ready>0?'HIGH READY':'LOW READY';
- let msg=b?(b.low?'LOW COVER':'HARD COVER')+'   /   '+mode:mode;
- if(Math.abs(s)>3)msg+=s<0?'   ‹ LEFT':'   RIGHT ›';
- const nearby=b||findPlayerCover();
- let hint=b?`${bindLabel('Space')}  LEAVE`:nearby?`${bindLabel('Space')}  COVER`:p.crouch?`${bindLabel('ControlLeft')}  STAND`:`${bindLabel('ControlLeft')}  CROUCH`;
- if(gun.contact)msg=(b.low?'LEDGE':'CORNER')+'   /   '+supportLabel();
- if(p.action?.body){msg=p.action.search?'SEARCHING':'DRAGGING';hint=p.action.search?'CHECKING KIT':'RELEASE '+heldLabel('KeyB')+' TO DROP'}
- else if(p.action?.vault){msg='VAULTING';hint='CROSSING LOW COVER'}
- else if(b?.turn){msg='TURNING CORNER';hint=bindLabel('Space')+'  LEAVE'}
- else if(b&&connectedCorner(b))hint=canTurnCorner()?bindLabel('Space')+'  TURN CORNER':'RELEASE MOVEMENT TO LEAVE';
- else if(b&&b.low&&p.crouch)hint+=`    ${bindLabel('Mouse2')}  RISE`;
- else if(b&&!b.low&&cornerSide(b,edge))hint+=`    ${bindLabel('Mouse2')}  PEEK`;
-
- if(!p.action&&!reload&&!swap&&!primed&&vaultPlan(nearby)&&!(b&&connectedCorner(b)))
-  hint=bindLabel('KeyC')+'  VAULT    '+bindLabel('Space')+(b?'  LEAVE':'  COVER');
- box(26,h-145,268,45,'#061019cb');box(26,h-145,3,45,b?teal:gold);
- if(gun.contact)box(29,h-102,265*gun.support,2,teal);
- label(msg,39,h-131,12,b?teal:white,'left');label(hint,39,h-112,11,'#b6cad5','left')
-}
-
-
 let training=false;
 // Mission fixtures are part of the simulation. A circuit supplies two
 // lamps and any camera in its room. The desk has a separate lock control.
@@ -2835,9 +2806,11 @@ function actionCard(w,h,a,count=1,progress=0){
  c.restore()
 }
 function interactionHUD(w,h){
- if(wheel)return;
- const list=interactionList();
- if(!list.length||checkingMag())return;
+ // A wound has one prompt beside HP, even when pressure is the default action.
+ const list=wheel||keys.KeyI?[]:interactionList();
+ const pressure=list[0]?.id==='pressure';
+ traumaHUD(h-(keys.KeyI&&p.injuries?138:111),pressure);
+ if(!list.length||pressure)return;
  const active=using&&list.find(a=>a.target===using.target&&a.id===using.id)||list[0];
  actionCard(w,h,active,list.length,
   p.doorPress?(performance.now()-p.doorPress.start)/kickDelay:held);
@@ -3774,7 +3747,7 @@ function magHUD(w,h){
   else if(!training&&!reserve(f))hint='NO RESERVE';
   else if(!training&&!internal&&nextMagazine(f).rounds<=f.inserted.rounds)hint='FULLEST MAGAZINE LOADED';
   if(groundKits.length&&nearestKit())hint='RELEASE '+bindLabel('KeyI')+' FOR NORMAL CONTROLS';
-  if(monitoring)hint=p.action?.wedge?'WEDGE':reload?'RELOADING':swap?'SWITCHING':primed?'THROW READY':'TREATING';
+  if(monitoring)hint='';
   label(hint,x+14,y+298,12,gold,'left')
  }
  c.restore()
@@ -3860,23 +3833,64 @@ function feedStatus(f){
  const mag=f.inserted;
  return (f.tube?'TUBE':mag?'M'+mag.id:'OUT')+' '+(mag?.rounds||0)+(f.chamber?' + 1':' + 0')
 }
-function ammoPanel(w,y){
- const f=weapon.feed,spare=f.spare;
- const title=f.cylinder?'CYLINDER':f.tube?'TUBE':'MAG '+(f.inserted?.id||'OUT');
- const left=w-263;
- box(left,y,238,37,'#07121bef');
- label(title,left+9,y+11,11,white,'left');
- if(!f.cylinder)label(f.chamber?'CHAMBER +1':'CHAMBER EMPTY',w-34,y+11,11,f.chamber?teal:gold,'right');
- if(f.tube||f.cylinder)label('RESERVE   '+f.loose+(f.tube?' SHELLS':' ROUNDS'),left+9,y+26,11,gold,'left');
- else for(let i=0;i<=f.slots;i++){
-  const m=i===f.slots?spare.find(m=>m.pocket<0):pocketMag(f,i),x=left+9+i*56;
-  if(!m){
-   if(i<f.slots)box(x,y+32,43,2,'#344450');
-   continue
+// The inspection panel owns individual pocket IDs and chamber details.
+// Count usable spares on the rig, never the inserted mag or a hand transfer.
+function reserveCount(f){
+ if(f.tube||f.cylinder)return f.loose-(f.job?.looseHeld||0);
+ return f.spare.filter(m=>m.pocket>=0&&m.rounds>0).length
+}
+function reserveIcon(f,x,y,color){
+ local(x,y,f.tube||f.cylinder?0:-.17,()=>{
+  if(f.tube||f.cylinder){
+   box(-4,-7,8,14,color);box(-5,8,10,2,color);
+   if(f.tube)box(-4,-10,8,2,color);
+   else{oval(0,-7,3,5,color);box(-4,-7,8,2,'#22323b')}
+  }else{
+   box(-6,-10,12,3,color);box(-6,-6,12,14,color);box(-7,9,14,2,color);
+   for(const dx of [-3,1])box(dx,-4,2,10,'#263541')
   }
-  label('M'+m.id+' '+String(m.rounds).padStart(2,'0'),x,y+25,10,m===f.job?.incoming?gold:m.rounds?white:'#8997a0','left');
-  box(x,y+32,43,2,'#344450');box(x,y+32,43*m.rounds/weapon.cap,2,teal)
+ })
+}
+function weaponHUD(w,h){
+ const f=weapon.feed,ready=loaded(f),count=reserveCount(f);
+ const low=ready<=max(1,weapon.cap*.2),color=count?white:'#94a4ac';
+ const x=w-30,y=h-53;
+ drawWeapon(weapon,x-177,y,slot?76:108,true);
+ label(ready,x-74,y,36,low?gold:white,'right','Arial');
+ box(x-64,y-12,1,24,'#ffffff58');
+ reserveIcon(f,x-46,y,color);
+ label('×'+count,x-33,y,17,color,'left');
+ label(weapon.name.toUpperCase(),x-177,y+29,12,white);
+ const gear=['FLASH','MEDKIT','DECOY','SMOKE','NVG','WEDGE'][kit[6]];
+ const text=kit[6]===4?'NVG  '+(goggles?(overload>.65?'GLARE':'ON'):'OFF'):gear+'  ×'+charges;
+ label(text,x,y+29,12,goggles?teal:charges?gold:'#94a4ac','right');
+ if(goggles){
+  box(x-88,y+39,88,3,'#384b59');box(x-88,y+39,88*(1-overload),3,overload>.65?gold:teal)
  }
+ if(training){
+  const message=swap?'SWITCHING':reload?'RELOADING':!ready?bindLabel('KeyR')+'  RELOAD':'';
+  if(message)label(message,x,y-32,13,gold,'right')
+ }
+ magHUD(w,h)
+}
+function vitalsHUD(h){
+ const x=30,y=h-54,width=164,plate='#8ed6ff',health=p.hp<=40?'#ff796d':white;
+ box(x,y-3,19,6,health);box(x+6.5,y-9.5,6,19,health);
+ label(Math.ceil(p.hp),x+28,y,26,health,'left','Arial');
+ if(armorMax){
+  local(x+106,y,0,()=>{
+   c.beginPath();c.moveTo(0,-11);c.lineTo(10,-7);c.quadraticCurveTo(10,6,0,11);
+   c.quadraticCurveTo(-10,6,-10,-7);c.closePath();c.fillStyle=plate;c.fill()
+  });
+  label(Math.ceil(armor),x+123,y,26,plate,'left','Arial')
+ }
+ box(x-1,y+19,width+2,14,'#04101cdd');
+ box(x,y+20,width,12,'#42505a');
+ if(armorMax)box(x,y+20,width*armor/armorMax,4,plate);
+ box(x,y+(armorMax?25:20),width*p.hp/100,armorMax?7:12,health);
+ staminaHUD(y-25);
+ const details=keys.KeyI&&p.injuries;
+ if(details)injuryHUD(y-57);
 }
 function issueKit(){
  droppedMags.length=groundKits.length=0;
@@ -4184,7 +4198,6 @@ function supportStep(dt,travel){
  gun.contact=contact;
  gun.support=min(1,gun.support+dt*5/swingWeight())
 }
-function supportLabel(){return gun.support===1?'SUPPORTED':'SETTLING'}
 
 // Weapon motion is independent of the heading used for movement and the camera.
 function weaponMotion(dt,dx,dy){
@@ -4509,21 +4522,26 @@ function traumaStep(dt){
  for(const e of enemies)bloodStep(e,dt);
  dressingStep(dt);careMotion(dt)
 }
-function traumaHUD(y){
- const severe=trauma(p)>0,job=p.dressing;
- if(!p.bleed&&!severe&&!p.shock)return;
- const color=p.bleed||severe?'#ff886e':gold;
- const status=job?(job.packet?(job.held<job.duration*.23?'DRAWING KIT ':'TREATING ')+(job.packet.slot+1)+'/2':'APPLYING PRESSURE'):
-  p.bleed?(severe?'CRITICAL BLEED':'BLEEDING'):severe?'CRITICAL':'ARMOR IMPACT';
- box(26,y,268,25,'#0b141cef');box(26,y,3,25,color);
- label(status,36,y+12,11,color,'left');
- if(job){
-  box(169,y+10,115,5,'#43525a');
-  box(169,y+10,115*min(1,job.held/job.duration),5,teal)
- }else if(p.bleed){
-  const hint='HOLD '+heldLabel('KeyT')+' PRESSURE';
-  label(hint,284,y+12,min(11,125/(hint.length*.65)),white,'right')
- }else if(p.shock)box(169,y+10,115*p.shock,4,gold)
+function traumaHUD(y,pressure){
+ if(!p.bleed||wheel)return;
+ const color='#ff8069';
+ local(37,y+12,0,()=>{
+  c.beginPath();c.moveTo(0,-10);c.bezierCurveTo(-2,-6,-7,0,-7,3);
+  c.arc(0,3,7,Math.PI,0,true);c.bezierCurveTo(7,0,2,-6,0,-10);
+  c.fillStyle=color;c.fill()
+ });
+ if(p.dressing){
+  const job=p.dressing;
+  label(job.packet?'TREATING '+job.zone.toUpperCase():'APPLYING PRESSURE',52,y+12,12,teal,'left');
+  box(30,y+25,164,3,'#43525a');box(30,y+25,164*min(1,job.held/job.duration),3,teal);
+  return
+ }
+ const status=trauma(p)>0?'CRITICAL BLEED':'BLEEDING';
+ label(status,52,y+13,12,color,'left');
+ if(pressure){
+  const x=64+c.measureText(status).width;
+  label('HOLD '+bindLabel('KeyF')+'  PRESSURE',x,y+13,11,white,'left')
+ }
 }
 function wound(o,b,loss){
  if(loss<=0||!o.hp||training)return;
@@ -4561,7 +4579,6 @@ function guardBreathing(e,dt){
  }
 }
 function injuryHUD(y){
- traumaHUD(y-(p.injuries?27:0));
  if(!p.injuries)return;
  box(26,y,268,24,'#061019ef');
  let x=35;
@@ -6366,10 +6383,7 @@ function exertionStep(dt,running,load,rig){
 }
 function staminaHUD(y){
  if(p.fatigue<.01)return;
- const col=p.fatigue>.72?gold:teal;
- box(26,y,182,23,'#061019e6');
- label('STAMINA',34,y+12,11,col,'left');
- box(95,y+10,104,4,'#43525a');box(95,y+10,104*(1-p.fatigue),4,col)
+ box(30,y,164,3,'#43525a');box(30,y,164*(1-p.fatigue),3,p.fatigue>.72?gold:teal)
 }
 // Use the actual fallen actor as evidence. Patrol sight, radio calls and
 // replay capture all read the same world position as the renderer.
@@ -7880,23 +7894,21 @@ function stageLights(){
  c.restore()
 }
 function objectiveStrip(){
- if(state!=='live')return;
- let active=linkTime>0&&!exitZone;
- if(active||fuse>0){
- let col=fuse?'#ff795a':teal;
- let progress=fuse?fuse/90:linkTime/25;
- box(32,113,212,4,'#63727a99');box(32,113,212*progress,4,col);
- if(active)label(room(p)===room(targets[0])&&dist(p,targets[0])<=205?'TRANSMITTING':'PAUSED   /   RETURN TO ZONE',32,134,12,col,'left')
+ local(42,37,PI/4,()=>{
+  c.lineWidth=3;c.strokeStyle=gold;c.strokeRect(-7,-7,14,14)
+ });
+ label(ops[op][0],64,37,18,white,'left','Arial');
+ label(objective(),31,66,15,fuse?gold:white,'left','Arial');
+ if(fuse||linkTime&&!exitZone){
+  box(32,81,212,3,'#63727a99');box(32,81,212*(fuse?fuse/90:linkTime/25),3,fuse?'#ff795a':teal)
  }
- if(time<4.6&&hurt<=0&&!focus&&!stats.fired&&!near&&!nearTask()){
- c.save();c.globalAlpha=min(1,(4.6-time)*2);
- let y=H/min(1.3,max(.72,min(W/1150,H/720)))-227;
- box(32,y,300,65,'#031019c9');box(32,y,3,65,gold);
- label('0'+(op+1)+'   /   '+ops[op][0],49,y+20,17,white,'left','Arial');
- label(entryNames[entryIndex].toUpperCase()+'   /   '+difficulties[difficulty].toUpperCase(),49,y+44,12,gold,'left');c.restore()
+ const grid=circuits[room(p)];
+ if(grid&&!powered(grid.zone)){
+  const status=emergencyLamp(grid)?'EMERGENCY LIGHTING':
+   standby>0&&standby<startupSeconds?'GENERATOR STARTING':'POWER OUT';
+  label(status,32,101,11,gold,'left')
  }
 }
-
 
 function scene({distance:d,body,origin}){
  let eyePos=viewpoint(),casters=shadowActors();
@@ -8390,10 +8402,10 @@ function drawHub(dt){
  operator(p,weaponOrigin(dt));c.restore();vignette();
  c.save();c.scale(s,s);
  const w=W/s,h=H/s,near=nearestStation();
- box(0,0,w,63,'#061019ed');box(0,h-68,w,68,'#061019f5');
+ hudShade(w,h);
  const area=p.y>400?'LOGISTICS':p.y>=bay.door?'OPERATIONS DECK':p.x<-340?'STORES':p.x>bay.x?'EAST AISLE':'WORKSHOP';
  label('09   /   '+area,26,31,21,white,'left','Arial');
- label(`${bindLabel('Tab')}   PLAN      CLICK   LOOK      ESC   MENU`,w-28,32,14,teal,'right');
+ if(!document.pointerLockElement)label('CLICK TO LOOK',w-28,32,13,teal,'right');
  const markers=[];
  for(const [i,t] of stations.entries()){
   const dx=t.x-p.x,dy=t.y-p.y;
@@ -8417,9 +8429,7 @@ function drawHub(dt){
   box(left-82,top+15,164,2,t.color);
   label(t.name,left,top,14,active?'#071117':white);
  }
- staminaHUD(h-96);shoulderHUD(w,h-85);magHUD(w,h);
- label(weapon.name+'   '+feedStatus(weapon.feed)+'    '+(swap?'SWITCHING':reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):'SAFE'),26,h-34,17,teal,'left');
- label(`${bindLabel('KeyX')}   `+equipped[1-slot].name+'     '+gearOptions[5][kit[5]+1]+'   /   '+gearOptions[6][kit[6]+1],w/2,h-34,14,white);
+ staminaHUD(h-32);weaponHUD(w,h);
  if(ttl>0)label(hubMessage,w/2,h-105,16,gold);
  else if(near>=0)actionCard(w,h,{title:'Operations',tap:near===2?'Range menu':'Open '+stations[near].name});
  if(keys.Tab)deckMap(w,h);
@@ -8613,14 +8623,15 @@ function rangeHUD(){
  vignette();
  const s=hubScale(),w=W/s,h=H/s;
  c.save();c.scale(s,s);
- box(0,0,w,66,'#061119ed');box(0,h-70,w,70,'#061119ed');
- staminaHUD(h-96);shoulderHUD(w,h-85);magHUD(w,h);
+ hudShade(w,h);
+ staminaHUD(h-32);weaponHUD(w,h);
  label(course?'BREAKWATER   /   0'+(run.stage+1):['PRECISION','MOVING PLATES','REACTION'][rangeMode],26,33,20,gold,'left','Arial');
  label((course?run.plates+' / '+goalCount+' TARGETS':stats.hits+' HITS    '+stats.fired+' SHOTS')+'     '+Math.round(100*accuracy(stats))+'%',w/2,33,17,teal);
  if(course)label(duration(elapsed()),w-26,34,24,white,'right');
- else interactionHUD(w,h);
- label(weapon.name+'    '+feedStatus(weapon.feed),27,h-35,22,white,'left','Arial');
- label(reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):swap?'SWITCHING':!ammo?`${bindLabel('KeyR')}   RELOAD`:course?`${bindLabel('ShiftLeft')}   RUN      ${bindLabel('ControlLeft')}   CROUCH      ${bindLabel('Tab')}   MAP      ${bindLabel('KeyP')}   PAUSE`:`${bindLabel('Mouse2')}   FOCUS     ${bindLabel('KeyR')}   RELOAD     ${bindLabel('KeyX')}   SWAP     ${bindLabel('KeyP')}   PAUSE`,w-24,h-34,15,gold,'right');
+ else if(!wheel&&!keys.KeyI&&!reload&&!swap){
+  const a=interactionList()[0];
+  if(a)label(bindLabel('KeyF')+'  '+a.tap.toUpperCase()+'     SCROLL  OPTIONS',w-26,33,13,white,'right')
+ }
  if(course){
   const g=gates[run.stage]||{x:0,y:finishY};
   const dx=g.x-p.x,dy=g.y-p.y;
@@ -8632,18 +8643,9 @@ function rangeHUD(){
   if(msg){box(w/2-174,h-129,348,35,'#07151df0');label(msg,w/2,h-111,15,gold)}
   if(keys.Tab)deckMap(w,h)
  }else{
-  const cover=p.brace||findPlayerCover();
-  if(cover){
-   const hint=gun.contact?weapon.name.toUpperCase()+'   /   '+supportLabel():p.brace?(cover.low?`${bindLabel('Mouse2')}   RISE`:`${bindLabel('Mouse2')}   PEEK`)+`     ${bindLabel('Space')}   LEAVE`:`${bindLabel('Space')}   TAKE COVER`;
-   const left=26,top=h-139,width=gun.contact?202:272;
-   box(left,top,width,34,'#07151df0');label(hint,left+width/2,top+17,14,teal);
-   if(gun.contact)box(left,top+32,width*gun.support,2,teal)
-  }
-  if(!cover){
-   const a=atan2(bay.x-p.x,p.y-bay.door)-p.a;
-   local(39,100,a,()=>{for(let k of [-1,1])line(0,-12,k*9,9,teal,4)});
-   label(!downrange()?'SAFE   /   HUB':'HUB',63,101,14,teal,'left')
-  }
+  const a=atan2(bay.x-p.x,p.y-bay.door)-p.a;
+  local(39,100,a,()=>{for(let k of [-1,1])line(0,-12,k*9,9,teal,4)});
+  label('HUB',63,101,14,teal,'left');
   // Recent spread on the last paper target, independent of camera rotation.
   const t=run.last;
   if(t){
@@ -9111,28 +9113,16 @@ function floorPlan(print=false,layout=null){
  c.restore()
 }
 
+function hudShade(w,h){
+ let g=c.createLinearGradient(0,0,0,h);for(let [i,v] of [[0,'#04090ee6'],[.2,'#04101a00'],[.72,'#04101a00'],[1,'#03080eef']])g.addColorStop(i,v);box(0,0,w,h,g);
+}
 function missionScale(){return min(1.3,max(.72,min(W/1150,H/720)))}
 function hud(){
  let scale=missionScale(),w=W/scale,h=H/scale,m=w/2;
  c.save();c.scale(scale,scale);
- let g=c.createLinearGradient(0,0,0,h);for(let [i,v] of [[0,'#04090ee6'],[.2,'#04101a00'],[.72,'#04101a00'],[1,'#03080eef']])g.addColorStop(i,v);box(0,0,w,h,g);
- for(let i=0;i<3;i++)line(32+i*9,50,42+i*9,27,gold,6);
- label('NIGHT SHIFT',77,40,23,white,'left','Arial');
- label('DOCK 09',32,72,13,gold,'left');label(' /  '+objective(),94,72,13,fuse?gold:white,'left');
- if(state==='live'&&w>860){
-  let area=rooms[sector(p.x,p.y)]?.[4]||['SOUTH YARD','NORTH ROAD','WEST LANE','EAST LANE'][sector(p.x,p.y)-15];
-  label(area+`   /   ${bindLabel('Tab')}  MAP`,32,96,11,'#adbec6','left');
-  const grid=circuits[room(p)];
-  if(grid&&!powered(grid.zone)){
-   const status=emergencyLamp(grid)?'EMERGENCY LIGHTING':
-    standby>0&&standby<startupSeconds?'GENERATOR STARTING':'POWER OUT';
-   label(status,32,115,11,gold,'left')
-  }
- }
- objectiveStrip();stanceHUD(w,h);staminaHUD(h-171);injuryHUD(h-(p.fatigue<.01?172:198));let seconds=Math.floor(time),pad=n=>String(n).padStart(2,'0');
- label(pad(Math.floor(seconds/60))+':'+pad(seconds%60),w-32,40,22,white,'right');
- oval(w-116,40,4,4,state==='live'?'#82eac1':gold);
- label(state==='live'?`${bindLabel('KeyP')}  /  PAUSE`:'OP  —  01',w-32,70,12,'#bcc6c9','right');
+ hudShade(w,h);
+ objectiveStrip();
+ label(clockText(Math.floor(time)),w-30,37,16,white,'right');
  if(w>800){
  let a=p.a*180/PI;
  for(let i=Math.floor(a/5)-10;i<=Math.floor(a/5)+10;i++){
@@ -9143,36 +9133,11 @@ function hud(){
  }
  c.globalAlpha=1;label('▲',m,60,12,gold)
  }
- let y=h-47;
- box(32,y-8,21,7,gold);box(39,y-15,7,21,gold);label(p.hp,64,y-5,28,white,'left','Arial');
- for(let i=0;i<5;i++)box(33+i*31,y+18,28,5,i<p.hp/20?(p.hp<=40?'#ff614f':white):'#596066');
- label('ARMOR '+armor+'   /   '+['LIGHT','PATROL','HEAVY'][kit[5]],32,y-36,12,'#95cfe9','left');
- shoulderHUD(w,y-55);
- ammoPanel(w,h-151);magHUD(w,h);
- const inMag=weapon.feed.inserted?.rounds||0,capacity=weapon.cap-Number(weapon.feed.tube);
- let low=ammo<=max(1,weapon.cap*.2);
- label(String(inMag).padStart(2,'0'),w-76,y-3,39,low?gold:white,'right','Arial');
- label('/ '+capacity,w-31,y+2,16,'#c5ced2','right');
- label(weapon.name.toUpperCase()+' / '+weapon.mode,w-32,y+23,12,gold,'right');
- label(`[${bindLabel('KeyX')}]  `+equipped[1-slot].name.toUpperCase()+'   '+loaded(equipped[1-slot].feed),w-32,y-36,12,'#b6cad5','right');
- for(let j=0;j<capacity;j++)box(w-235+j*89/capacity,y+18,max(1,89/capacity-1),7,j<inMag?low?gold:'#dae2e2':'#414a4e');
- drawWeapon(weapon,w-195,y-5,95,true);
- if(kit[6]===4){
-  const color=goggles?(overload>.65?gold:'#91f6bd'):white;
-  label('['+bindLabel('KeyG')+']  NVG   /   '+(goggles?(overload>.65?'GLARE':'ON'):'OFF'),m,y+3,14,color);
-  if(goggles){
-   box(m-54,y+16,108,3,'#435458');
-   box(m-54,y+16,108*(1-overload),3,color)
-  }
- }else if(p.dressing?.packet){
-  const job=p.dressing;
-  label('HOLD '+heldLabel('KeyG')+'   /   '+job.zone.toUpperCase()+'   '+(job.duration-job.held).toFixed(1)+' s',m,y+3,14,teal)
- }else if(kit[6]===5)label('WEDGES  ×'+charges,m,y+3,14,teal);
- else if(gun.steady<.35)label((kit[6]===1&&!p.bleed?'':'HOLD ')+`[${bindLabel('KeyG')}]  `+['FLASH','MEDKIT','DECOY','SMOKE','NVG','WEDGE'][kit[6]]+'  ×'+charges,m,y+3,14,charges?white:'#7e898d');
+ vitalsHUD(h);weaponHUD(w,h);
  let msg=swap?'SWITCHING':reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):weapon.feed.job?bindLabel('KeyR')+'  RESUME RELOAD':!ammo&&!reserve(weapon.feed)?emptyPrompt():ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:'';
  const a=p.action;
  if(a?.manual)msg=(a.closing?'CLOSING':'OPENING')+'  '+Math.round(Math.abs(a.door.turn)*180/PI)+'°    RELEASE '+heldLabel('KeyH')+' TO STOP';
- if(p.dressing&&!p.dressing.packet)msg='APPLYING PRESSURE';
+ if(p.dressing)msg='';
  awarenessHUD(m);
  if(security.exposure>0){
   const x=m-124,y=95;
@@ -9183,17 +9148,14 @@ function hud(){
  if(a?.body)msg=a.search?(canRestock(a.body)?'RECOVERING MEDKIT':'SEARCHING GUARD'):a.age<gripTime?'TAKING HOLD':'RELEASE '+heldLabel('KeyB')+'   /   DROP BODY';
  if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
- const card=!keys.KeyI&&interactionHUD(w,h);
- if(!card&&!wheel&&!msg&&!p.action&&!p.dressing&&!keys.KeyI&&!fire&&!focus&&gun.steady<.35)
-  label('SCROLL   /   KIT',m,h-72,11,'#9fb4bf');
- if(msg&&state==='live'){
+ const card=interactionHUD(w,h);
+ if(msg&&state==='live'&&!wheel){
  const l=msg.length*8+32,aiming=gun.steady>=.35;
  const cx=aiming?w-32-l/2:m,top=card?h-223:aiming?h-190:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
  if(p.action?.body)box(cx-l/2,top+30,l*min(1,p.action.age/(p.action.search?p.action.span:gripTime)),3,teal);
  if(p.action?.pickup||p.action?.wedge)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
  if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
- if(p.dressing)box(cx-l/2,top+30,l*min(1,p.dressing.held/p.dressing.duration),3,teal);
  if(reload)box(cx-l/2,top+30,l*reloadProgress(),2,gold)
  }
  if(hurt>0)local(m,h*.62,angleHit-p.a,()=>{c.beginPath();c.arc(0,0,83,-1.96,-1.18);c.strokeStyle='#ff4935';c.lineWidth=5;c.stroke()});
@@ -9320,7 +9282,7 @@ function uiDraw(now){
  txt('Drop the red plates before passing each gate.',0,292,18);
  txt(`Crouch with ${bindLabel('ControlLeft')} under the amber beam in bay 02.`,0,333,18);
  mono('+3s   MISSED PLATE       +5s   BLUE CROSS HIT',0,390,16,gold);
- mono(`${movementLabel()}   MOVE     ${bindLabel('ShiftLeft')}   RUN     ${bindLabel('Tab')}   PLAN     ${bindLabel('KeyP')}   PAUSE`,0,431,14);
+ mono(`${movementLabel()}   MOVE     ${bindLabel('ShiftLeft')}   RUN     ${bindLabel('Tab')}   PLAN`,0,431,14);
  option('START RUN',497,()=>startRange(true));option('BACK',552,trainingMenu);
  const x=end-231;
  box(x-159,113,318,479,'#07151ef5');

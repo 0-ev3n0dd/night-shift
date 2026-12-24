@@ -86,6 +86,12 @@ Each plan closes seven interior doors, prioritizing routes near the objective. A
 
 One of ten guards monitors five sweeping cameras in Security. Sustained exposure for about 1.1 seconds costs Ghost and radios the three nearest available guards. Stunning the operator or drawing them away stops new reports. At the desk hold V for live tactical feeds. Time keeps running. Press F to shut down cameras and the radio repeater and release remaining locks. Barricades stay in place.
 
+### Gameplay HUD
+
+Use `weaponHUD` for missions, hub and range. `loaded` counts the chamber once. `reserveCount` excludes empty magazines and anything outside a pocket. Keep individual magazines, chamber details and injury breakdowns in inspection. `vitalsHUD` draws health and armor against their respective maximums. Only show a control prompt where the corresponding action can be used. `interactionHUD` sends bleeding to `traumaHUD` beside HP and suppresses the center card for pressure. The direct shortcut stays available without a second hint.
+
+Run `python tests/hud.py` to check the six weapon feeds, armor strip, inspection and remapped pressure prompts, including priority at a door.
+
 ### Controls
 
 The interaction card and wheel share `interactionList`. Add contextual equipment there and dispatch it in `useInteraction`. Future tools should reuse Interact and show a single available action directly. Keep controls for common combat actions accessible without opening the wheel.
