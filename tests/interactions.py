@@ -24,7 +24,8 @@ with sync_playwright() as runner:
     mouse.wheel(0, 120)
     page.wait_for_function("choice?.id==='ease'", polling=30, timeout=3000)
     run("frame(last+1)")
-    mouse.move(490, 440)
+    x, y, scale = run("()=>{const {x,y,scale}=wheelLayout();return [x,y,scale]}")
+    mouse.move(x-68*scale, y+40*scale)
     assert run("choice.id==='wedge'&&!p.a&&!p.action&&charges===2")
     mouse.click(490, 440, button="right")
     assert run("!wheel&&!choice&&!focus&&!leaf.open")
@@ -126,6 +127,21 @@ with sync_playwright() as runner:
         key.press("ArrowUp")
         run("frame(last+1)")
         assert run("choice.id==='wedge'")
+        x, y, scale = run("()=>{const {x,y,scale}=wheelLayout();return [x,y,scale]}")
+        radius = 100 * scale
+        assert x-radius > width*.65 and x+radius < width
+        assert y-radius > 0 and y+radius < height - run("151*missionScale()")
+        # Painting the wheel must leave the world outside the ring unchanged.
+        assert run("""()=>{
+          c.save();c.setTransform(Z,0,0,Z,0,0);
+          box(0,0,W,H,'#ffffff');drawWheel();c.restore();
+          const pixels=c.getImageData(0,0,Math.floor(W*.65*Z),Math.floor(H*Z)).data;
+          return new Uint32Array(pixels.buffer).every(pixel=>pixel===0xffffffff)
+        }""")
+        mouse.move(x, y-79*scale)
+        assert run("choice.id==='door'")
+        mouse.move(x+68*scale, y+40*scale)
+        assert run("choice.id==='ease'")
         key.press("Escape")
     assert not errors, errors
     browser.close()

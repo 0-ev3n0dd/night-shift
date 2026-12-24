@@ -2650,11 +2650,12 @@ function pointWheel(e){
  const list=interactionList(true);
  if(!list.length){closeWheel();return}
  const locked=document.pointerLockElement===canvas;
- const dx=locked?wheel.x+e.movementX:e.clientX-W/2;
- const dy=locked?wheel.y+e.movementY:e.clientY-H/2;
- const r=hypot(dx,dy),limit=locked?84:170;
+ const {x,y,scale}=wheelLayout();
+ const dx=locked?wheel.x+e.movementX:e.clientX-x;
+ const dy=locked?wheel.y+e.movementY:e.clientY-y;
+ const r=hypot(dx,dy),limit=locked?84:100*scale;
  wheel.x=dx*min(1,limit/max(1,r));wheel.y=dy*min(1,limit/max(1,r));
- if(r<(locked?12:40))return;
+ if(r<(locked?12:28*scale))return;
  const index=Math.round((atan2(dy,dx)+PI/2)*list.length/tau);
  choice=list[(index+list.length)%list.length]
 }
@@ -2688,37 +2689,53 @@ function wheelGlyph(id,x,y,color){
   c.stroke(glyphCache.get(type))
  })
 }
+// Use the same screen-space anchor for rendering and unlocked pointer input.
+function wheelLayout(){
+ const hud=training?hubScale():missionScale();
+ const scale=min(1.16,W/330,H/345,max(.84,H/765));
+ const radius=100*scale;
+ return {x:W-26*hud-radius,y:max(radius+8,H-(training?96:169)*hud-radius),scale}
+}
 function drawWheel(){
  const list=interactionList(true),i=interactionIndex(list);
  if(!choice||list.length<2){closeWheel();return}
- const active=list[i],step=tau/list.length,scale=min(1.24,W/510,H/580);
- box(0,0,W,H,'#01091177');
- c.save();c.translate(W/2,H/2);c.scale(scale,scale);
- oval(0,0,213,213,'#04111aee');
+ const active=list[i],step=tau/list.length,{x,y,scale}=wheelLayout();
+ c.save();c.translate(x,y);c.scale(scale,scale);
+ oval(0,0,100,100,'#04111abc');
  for(let j=0;j<list.length;j++){
-  const a=list[j],mid=j*step-PI/2,start=mid-step/2+.012,end=mid+step/2-.012;
-  const on=j===i,tint=on?gold:'#d2e0e6';
-  c.beginPath();c.arc(0,0,205,start,end);c.arc(0,0,99,end,start,true);c.closePath();
-  c.fillStyle=on?'#553c1b':'#152735';c.fill();
-  c.beginPath();c.arc(0,0,207,start,end);c.lineWidth=on?5:1.5;c.strokeStyle=on?gold:'#597080';c.stroke();
-  const x=151*cos(mid),y=151*sin(mid);
-  const text=({inspect:'INSPECT',lamp:'LIGHT',nvg:'NVG',shoulder:'SHOULDER',drop:'DROP MAG',reload:'RELOAD',heal:'MEDKIT',mag:'RECOVER',spare:'AMMO',swap:'SWAP',cut:'CUT LINK',feeds:'FEEDS',body:a.tap==='Take medkit'?'MEDKIT / DRAG':a.tap?'SEARCH / DRAG':'DRAG',door:a.tap&&a.hold?'OPEN / KICK':null,task:'OBJECTIVE',breaker:'POWER',pressure:'PRESSURE',sealed:'BLOCKED',wedge:a.target.wedge?'REMOVE':'WEDGE',armory:'ARMORY',reset:'RESET',drill:'DRILL'})[a.id]||a.tap||a.hold;
-  wheelGlyph(a.id,x,y-10,tint);
-  label(text.toUpperCase(),x,y+16,min(14,131/text.length),tint)
+  const mid=j*step-PI/2,start=mid-step/2+.022,end=mid+step/2-.022;
+  const on=j===i;
+  c.beginPath();c.arc(0,0,96,start,end);c.arc(0,0,61,end,start,true);c.closePath();
+  c.fillStyle=on?'#ffc355ec':'#1c354490';c.fill();
+  c.beginPath();c.arc(0,0,98,start,end);c.lineWidth=on?3:1;c.strokeStyle=on?gold:'#7596a690';c.stroke();
+  wheelGlyph(list[j].id,79*cos(mid),79*sin(mid),on?'#0a1923':white)
  }
- oval(0,0,92,92,'#06131c');
- label(active.title.toUpperCase(),0,-58,12,teal);
- const key=bindLabel('KeyF'),width=max(38,12+key.length*10);
- box(-width/2,-39,width,28,gold);label(key,0,-24,16,'#09141e');
- const lines=[active.tap,active.hold?'HOLD  '+active.hold:''].filter(Boolean);
- lines.forEach((s,j)=>label(s.toUpperCase(),0,lines.length===1?19:10+j*25,min(15,246/s.length),j?gold:white));
- label((i+1)+' / '+list.length,0,62,11,'#9aafbd');
+ oval(0,0,58,58,'#06131cd9');
+ const key=bindLabel('KeyF'),width=max(24,10+key.length*9);
+ box(-width/2,-41,width,20,gold);label(key,0,-31,13,'#09141e');
+ // Wrap the current action instead of fitting a legend around every icon.
+ const lines=[];
+ c.font='bold 12px Consolas,monospace';
+ for(const text of active.tap?[active.tap,active.hold&&'Hold '+active.hold]:['Hold',active.hold]){
+  if(!text)continue;
+  let line='';
+  for(const word of text.toUpperCase().split(/ +/)){
+   const next=line?line+' '+word:word;
+   if(line&&c.measureText(next).width>93){lines.push(line);line=word}
+   else line=next
+  }
+  lines.push(line)
+ }
+ const spacing=min(16,56/lines.length);
+ lines.forEach((line,n)=>{
+  const top=10+(n-(lines.length-1)/2)*spacing;
+  const available=2*Math.sqrt(54**2-(Math.abs(top)+6)**2);
+  label(line,0,top,min(12,available/(line.length*.7)),active.tap?(n&&active.hold?gold:white):n?white:teal)
+ });
  if(wheel.x||wheel.y){
   const angle=atan2(wheel.y,wheel.x);
-  oval(96*cos(angle),96*sin(angle),4,4,white)
+  oval(59*cos(angle),59*sin(angle),3,3,teal)
  }
- box(-201,227,402,34,'#04121cf2');
- label('POINT OR SCROLL    /    '+bindLabel('Mouse2')+' CANCEL',0,244,13,white);
  c.restore()
 }
 function cycleInteraction(dir){
@@ -9073,8 +9090,9 @@ function floorPlan(print=false,layout=null){
  c.restore()
 }
 
+function missionScale(){return min(1.3,max(.72,min(W/1150,H/720)))}
 function hud(){
- let scale=min(1.3,max(.72,min(W/1150,H/720))),w=W/scale,h=H/scale,m=w/2;
+ let scale=missionScale(),w=W/scale,h=H/scale,m=w/2;
  c.save();c.scale(scale,scale);
  let g=c.createLinearGradient(0,0,0,h);for(let [i,v] of [[0,'#04090ee6'],[.2,'#04101a00'],[.72,'#04101a00'],[1,'#03080eef']])g.addColorStop(i,v);box(0,0,w,h,g);
  for(let i=0;i<3;i++)line(32+i*9,50,42+i*9,27,gold,6);

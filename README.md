@@ -8,7 +8,7 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 **F** uses the action shown on the card. Tap to open a door or search a guard. Hold to kick, drag, complete an objective or extract. Release to stop dragging.
 
-**Scroll** when the card offers several actions. Point at a segment or scroll to highlight it, then tap or hold **F** as shown in the center. Right-click to cancel. Up and Down also cycle choices if those arrows are unbound. The simulation continues while you choose. The wheel uses the current Interact and Focus bindings.
+**Scroll** when the card offers several actions. A compact wheel opens above your ammo display. Its center shows the highlighted action. Point at a segment or scroll to highlight it, then tap or hold **F** as shown in the center. Right-click to cancel. Up and Down also cycle choices if those arrows are unbound. The simulation continues while you choose. The wheel uses the current Interact and Focus bindings.
 
 - At a door, select **Ease** and hold F to control the opening. Release to stop. Select **Wedge** when equipped and within reach of a closed latch.
 - Near a guard, scroll between body handling, compatible ammo and swapping primary weapons. A nearby door or objective keeps its normal priority.
