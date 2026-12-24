@@ -111,13 +111,14 @@ Guards suffer the same types of impairment. An impact low on a standing guard ca
 
 Armor can briefly knock your aim off target and muffle nearby sounds. Only damage that gets through can cause bleeding. A hard hit or several hits in quick succession can start blood loss. Further wounds can speed it up. Below 35% health, injured players and guards move more slowly, reload more slowly and have more trouble aiming.
 
-Selecting **Medkit ×2** in the armory puts two 0.75 kg packets on your belt. Hold **I** to see which slots are issued, found or empty. Tap **B** near a fallen guard to recover an unused packet if you have an empty medical slot. If both slots are full, you can return for the packet later. Guards who finished treating a teammate have already used theirs.
+In **Armory → Equipment**, choose **Wrap ×2** (180 g each) or **Medkit ×2** (750 g each). Both use two belt slots. Hold **I** to see which slots are issued, found or empty. Tap **B** near a fallen guard to refill one empty slot with the matching supply from their unused aid packet. If both slots are full, you can return for the packet later. Guards who finished treating a teammate have already used theirs.
 
-When **BLEEDING** appears beside HP, get to safety and stop moving. Hold **F** when the pressure prompt appears. If another interaction takes priority, choose pressure from the wheel or use **T** directly. Blood loss continues during treatment.
+When **BLEEDING** appears beside HP, get to safety and stop moving. With supplies, hold **F** and release on the equipped treatment or manual pressure. Tap **F** to repeat the selected action when prompted, or tap again to cancel. If pressure is your only option, hold **F** until it finishes. Blood loss continues during treatment.
 
 - **Hold T for 3.6 seconds** to apply pressure with any loadout. This stops bleeding and leaves your health unchanged. In training, T still cycles drills.
+- **Hold G for 1 second** with a wrap to stop active bleeding. HP and existing injuries stay unchanged.
 - **Hold G for 1.65 seconds** with a medkit equipped to stop bleeding and restore up to 40 HP. When you aren’t bleeding, tap G for immediate healing.
-- During bleeding treatment, releasing the key, moving, firing, taking a hit or pausing cancels the action and preserves the packet.
+- Moving, firing, taking a hit or pausing interrupts bleeding treatment and preserves the packet. Releasing a direct shortcut early also cancels treatment.
 
 Healing half your missing health cuts each injury in half. Guards can bleed out too. A teammate must finish first aid to stop the bleeding and restore health.
 
