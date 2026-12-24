@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 4C, Armory\
-**Next milestone** — Phase 4C, Step 41 — Attachment model detail (proposed)
+**Next milestone** — Phase 4C, Step 42 — Physical kit preparation (proposed)
 
-**Last gameplay release** — [#57](https://github.com/0-ev3n0dd/night-shift/pull/57) includes the Step 39 workbench. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51661950098) succeeded at `e2af7f0`.
+**Last gameplay release** — [#58](https://github.com/0-ev3n0dd/night-shift/pull/58) includes Step 40 weapon inspection. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51662607855) succeeded at `5566657`.
 
-**In development** — Step 40 is implemented on `feature/inspection-step40` and awaits release.
+**In development** — Step 41 is implemented on `feature/attachments-step41` and awaits release.
 
-For Step 41, refine attachment models across the workbench, player and guard views. Check alignment during inspection, swaps and reloads on both shoulders.
+For Step 42, show how the selected magazines and utility items fit on the vest and belt while preparing a kit at the workbench. Verify that saving equips the previewed arrangement and cancelling preserves the current kit.
 
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
@@ -115,8 +115,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 37. Phase 4B non-lethal equipment and restraints (deployed).
 38. Phase 4C saved loadout presets (deployed).
 39. Phase 4C interactive armory workbench (deployed).
-40. Phase 4C weapon inspection (implemented on branch).
-41. Phase 4C attachment model detail (proposed next).
+40. Phase 4C weapon inspection (deployed).
+41. Phase 4C attachment model detail (implemented on branch).
+42. Phase 4C physical kit preparation (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -195,7 +196,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Four local loadout presets with legacy migration, preview, copy, save and cancel.
 - [x] Interactive workbench with clickable primary fittings, model previews, handling stats and weight differences.
 - [x] Weapon inspection for all six weapons using the existing inventory hold, with a live view of the equipped weapon.
-- [ ] Further attachment detail and physical kit preparation. Primary ammo selection is available in the armory.
+- [x] Detailed sights, muzzle devices and grips across the workbench, player and guards.
+- [ ] Physical kit preparation. Primary ammo selection is available in the armory.
 
 ## Phase 5 — Living environments
 
@@ -312,5 +314,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/workbench-step39` | Phase 4C, Step 39 — Interactive workbench | Clickable muzzle, sight and grip indicators, temporary fitting previews, handling metrics and load balance. Checked all four primaries and two fixed sidearms at three viewport sizes, preset persistence, cancellation, integration, four missions and byte-identical repacking. Unpublished. Step 40 proposes weapon inspection. |
 | [#57](https://github.com/0-ev3n0dd/night-shift/pull/57) / `e2af7f0` | Phase 4C, Step 39 released | GitHub Pages confirmed the interactive workbench release. |
 | `feature/inspection-step40` | Phase 4C, Step 40 — Weapon inspection | Grip and receiver animation, current fittings and inventory controls. Checked six weapons at 30/60/144 Hz, interruption, paused reload, chamber preservation, remapping, wheel, HUD, mission simulations and byte-identical repack. Nearby obstacles can suppress the turn. Unpublished. Step 41 proposes attachment detail. |
+| [#58](https://github.com/0-ev3n0dd/night-shift/pull/58) / `5566657` | Phase 4C, Step 40 released | GitHub Pages confirmed the weapon inspection release. |
+| `feature/attachments-step41` | Phase 4C, Step 41 — Attachment model detail | Shared mounts for workbench markers and grip contact, projected optics and muzzle openings. Checked 108 primary combinations, both shoulders, guard poses, reloads, swaps, inspection, workbench, four missions and byte-identical repacking. Fine machining details appear in larger side views. Sidearm fittings remain fixed. Unpublished. Step 42 proposes physical kit preparation. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

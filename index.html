@@ -8001,12 +8001,14 @@ function operator(o,origin){
     span([tip[0]-2,tip[1]-1],[tip[0]+2,tip[1]],2,fresh?gold:'#171f24')
    }
   }
+  function gripPoint(point,profile){
+   const [x,y]=profile.grip;
+   return point(profile.start+profile.unit*x,-2,(-y-4)*.18)
+  }
   function primaryHand(point,k){
    if(k>0)return point(12,2,-1);
-   const grip=primary.grip;
-   const stretch=max(0,bank*stock);
-   const hold=grip?primaryProfile.start+primaryProfile.unit*227-4*stretch:min(32,primary.len-11)-6*stretch;
-   return point(hold,-2,grip===1?-5:grip===2?-3:-1)
+   if(primary.grip)return gripPoint(point,primaryProfile);
+   return point(min(32,primary.len-11)-6*max(0,bank*stock),-2,-1)
   }
   function swapHand(k){
    const from=primaryHand(primaryPoint,k),to=pistolPoint(30-k,k*2,-5);
@@ -8045,11 +8047,11 @@ function operator(o,origin){
      shoulderPt=[vestCenter[0]+sx*cos(vestAngle)-sy*sin(vestAngle),
                  vestCenter[1]+sx*sin(vestAngle)+sy*cos(vestAngle)]
     }else shoulderPt=joint(shift+k*15,lean-k*2,eye-1);
-    let grip=k===1?12:min(32,model.len-11)-6*max(0,bank);
-    const foregrip=!own&&k<0&&model.grip;
-    if(foregrip)grip=profile.start+profile.unit*227-4*max(0,bank);
     let hand;
-    if(!own)hand=gunPoint(grip,k*2,foregrip===1?-5:foregrip===2?-3:-1);
+    if(!own){
+     const grip=k===1?12:min(32,model.len-11)-6*max(0,bank);
+     hand=k<0&&model.grip?gripPoint(gunPoint,profile):gunPoint(grip,k*2,-1)
+    }
     else if(!swap)hand=sidearm?pistolPoint(30-k,k*2,-5):primaryHand(primaryPoint,k);
     else hand=swapHand(k);
     if(k<0){
@@ -9278,7 +9280,13 @@ function weaponProfile(w){
  const length=pistol?178:short?315:pump?395:long?433:373;
  const start=pistol?25:-6,unit=(w.len+(pistol?14:0)-(w.quiet?8:0)-start)/length;
  const end=length+(w.quiet?8/unit:0);
- const parts=[],model={end,parts,start,unit};
+ const parts=[],trim=[],model={end,parts,trim,start,unit};
+ // Keep small machining marks off the per-frame projected meshes.
+ const detail=(color,...xy)=>trim.push({color,xy});
+ const stripe=(color,x,y,w,h)=>detail(color,x,y,x+w,y,x+w,y+h,x,y+h);
+ const screw=(x,y)=>{
+  stripe('black',x-2,y-2,4,4);stripe('rim',x-1,y-.7,2,1.4)
+ };
  const solid=(width,color,...xy)=>parts.push({width,color,xy});
  const rect=(width,color,x,y,l,h)=>solid(width,color,x,y,x+l,y,x+l,y+h,x,y+h);
  // Insets live on the side of the previous solid, with no top face.
@@ -9316,8 +9324,29 @@ function weaponProfile(w){
   }
   rect(6,'blue',195,-9,tip-191,10);
   if(pump)rect(6,'blue',209,12,tip-216,6);
-  rect(w.muzzle===1?15:9,w.muzzle===1?'steel':'blue',tip,-13,end-tip,w.muzzle===1?19:15);
-  if(w.muzzle===2)for(let i=0;i<3;i++)inset('black',tip+3+5*i,-9,2,9);
+  // End stays at the simulated muzzle, including the suppressor extension.
+  const brake=w.muzzle===2,collar=brake?tip-11:tip;
+  if(w.muzzle===1){
+   rect(11,'blue',tip-5,-12,12,16);
+   solid(14,'blue',tip+4,-12,tip+10,-15,end-4,-15,end,-12,end,4,end-4,7,tip+10,7,tip+4,3);
+   rect(15,'steel',tip+9,-16,10,24);
+   rect(15,'black',end-6,-15,5,22);
+   stripe('rim',tip+20,-13,end-tip-27,2);
+   stripe('black',tip+19,2,end-tip-25,4);
+   for(let x=tip+10;x<tip+19;x+=3)stripe('blue',x,-15,1.6,22);
+   for(let x=end-18;x<end-7;x+=4)stripe('black',x,-14,1.5,19);
+   stripe('orange',tip+20,-6,4,3)
+  }else if(brake){
+   solid(11,'steel',collar,-10,collar+5,-14,end-2,-14,end,-12,end,3,end-3,5,collar+5,5,collar,1);
+   rect(10,'blue',collar-4,-12,7,15);
+   for(let x=collar+6;x<end-5;x+=7)solid(0,'black',x,-11,x+5,-11,x+3,2,x-2,2);
+   stripe('rim',collar+5,-14,21,1.5)
+  }else{
+   rect(9,'blue',tip,-12,18,15);
+   rect(10,'steel',tip,-13,5,17);
+   inset('black',tip+7,-8,10,6);
+   stripe('rim',tip+6,-11,11,1)
+  }
   rect(16,'steel',98,-20,116,32);
   inset('blue',106,3,97,9);inset('black',147,-13,44,10);inset('blue',152,-11,31,6);
   if(!pump)rect(16,'blue',167,8,37,10);
@@ -9325,25 +9354,70 @@ function weaponProfile(w){
   inset('blue',207,6,rail-208,6);
   for(let j=213;j<rail-5;j+=11)inset(pump?'blue':'black',j,-10,pump?3:7,pump?17:9);
   rect(12,'blue',101,-23,rail-101,5);
-  if(w.grip===1)rect(10,'blue',219,10,16,36);
-  if(w.grip===2)solid(11,'blue',210,10,252,10,227,28,211,28);
+  // The model, support palm and interactive mount use one contact point.
+  const grip=short?230:pump?249:237,base=pump?17:11;
+  const palmY=base+(w.grip===1?20:w.grip===2?10:0);
+  model.grip=[grip,palmY];
+  model.muzzle=[(collar+end)/2,-5];
+  if(w.grip){
+   const x=grip,b=base+5;
+   rect(13,'black',x-14,base-2,29,8);
+   stripe('steel',x-13,base,26,3);
+   screw(x-8,base+2);screw(x+8,base+2);
+   if(w.grip===1){
+    solid(10,'blue',x-10,b,x+10,b,x+7,b+7,x+7,b+26,x+10,b+30,x+8,b+33,x-9,b+33,x-8,b+7);
+    rect(11,'black',x-9,b+28,18,5);
+    for(let j=6;j<27;j+=4)stripe('black',x-7,b+j,13,2);
+    stripe('steel',x-7,b+4,2,23)
+   }else{
+    solid(11,'blue',x-18,b,x+22,b,x+22,b+4,x+16,b+4,x-5,b+18,x-17,b+18);
+    solid(0,'black',x-11,b+3,x+8,b+3,x-6,b+13,x-11,b+13);
+    detail('steel',x-6,b+16,x+14,b+3,x+17,b+3,x-5,b+18);
+    stripe('black',x-18,b+15,8,4)
+   }
+  }
   if(w.sight===2){
-   for(const x of [145,181])rect(9,'blue',x,-40,8,19);
-   rect(11,'blue',120,-42,100,15);
-   rect(16,'steel',112,-46,28,22);rect(18,'steel',197,-48,32,26);
-   inset('glass',224,-46,5,21)
+   // Scope body, flared objective, ocular ring and elevation turret.
+   rect(12,'black',133,-29,70,7);
+   solid(11,'blue',114,-46,138,-46,149,-42,186,-42,204,-49,226,-49,226,-24,204,-24,186,-30,149,-30,138,-26,114,-26);
+   for(const x of [144,186]){
+    rect(13,'steel',x,-45,9,22);
+    stripe('blue',x+2,-43,5,14);screw(x+4,-26)
+   }
+   rect(16,'black',110,-48,13,24);
+   rect(18,'steel',219,-50,10,27);
+   inset('glass',225,-47,4,21);
+   rect(10,'steel',163,-53,15,12);
+   rect(12,'black',161,-54,19,5);
+   stripe('rim',125,-45,13,2);stripe('rim',154,-41,31,2);
+   stripe('blue',205,-29,16,4);stripe('rim',205,-48,17,2);
+   for(let x=112;x<123;x+=3)stripe('steel',x,-46,1,20);
+   for(let x=163;x<180;x+=3)stripe('steel',x,-53,1,3);
+   stripe('orange',129,-46,3,5);
+   stripe('black',164,-42,13,12);stripe('steel',166,-40,9,8);screw(170,-36);
+   model.sight=[170,-36];model.lens=[110,229,-36,15]
   }else if(w.sight===1){
-   rect(14,'blue',146,-30,38,9);
-   rect(16,'steel',153,-46,23,18);inset('glass',170,-43,6,13)
+   rect(14,'black',142,-30,46,8);
+   solid(15,'blue',145,-32,165,-39,169,-50,181,-50,185,-30,145,-27);
+   rect(16,'steel',166,-49,10,19);
+   inset('glass',168,-47,6,14);
+   stripe('rim',169,-47,2,12);stripe('rim',144,-29,40,1);
+   stripe('orange',151,-33,5,3);screw(151,-26);screw(179,-26);
+   model.sight=[170,-40];model.lens=[166,176,-40,12]
   }else{
-   rect(10,'steel',115,-32,7,11);rect(5,'steel',rail-5,-33,5,12)
+   rect(10,'blue',109,-27,21,5);
+   solid(9,'steel',112,-26,115,-36,123,-36,126,-26);
+   inset('black',117,-34,4,5);
+   solid(6,'blue',rail-13,-23,rail-8,-36,rail-3,-36,rail,-23);
+   inset('orange',rail-8,-36,4,4);
+   screw(119,-25);model.sight=[119,-31]
   }
   model.rail=rail;model.tip=tip
  }
  profiles.set(key,model);
  return model
 }
-const gunColors={blue:'#394e5b',steel:'#677e8b',black:'#101c26',tan:'#b19770',glass:'#78ddd0',orange:'#ff9a59'};
+const gunColors={blue:'#394e5b',steel:'#677e8b',black:'#101c26',tan:'#b19770',rim:'#a9bdc5',glass:'#78ddd0',orange:'#ff9a59'};
 const gunTop={blue:'#57707e',steel:'#8fa6ae',black:'#273643',tan:'#c7b08e'};
 function heldWeapon(w,profile,g,angle,loading){
  const {end,parts,rail,tip,start,unit}=profile;
@@ -9381,31 +9455,45 @@ function heldWeapon(w,profile,g,angle,loading){
   }
  }
  const bar=(x,y,r,color)=>line(...at(x,y,-r),...at(x,y,r),color,1);
- if(front){
-  const muzzle=at(end,-5,0);
-  local(...muzzle,angle,()=>{
-   const r=w.quiet?2.8:1.65;
-   oval(0,0,r,r*.8,'#667884');oval(0,0,r*.68,r*.55,'#08121a')
-  })
+ // Use the projected rim axes. As the receiver rolls or turns broadside
+ // the opening narrows with it instead of floating over the side panel.
+ function opening(x,y,r,lens){
+  const [cx,cy]=at(x,y,0),[ax,ay]=at(x,y,r),[bx,by]=at(x,y+r*.8,0);
+  const u=ax-cx,v=ay-cy,m=bx-cx,n=by-cy;
+  if(Math.abs(u*n-v*m)<.32)return;
+  c.save();c.transform(u,v,m,n,cx,cy);
+  oval(0,0,1.1,1.1,lens?'#101c26':'#657782');
+  oval(0,0,.78,.78,lens?'#20616e':'#08121a');
+  if(lens){
+   oval(-.12,-.16,.56,.44,'#36959b');
+   oval(-.28,-.36,.32,.14,'#baffeb')
+  }
+  c.restore()
  }
+ if(front)opening(end,-5,w.quiet?14:8,false);
  if(pistol){
   bar(19,-28,7,'#b2cccf');bar(159,-29,4,gunColors.orange);
   line(...at(62,-22,2),...at(109,-22,2),'#24333e',2)
  }else{
-  for(let x=104;x<rail;x+=12)if(x<112||x>(w.sight===2?229:w.sight===1?184:122))bar(x,-23,10,'#22313a');
-  if(w.muzzle===2)for(let x=tip+3;x<end-1;x+=5)bar(x,-13,8,'#0b1720');
-  if(w.muzzle===1){
-   bar(tip+5,-13,14,'#344955');
-   line(...at(tip+7,-13,-9),...at(end-2,-13,-9),'#bbced2',.8)
+  const lens=profile.lens;
+  for(let x=104;x<rail;x+=12){
+   if(lens?x<lens[0]||x>lens[1]:x>130&&x<rail-12)bar(x,-23,10,'#22313a')
   }
-  if(w.sight){
-   const x=w.sight===2?(front?229:112):(front?176:153);
-   const lens=at(x,-36,0);
-   local(...lens,angle,()=>{
-    const r=w.sight===2?2.6:2;
-    oval(0,0,r+1,2.5,'#142633');
-    oval(0,0,r,1.65,'#277b88');line(-r*.68,-.6,.3,-.6,gunColors.glass,1)
-   })
+  if(w.muzzle===2){
+   for(let x=tip-5;x<end-5;x+=7)bar(x,-14,9,'#08121a')
+  }else if(w.muzzle===1){
+   for(const x of [tip+9,tip+18,end-7])bar(x,-15,14,'#172630');
+   line(...at(tip+20,-15,-8),...at(end-8,-15,-8),'#9db5bd',.8)
+  }else bar(tip+4,-13,9,'#889ea5');
+  if(lens){
+   const [rear,objective,y,r]=lens;
+   if(w.sight===2){
+    bar(118,-48,13,'#81969e');bar(222,-50,15,'#13252e');
+    bar(170,-54,9,'#8ca1aa')
+   }
+   opening(front?objective:rear,y,r,true)
+  }else{
+   bar(119,-36,8,'#b9cad1');bar(rail-6,-36,4,gunColors.orange)
   }
  }
 }
@@ -9449,7 +9537,7 @@ function drawWeapon(w,x,y,width,hud=false){
    oval(x,y,2.4,2.4,ink);oval(x,y,1.7,1.7,rim);line(x-1,y+1,x+1,y-1,base,.9)
   }
  }else{
-  const colors=hud?{blue:base,steel:metal,black:ink,tan:metal,glass:rim,orange:rim}:gunColors;
+  const colors=hud?{blue:base,steel:metal,black:ink,tan:metal,rim,glass:rim,orange:rim}:gunColors;
   if(!profile.rail)c.translate(0,-16);
   let removed=false;
   for(const part of profile.parts){
@@ -9459,14 +9547,14 @@ function drawWeapon(w,x,y,width,hud=false){
   if(profile.rail){
    for(let x=101;x<profile.rail;x+=6)box(x,-23,3,5,metal);
    for(const x of [112,128,195])oval(x,-6,3,3,base);
-   box(profile.tip+2,-12,end-profile.tip-4,2,rim)
+   if(width>=135)for(const part of profile.trim)shape(colors[part.color],...part.xy)
   }else box(11,-22,159,3,rim)
  }
  c.restore()
 }
 // Project the fitting coordinates with the same origin and scale as drawWeapon.
 function drawWorkbench(w,area,highlight){
- const {tip,end}=weaponProfile(w),scale=390/(end+30);
+ const {end,sight,muzzle,grip}=weaponProfile(w),scale=390/(end+30);
  drawWeapon(w,859,235,390);
  function mount(row,option,u,v,x,y,width=134){
   const px=859+(u-end/2)*scale,py=235+(v-5)*scale;
@@ -9481,9 +9569,9 @@ function drawWorkbench(w,area,highlight){
   label(gearOptions[row][0].toUpperCase(),x+10,y+14,11,color,'left');
   label(gearOptions[row][option+1],x+width-10,y+14,12,white,'right','Arial')
  }
- mount(3,w.sight,w.sight?165:119,w.sight?-39:-28,629,154);
- mount(2,w.muzzle,(tip+end)/2,-5,931,154,158);
- mount(4,w.grip,227,w.grip===1?35:w.grip===2?20:10,955,298)
+ mount(3,w.sight,...sight,629,154);
+ mount(2,w.muzzle,...muzzle,931,154,158);
+ mount(4,w.grip,...grip,955,298)
 }
 // Hover builds a disposable configuration. Presets only change via pickGear
 // or the armory keys, even if Enter is pressed while trying a part.
