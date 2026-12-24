@@ -79,7 +79,7 @@ Press **Z** to switch the primary weapon between shoulders. Hold focus near a co
 
 The operator builds speed when starting and brakes on release. Turning leaves a brief carry in the previous direction. Hold right mouse for slower steps, including in the hub. Walk into a tall wall to attach, move along it to a corner and hold focus to peek. Move away to detach. Sprinting bypasses automatic attachment.
 
-Your weapon lowers during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
+Your weapon lowers across your chest toward the support side during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
 
 To round a corner, keep moving along cover toward the edge. At a connected corner, tap **Space**. The operator pulls out of the peek, checks the path and follows the adjoining face. This works between two tall faces or two low faces. Release movement and tap Space to detach, or back away. Sprinting also breaks contact.
 
@@ -177,9 +177,17 @@ Player and guard beams, room lamps, emergency lighting and exterior fixtures cas
 
 ## Night vision
 
-Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys, wedges or medkits. They are reusable and stay raised in the hub and training areas.
+Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys, lockpicks, wedges or medkits. They are reusable and stay raised in the hub and training areas.
 
 The green image brightens dark rooms and dims the edges of your view. The bar below **NVG** shows available gain. If it falls and **GLARE** appears, turn away from the source or take cover while the image recovers. Guard beams, nearby lamps, restored mains power, your own flashlight and muzzle flashes can wash out detail. A suppressor reduces your muzzle flash. Reduced Motion softens glare and removes the extra flash response. Smoke and solid cover still obstruct sight.
+
+## Quiet entry
+
+Save **Armory → Equipment → Lockpicks** to carry a reusable 120 g kit in the belt utility slot. On the map, **L** marks a mechanical lock. Stand still near the yellow keyhole on either side of the door. Tap **F** when the card says **Pick lock**, or hold **F** to select it from the wheel. The wheel remembers your choice separately from ordinary door actions.
+
+Picking takes 2.4 seconds. Nearby guards can investigate the clicks. Tap **F** again or move to cancel. Interruptions reset progress. The door stays closed when unlocked, so you can listen, ease it open or leave it for later.
+
+Powered alert locks (**A**) and barricades (**×**) cannot be picked. Cutting power to the affected room releases an alert lock. **Shift + F** still breaches either lock type. Barricades require a detour.
 
 ## Door wedges
 
@@ -235,7 +243,7 @@ In a mission, hold right mouse and line up the reticle with a wall light, breake
 - Switch your flashlight off with L to make yourself harder to spot. Guards turn on helmet lights in dim rooms and when looking into dark doorways. A beam can expose you to other guards with a clear view. Smoke, doors and tall cover block the beam. Your view gradually adjusts to darkness. Look for light under doors to judge the next room.
 - Each monitor at Security controls one feed. Cutting power in Security takes down all feeds. Use F at the console to release electronic locks.
 - Shoot a door window while standing to open a sightline in both directions. Crouch to hit the wood below it. Repeated hits can destroy ordinary doors and collapse wooden crates to low pallets. Barricades stay intact.
-- Look for two gold stripes on timber partitions. Rounds can pass through them and ordinary desks, losing speed and damage along the way. Repeated hits break them down to a low obstacle. The Security console stays intact. Breaking things and stepping on shards can draw guards to the noise.
+- Look for timber boards with bolted rails and a short yellow hazard stencil. Rounds lose speed and damage passing through timber and ordinary desks. Destroyed partitions open a route for you, guards and sound. Collapsed desks still leave a low obstacle. The Security console stays intact. Breaking things and stepping on shards can draw guards to the noise.
 - In missions, grazing hits can ricochet once off metal or at a shallower angle off stone. Training disables ricochets and destruction.
 - Choose **Primary ammo** in the armory. Standard is the default for existing kits. Barrier penetrates deeper with more recoil. Frangible breaks cover faster with less recoil, little penetration and no ricochets.
 
@@ -255,7 +263,7 @@ Hold **H** near an unlocked door to move it slowly. Release at the angle you wan
 
 Patrols can turn back to close a door once the last guard is through. During an alert, guards can lock up to two interior doors. Look for **A** on the live map. You can take another route, hold **F** to breach, cut power to the affected room or disable locks at Security. Temporary locks release when the alert ends.
 
-Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or choose Cut on the wheel to disable surveillance and release the locks.
+Hold Tab to check the map. Pick a yellow lock, breach it with Shift + F or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or choose Cut on the wheel to disable surveillance and release the locks.
 
 ## Continue development
 

@@ -65,7 +65,7 @@ function partition(vertical,axis,start,end,breaks=[],thick=24,external=false){
  function segment(to){
   if(to<=at)return;
   // Keep structural jambs and fixture mounts intact. Each timber
-  // infill panel owns its wear and leaves a low sill after collapse.
+  // infill panel owns its wear and clears the full span on collapse.
   if(vertical&&!external&&[640,820,1280,2380].includes(axis)&&to-at>=164){
    const edge=(to-at-98)/2;
    wall(axis-thick/2,at,thick,edge);
@@ -114,9 +114,9 @@ function stack(x,y,n=1,m=1){
 }
 for(let a of [[1335,2035,2],[1214,2200],[1890,2060,2,2],[2060,2185],[1292,2420,2],[2430,2060,2],[808,2350,2],[580,176],[1540,137,2],[3000,1170],[190,595],[3000,1760,2],[1380,1750,2],[1760,1585,2,2],[1295,1525],[1650,1140,2],[1430,1160],[2380,1805,2],[2760,1520],[1540,395,2],[2470,1300],[839,1280],[725,839],[2320,831],[2980,145]])stack(...a);
 function fit(type,list){for(let [x,y,w,h] of list)wall(x,y,w,h,type)}
-fit('desk',[[412,414,175,64],[650,590,63,134],[850,379,102,55],[1000,578,172,66],[412,1750,135,57],[395,1110,70,164],[590,1220,154,75],[2380,1080,163,63],[2680,1145,110,66]]);
-fit('locker',[[352,462,42,226],[850,721,136,46],[670,1800,240,65],[904,1495,57,110],[359,1520,46,174],[353,1280,42,115],[765,1028,188,46],[2750,1050,88,52],[2440,700,120,65]]);
-fit('rack',[[1410,374,76,258],[1740,354,72,172],[1290,1067,74,103],[1815,1060,79,158],[2310,1580,218,76],[2700,1660,79,161],[2415,340,75,70],[1240,1750,70,140]]);
+fit('desk',[[412,414,175,64],[650,590,63,134],[898,379,102,55],[1000,578,172,66],[412,1750,135,57],[395,1110,70,164],[590,1220,154,75],[2380,1080,163,63],[2680,1145,110,66]]);
+fit('locker',[[352,462,42,226],[850,721,136,46],[718,1800,240,65],[904,1495,57,110],[359,1520,46,174],[353,1280,42,115],[765,1028,188,46],[2750,1050,88,52],[2458,700,120,65]]);
+fit('rack',[[1410,374,76,258],[1740,354,72,172],[1290,1067,74,103],[1815,1060,79,158],[2310,1580,218,76],[2700,1660,79,161],[2458,340,75,70],[1240,1750,70,140]]);
 fit('plant',[[1970,387,105,135],[2180,444,78,125],[2694,347,117,150],[2520,578,115,97],[2332,1258,95,65],[2820,2330,180,87],[60,1570,110,180],[3000,1310,108,180]]);
 const map=document.createElement('canvas');map.width=MW;map.height=MH;c=map.getContext('2d');
 box(0,0,MW,MH,'#38464e');
@@ -203,6 +203,8 @@ for(const pool of pools){
  c.restore()
 }
 for(let p of props){
+ // Keep the original floor under destructible wall spans.
+ if(p.panel)continue;
  let {x,y,w,h,type}=p;
  c.shadowColor='#000c';c.shadowBlur=19;c.shadowOffsetY=11;c.shadowOffsetX=5;box(x-2,y-2,w+4,h+5,'#11181b');c.shadowColor='transparent';
  if(type==='wall'){
@@ -787,6 +789,18 @@ function drawScars(r,X,Y,dx,dy,len){
    if(x<0||x>=len)continue
   }
   const size=m.size,w=size*(m.material==='wood'?1.55:1);
+  if(r.panel&&len&&!m.top){
+   const damage=(r.source||r).wear;
+   c.save();c.beginPath();c.rect(0,0,len,coverHeight(r));c.clip();
+   for(const sign of [-1,1]){
+    const reach=sign*(4+damage*2+4*sin(x+y));
+    const edge=x+sign*w*.8;
+    line(x,y,edge,y+reach*.52,'#201612',1.8);
+    line(edge,y+reach*.52,x+sign*1.2,y+reach,'#1e1713',1);
+    line(x+.8,y,edge+.7,y+reach*.42,'#dda867',.8)
+   }
+   c.restore()
+  }
   oval(x,y,w*1.5,size*1.45,'#090c1066');
   oval(x,y,w,size,m.material==='stone'?'#beb9aa':m.material==='wood'?'#d1a063':'#aab6bd');
   oval(x,y+.36,w*.74,size*.81,'#111316')
@@ -1144,6 +1158,17 @@ function tickCases(dt){
 function drawCase(b){
  c.save();lift(b.h);c.translate(b.x,b.y);c.rotate(b.angle);
  const w=b.length*(b.h>(b.floor||0)?.8+.2*cos(b.roll):1),h=b.shell?3.9:2.55;
+ if(b.board){
+  const tilt=min(1,b.h/(b.length*.55),max(0,1-b.age*1.8));
+  const u=b.length*.5*Math.sqrt(1-tilt*tilt);
+  const dz=b.length*.5*tilt*Math.SQRT2,a=p.a-b.angle;
+  const x=u+dz*sin(a),y=-dz*cos(a);
+  line(-x,-y,x,y,'#251f1b',6);
+  line(-x,-y,x,y,'#70533f',4.4);
+  line(-x,-y-1,x,y-1,'#a17850',.9);
+  for(let i=-2;i<=2;i+=2)line(x*.83,y*.83+i,x+2+i,y+i,'#be905e',1);
+  c.restore();return
+ }
  if(b.fragment){
   const glass=b.fragment==='glass',wood=b.fragment==='wood';
   c.beginPath();c.moveTo(-w/2,-2);c.lineTo(w/2,-1);c.lineTo(w*.19,2);c.closePath();
@@ -1666,7 +1691,7 @@ function markers(){
 }
 
 function coverHeight(r){
- if((r.source||r).ruined)return 9;
+ if((r.source||r).ruined)return r.panel?0:9;
  return r.type==='desk'?38:r.type==='crate'?42:r.type==='wall'?98:r.type==='door'?84:r.type==='rack'?89:r.type==='plant'?74:r.type==='locker'?85:91
 }
 function gunHeight(o){return shoulder-22*(o.duck||0)+(o.action?.lift||0)}
@@ -1935,6 +1960,11 @@ function drawProgress(){return slot?1-swap/swapLength:swap/swapLength}
 function shoulderSide(){
  return 1-2*ramp(gun.transfer,0,1)*(1-ramp(drawProgress(),.04,.45))
 }
+// Carry the muzzle across the chest toward the support side. Follow the
+// moving stock through shoulder changes, with a tighter arc for pistols.
+function readyYaw(){
+ return .18*max(0,gun.ready)-(slot?.6:1.12)*shoulderSide()*max(0,-gun.ready)
+}
 function shoulderOffset(){return 10.5*shoulderSide()}
 function shoulderStep(dt){
  if(swap||slot)return;
@@ -2004,7 +2034,7 @@ function updatePosture(dt){
  p.peek??=0;p.duck??=0;
  let b=p.brace,t=b&&(b.nx?p.y:p.x);
  let pop=b?.low&&!b.turn&&focus&&!reload&&!p.action;
- let target=p.action?.body||p.action?.pickup||p.action?.wedge?1:p.crouch&&!pop?1:0;
+ let target=p.action?.body||p.action?.pickup||p.action?.pick||p.action?.wedge?1:p.crouch&&!pop?1:0;
  p.duck+=(target-p.duck)*(1-Math.exp(-18*dt));
  let side=Number(!!keys.KeyE)-Number(!!keys.KeyQ);
  let goal=side*31;
@@ -2035,14 +2065,16 @@ function installFixtures(){
    if(wall.type!=='wall'||wall.w<wall.h||wall.y+wall.h<y||wall.y+wall.h>y+18)continue;
    for(let u=max(x+32,wall.x+23);u<min(X-28,wall.x+wall.w-22);u+=12){
     const v=wall.y+wall.h+5;
-    if(!props.some(r=>r!==wall&&overlap(u,v+22,r,21)))slots.push({x:u,y:v})
+    if(!props.some(r=>r!==wall&&overlap(u,v+22,r,21)))slots.push({x:u,y:v,mount:0})
    }
   }
   // The open north ends of the east and west halls have no lintel.
   if(slots.length<10)for(const wall of props){
-   if(wall.type!=='wall'||wall.x+wall.w!==x+12)continue;
-   for(let v=max(y+42,wall.y+30);v<min(Y-35,wall.y+wall.h-30);v+=20){
-    if(!props.some(r=>r!==wall&&overlap(x+35,v,r,19)))slots.push({x:x+17,y:v})
+   if(wall.type!=='wall'||wall.panel||wall.x+wall.w!==x+12)continue;
+   const inset=min(30,wall.h/2);
+   if(inset<22)continue;
+   for(let v=max(y+42,wall.y+inset);v<=min(Y-35,wall.y+wall.h-inset);v+=20){
+    if(!props.some(r=>r!==wall&&overlap(x+35,v,r,19)))slots.push({x:x+17,y:v,mount:-PI/2})
    }
   }
   for(const fraction of [.52,.18,.82]){
@@ -2300,7 +2332,20 @@ function thresholdLights(){
 }
 function drawFixture(f){
  c.save();lift(f.z);
- local(f.x,f.y,p.a,()=>{
+ // The face lies along the wall. Its housing extends five units back
+ // from the simulation anchor to the wall, even when seen edge-on.
+ local(f.x,f.y,f.mount,()=>{
+  const angle=p.a-f.mount,dx=-sin(angle),dy=cos(angle);
+  const panel=f.kind==='breaker',w=panel?13:20,h=panel?23:8;
+  box(-w-h*dx,-5-h*dy,2*w,5,'#52636b');
+  box(-w-h*dx,-5-h*dy,2*w,1,'#88979d');
+  if(Math.abs(dx)>.0001){
+   c.save();c.transform(0,1,dx,dy,dx>0?w:-w,0);
+   box(-5,-h,5,2*h,'#16232b');box(-4,-h+1,3,2*h-2,'#344550');
+   c.restore()
+  }
+  if(dy<=.0001)return;
+  c.transform(1,0,dx,dy,0,0);
   const on=!f.broken&&powered(f.zone);
   if(f.kind==='breaker'){
    box(-13,-23,26,46,'#0a1217');box(-11,-21,22,41,'#485761');
@@ -2356,6 +2401,24 @@ function disturb(at,radius){
   e.memory=pos(path.at);e.lastHeard=time;e.listenUntil=time+.22;e.search=2;
   changeTask(e,'investigate',e.memory,5)
  }
+}
+// Split each board around the impact height. The two halves fall from
+// their original positions and use the same collisions as loose debris.
+function splinterPanel(r,b){
+ const middle=r.x+r.w/2;
+ for(let i=0;i<7;i++){
+  const y=r.y+7+i*14,split=max(24,min(74,b.z+rand()*28-14));
+  const impulse=Math.exp(-Math.abs(y-b.y)/32);
+  for(const [low,high] of [[4,split],[split,94]]){
+   const length=(high-low)*(.53+rand()*.25);
+   keepCase({fragment:'wood',board:true,length,r:3.4,x:middle+rand()*8-4,y,h:(low+high)/2,
+    vx:b.dx*(24+impulse*102)+(rand()-.5)*96,vy:b.dy*60+rand()*54-27,vz:rand()*43-26,
+    angle:rand()*tau,spin:rand()*13-6.5,roll:0,pitch:.8+rand()*.28,age:0,quietUntil:.08,stepUntil:0,rollAt:0})
+  }
+  if(!reduce||i%2===0)particles.push({kind:'dust',x:middle,y,h:split,vx:b.dx*78,vy:rand()*80-40,
+   vz:rand()*34,age:0,life:.55+rand()*.35,color:'#a48c6b'})
+ }
+ fragments(b,'wood',reduce?3:9)
 }
 function fragments(at,kind,count){
  const glass=kind==='glass';
@@ -2427,14 +2490,20 @@ function strikeCover(b,hit){
   if(r.wear>=(r.panel?8:r.type==='desk'?4:door?5:6)){
    for(const item of casings)if(item.floor&&touches(item.x,item.y,r,item.r))item.asleep=false;
    r.ruined=true;
+   if(r.panel){
+    solid=solid.filter(s=>s!==r);
+    refreshPanelRoute(r);
+    splinterPanel(r,b)
+   }
    if(door){
-    r.wedge=null;if(p.action?.wedge&&p.action.door===r)p.action=null;
+    r.wedge=null;if((p.action?.pick||p.action?.wedge)&&p.action.door===r)p.action=null;
     r.access=null;r.secured=r.lockGate=null;r.moving=false;r.open=true;
     solid=solid.filter(s=>s!==r);if(near===r)near=null
    }
    if(p.brace?.r===r||p.brace?.turn?.next.r===r)releaseCover();
    for(const e of enemies)if(e.cover&&dist(e.cover.hide,b)<145)resumePost(e);
-   fragments(b,'wood',15);play('breach',.6,b,{wet:.46});disturb(b,630)
+   if(!r.panel)fragments(b,'wood',15);
+   play('breach',.6,b,{wet:.46});disturb(b,630)
   }else fragments(b,'wood',2)
  }
  // Charge once for the complete path through the slab, even when the
@@ -2452,7 +2521,11 @@ function reset(destination='mission'){
  ripples=[];standby=adaptation=beamExposure=0;
  training=destination==='range'||destination==='hub';
  planOps();fixtures=[];circuits=[];
- for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){r.ruined=false;r.wear=0}
+ for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){
+  const restore=r.panel&&r.ruined;
+  r.ruined=false;r.wear=0;
+  if(restore)refreshPanelRoute(r)
+ }
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.earLoad=0;p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
@@ -2567,7 +2640,8 @@ function interactionList(expanded=false){
    const braced=doorHeld(d)&&d.defender.doorDuty.felt;
    if(d.access==='sealed')add('sealed',d,'Barricade','Check route');
    else{
-    const title=d.wedge?'Wedged door':braced?'Braced door':d.access?(d.secured?'Alert lock':'Locked door'):'Door';
+    const title=d.wedge?'Wedged door':braced?'Braced door':d.access?(d.secured?'Powered lock':'Mechanical lock'):'Door';
+    if(pickable(d)&&!keys.ShiftLeft)add('pick',d,title,'Pick lock');
     // Sprint replaces Open for this press without changing the saved wheel choice.
     if(keys.ShiftLeft&&!d.open)add('kick',d,title,d.access?'Breach':'Kick');
     else if(d.open||!d.access&&!d.wedge&&!braced)add('door',d,title,d.open?'Close':'Open');
@@ -2621,6 +2695,7 @@ try{
 let pendingUse=null;
 function contextOf(list){
  if(training)return 'range';
+ if(list[0]?.id==='pick')return 'lock';
  switch(list[0]?.id){
   case 'door':case 'wedge':case 'kick':case 'sealed':return 'door';
   case 'body':case 'drag':case 'spare':case 'swap':case 'mag':return 'recovery';
@@ -2738,6 +2813,7 @@ const glyphPaths={
    drag:'M-10 0H10M5-5L10 0L5 5M-4-6A3 3 0 1 1-10-6A3 3 0 1 1-4-6M-10 8L-7 3H0',
    door:'M-10 10H10M-7 9V-10H7V9M3 0H4',
    ease:'M-9 9V-9H5V9M-9-9L0-6V10L-9 9M-4 1H-3M7-4L11 0L7 4',
+   pick:'M-11 3V-1H1V3ZM1 1H9L11-3M-9 8H5L8 6',
    wedge:'M-12 6L10-5V6ZM-6 6V4M0 6V1M6 6V-2',
    body:'M6 7L12 12M9 2A7 7 0 1 1-5 2A7 7 0 1 1 9 2M-11-9H-4M-11-4H-8',
    mag:'M-8-10H6L9 9L-5 11ZM-7-5H6M-3-1L-2 6M2-1L3 6',
@@ -2870,6 +2946,7 @@ function useInteraction(a,toggle){
    break;
   case 'sealed':interact(d,false);break;
   case 'ease':gripDoor();break;
+  case 'pick':startPicking(d);break;
   case 'wedge':startWedge();break;
   case 'body':handleBody();releaseBody();break;
   case 'drag':handleBody();break;
@@ -2946,7 +3023,7 @@ function releaseInput(code){
 function mode(s){
  using=null;closeWheel();
  if(p)p.dressing=p.care=null;
- if(p?.action?.body||p?.action?.pickup||p?.action?.wedge)p.action=null;
+ if(p?.action?.body||p?.action?.pickup||p?.action?.pick||p?.action?.wedge)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
  primed=false;
@@ -3060,13 +3137,13 @@ function gameplayInput(e,physical){
   if(using?.toggle){stopUse();return}
   if(using)return;
   if(p.action?.manual){releaseDoor();return}
-  if(p.action?.body||p.action?.pickup||p.action?.wedge){p.action=null;return}
+  if(p.action?.body||p.action?.pickup||p.action?.pick||p.action?.wedge){p.action=null;return}
   if(p.dressing){p.dressing=null;return}
   if(keys.KeyV&&atConsole()){cutSecurity();return}
   beginUse();return
  }
  keys[action]=true;
- if(p.action?.wedge&&['KeyW','KeyA','KeyS','KeyD','Mouse0','Mouse2','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.action=null;
+ if((p.action?.pick||p.action?.wedge)&&['KeyW','KeyA','KeyS','KeyD','Mouse0','Mouse2','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.action=null;
  if(p.action?.pickup&&['Mouse0','Mouse2','KeyX','KeyR','Digit1','Digit2','KeyG','Tab','KeyV','ShiftLeft','KeyF'].includes(k))p.action=null;
  if((action==='KeyX'||action==='KeyR')&&checkingMag()){
   const d=nearestKit();
@@ -3122,7 +3199,7 @@ function gameplayInput(e,physical){
  if(k==='KeyR')loadGun(false,action==='KeyY');
  if(k==='Digit1'||k==='Digit2'||k==='KeyX')switchTo(k==='KeyX'?1-slot:Number(k.at(-1))-1);
  if(k==='KeyG'&&!keys.Tab&&!keys.KeyV&&!p.dressing){
-  if(kit[6]===5||kit[6]===1||kit[6]===4||!charges)useGear();
+  if(kit[6]>=5||kit[6]===1||kit[6]===4||!charges)useGear();
   else if(!gearDelay&&!p.action&&!reload&&!swap){primed=true;fire=false}
  }
  if(k==='KeyL')toggleLamp();
@@ -3139,7 +3216,7 @@ function orient(d,turn){
  d.cx=d.hx+45*d.u;d.cy=d.hy+45*d.v
 }
 function touches(x,y,d,r){
- if(d.type!=='door')return overlap(x,y,d,r);
+ if(d.type!=='door')return !(d.panel&&d.ruined)&&overlap(x,y,d,r);
  if(d.ruined)return false;
  let dx=x-d.cx,dy=y-d.cy;
  let a=max(0,Math.abs(dx*d.u+dy*d.v)-45),b=max(0,Math.abs(dy*d.u-dx*d.v)-8);
@@ -3150,15 +3227,50 @@ function touches(x,y,d,r){
 function closeOnGrip(d){return d.open||!!d.turn&&d.easeClose}
 // The stop belongs to the leaf, independently of electrical access.
 // Only a guard who has tried this particular stop knows to route around it.
-function wedgeSide(d){return Math.sign((p.y-d.hy)*d.u-(p.x-d.hx)*d.v)}
-function wedgePoint(d,side){
+function latchSide(d){return Math.sign((p.y-d.hy)*d.u-(p.x-d.hx)*d.v)}
+function latchPoint(d,side){
  return point(d.hx+63*d.u-15*side*d.v,d.hy+63*d.v+15*side*d.u)
+}
+// Alert locks belong to the powered security system. Ordinary mission
+// locks can be bypassed locally without opening the door or cutting CCTV.
+function pickable(d){
+ return kit[6]===6&&d.access==='lock'&&!d.secured&&!d.lockGate&&!d.ruined&&
+  !d.wedge&&!d.open&&!d.turn&&!d.moving&&!d.defender
+}
+function latchInReach(side,at){return side&&dist(p,at)<=48&&clearView(p,at)}
+function startPicking(d){
+ const side=latchSide(d),palm=latchPoint(d,side);
+ if(!pickable(d)||d!==near||training||p.action)return;
+ if(!latchInReach(side,palm)){notice='MOVE CLOSER TO THE LATCH';ttl=1;return}
+ if(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD){notice='STOP TO PICK LOCK';ttl=.8;return}
+ releaseCover();stopMovement();focus=false;ttl=0;
+ p.action={pick:true,door:d,side,palm,age:0,span:2.4};
+ play('cloth',.12,p)
+}
+function picksDrawn(){
+ const a=p.action;
+ return a?.pick&&a.age>=a.span*.16&&a.age<a.span*.91
+}
+function pickingStep(dt){
+ const a=p.action,d=a.door;
+ if(!p.hp||near!==d||!pickable(d)||latchSide(d)!==a.side||!latchInReach(a.side,a.palm)){
+  p.action=null;return
+ }
+ const before=a.age;
+ a.age+=dt;
+ for(const t of [.85,1.55])if(before<t&&a.age>=t){
+  play('latch',.075,a.palm,{rate:t<1?1.5:1.3});disturb(a.palm,52)
+ }
+ if(a.age<a.span)return;
+ p.action=null;d.access=null;
+ play('latch',.16,a.palm,{rate:1.1});disturb(a.palm,88);
+ notice='UNLOCKED';ttl=.7
 }
 function wedgeProblem(d){
  if(!d||d.ruined||d.open||d.turn||d.moving||d.pushRate)return 'FIND A CLOSED DOOR';
  if(d.access||d.defender||enemies.some(e=>e.lockJob?.g?.d===d||e.action?.door===d))return 'DOOR UNAVAILABLE';
- const side=wedgeSide(d),at=wedgePoint(d,side);
- if(!side||dist(p,at)>48||!clearView(p,at))return 'MOVE CLOSER TO THE LATCH';
+ const side=latchSide(d),at=latchPoint(d,side);
+ if(!latchInReach(side,at))return 'MOVE CLOSER TO THE LATCH';
  if(d.wedge&&side!==d.wedge.side)return 'WEDGE ON FAR SIDE';
  if(!d.wedge&&!charges)return 'NO WEDGES LEFT';
  return ''
@@ -3169,8 +3281,8 @@ function startWedge(){
  const problem=wedgeProblem(near);
  if(problem){notice=problem;ttl=1;return}
  releaseCover();stopMovement();focus=false;ttl=0;
- const side=wedgeSide(near);
- p.action={wedge:true,door:near,side,palm:wedgePoint(near,side),remove:near.wedge,age:0,span:near.wedge ? .55 : .85};
+ const side=latchSide(near);
+ p.action={wedge:true,door:near,side,palm:latchPoint(near,side),remove:near.wedge,age:0,span:near.wedge ? .55 : .85};
  play('cloth',.16,p)
 }
 function wedgeDrawn(){
@@ -3183,7 +3295,7 @@ function wedgeLifted(){
 }
 function wedgeStep(dt){
  const a=p.action,d=a.door;
- if(!keys.KeyG||!p.hp||near!==d||wedgeProblem(d)||wedgeSide(d)!==a.side||d.wedge!==a.remove){
+ if(!keys.KeyG||!p.hp||near!==d||wedgeProblem(d)||latchSide(d)!==a.side||d.wedge!==a.remove){
   p.action=null;return
  }
  if((a.age+=dt)<a.span)return;
@@ -3444,7 +3556,8 @@ function animateDoors(dt){
   if(d.pushRate)coastDoor(d,dt)
  }
  if(p.handReturn&&time-p.handReturn.start>.18)p.handReturn=null;
- if(p.action?.wedge)wedgeStep(dt);
+ if(p.action?.pick)pickingStep(dt);
+ else if(p.action?.wedge)wedgeStep(dt);
  else if(p.action?.pickup)recoveryStep(dt);
  else if(p.action?.body)bodyStep(dt);
  else if(p.action?.manual)easeDoor(dt);
@@ -3559,7 +3672,7 @@ const arsenal=[
 const gearOptions=[
  ['Primary',...arsenal.slice(0,4).map(g=>g.name)],['Secondary','P-17','Rook'],
  ['Muzzle','Standard','Suppressor','Brake'],['Sight','Iron','Reflex','Scope'],
- ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2','Night vision','Wedge ×2'],
+ ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2','Night vision','Wedge ×2','Lockpicks'],
  ['Primary ammo','Standard','Barrier','Frangible']
 ];
 let kit=[0,0,0,1,0,1,0,0],armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
@@ -3841,7 +3954,7 @@ function magHUD(w,h){
     box(left,y+246,60,22,item?'#522829':'#182833');
     label(item===p.dressing?.packet&&packetDrawn()?'IN USE':item?(item.source==='guard'?'FOUND':'ISSUED'):'EMPTY',left+30,y+257,10,item?white:'#859ca7')
    }
-  }else for(let j=0;j<equipmentCount();j++)box(x+266-j*25,y+253,20,8,j<charges-Number(primed||wedgeDrawn())?gearColor():'#34444a');
+  }else for(let j=0;j<equipmentCount();j++)box(x+266-j*25,y+253,20,8,j<charges-Number(primed||picksDrawn()||wedgeDrawn())?gearColor():'#34444a');
   box(x+14,y+277,272,1,'#34444a');
   const f=weapon.feed,internal=f.cylinder||f.tube;
   const full=internal?ammo===f.cap:f.inserted?.rounds===f.cap;
@@ -3965,8 +4078,8 @@ function weaponHUD(w,h){
  reserveIcon(f,x-46,y,color);
  label('×'+count,x-33,y,17,color,'left');
  label(weapon.name.toUpperCase(),x-177,y+29,12,white);
- const gear=['FLASH','MEDKIT','DECOY','SMOKE','NVG','WEDGE'][kit[6]];
- const text=kit[6]===4?'NVG  '+(goggles?(overload>.65?'GLARE':'ON'):'OFF'):gear+'  ×'+charges;
+ const gear=['FLASH','MEDKIT','DECOY','SMOKE','NVG','WEDGE','LOCKPICKS'][kit[6]];
+ const text=kit[6]===4?'NVG  '+(goggles?(overload>.65?'GLARE':'ON'):'OFF'):kit[6]===6?gear:gear+'  ×'+charges;
  label(text,x,y+29,12,goggles?teal:charges?gold:'#94a4ac','right');
  if(goggles){
   box(x-88,y+39,88,3,'#384b59');box(x-88,y+39,88*(1-overload),3,overload>.65?gold:teal)
@@ -4167,6 +4280,7 @@ function restock(body){
  return true
 }
 function useGear(){
+ if(kit[6]===6)return;
  if(kit[6]===5){startWedge();return}
  if(!charges){notice='EQUIPMENT EMPTY';ttl=.8;return}
  if(gearDelay||p.action||reload||swap||p.dressing||!p.hp)return;
@@ -4728,7 +4842,7 @@ function advanceRounds(dt){
    }
    if(distance>=range||destructible)return false;
    if(body===p){
-    if(p.action?.body||p.action?.pickup||p.action?.wedge)p.action=null;
+    if(p.action?.body||p.action?.pickup||p.action?.pick||p.action?.wedge)p.action=null;
     play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);
     const absorb=min(armor,b.damage);
     armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
@@ -4811,7 +4925,7 @@ function machineField(at){
 function drawGrilles(){
  for(const {inlet,outlet,id} of ducts)for(const g of [inlet,outlet]){
   if(dist(g,p)>1000)continue;
-  local(g.x,g.y,p.a,()=>{
+  local(g.x,g.y,0,()=>{
    box(-23,-16,46,32,'#111a20');box(-21,-14,42,28,'#526571');
    box(-18,-11,36,22,'#0b151a');
    for(let y=-9;y<11;y+=4)box(-17,y,34,1.5,'#74838a');
@@ -4824,17 +4938,39 @@ const portals=doors.map(d=>{
  let x=d.x+d.w/2,y=d.y+d.h/2;
  return {x,y,d,rooms:[room(point(x-20,y-20)),room(point(x+20,y+20))]}
 });
-const acousticLinks=portals.concat(passages.map(({x,y,vertical})=>({x,y,rooms:[sector(x-18,y-18),sector(x+18,y+18)]})),
+const fixedLinks=portals.concat(passages.map(({x,y,vertical})=>({x,y,rooms:[sector(x-18,y-18),sector(x+18,y+18)]})),
  [{x:220,y:210,rooms:[16,17]},{x:3000,y:210,rooms:[16,18]},{x:220,y:2070,rooms:[15,17]},{x:3000,y:2070,rooms:[15,18]}]);
+let acousticLinks=fixedLinks;
 for(let i=0;i<strideN*MH/20;i++){
  let x=i%strideN*20+10,y=Math.floor(i/strideN)*20+10;
  cells.push({x,y,i,free:!props.some(r=>overlap(x,y,r,16)),links:[]})
 }
-for(let a of cells)if(a.free)for(let dir of dirs){
- let b=cells[a.i+dir];if(!b?.free)continue;
- let offset=b.x===a.x?0:b.x>a.x?1:-1;
- if(offset&&a.y!==b.y&&(!cells[a.i+offset].free||!cells[b.i-offset].free))continue;
- a.links.push(b)
+function linkCell(a){
+ a.links.length=0;
+ if(!a.free)return;
+ for(let dir of dirs){
+  let b=cells[a.i+dir];if(!b?.free)continue;
+  let offset=b.x===a.x?0:b.x>a.x?1:-1;
+  if(offset&&a.y!==b.y&&(!cells[a.i+offset].free||!cells[b.i-offset].free))continue;
+  a.links.push(b)
+ }
+}
+for(const a of cells)linkCell(a);
+// Rebuild just the opening and its one-cell border, including diagonals.
+function refreshPanelRoute(panel){
+ const affected=[];
+ for(let y=Math.floor((panel.y-36)/20);y<=Math.floor((panel.y+panel.h+36)/20);y++)
+  for(let x=Math.floor((panel.x-36)/20);x<=Math.floor((panel.x+panel.w+36)/20);x++){
+   const a=cells[y*strideN+x];
+   if(overlap(a.x,a.y,panel,16))a.free=!props.some(r=>touches(a.x,a.y,r,16));
+   affected.push(a)
+  }
+ for(const a of affected)linkCell(a);
+ // Open sound paths without changing the mission generator's room graph.
+ acousticLinks=fixedLinks.concat(props.filter(r=>r.panel&&r.ruined).map(r=>{
+  const x=r.x+r.w/2,y=r.y+r.h/2;
+  return {x,y,rooms:[sector(x-18,y),sector(x+18,y)]}
+ }))
 }
 function blocked(cell,actor){
  if(!cell.gates)cell.gates=doors.filter(d=>(cell.x-d.hx)**2+(cell.y-d.hy)**2<120*120);
@@ -4900,7 +5036,7 @@ for(let a of cells){
  if(doors.some(d=>hypot(a.x-d.x-(d.w===16?8:0),a.y-d.y-(d.w===16?0:8))<121))continue;
  patrolPools[zone].push(a)
 }
-const insideLinks=acousticLinks.filter(g=>g.rooms.every(n=>n<rooms.length));
+const insideLinks=fixedLinks.filter(g=>g.rooms.every(n=>n<rooms.length));
 function mix(array){
  let result=array.slice();
  for(let i=result.length-1;i>0;i--){
@@ -6387,9 +6523,9 @@ function stopMovement(){
 // Balance values in kg for loaded weapons, fittings, armor and remaining gear.
 // Both weapons stay on the operator, even during a swap.
 const kitMass=[[3.4,2.5,3.8,5.1],[.9,1.3],[0,.45,.12],[0,.2,.65],
- [0,.12,.08],[2,6,11],[.45,.75,.28,.55,.72,.18]];
-function gearColor(){return ['#edb85d','#d75a46','#63dccc','#b2c4d5','#80edab','#58e4d4'][kit[6]]}
-function equipmentCount(){return kit[6]===2?3:kit[6]===4?1:2}
+ [0,.12,.08],[2,6,11],[.45,.75,.28,.55,.72,.18,.12]];
+function gearColor(){return ['#edb85d','#d75a46','#63dccc','#b2c4d5','#80edab','#58e4d4','#ffce76'][kit[6]]}
+function equipmentCount(){return kit[6]===2?3:(kit[6]===4||kit[6]===6)?1:2}
 // Grams per cartridge and empty detachable magazine, in arsenal order.
 // kitMass already includes one loaded weapon. Only add the difference.
 const roundGrams=[12,12,43,24,12,16],magGrams=[120,105,0,165,80,0];
@@ -6422,7 +6558,7 @@ function loadDistribution(count=charges,arms=equipped,config=kit){
  }
  // Held treatment reserves a packet until completion. Quick care has
  // already spent its packet. Unreleased throws remain carried.
- const drawn=arms&&count&&(primed||gear===5&&wedgeDrawn()||gear===1&&packetDrawn())?1:0;
+ const drawn=arms&&count&&(primed||gear===6&&picksDrawn()||gear===5&&wedgeDrawn()||gear===1&&packetDrawn())?1:0;
  // Recovery is reversible until the stop reaches the pouch.
  grams.transfer+=unit*(drawn+Number(!!arms&&gear===5&&wedgeLifted()));
  grams[gear===4?'helmet':'belt']+=unit*(count-drawn);
@@ -6564,7 +6700,7 @@ function movePlayer(dt){
  const running=keys.ShiftLeft&&!focus&&!fire&&!gun.pending&&!gun.present&&!p.crouch&&!p.brace&&(x||y);
  const rig=loadDistribution(),load=rig.total/1000;
  const tending=p.action?.body;
- const pace=p.action?.wedge?0:tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
+ const pace=p.action?.pick||p.action?.wedge?0:tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
  const speed=weapon.move*pace*mobility(p)*
   (p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1)/(hypot(x,y)||1);
  const tx=(x*cos(p.a)-y*sin(p.a))*speed,ty=(x*sin(p.a)+y*cos(p.a))*speed;
@@ -6695,6 +6831,45 @@ for(let r of props){
  let w=r.w/(r.w>r.h?count:1),h=r.h/(r.h>=r.w?count:1);
  for(let i=0;i<count;i++)blocks.push({...r,w,h,x:r.x+(w<r.w?w*i:0),y:r.y+(h<r.h?h*i:0),source:r})
 }
+// One cached, weathered plank surface in wall coordinates. Damage and
+// illumination are overlaid per face so scars stay at the impact point.
+let timberSkin;
+function timberFace(len,height){
+ if(!timberSkin){
+  timberSkin=document.createElement('canvas');
+  timberSkin.width=timberSkin.height=294;
+  const g=timberSkin.getContext('2d');
+  g.scale(3,3);
+  const fill=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+  let seed=177;
+  const grain=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  fill(0,0,98,98,'#161d21');
+  for(let i=0;i<7;i++){
+   const x=i*14;
+   fill(x+1,0,13,98,['#795f49','#705846','#876d54','#675345','#7d634b','#6b5747','#786452'][i]);
+   fill(x+1,0,1,98,'#e1c29b60');fill(x+12,0,2,98,'#130f1259');
+   for(let j=0;j<90;j++)fill(x+1+grain()*12,grain()*98,.25+grain()*.7,2+grain()*18,
+    j%3?'#170e0a25':'#ffe3ad29')
+  }
+  for(const z of [8,79]){
+   fill(0,z-2,98,12,'#0a1015aa');fill(0,z,98,9,'#293138');
+   fill(0,z+7,98,1,'#939d9b');fill(0,z+1,98,1,'#141b21');
+   for(let x=7;x<98;x+=14){
+    fill(x-1.6,z+2,3,3,'#0d1216');fill(x-1,z+3,2,1.5,'#9da5a1')
+   }
+  }
+  for(const x of [0,92]){
+   fill(x,0,6,98,'#1b252e');fill(x+1,0,1,98,'#627077');
+   for(let z=6;z<98;z+=21)fill(x+2,z,2,2,'#879095')
+  }
+  // Stencilled diagonal warning paint and a faded inventory tag.
+  for(let j=0;j<6;j++)for(let i=0;i<5;i++)fill(8+i*6+j*.65,80+j,3,1,'#da9c40');
+  fill(64,61,22,12,'#c2b299');fill(66,69,15,2,'#534d45');
+  for(let i=0;i<17;i++)fill(66+i,63,i%3?.45:1,4,'#3c3e3a');
+  for(let i=0;i<2100;i++)fill(grain()*98,grain()*98,grain()*1.3,grain()*2,i%3?'#020d172e':'#ffefcc25')
+ }
+ c.drawImage(timberSkin,0,0,len,height)
+}
 function structure(r,origin){
  let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
  let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
@@ -6734,6 +6909,8 @@ function structure(r,origin){
     box(len-17,33,8,13,'#2a241f');box(len-24,39,13,3,gold);
     box(5,5,len-10,5,'#332f2a')
    }
+  }else if(r.panel){
+   if(len>40)timberFace(len,height);else box(0,0,len,height,'#38434a')
   }else if((r.source||r).ruined){
    box(0,0,len,height,'#463427')
   }else if(type==='desk'){
@@ -6770,7 +6947,7 @@ function structure(r,origin){
   light.addColorStop(0,'#03080c92');light.addColorStop(1,'#07121a05');
   box(0,0,len,height,light);
   if(height>=40){
-   if(wall&&len>55){
+   if(wall&&!r.panel&&len>55){
     for(let y of [8,height-12]){
      box(0,y,len,3,'#11171e');box(0,y+2,len,1,'#808b8b');
      for(let k of [5,len-6]){box(k,y-1,3,5,'#13181d');box(k,y+2,3,1,'#adb0a6')}
@@ -6832,16 +7009,16 @@ function structure(r,origin){
    if(r.access==='sealed'){
     for(const sign of [-1,1])line(8,42-sign*29,82,42+sign*29,'#c64632',9)
    }else{
-    box(57,28,24,34,'#111c20');box(61,48,16,9,gold);
-    for(let j=0;j<3;j++)box(62,33+j*4,13,2,'#988561')
+    box(57,28,24,34,'#111c20');
+    if(r.secured){
+     box(61,48,16,9,'#fc7642');
+     for(let j=0;j<3;j++)box(62,33+j*4,13,2,'#988561')
+    }else{
+     oval(69,45,9,10,gold);oval(69,47,3,3,'#271e18');box(67,39,4,8,'#271e18')
+    }
    }
   }
-  if(r.panel&&height>15){
-   box(0,0,len,height,'#775d45');
-   for(let i=0;i<len;i+=14){box(i,0,2,height,'#372b24');box(i+2,0,1,height,'#ab8f70')}
-   for(const z of [24,32])box(0,z,len,4,'#e9bc70')
-  }
-  if((door||crate||r.panel||type==='desk')&&height>15){
+  if((door||crate||type==='desk')&&height>15){
    for(let j=0;j<Math.floor((r.source||r).wear||0);j++){
     const u=10+j*11;if(u+7>len)break;line(u,4,u+7,22,'#311b11',2);line(u+7,22,u+3,height-2,'#25180e',1.5)
    }
@@ -6866,7 +7043,7 @@ function structure(r,origin){
   box(0,-8,90,16,'#271e18');box(1,-7,88,13,'#bc7533');box(1,-5,88,3,'#efa852');
   box(4,-3,82,8,'#63432b');oval(5,0,3,3,'#23292b');box(68,-5,12,9,'#292b29');box(71,-3,15,3,'#e7d9a5');
   if(r.access){
-   const color=r.access==='lock'?gold:'#ff6147';
+   const color=r.secured?'#fc7642':r.access==='lock'?gold:'#ff6147';
    box(1,-7,88,14,'#131c21');
    for(let x=4;x<84;x+=14)line(x,-6,x+7,6,color,6)
   }
@@ -6878,13 +7055,16 @@ function structure(r,origin){
  c.save();lift(height);
  if(door){box(x,y,w,h,'#442f20');box(x+2,y+2,w-4,h-4,'#eda940')}
  else {
-  if(training)annexTop(r);else c.drawImage(map,x,y,w,h,x,y,w,h);
+  if(training)annexTop(r);else if(!src.panel)c.drawImage(map,x,y,w,h,x,y,w,h);
   if(src.ruined){
    box(x,y,w,h,'#241a15');
    for(let j=3;j<w-8;j+=10)box(x+j,y+3+j%3*3,7,max(3,h-9-j%3*4),'#876849')
   }else if(src.panel){
-   box(x,y,w,h,'#684f3d');
-   for(const offset of [7,14])box(x+offset,y,3,h,'#e9bc70')
+   box(x,y,w,h,'#212a30');box(x+3,y+2,w-6,h-4,'#514439');
+   for(let i=0;i<h;i+=14){
+    box(x+3,y+i,w-6,1,'#211e1c');box(x+4,y+i+1,w-8,1,'#94775c');
+    for(const k of [1,w-3])box(x+k,y+i+5,2,2,'#929c9e')
+   }
   }
   if(!training&&!wall){
    const dim=visualDarkness(sector(x+w/2,y+h/2));
@@ -6915,7 +7095,7 @@ function drawArchitecture(origin,parts){
   r.depth=((r.cy??r.y+r.h/2)-p.y)*cy-((r.cx??r.x+r.w/2)-p.x)*sx;
   r.side=(r.x+r.w/2-p.x)*cy+(r.y+r.h/2-p.y)*sx
  }
- const visible=list.filter(r=>Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
+ const visible=list.filter(r=>!(r.panel&&r.source.ruined)&&Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
  .sort((a,b)=>a.depth-b.depth);
  // Ground cases belong under walls and boots. Airborne cases and
  // cases on furniture need the same foreground clipping as characters.
@@ -7154,7 +7334,8 @@ function operator(o,origin){
  const handsUp=!own&&surrendered(o)?ramp(time-o.crisis.yielded,0,.42):0;
  const medical=own?treatmentPose(o):null;
  const retrieving=own&&o.action?.search&&canRestock(o.action.body);
- const placing=own&&o.action?.wedge;
+ const picking=own&&o.action?.pick;
+ const placing=picking||own&&o.action?.wedge;
  const transfer=retrieving||placing?o.action.age/o.action.span:0;
  const lowerKit=retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
  const draw=own?drawProgress()+((.44-slot)*lowerKit):0;
@@ -7204,7 +7385,7 @@ function operator(o,origin){
  const drop=max(extend*(action?.aid?1.48:.94),close*.98)+fall*.88;
  const ready=own?gun.ready:0;
  const lowReady=max(0,-ready),highReady=max(0,ready);
- const gunAngle=aim+(drop+pose.angle)*(1-tuck)+.64*lowReady+.18*highReady;
+ const gunAngle=aim+(drop+pose.angle)*(1-tuck)+(own?readyYaw():0);
  const rear=recoil+max(pose.pull,extend*10,close*19);
  const eye=shoulder+bob*.48-2*steady-3*reaction;
  const cameraPitch=pitch();
@@ -7245,11 +7426,11 @@ function operator(o,origin){
   if(own){
    // Fold both grips back with the muzzle while the stock stays seated.
    const along=d;
-   d*=origin.reach/length*cos(lowReady*.88);
+   d*=origin.reach/length*cos(lowReady*.61);
    // Rotate about the firing grip. The support hand follows the same
    // points as the barrel. Limit the dip when the operator crouches.
    h+=d*origin.slope*(1-Math.abs(ready))-tuck*6*max(0,1-n/length);
-   h+=(along-9)*(.79*highReady-(.68-.29*o.duck)*lowReady);
+   h+=(along-9)*(.79*highReady-(.6-.25*o.duck)*lowReady)-3*lowReady;
    x+=highReady*4*stock
   }
   if(!own)d*=min(1,max(11,clearance-2)/arm.len);
@@ -7262,7 +7443,7 @@ function operator(o,origin){
   h+=tilt*(3+.14*d);
   if(rook)h+=tilt*(1+.05*d);
   // Bring the sidearm back toward the sternum for the reload.
-  return joint((own?origin.offset:0)-(sidearm?6*tilt:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
+  return joint((own?origin.offset-4*stock*lowReady:0)-(sidearm?6*tilt:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
    shoulder+h-drop*6-reaction*3,'gun')
  }
  local(o.x,o.y,p.a,()=>{
@@ -7426,7 +7607,7 @@ function operator(o,origin){
    local(hips[0]+7+beltSwing,hips[1]+8+beltDrop,roll*.42,()=>{
     box(-5,-4,11,10,dark);box(-4,-3,9,8,charges?pack:'#1e2625');
     if(!charges)return;
-    for(let j=0;j<charges-Number(primed||wedgeDrawn());j++){
+    for(let j=0;j<charges-Number(primed||picksDrawn()||wedgeDrawn());j++){
      const x=-3+j*(kit[6]===2?3:4);
      box(x,-5,2.5,9,'#192227');box(x,-4,2,2,gearColor());box(x,-1,2,4,'#7d876f')
     }
@@ -7675,15 +7856,15 @@ function operator(o,origin){
      }
      hand=blend(hand,pad,press)
     }
-    // The right hand carries the stop out of the utility pouch.
-    // Reverse the same arc on recovery, keeping the wrist outside the hip.
-    const wedgeTime=placing&&action.remove?1-transfer:transfer;
+    // Draw the tool from the belt. Picks return after working at latch height.
+    const toolReach=picking?min(1,transfer*3,(1-transfer)*4):placing&&action.remove?1-transfer:transfer;
     if(placing&&k===1){
      const dx=action.palm.x-o.x,dy=action.palm.y-o.y,r=min(1,39/max(1,hypot(dx,dy)));
-     const floor=joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,5,'contact');
+     const height=picking?37+1.4*sin(transfer*36):5;
+     const contact=joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,height,'contact');
      const belt=medicalPocket(action.remove?charges:charges-1);
-     const lift=blend(belt,[belt[0]+13,belt[1]-6],ramp(wedgeTime,.23,.42));
-     hand=blend(hand,blend(lift,floor,ramp(wedgeTime,.4,.7)),lowerKit)
+     const lift=blend(belt,[belt[0]+13,belt[1]-6],ramp(toolReach,.23,.42));
+     hand=blend(hand,blend(lift,contact,ramp(toolReach,.4,.7)),lowerKit)
     }
     if(retrieving&&k===1){
      const d=action.body,dx=d.x-o.x,dy=d.y-o.y,r=min(1,24/max(1,hypot(dx,dy)));
@@ -7722,12 +7903,16 @@ function operator(o,origin){
     }
     // The upper sleeve covers the forearm, glove and carried ammo
     // while reaching back to the belt, sling or holster.
-    const reachingBack=(placing&&k===1&&wedgeTime<.43)||(retrieving&&lowerKit>.25)||(medical?.lower>.3&&(medical.t<.4||medical.zone==='leg'))||(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
+    const reachingBack=(placing&&k===1&&toolReach<.43)||(retrieving&&lowerKit>.25)||(medical?.lower>.3&&(medical.t<.4||medical.zone==='leg'))||(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
     if(handsUp)elbow=blend(elbow,joint(shift+k*29,lean+2,eye+3),handsUp);
     if(!reachingBack)limb(shoulderPt,elbow,10,coat,edge);
     limb(elbow,hand,8,coat,'#737661');
     if(k<0&&loading)heldAmmo(hand);
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
+    if(picking&&k===1&&picksDrawn())local(hand[0],hand[1],.17*sin(transfer*36),()=>{
+     box(-2,-6,4,8,dark);box(-1,-5,2,5,gold);
+     line(0,-6,0,-12,white,1.4);line(0,-12,2,-13,white,1.4)
+    });
     if(placing&&k===1&&(wedgeDrawn()||wedgeLifted())){
      local(hand[0]+2,hand[1]+2,.35,()=>{
       box(-4,-3,9,6,dark);box(-3,-2,7,4,'#296865');box(1,-2,3,4,teal)
@@ -7790,7 +7975,7 @@ function operator(o,origin){
   }else if(own&&lowerKit>.25&&(retrieving||placing||medical?.kit)){
    rifle();arms(-1);vest();arms(1);head()
   }else if(front){vest();head();arms();rifle()}
-  else if(own&&draw<.11&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
+  else if(own&&lowReady<.32&&draw<.11&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
   else{rifle();arms();vest();head()}
  })
 }
@@ -7800,7 +7985,7 @@ const cone=.415,throwDist=610;
 function lampReach(){return throwDist*(1-.82*Math.abs(gun.ready))}
 function lampBearing(){
  let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
- return bearing()+hand+.64*max(0,-gun.ready)+.18*max(0,gun.ready)+(reload?reloadPose(reloadProgress(),weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
+ return bearing()+hand+readyYaw()+(reload?reloadPose(reloadProgress(),weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
 }
 function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80){
  let u=sin(a),v=-cos(a),angles=[-width,width];
@@ -7871,7 +8056,8 @@ function cutSilhouette(o,angle,length){
   const barrel=new Path2D(),side=o===p&&gun.left?-1:1;
   const x=lean+side*6*u,y=-L*.65;
   const reach=min(40,arm.len)*(1-.25*duck);
-  const tip=x+v*reach,end=y-u*reach*.42;
+  const yaw=turn+(o===p?readyYaw():0);
+  const tip=x+sin(yaw)*reach,end=y-cos(yaw)*reach*.42;
   barrel.rect(-1600,-1600,3200,3200);
   barrel.moveTo(x-5*u,y-5*v);barrel.lineTo(tip-2*u,end-2*v);
   barrel.lineTo(tip+2*u,end+2*v);barrel.lineTo(x+5*u,y+5*v);barrel.closePath();
@@ -8992,7 +9178,7 @@ function drawGear(){
   ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim'][kit[3]],
   ['Standard handling','25% faster recovery • slower movement','32% less sway • more recoil'][kit[4]],
   ['No protection • +9% speed','20 armor • standard speed','60 armor • −16% speed'][kit[5]],
-  ['Stuns exposed guards for 2.7 seconds','2 × 0.75 kg • heal 40 HP • hold for bleeds','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive','Hold '+bindLabel('KeyG')+' at latch • recover on same side'][kit[6]],
+  ['Stuns exposed guards for 2.7 seconds','2 × 0.75 kg • heal 40 HP • hold for bleeds','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive','Hold '+bindLabel('KeyG')+' at latch • recover on same side','0.12 kg • reusable • Interact at mechanical locks'][kit[6]],
   ['Default penetration and kick','More penetration • 18% more kick','Breaks cover faster • low penetration • no bounce'][kit[7]||0]
  ];
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
@@ -9013,7 +9199,7 @@ function drawGear(){
    let a=kit[i]===j,hover=area(j*l,y+23,l-6,38,i,j);
    box(j*l,y+23,l-6,38,hover?'#284650':a?'#153d40':'#172630');
    if(a)box(j*l,y+59,l-6,2,mint);
-   label(row[j+1],j*l+l*.5-3,y+42,i===6?13:15,a?mint:hover?white:dim,'center','Arial')
+   label(row[j+1],j*l+l*.5-3,y+42,i===6?(j===4?10:12):15,a?mint:hover?white:dim,'center','Arial')
   }
  }
  const left=618;
@@ -9114,7 +9300,7 @@ function deployment(){
   }
   label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
   label('N ↑',x,y-10*s,12*s,gold,'left');
-  label(`L  Locked · Hold ${bindLabel('KeyF')} to breach      ×  Barricade      ●  CCTV      X  Extraction      ESC  Briefing`,W/2,H-26*s,13*s,dim);
+  label(`L  ${kit[6]===6?'Pick or breach':'Hold '+bindLabel('KeyF')+' to breach'}      ×  Barricade      ●  CCTV      X  Extraction      ESC  Briefing`,W/2,H-26*s,13*s,dim);
  }else{
   label('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,mint,'left');
   label('Select 1–9',W-pad,by-26*s,15*s,dim,'right')
@@ -9137,6 +9323,7 @@ function floorPlan(print=false,layout=null){
   box(x,y,X-x,Y-y,[5,9,12].includes(i)?'#2a494d':!layout&&i===sector(p.x,p.y)?'#295264':'#243746')
  }
  for(let a of props){
+  if(!layout&&!print&&a.panel&&a.ruined)continue;
   let wall=a.type==='wall';
   box(a.x,a.y,a.w,a.h,wall?'#adc2ca':'#101f2b');
   if(!wall)box(a.x+4,a.y+4,a.w-8,a.h-8,'#405461')
@@ -9251,6 +9438,7 @@ function hud(){
  }
  if(primed)msg=`RELEASE ${bindLabel('KeyG')} THROW   /   ${bindLabel('Mouse2')} SHORT   /   ${bindLabel('Mouse0')} CANCEL`;
  if(a?.body)msg=a.search?(canRestock(a.body)?'RECOVERING MEDKIT':'SEARCHING GUARD'):a.age<gripTime?'TAKING HOLD':(using?.toggle?'TAP ':'RELEASE ')+heldLabel('KeyB')+'   /   DROP BODY';
+ if(a?.pick)msg='PICKING LOCK   /   '+bindLabel('KeyF')+' CANCEL';
  if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
  const card=interactionHUD(w,h);
@@ -9259,7 +9447,7 @@ function hud(){
  const cx=aiming?w-32-l/2:m,top=card?h-223:aiming?h-190:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
  if(p.action?.body)box(cx-l/2,top+30,l*min(1,p.action.age/(p.action.search?p.action.span:gripTime)),3,teal);
- if(p.action?.pickup||p.action?.wedge)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
+ if(p.action?.pickup||p.action?.pick||p.action?.wedge)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
  if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
  if(reload)box(cx-l/2,top+30,l*reloadProgress(),2,gold)
  }
@@ -9351,7 +9539,7 @@ function uiDraw(now){
  const site=siteNames(layoutPlan);
  mono(['CASE   /   '+site+'      EXTRACT   /   '+entryNames[layoutPlan.exit]?.toUpperCase(),
   'DISARM   /   '+site+'      EXTRACT AT ENTRY','RELAY   /   '+site+'      EXTRACT AT ENTRY','CLEAR ALL SECTORS'][op],1,328,14);
- mono(`L   LOCKED    /    HOLD ${bindLabel('KeyF')} TO BREACH       ×   BARRICADED`,495,464,13,gold);
+ mono(`L   LOCKED    /    ${kit[6]===6?'PICK OR BREACH':'HOLD '+bindLabel('KeyF')+' TO BREACH'}       ×   BARRICADED`,495,464,13,gold);
  mono('SECURITY DESK    /    SOUTHWEST',495,514,14,white);
  mono(`Hold ${bindLabel('KeyF')} and select Feeds.`,495,551,14,teal);
  mono('Choose Cut to disable CCTV, radio and locks.',495,582,14,teal);

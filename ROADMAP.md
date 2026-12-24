@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 4B, Equipment\
-**Next milestone** — Phase 4B, Step 34 — Lockpicking tools and quiet entry
+**Next milestone** — Phase 4B, Step 35 — Observation equipment (proposed)
 
-**Last gameplay release** — Steps 29–32 merged in order through [#49](https://github.com/0-ev3n0dd/night-shift/pull/49). [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51437187685) succeeded at `32a8c48`.
+**Last gameplay release** — Step 33 [#50](https://github.com/0-ev3n0dd/night-shift/pull/50) and the interaction wheel, HUD and sprint kick [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) merged in order. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51485648111) succeeded at `cd75da7`.
 
-**In review** — [#50](https://github.com/0-ev3n0dd/night-shift/pull/50) adds Step 33 door wedges and contextual deployment. [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) adds the interaction wheel on top of #50. Merge in order and verify each base is main before merging.
+**In development** — Step 34 is implemented on `feature/lockpicks-step34`. Verify its review and deployment status before release.
 
-For Step 34, add a reusable lockpick kit to the armory and belt. Use the existing Interact action and wheel. Keep the primary prompt short and avoid adding a dedicated key for each new tool. Distinguish pickable locks from barricades and powered security locks in the prompt. Check interrupted use, sound, guard response and existing breach controls.
+For Step 35, prototype a door inspection tool in the existing utility slot. Reuse the handle wheel, respect line of sight and lighting, and test cancellation and guard reactions before expanding its use.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -39,7 +39,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Wooden door and crate penetration, breakable glass, shootable lighting and electronics.
 - [x] Progressive door and crate damage, persistent fragments, debris sounds and guard reactions.
 - [x] Centered recoil, increasing sustained spread and tighter focused fire.
-- [x] Shots can penetrate striped timber partitions and ordinary desks. Repeated hits open sightlines above the remaining sill or base.
+- [x] Shots can penetrate timber partitions and ordinary desks. Timber breaches open routes for movement and sound. Desks retain a low base.
 
 ### 1B. Physical movement
 
@@ -64,7 +64,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Ease doors open and shut, stop at a gap, peek through it and stop the swing against characters.
 - [x] Let the player push through partially open doors with speed, hinge resistance and momentum.
 - [x] Give guards deliberate bracing and yielding behavior.
-- [ ] **Partial** — Expand electronic locks and observation panels. Add keycards and lockpicking.
+- [ ] **Partial** — Expand electronic locks and observation panels. Add keycards. Mechanical lockpicking is implemented in Step 34.
 - [x] Guards open and brace doors, close clear doors behind patrols and secure alternate interior routes during alerts.
 - [ ] Move or overturn furniture and account for its position in collision, cover and navigation.
 
@@ -108,8 +108,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 30. Phase 4A weapon recovery and ammunition compatibility (deployed).
 31. Phase 4A medical supplies and inventory animations (deployed).
 32. Phase 4A weight distribution and physical inventory integration (deployed).
-33. Phase 4B door wedges and contextual deployment (implemented on branch).
-34. Phase 4B lockpicking tools and quiet entry (next).
+33. Phase 4B door wedges and contextual deployment (deployed).
+34. Phase 4B lockpicking tools and quiet entry (implemented on branch).
+35. Phase 4B observation equipment (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -177,7 +178,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Flash grenades, smoke, decoys, aimed throws, cancellation and basic medkits.
 - [x] One contextual prompt and an action wheel for nearby interactions, personal kit and practice controls. Direct shortcuts are optional.
 - [x] Recoverable door wedges, timed placement, local guard detours and destructive breaches.
-- [ ] Expand medical equipment and add lockpicking tools, observation gear and non-lethal options. Night vision is available through 2A.
+- [x] Reusable lockpicks, interrupted quiet entry, local sound and distinct powered locks.
+- [ ] Expand medical equipment and add observation gear and non-lethal options. Night vision is available through 2A.
 
 ### 4C. Armory
 
@@ -281,5 +283,9 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Gameplay HUD cleanup | Shared weapon and spare counters, combined health and armor bar, inspection-only details and one contextual bleeding prompt. Removed routine stance and pause reminders. 18 targeted Chromium suites passed across runs, including eight after the pressure prompt revision. Byte-identical repack passed. In review, pending deployment. Step 34 remains next. |
 | `feature/context-actions` / [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Hold Interact and remember actions | Hold for a choice, release to use and tap to repeat. Browser storage keeps one preference per context. Single actions retain direct controls. Checked cancellation, remapping, changing targets, saved defaults, HUD and mission regressions in Chromium. Preferences are session-only when storage is blocked. In review, unpublished. Next is Step 34. |
 | `feature/context-actions` / [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Sprint door shortcut | Sprint + Interact kicks a closed door without changing the saved wheel default. Sealed barricades remain impassable. Controls, bindings, interactions, doors, guard response and wedge checks passed. In review, unpublished. Next is Step 34. |
+| `cd75da7` / [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/51485648111) | Phase 4B — Step 33 and interaction updates released | Merged #50 then #51 into main. Both Pages runs succeeded. The public URL returned HTTP 403 from the development environment. |
+| `feature/lockpicks-step34` | Phase 4B, Step 34 — Quiet entry | Reusable 120 g lockpicks, belt transfer, timed hand animation, local clicks and guard investigation. Leaves the door closed. Excludes powered locks and barricades. Checked 13 Chromium suites across runs, including remapped controls and equipment mass. Unpublished. Proposed next step is observation equipment. |
+| [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) | Phase 4B — Fixture alignment | Wall panels and lamps follow their mounting surfaces. Vent grilles stay aligned to the floor. Checked seven camera angles, both wall directions, lighting, shadows, ventilation, outages, integration and quiet entry. Rendering only. In review, unpublished. Step 35 remains proposed. |
+| [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) | Phase 4B — Timber breaches and sprint carry | Weathered boards fracture at impacts and clear the opening on collapse. Moved obstructing furniture and a lamp. Checked both directions through six spans, guard routes, sound, reset and board physics. Sprint carry crosses the chest with mirrored primary shoulders, matching light and shadow direction. Chromium checks and byte-identical repack passed. In review, unpublished. Step 35 remains proposed. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

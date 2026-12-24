@@ -56,7 +56,7 @@ with sync_playwright() as runner:
       const energy=b.energy;advanceRounds(.01);
       check(b.x>panel.x+panel.w&&b.energy===energy&&panel.wear===2,'single slab cost');
       for(let i=0;i<6;i++)through(86);
-      check(panel.ruined&&sightLine(from,to)&&touches(panel.x+10,from.y,panel,15),'sill stays solid');
+      check(panel.ruined&&sightLine(from,to)&&!touches(panel.x+10,from.y,panel,15)&&!solid.includes(panel),'breach clears the whole opening');
       const desk=props.find(r=>r.type==='desk'&&r.x===1000);
       solid=[desk];
       for(let i=0;i<4;i++){
