@@ -21,6 +21,22 @@ with sync_playwright() as runner:
       function ticks(n){
         for(let i=0;i<n;i++){update(1/120);frameAim(1/120)}
       }
+      // Capture the actual painter order for each arm before the vest
+      // hides the far glove. Check both shoulders across a stride.
+      function checkArms(sprinting){
+        const stroke=line,ellipse=oval,order=[];
+        line=(x,y,u,v,color,width)=>{
+          if(color==='#596554'&&(width===10||width===8))order.push(width===10?'upper':'fore');
+          stroke(x,y,u,v,color,width)
+        };
+        oval=(x,y,w,h,color)=>{
+          if(color==='#303a38'&&w===3.5)order.push('hand');
+          ellipse(x,y,w,h,color)
+        };
+        try{operator(p,weaponOrigin())}finally{line=stroke;oval=ellipse}
+        const arm=sprinting?'fore,hand,upper':'upper,fore,hand';
+        check(order.join()===arm+','+arm,weapon.name+' arm order '+order)
+      }
       const delays=[],lag=[];
       for(const index of [1,0,3]){
         setup(index);
@@ -74,6 +90,22 @@ with sync_playwright() as runner:
         check(!gun.pending&&(action==='hold'?stats.fired>1:!stats.fired),action);
         if(action==='swap')check(!swap&&slot===1&&gun.ready<0,'sidearm sprint')
       }
+      for(let index=0;index<6;index++){
+        if(index>=4)kit[1]=index-4;
+        setup(index<4?index:0);
+        if(index>=4)switchTo(1);
+        keys={KeyW:true,ShiftLeft:true};ticks(120);
+        check(!swap&&weapon.index===index&&nearValue(gun.ready,-1),'sprint '+[index,weapon.index,gun.ready,swap,p.y]);
+        for(const transfer of [0,1]){
+          gun.transfer=transfer;
+          for(let i=0;i<8;i++){
+            p.phase=i*PI/4;
+            for(const ready of [-1,-.65,0]){
+              gun.ready=ready;checkArms(ready<0)
+            }
+          }
+        }
+      }
     }""")
     browser.close()
-print("Turn inertia, ready positions, wall clearance and trigger transitions passed.")
+print("Sprint arm layers, turn inertia, ready positions, wall clearance and trigger transitions passed.")

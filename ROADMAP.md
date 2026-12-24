@@ -7,16 +7,16 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 4B, Equipment\
-**Next milestone** — Phase 4B, Step 36 — Expanded medical equipment (proposed)
+**Next milestone** — Phase 4B, Step 37 — Non-lethal equipment (proposed)
 
-**Last gameplay release** — [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) includes Step 34, fixture alignment, timber breaches and sprint carry. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51492542993) succeeded at `d28123d`.
+**Last gameplay release** — [#53](https://github.com/0-ev3n0dd/night-shift/pull/53) includes Step 35 with in-world inspection. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51494089025) succeeded at `1274b42`.
 
-**In development** — Step 35 is implemented in [#53](https://github.com/0-ev3n0dd/night-shift/pull/53) and awaits release.
+**In development** — Step 36 is implemented on `feature/medical-step36` and awaits release.
 
-For Step 36, evaluate a bleeding-control kit alongside the existing medkit. Keep supplies visible on the belt, use the interaction wheel and check interrupted treatment, resupply and weight changes.
+For Step 37, evaluate restraints for surrendered guards. Use the existing interaction wheel and test interruption, visible belt supply and guard state after restraint.
+
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
-
 ## Five phases and ten systems
 
 | Phase | Priority | Original systems | Current state |
@@ -110,8 +110,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 32. Phase 4A weight distribution and physical inventory integration (deployed).
 33. Phase 4B door wedges and contextual deployment (deployed).
 34. Phase 4B lockpicking tools and quiet entry (deployed).
-35. Phase 4B observation equipment and under-door inspection (implemented on branch).
-36. Phase 4B expanded medical equipment (proposed next).
+35. Phase 4B observation equipment and under-door inspection (deployed).
+36. Phase 4B expanded medical equipment (implemented on branch).
+37. Phase 4B non-lethal equipment (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -181,7 +182,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Recoverable door wedges, timed placement, local guard detours and destructive breaches.
 - [x] Reusable lockpicks, interrupted quiet entry, local sound and distinct powered locks.
 - [x] Reusable door probe with a pannable view directly into the room, optical occlusion, light limits and audible insertion.
-- [ ] Expand medical equipment and add non-lethal options. Night vision is available through 2A.
+- [x] Lightweight bleeding-control wraps, medical wheel choices and field resupply.
+- [ ] Add non-lethal options. Night vision is available through 2A.
 
 ### 4C. Armory
 
@@ -292,5 +294,8 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) / `d28123d` | Phase 4B, Step 34 released | GitHub Pages build and deployment succeeded. |
 | `feature/scope-step35` | Phase 4B, Step 35 — Observation equipment | Added the 350 g Probe, insertion animation, pan controls and live inspection through closed doors. Floor-height rays, smoke and light constrain the simplified feed. Nearby guards can investigate. Checked kit persistence, belt mass, remaps, cancellation, optical limits and guard reactions. Unpublished. Next proposal is expanded medical equipment. |
 | [#53](https://github.com/0-ev3n0dd/night-shift/pull/53) | Phase 4B, Step 35 — In-world inspection | Removed the inset. The closed door fades as the view shifts into the room. Checked native guard rendering in Chromium, pan, smoke, cover, outages and byte-identical repack. The lens affects visibility only. In review, unpublished. Step 36 remains proposed. |
+| [#53](https://github.com/0-ev3n0dd/night-shift/pull/53) / `1274b42` | Phase 4B, Step 35 released | GitHub Pages confirmed deployment of in-world door inspection. |
+| `feature/medical-step36` | Phase 4B, Step 36 — Expanded medical equipment | Two 180 g wraps stop bleeding in one second without healing. Added medical wheel choices, belt and hand visuals and guard resupply. Checked timing, interruption, weight, treatment, HUD, integration and four mission simulations. Wraps and medkits share the utility choice. Unpublished. Next proposal is non-lethal equipment. |
+| [#54](https://github.com/0-ev3n0dd/night-shift/pull/54) | Phase 4B — Sprint arm layering | Both sleeves now cover overlapping gloves during sprint carry. Compared rendered poses and checked all six weapons, both shoulder settings, movement, retention, rig, treatment and byte-identical repack. Rendering only. Unpublished. Step 37 remains proposed. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
