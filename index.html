@@ -2550,7 +2550,7 @@ const bindingGroups=[
  ['GEAR & SYSTEM',[
   ['Mouse0','Fire'],['Mouse2','Focus aim'],['KeyR','Reload'],['KeyX','Swap weapons'],
   ['Digit1','Primary weapon'],['Digit2','Sidearm'],['KeyG','Equipment / NVG'],['KeyL','Flashlight'],
-  ['KeyI','Inspect ammo (hold)'],['Tab','Map'],['KeyP','Pause'],['KeyM','Mute']
+  ['KeyI','Inspect kit (hold)'],['Tab','Map'],['KeyP','Pause'],['KeyM','Mute']
  ]],
  ['OPTIONAL SHORTCUTS',[
   ['KeyB','Search / drag / armory'],['KeyH','Ease door (hold)'],['KeyV','Camera feeds'],
@@ -3034,7 +3034,7 @@ function releaseInput(code){
 }
 function mode(s){
  using=null;closeWheel();
- if(p)p.dressing=p.care=null;
+ if(p){p.dressing=p.care=null;resetInspection()}
  if(p?.action?.cuff||p?.action?.body||p?.action?.pickup||p?.action?.probe||p?.action?.pick||p?.action?.wedge)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
@@ -3150,6 +3150,7 @@ function gameplayInput(e,physical){
   return
  }
  if(k===using?.key)return;
+ if((p.checkLift||keys.KeyI)&&['Mouse0','Mouse2','ShiftLeft'].includes(k))interruptInspection();
  if(p.action?.vault&&!['KeyP','KeyM','BracketLeft','BracketRight','Mouse2','KeyW','KeyA','KeyS','KeyD'].includes(k))return;
  if(state==='live'&&k==='KeyF'){
   if(primed){primed=false;return}
@@ -4185,7 +4186,19 @@ function weaponHUD(w,h){
  const f=weapon.feed,ready=loaded(f),count=reserveCount(f);
  const low=ready<=max(1,weapon.cap*.2),color=count?white:'#94a4ac';
  const x=w-30,y=h-53;
- drawWeapon(weapon,x-177,y,slot?76:108,true);
+ const lift=reduce?Number(checkingMag()&&!focus&&!keys.ShiftLeft):ramp(p.checkLift,0,1);
+ if(lift){
+  c.save();c.globalAlpha*=lift;
+  box(w-325,h-211,300,128,'#061018ec');
+  const fittings=slot?weapon.kind:[
+   weapon.muzzle?gearOptions[2][weapon.muzzle+1]:'Bare muzzle',
+   gearOptions[3][weapon.sight+1],
+   weapon.grip?gearOptions[4][weapon.grip+1]:'No grip'
+  ].join('  ·  ');
+  label(fittings.toUpperCase(),w-175,h-98,11,teal);
+  c.restore()
+ }
+ drawWeapon(weapon,x-177+32*lift,y-111*lift,slot?76+70*lift:108+148*lift,lift<.5);
  label(ready,x-74,y,36,low?gold:white,'right','Arial');
  box(x-64,y-12,1,24,'#ffffff58');
  reserveIcon(f,x-46,y,color);
@@ -4223,6 +4236,7 @@ function vitalsHUD(h){
  if(details)injuryHUD(y-57);
 }
 function issueKit(){
+ resetInspection();
  droppedMags.length=groundKits.length=0;
  equipped=[buildGun(0),buildGun(1)];slot=0;weapon=equipped[0];ammo=weapon.cap;
  for(const arm of equipped)arm.feed=issueFeed(arm);
@@ -4420,9 +4434,37 @@ function useGear(){
  }
  charges--;gearDelay=.78
 }
+// The existing inventory hold drives a visual check. Never cycle the action
+// or borrow a magazine from the live feed to illustrate the inspection.
+function resetInspection(){p.checkLift=p.checkAge=0}
+function interruptInspection(){
+ if(using?.id==='inspect')stopUse();
+ keys.KeyI=false;resetInspection()
+}
+// Trace to the grip and along the turned barrel. Keep the inventory
+// available in tight spaces even when there is no room to lift the gun.
+function inspectionClear(x,y,yaw){
+ const u=cos(p.a),v=sin(p.a),dx=x*u+y*v,dy=x*v-y*u;
+ const d=hypot(dx,dy),z=gunHeight(p);
+ if(ray(p,dx/d,dy/d,d+3,z)<d+3)return false;
+ const reach=weaponReach()-(slot?29:12)+4;
+ return ray({x:p.x+dx,y:p.y+dy},sin(p.a+yaw),-cos(p.a+yaw),reach,z)>=reach
+}
+function tickInspection(dt){
+ if(reload||swap||fire||focus||gun.pending||p.action||p.dressing||primed||keys.Tab||keys.KeyV||keys.ShiftLeft||!p.hp){
+  resetInspection();return
+ }
+ if(checkingMag()){
+  p.checkAge=min(1.45,p.checkAge+dt);
+  p.checkLift=min(1,p.checkLift+dt/(slot?.32:.46))
+ }else{
+  p.checkLift=max(0,p.checkLift-dt/.24);
+  if(!p.checkLift)p.checkAge=0
+ }
+}
 function tickGear(dt){
  if(droppedMags.length)tickMags(dt);
- p.checkLift=max(0,min(1,(p.checkLift||0)+dt*(checkingMag()?4:-7)));
+ tickInspection(dt);
  if(clouds.length)tickSmoke(dt);
  swap=max(0,swap-dt);gearDelay=max(0,gearDelay-dt);
  tosses=tosses.filter(t=>{
@@ -4711,6 +4753,7 @@ function launch(o,a,own,group=null,extra=false,spreadZ=0){
  reportSound(o,own)
 }
 function shoot(carry=0){
+ if(p.checkLift||keys.KeyI)interruptInspection();
  if(cool>0||swap||p.action||state==='hub'||(training&&!course&&!downrange()))return;
  if(weapon.pellets&&ammo&&weapon.feed.job){stopAudio('mag');reload=0;weapon.feed.job=null}
  if(reload)return;
@@ -4965,7 +5008,7 @@ function advanceRounds(dt){
     if(p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge)p.action=null;
     play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);
     const absorb=min(armor,b.damage);
-    armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
+    interruptInspection();armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
     p.hp=max(0,p.hp-b.damage+absorb);wound(p,b,b.damage-absorb);
     hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
    }else if(body){
@@ -7545,9 +7588,6 @@ function operator(o,origin){
  const continuing=own?reload>0&&gun.continuing:shells&&loading>=1/cycles;
  const more=own?ammo+Number(loading<.64)<model.cap:shells&&loading<1-1/cycles;
  const pose=reloadPose(cycleTime,model,own?ammo:more?0:model.cap,sidearm,continuing);
- if(own&&p.checkLift&&!reload&&!swap&&!fire&&!action){
-  pose.lift=.63*p.checkLift;pose.pull=12*pose.lift;pose.angle=.48*pose.lift
- }
  const tilt=pose.lift;
  const steady=own?gun.steady:0, recoil=own?gun.kick:o.kickback||0;
  const bob=stride*(.95*cos(2*phase)-.95)+.8*breathe-(own?2.6*hypot(o.loadX,o.loadY):0);
@@ -7705,9 +7745,10 @@ function operator(o,origin){
   const beltPt=joint(16+beltSwing,-4,24-beltDrop);
   // Rigid rotation around a grip. Pitch lowers the muzzle toward the floor,
   // yaw sweeps it past the body. Both hands sample the same moving weapon.
-  function carry(pivot,anchor,yaw,dip){
-   const u=sin(yaw),v=cos(yaw),a=sin(dip),b=cos(dip);
+  function carry(pivot,anchor,yaw,dip,cant=0){
+   const u=sin(yaw),v=cos(yaw),a=sin(dip),b=cos(dip),cr=cos(cant),sr=sin(cant);
    return (n,x=0,z=0)=>{
+    if(cant){const lateral=x*cr-z*sr;z=x*sr+z*cr;x=lateral}
     const d=n-pivot,forward=d*b+z*a;
     return [anchor[0]+forward*u+x*v,anchor[1]-(forward*v-x*u)*cameraPitch+(d*a-z*b)*rise]
    }
@@ -7733,6 +7774,22 @@ function operator(o,origin){
    const grip=[beltPt[0]+12*outward+3*sin(PI*unseat),beltPt[1]-17*unseat-13*present];
    const raised=carry(29,grip,pistolYaw,1.48*(1-present));
    pistolPoint=transition(raised,gunPoint,ramp(draw,.81,1))
+  }
+  // Lift the grip, turn the receiver inward and roll back to a steady hold.
+  // The hand targets, sling and fitted parts all use this same transform.
+  let checkYaw=0;
+  if(own&&p.checkLift&&!reload&&!swap&&!fire&&!action&&!medical&&!primed){
+   const t=p.checkAge;
+   const turn=ramp(t,.12,.76),settle=ramp(t,.86,1.45);
+   const yaw=-stock*((sidearm?.85:1.18)*turn-.24*settle);
+   const x=shift+stock*(sidearm?5:10),y=sidearm?26:20;
+   const weight=inspectionClear(x,y,yaw)?ramp(p.checkLift,0,1)*(1-tuck)*(1-Math.abs(ready))*(1-gun.support):0;
+   const grip=joint(x,y,shoulder+4+2*turn);
+   const cant=stock*(.46*turn-.7*settle);
+   const show=carry(sidearm?29:12,grip,yaw,-.14-.12*turn+.18*settle,cant);
+   checkYaw=(yaw-gunAngle)*weight;
+   if(sidearm)pistolPoint=transition(pistolPoint,show,weight);
+   else primaryPoint=transition(primaryPoint,show,weight)
   }
   function holster(){
    local(...beltPt,-.1,()=>{
@@ -7848,7 +7905,7 @@ function operator(o,origin){
    const hub=drum();
    if(swing>0)limb(g(38,0,-1),hub,2.4,steel);
    const face=ramp(swing,.48,.97);
-   local(...hub,gunAngle+pistolYaw,()=>{
+   local(...hub,gunAngle+pistolYaw+(sidearm?checkYaw:0),()=>{
     // Broad fluted sides when latched, circular rear face when swung out.
     c.beginPath();c.roundRect(-4.8,-4.3,9.6,8.6,2);c.fillStyle=dark;c.fill();
     box(-3.9,-3.4,7.8,6.8,steel);
@@ -7886,9 +7943,9 @@ function operator(o,origin){
     const hip=[vestCenter[0]-10,vestCenter[1]+10];
     limb(hip,loop,1.8,'#475043')
    }
-   heldWeapon(primary,primaryProfile,primaryPoint,gunAngle+rifleYaw,sidearm?0:loading);
+   heldWeapon(primary,primaryProfile,primaryPoint,gunAngle+rifleYaw+(sidearm?0:checkYaw),sidearm?0:loading);
    if(secondary.name==='Rook')revolver();
-   else heldWeapon(secondary,weaponProfile(secondary),pistolPoint,gunAngle+pistolYaw,sidearm?loading:0);
+   else heldWeapon(secondary,weaponProfile(secondary),pistolPoint,gunAngle+pistolYaw+(sidearm?checkYaw:0),sidearm?loading:0);
    holster();
    if(draw<.55)limb(pistolPoint(28,0,-1),pistolPoint(23,0,-4),4,secondary.name==='Rook'?'#70462d':'#303e47','#768388')
   }
@@ -8555,7 +8612,7 @@ function drawPlayerAndFire(d,origin){
  // Draw the reticle directly at the laser endpoint in world space.
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
-  if(checkingMag()||gun.ready||primed||treatmentPose(p)?.lower>.08||training&&!course&&!downrange())return;
+  if(checkingMag()||p.checkLift||gun.ready||primed||treatmentPose(p)?.lower>.08||training&&!course&&!downrange())return;
   const drop=origin.slope*d*Math.SQRT2;
   const tx=-sin(p.a-a)*drop,ty=-d-cos(p.a-a)*drop;
   const muzzle=barrel(origin);
@@ -9994,7 +10051,7 @@ function uiDraw(now){
   ['DOORS',group('ShiftLeft','KeyF')+' together to kick. Hold Interact for options.'],
   ['GUARDS','Select Search or Drag. Tap Interact again to drop.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
-  [group('KeyI','KeyY','KeyF'),'Hold to inspect ammo / Drop and reload / Recover magazine.'],
+  [group('KeyI','KeyY','KeyF'),'Hold to inspect weapon and kit / Drop and reload / Recover magazine.'],
   ['KIT WHEEL','Hold Interact away from objects to inspect or change gear.'],
   [group('KeyG','KeyL'),'Throw, treat, wedge or toggle NVG / Light.'],
   [bindLabel('Tab'),'Hold for map. Choose Feeds at the security desk.'],
