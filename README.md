@@ -42,6 +42,14 @@ Open the armory in the hub or from the free practice wheel. Click a preset or pr
 
 Presets live in the current browser profile. If storage is unavailable, they last for this session. Items recovered in the field stay in that mission.
 
+### Interactive workbench
+
+In the armory, select a primary weapon. Click a dot on the weapon or its **Sight**, **Muzzle** or **Grip** label to cycle fittings. You can also use the arrow keys to edit the corresponding row. Sidearm fittings are fixed.
+
+Hover over an option in the list to preview the model, load balance and weight difference in grams. Sight previews show magnification and the time to reach 90% focus. Grip previews show sway and recovery. Click to fit the part to the current preset. Moving away ends a hover preview, and saving ignores any part you only hovered over.
+
+**Save & Equip** commits the edits. **Cancel** discards them across all presets.
+
 ## Reading the HUD
 
 The lower left shows HP beside a cross and armor beside a blue shield. The thin blue strip tracks the fraction of equipped armor left. Health fills the lower part of the bar, or the entire bar with light armor. The thin stamina line appears only during recovery or exertion.
