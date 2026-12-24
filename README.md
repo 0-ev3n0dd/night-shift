@@ -32,6 +32,16 @@ Choose **Enter Hub**. Walk with WASD, turn with the mouse or arrow keys, and hol
 
 Walk north through the striped doorway in the right wing to practice. Walk back out to return to the hub. X swaps weapons and R reloads anywhere on the deck. Press F at the range entrance for the timed **Breakwater** course and leaderboards. Scroll to change practice drills, tap F to reset practice and press P to pause. [The handoff](HANDOFF.md#what-is-playable) explains cover practice, course scoring and local leaderboards.
 
+### Saved loadouts
+
+Open the armory in the hub or from the free practice wheel. Click a preset or press **1–4** while the armory is open. Your existing kit starts in **01**. Choose **+ Copy Kit** to fill an empty slot with the current preview. Each preset stores both weapons, muzzle, sight, grip, armor, equipment and primary ammunition.
+
+- Use the arrow keys or click an option to edit. A gold dot marks a changed preset. Switching slots keeps your pending edits.
+- **Save & Equip** or **Enter** saves all edited slots and equips the highlighted one for training and future deployments.
+- **Cancel** or **Escape** discards all edits from this visit. In free practice your previous weapon and remaining ammunition stay intact.
+
+Presets live in the current browser profile. If storage is unavailable, they last for this session. Items recovered in the field stay in that mission.
+
 ## Reading the HUD
 
 The lower left shows HP beside a cross and armor beside a blue shield. The thin blue strip tracks the fraction of equipped armor left. Health fills the lower part of the bar, or the entire bar with light armor. The thin stamina line appears only during recovery or exertion.

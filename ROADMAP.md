@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 4C, Armory\
-**Next milestone** — Phase 4C, Step 38 — Saved loadout presets (proposed)
+**Next milestone** — Phase 4C, Step 39 — Interactive armory workbench (proposed)
 
-**Last gameplay release** — [#54](https://github.com/0-ev3n0dd/night-shift/pull/54) includes Step 36 and sprint arm layering. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51653513449) succeeded at `468b4cf`.
+**Last gameplay release** — [#55](https://github.com/0-ev3n0dd/night-shift/pull/55) includes Step 37 restraints. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51655203395) succeeded at `268d4b0`.
 
-**In development** — Step 37 is implemented on `feature/restraints-step37` and awaits release.
+**In development** — Step 38 is implemented on `feature/presets-step38` and awaits release.
 
-For Step 38, add selectable armory presets. Preserve the existing saved kit and test switching, cancellation, persistence and mission issue.
+For Step 39, connect an interactive workbench to the existing armory. Preview attachment choices on the selected weapon and preserve preset save and cancel behavior.
 
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
@@ -112,8 +112,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 34. Phase 4B lockpicking tools and quiet entry (deployed).
 35. Phase 4B observation equipment and under-door inspection (deployed).
 36. Phase 4B expanded medical equipment (deployed).
-37. Phase 4B non-lethal equipment and restraints (implemented on branch).
-38. Phase 4C saved loadout presets (proposed next).
+37. Phase 4B non-lethal equipment and restraints (deployed).
+38. Phase 4C saved loadout presets (implemented on branch).
+39. Phase 4C interactive armory workbench (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -189,7 +190,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 4C. Armory
 
 - [x] Walkable hub, saved kit, weapon attachments and connected training range.
-- [ ] Multiple presets, interactive workbench, weapon inspection, attachment models, ammunition selection and physical kit preparation.
+- [x] Four local loadout presets with legacy migration, preview, copy, save and cancel.
+- [ ] Interactive workbench, weapon inspection, attachment models, ammunition selection and physical kit preparation.
 
 ## Phase 5 — Living environments
 
@@ -300,5 +302,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#54](https://github.com/0-ev3n0dd/night-shift/pull/54) | Phase 4B — Sprint arm layering | Both sleeves now cover overlapping gloves during sprint carry. Compared rendered poses and checked all six weapons, both shoulder settings, movement, retention, rig, treatment and byte-identical repack. Rendering only. Unpublished. Step 37 remains proposed. |
 | [#54](https://github.com/0-ev3n0dd/night-shift/pull/54) / `468b4cf` | Phase 4B, Step 36 released | GitHub Pages confirmed expanded medical supplies and sprint layering. |
 | `feature/restraints-step37` | Phase 4B, Step 37 — Non-lethal equipment | Three sets of cuffs, contextual restraint, interrupted attempts, disarm, belt weight and debrief. Checked 30/60/120 Hz, morale, Last Watch, inventory, interactions and mission simulations. Requires surrender or sufficient stun. Other non-lethal options remain in Phase 5. Unpublished. Next proposal is Step 38, saved presets. |
+| [#55](https://github.com/0-ev3n0dd/night-shift/pull/55) / `268d4b0` | Phase 4B, Step 37 released | GitHub Pages confirmed the restraints release. |
+| `feature/presets-step38` | Phase 4C, Step 38 — Saved loadouts | Four armory slots, copy from preview, save all and equip, cancel, and older kit import. Verified pointer and keyboard controls, refresh, storage failures, range cancellation, mission issue and four mission simulations. Local browser storage only. Unpublished. Next proposal is Step 39, interactive workbench. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

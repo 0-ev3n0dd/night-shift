@@ -3066,7 +3066,11 @@ function start(){
  beginAudio()
 }
 button.onclick=start;
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='live')mode('paused')};
+document.onpointerlockchange=()=>{
+ // A range lock request can finish after the armory has already opened.
+ if(document.pointerLockElement===canvas&&state==='ready'&&armory)document.exitPointerLock();
+ else if(!document.pointerLockElement&&state==='live')mode('paused')
+};
 onblur=()=>{capturing=bindingStatus='';if(state==='live')mode('paused');else if(state==='hub'){keys={};focus=false;stopMovement()}};
 onmousemove=e=>{
  if(wheel){pointWheel(e);return}
@@ -3115,6 +3119,9 @@ onkeydown=e=>{
  if(state!=='live'){
   if(state==='ready'&&armory){
    if(e.code==='Escape'||e.code==='Backspace'){e.preventDefault();closeArmory(false);return}
+   if(/^(Digit|Numpad)[1-4]$/.test(e.code)){
+    e.preventDefault();if(!e.repeat)selectPreset(Number(e.code.slice(-1))-1);return
+   }
    if(e.code.startsWith('Arrow')){e.preventDefault();gearKey(e.code);return}
   }else if(state==='ready'){
    if(/^(Digit|Numpad)[1-9]$/.test(e.code))chooseEntry(Number(e.code.slice(-1))-1);
@@ -3753,11 +3760,40 @@ const gearOptions=[
  ['Primary ammo','Standard','Barrier','Frangible']
 ];
 let kit=[0,0,0,1,0,1,0,0],armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
-try{
- let saved=JSON.parse(localStorage.getItem('nightshift.gear.v1'));
- if(Array.isArray(saved)&&saved.length===7)saved.push(0);
- if(Array.isArray(saved)&&saved.length===kit.length&&saved.every((n,i)=>Number.isInteger(n)&&n>=0&&n<gearOptions[i].length-1))kit=saved
-}catch{}
+const presetKey='nightshift.presets.v1',presetCount=4;
+let activePreset=0,selectedPreset=0,presetDrafts=null,presetStorage=true;
+let presets=Array(presetCount).fill(null);
+function validKit(values){
+ return Array.isArray(values)&&values.length===gearOptions.length&&
+  values.every((n,i)=>Number.isInteger(n)&&n>=0&&n<gearOptions[i].length-1)
+}
+function readGear(key){
+ try{return JSON.parse(localStorage.getItem(key))}
+ catch(error){if(!(error instanceof SyntaxError))presetStorage=false;return null}
+}
+// Import older profiles without touching their saved data until Save.
+{
+ const saved=readGear(presetKey);
+ if(Array.isArray(saved?.slots)){
+  presets=presets.map((_,i)=>validKit(saved.slots[i])?saved.slots[i]:null);
+  if(Number.isInteger(saved.active)&&presets[saved.active])activePreset=saved.active;
+  else activePreset=Math.max(0,presets.findIndex(Boolean))
+ }
+ if(!presets[activePreset]){
+  const legacy=readGear('nightshift.gear.v1');
+  if(Array.isArray(legacy)&&legacy.length===7)legacy.push(0);
+  presets[0]=validKit(legacy)?legacy:kit.slice()
+ }
+ kit=presets[activePreset].slice()
+}
+function selectPreset(index){
+ if(!presetDrafts||index<0||index>=presetCount)return;
+ // Each visited slot owns its edits. Empty slots copy the current preview.
+ if(!presetDrafts[index])presetDrafts[index]=kit.slice();
+ kit=presetDrafts[index];
+ selectedPreset=index;gearHover=-1;
+ previewSlot=Number(gearRow===1)
+}
 let slot,weapon,equipped,armor,armorMax,charges,tosses,swap,swapLength,gearDelay;
 function buildGun(which,config=kit){
  const index=which?config[1]+4:config[0];
@@ -8566,14 +8602,24 @@ function useStation(i){
  if(i<0)return;
  play('latch',.16);
  if(i===0)mode('missions');
- if(i===1){kitBackup=kit.slice();mode('ready');openGear(true)}
+ if(i===1){mode('ready');openGear(true)}
  if(i===2)mode('rangeDesk')
 }
 function closeArmory(save){
  if(save){
-  try{localStorage.setItem('nightshift.gear.v1',JSON.stringify(kit));hubMessage='KIT SAVED'}
-  catch{hubMessage='SESSION KIT ONLY'}
- }else{kit=kitBackup;hubMessage='CHANGES DISCARDED'}
+  if(presetDrafts)presets=presetDrafts;
+  activePreset=selectedPreset;
+  presets[activePreset]=kit.slice();
+  // Write the four slots and equipped index together. Keep the old key
+  // as a best-effort mirror for builds that only understand one kit.
+  try{
+   localStorage.setItem(presetKey,JSON.stringify({active:activePreset,slots:presets}));
+   presetStorage=true;
+   hubMessage='PRESET 0'+(activePreset+1)+' EQUIPPED';
+   try{localStorage.setItem('nightshift.gear.v1',JSON.stringify(kit))}catch{}
+  }catch{presetStorage=false;hubMessage='SESSION KIT ONLY'}
+ }else{kit=kitBackup;selectedPreset=activePreset;hubMessage='CHANGES DISCARDED'}
+ presetDrafts=null;
  const resume=insideRange();
  if(save){issueKit();reload=cool=0}
  armory=false;mode(resume?'live':'hub');ttl=2;button.blur();lockView()
@@ -9133,9 +9179,15 @@ function rangeHUD(){
 }
 let gearRow=0;
 function openGear(value){
+ if(value){
+  kitBackup=kit.slice();
+  presetDrafts=presets.map(slot=>slot&&slot.slice());
+  selectedPreset=activePreset;
+  kit=presetDrafts[selectedPreset]=kit.slice()
+ }
  armory=value;gearHover=-1;previewSlot=gearRow=0;hoverEntry=-1;gearAreas=[];
  if(canvas.style)canvas.style.cursor='';
- button.textContent=value?'SAVE KIT   ›':'▶   DEPLOY'
+ button.textContent=value?'SAVE & EQUIP   ›':'▶   DEPLOY'
 }
 function gearKey(code){
  if(code==='ArrowUp'||code==='ArrowDown')gearRow=(gearRow+(code==='ArrowDown'?1:gearOptions.length-1))%gearOptions.length;
@@ -9149,6 +9201,7 @@ function gearKey(code){
 function hitGear(x,y){return gearAreas.findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)}
 function pickGear(i){
  let a=gearAreas[i];if(!a)return;
+ if(a.row===-2){selectPreset(a.option);return}
  if(a.row<0){closeArmory(false);return}
  gearRow=a.row;kit[a.row]=a.option;
  if(a.row<5||a.row===7)previewSlot=Number(a.row===1)
@@ -9365,12 +9418,28 @@ function drawGear(){
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
  glow(810,220,620,'#19394caa');
  const preview=issueDistribution();
- label('ARMORY',0,20,27,white,'left','Arial');label('LOAD   '+(preview.total/1000).toFixed(3)+' kg    /    PERSONAL KIT   /   '+(stored?'LOCAL PROFILE':'SESSION ONLY'),1100,20,14,gold,'right');
+ label('ARMORY',0,20,25,white,'left','Arial');
+ label('LOAD   '+(preview.total/1000).toFixed(3)+' kg',1100,10,15,gold,'right');
+ label(presetStorage?'LOCAL PROFILE':'SESSION ONLY',1100,32,11,dim,'right');
  box(0,49,1100,1,'#334856');
  function area(x,y,width,height,row,option){
   let id=gearAreas.length;
   gearAreas.push({x:x0+x*s,y:y0+y*s,w:width*s,h:height*s,row,option});
   return gearHover===id
+ }
+ let unsaved=false;
+ for(let i=0;i<presetCount;i++){
+  const x=150+i*192,selected=i===selectedPreset,hover=area(x,0,184,43,-2,i);
+  const config=(presetDrafts||presets)[i];
+  const dirty=config&&config.some((v,k)=>v!==presets[i]?.[k]);
+  box(x,0,184,43,hover?'#284650':selected?'#153d40':'#14232d');
+  if(selected)box(x,41,184,2,mint);
+  label('0'+(i+1),x+20,21,15,selected?mint:dim);
+  if(config){
+   label(gearOptions[0][config[0]+1].toUpperCase(),x+42,13,14,white,'left');
+   label(gearOptions[6][config[6]+1].toUpperCase(),x+42,30,11,selected?mint:dim,'left');
+   if(dirty){unsaved=true;oval(x+170,12,3,3,gold)}
+  }else label('+ COPY KIT',x+42,21,13,hover?white:dim,'left')
  }
  for(let i=0;i<gearOptions.length;i++){
   let row=gearOptions[i],y=60+i*68,n=row.length-1,l=572/n;
@@ -9407,12 +9476,16 @@ function drawGear(){
  box(left,507,482,1,'#364955');
  loadBar(preview,left,512,482,true);
  label('Primary attachments only. 100% kick & noise = stock MX-4.',left,566,12,dim,'left');
- label(`${bindLabel('Digit1')} / ${bindLabel('Digit2')}  Select weapon     ${bindLabel('KeyX')}  Swap     ${bindLabel('KeyG')}  Equipment`,left,584,13,mint,'left');
+ label('EQUIPPED   0'+(activePreset+1),left,584,12,mint,'left');
+ if(unsaved){
+  oval(left+264,584,3,3,gold);label('UNSAVED CHANGES',left+276,584,12,gold,'left')
+ }
  const vest=kit[0]===2?'18 SHELLS':'3 MAGS',belt=kit[1]?'12 ROUNDS':'2 MAGS';
  label('VEST   '+vest+'     BELT   '+belt+'     '+(kit[6]===4?'HELMET   NVG':'UTILITY   '+equipmentCount()),859,321,12,white);
  let hover=area(0,609,190,41,-1,0);
  box(0,609,190,41,hover?'#344957':'#182933');label('‹   CANCEL',95,630,15,white);
- label('Arrow keys to edit   /   Enter to save',214,630,13,dim,'left');
+ label('1–4  Presets     ↑ ↓ ← →  Edit',214,620,13,dim,'left');
+ label('Enter saves all edits and equips 0'+(selectedPreset+1),214,640,13,white,'left');
  if(button.style){
   for(let [key,v] of Object.entries({X:x0+left*s,Y:y0+598*s,W:482*s,H:52*s})){
    let prop='--deploy'+key,val=Math.round(v)+'px';
