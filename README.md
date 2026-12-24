@@ -302,6 +302,10 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 Check the briefing before choosing an entrance. Paper Trail moves the case between ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
 
+In **Paper Trail**, look for four unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
+
+Guards hold fire when a worker crosses their firing lane. Stray rounds from either side can still bring a worker down. The debrief lists civilian casualties separately. They give no hit or clearance credit and do not change rank in this version.
+
 Hold Q or E to lean left or right. Ctrl toggles crouch. Hold F to choose a door action, including Kick. Hold F at objectives and extraction.
 
 To push through a door, crack it with **H**, release, then walk into the panel from the side it swings away from. Your body pushes it farther open. Crouch for a gentle nudge or sprint for more momentum. Someone standing behind the door can stop it. A fully shut door still needs an interaction.
