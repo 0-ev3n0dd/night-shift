@@ -129,19 +129,32 @@ with sync_playwright() as runner:
         assert run("choice.id==='wedge'")
         x, y, scale = run("()=>{const {x,y,scale}=wheelLayout();return [x,y,scale]}")
         radius = 100 * scale
-        assert x-radius > width*.65 and x+radius < width
+        assert abs(x - run("W/2+panX+scaleView()*(leaf.hx+72.5-p.x)")) < .01
+        assert abs(y - run("footLine()+scaleView()*pitch()*(leaf.hy+8-p.y-40.5*Math.SQRT2)")) < .01
+        assert 0 < x-radius and x+radius < width
         assert y-radius > 0 and y+radius < height - run("151*missionScale()")
         # Painting the wheel must leave the world outside the ring unchanged.
         assert run("""()=>{
           c.save();c.setTransform(Z,0,0,Z,0,0);
           box(0,0,W,H,'#ffffff');drawWheel();c.restore();
-          const pixels=c.getImageData(0,0,Math.floor(W*.65*Z),Math.floor(H*Z)).data;
+          const pixels=c.getImageData(0,0,Math.floor((wheelLayout().x-wheelLayout().scale*100-100)*Z),Math.floor(H*Z)).data;
           return new Uint32Array(pixels.buffer).every(pixel=>pixel===0xffffffff)
         }""")
         mouse.move(x, y-79*scale)
         assert run("choice.id==='door'")
         mouse.move(x+68*scale, y+40*scale)
         assert run("choice.id==='ease'")
+        assert run("""()=>{
+          orient(leaf,.5);p.a=.5;panX=14;panY=-9;zoom=1.25;
+          const {x,y}=wheelLayout(),z=scaleView();
+          const dx=leaf.hx-p.x,dy=leaf.hy-p.y;
+          return Math.abs(x-W/2-panX-z*(dx*cos(p.a)+dy*sin(p.a)+72.5))<.01&&
+            Math.abs(y-footLine()-z*pitch()*(dy*cos(p.a)-dx*sin(p.a)+8-40.5*Math.SQRT2))<.01
+        }""")
+        key.press("Escape")
+        run("()=>{near=null;Object.assign(p,{x:1600,y:2237,a:0})}")
+        key.press("ArrowDown")
+        assert run("wheel&&!wheel.door&&wheelLayout().x>W*.65")
         key.press("Escape")
     assert not errors, errors
     browser.close()
