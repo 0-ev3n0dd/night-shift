@@ -6,14 +6,14 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 4B, Equipment\
-**Next milestone** — Phase 4B, Step 37 — Non-lethal equipment (proposed)
+**Active phase** — Phase 4C, Armory\
+**Next milestone** — Phase 4C, Step 38 — Saved loadout presets (proposed)
 
-**Last gameplay release** — [#53](https://github.com/0-ev3n0dd/night-shift/pull/53) includes Step 35 with in-world inspection. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51494089025) succeeded at `1274b42`.
+**Last gameplay release** — [#54](https://github.com/0-ev3n0dd/night-shift/pull/54) includes Step 36 and sprint arm layering. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51653513449) succeeded at `468b4cf`.
 
-**In development** — Step 36 is implemented on `feature/medical-step36` and awaits release.
+**In development** — Step 37 is implemented on `feature/restraints-step37` and awaits release.
 
-For Step 37, evaluate restraints for surrendered guards. Use the existing interaction wheel and test interruption, visible belt supply and guard state after restraint.
+For Step 38, add selectable armory presets. Preserve the existing saved kit and test switching, cancellation, persistence and mission issue.
 
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
@@ -111,8 +111,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 33. Phase 4B door wedges and contextual deployment (deployed).
 34. Phase 4B lockpicking tools and quiet entry (deployed).
 35. Phase 4B observation equipment and under-door inspection (deployed).
-36. Phase 4B expanded medical equipment (implemented on branch).
-37. Phase 4B non-lethal equipment (proposed next).
+36. Phase 4B expanded medical equipment (deployed).
+37. Phase 4B non-lethal equipment and restraints (implemented on branch).
+38. Phase 4C saved loadout presets (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -183,7 +184,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Reusable lockpicks, interrupted quiet entry, local sound and distinct powered locks.
 - [x] Reusable door probe with a pannable view directly into the room, optical occlusion, light limits and audible insertion.
 - [x] Lightweight bleeding-control wraps, medical wheel choices and field resupply.
-- [ ] Add non-lethal options. Night vision is available through 2A.
+- [x] Cuffs for surrendered and stunned guards, timed deployment, visible supply and secured guard reporting.
 
 ### 4C. Armory
 
@@ -297,5 +298,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#53](https://github.com/0-ev3n0dd/night-shift/pull/53) / `1274b42` | Phase 4B, Step 35 released | GitHub Pages confirmed deployment of in-world door inspection. |
 | `feature/medical-step36` | Phase 4B, Step 36 — Expanded medical equipment | Two 180 g wraps stop bleeding in one second without healing. Added medical wheel choices, belt and hand visuals and guard resupply. Checked timing, interruption, weight, treatment, HUD, integration and four mission simulations. Wraps and medkits share the utility choice. Unpublished. Next proposal is non-lethal equipment. |
 | [#54](https://github.com/0-ev3n0dd/night-shift/pull/54) | Phase 4B — Sprint arm layering | Both sleeves now cover overlapping gloves during sprint carry. Compared rendered poses and checked all six weapons, both shoulder settings, movement, retention, rig, treatment and byte-identical repack. Rendering only. Unpublished. Step 37 remains proposed. |
+| [#54](https://github.com/0-ev3n0dd/night-shift/pull/54) / `468b4cf` | Phase 4B, Step 36 released | GitHub Pages confirmed expanded medical supplies and sprint layering. |
+| `feature/restraints-step37` | Phase 4B, Step 37 — Non-lethal equipment | Three sets of cuffs, contextual restraint, interrupted attempts, disarm, belt weight and debrief. Checked 30/60/120 Hz, morale, Last Watch, inventory, interactions and mission simulations. Requires surrender or sufficient stun. Other non-lethal options remain in Phase 5. Unpublished. Next proposal is Step 38, saved presets. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

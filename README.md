@@ -142,6 +142,14 @@ An isolated guard under close pressure may drop their weapon and raise both hand
 
 In **Last Watch**, surrendered guards count toward clearance. The map highlights the final two remaining threats. The debrief lists living surrenders, and the replay marks them with teal rings.
 
+### Restraints
+
+Choose **Armory → Equipment → Cuffs ×3**. Each set weighs 90 g. Face a nearby surrendered guard or one who is still stunned for at least 0.9 seconds. A door breach can create a short opportunity. Walls and dense smoke block the interaction.
+
+Tap **F** when **Restrain** is shown, or hold **F** and select it from the wheel. **G** also works with cuffs equipped. Stay still and facing the guard for 0.9 seconds. Movement, looking away, taking a hit, pausing or tapping **F** cancels the attempt and preserves the cuffs.
+
+A **RESTRAINED** guard drops their weapon once and stays out of combat. Existing wounds and bleeding continue. The debrief counts living secured guards separately from those who surrendered without restraints. Securing a guard is optional for Last Watch.
+
 ## How guards search
 
 A guard remembers up to eight places they finished checking for roughly 22–34 seconds, depending on experience. Follow-up searches favor unchecked ground. A fresh sound or glimpse can bring a guard back to a recently searched spot. Dense smoke, a stun or a blocked route can keep a guard from finishing a sweep.
@@ -192,7 +200,7 @@ The operator stays on the original side. The mission continues and nearby guards
 
 ## Quiet entry
 
-Save **Armory → Equipment → Lockpicks** to carry a reusable 120 g kit in the belt utility slot. On the map, **L** marks a mechanical lock. Stand still near the yellow keyhole on either side of the door. Tap **F** when the card says **Pick lock**, or hold **F** to select it from the wheel. The wheel remembers your choice separately from ordinary door actions.
+Save **Armory → Equipment → Picks** to carry a reusable 120 g kit in the belt utility slot. On the map, **L** marks a mechanical lock. Stand still near the yellow keyhole on either side of the door. Tap **F** when the card says **Pick lock**, or hold **F** to select it from the wheel. The wheel remembers your choice separately from ordinary door actions.
 
 Picking takes 2.4 seconds. Nearby guards can investigate the clicks. Tap **F** again or move to cancel. Interruptions reset progress. The door stays closed when unlocked, so you can listen, ease it open or leave it for later.
 
