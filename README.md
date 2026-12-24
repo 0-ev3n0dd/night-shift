@@ -180,6 +180,10 @@ Choose **Armory → Equipment → Cuffs ×3**. Each set weighs 90 g. Face a near
 
 Tap **F** when **Restrain** is shown, or hold **F** and select it from the wheel. **G** also works with cuffs equipped. Stay still and facing the guard for 0.9 seconds. Movement, looking away, taking a hit, pausing or tapping **F** cancels the attempt and preserves the cuffs.
 
+In **Paper Trail**, order a worker to **Stop** and wait for both hands to come up. Move within arm’s reach, hold **F** and choose **Restrain**, or press **G** with cuffs equipped. If the order is about to expire, repeat **Stop** first. Stay still for 0.9 seconds. If the worker panics or contact breaks, you keep the cuffs.
+
+Guards and workers share the same three sets. A restrained worker stays crouched with wrists together for the rest of the mission. They can still be hit by stray rounds. The debrief counts living restrained workers separately from civilian casualties and guard clearance.
+
 A **RESTRAINED** guard drops their weapon once and stays out of combat. Existing wounds and bleeding continue. The debrief counts living secured guards separately from those who surrendered without restraints. Securing a guard is optional for Last Watch.
 
 ## How guards search

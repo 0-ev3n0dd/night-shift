@@ -1309,7 +1309,8 @@ function replayFrame(dt){
   const [u,v]=b.workers[j];
   local(x+(u-x)*f,y+(v-y)*f,PI/4,()=>{
    box(-25,-25,50,50,'#081722');box(-19,-19,38,38,hp?'#c6db52':'#ff9575');
-   if(task==='work')box(-11,-11,22,22,'#081722')
+   if(task==='work')box(-11,-11,22,22,'#081722');
+   if(task==='restrained'){oval(0,0,14,14,'#081722');oval(0,0,8,8,teal)}
   })
  }
  for(let [j,[u,v,r,hp,alert,crisis]] of a.agents.entries()){
@@ -2690,7 +2691,8 @@ function interactionList(expanded=false){
   if(w){
    const title=workerStatus(w);
    add('stopWorker',w,title,'Stop');
-   add('coverWorker',w,title,'Take cover')
+   add('coverWorker',w,title,'Take cover');
+   if(cuffsReady()&&canCuff(w,cuffTime))add('cuff',w,title,'Restrain')
   }
  }
  // Away from a target the same wheel handles personal equipment.
@@ -4459,7 +4461,10 @@ function restock(body){
  return true
 }
 function useGear(){
- if(kit[6]===cuffKit&&charges){startCuff(cuffTarget());return}
+ if(kit[6]===cuffKit&&charges){
+  startCuff(interactionList().find(a=>a.id==='cuff')?.target);
+  return
+ }
  if(reusableTool())return;
  if(kit[6]===5){startWedge();return}
  if(!charges){notice='EQUIPMENT EMPTY';ttl=.8;return}
@@ -5068,6 +5073,7 @@ function advanceRounds(dt){
     p.hp=max(0,p.hp-b.damage+absorb);wound(p,b,b.damage-absorb);
     hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
    }else if(body?.civilian){
+    if(p.action?.cuff===body)p.action=null;
     body.hp=0;body.task='down';body.path=[];body.command=null;body.reaction=1;
     play('body',.39,body,{wet:.23})
    }else if(body){
@@ -6759,7 +6765,7 @@ function staffFloor(){
   civilians.push({...pos(at),civilian:true,id,zone,a:seed%tau,hp:1,duck:0,
    task:'work',path:[],nextLook:id*.04,nextPlan:1+id*.63,station:seed,
    danger:null,until:0,freeze:0,shield:0,stuck:0,disarmed:true,
-   command:null,panicUntil:0,hands:0,missedUntil:0})
+   command:null,panicUntil:0,hands:0,wrists:0,missedUntil:0})
  }
 }
 // Select by aim, then distance. Keep the original worker through the
@@ -6769,7 +6775,7 @@ function commandTarget(){
  const eye=viewpoint(),u=sin(p.a),v=-cos(p.a);
  let best=null,score=Infinity;
  for(const w of civilians){
-  if(!w.hp||locked&&w!==locked)continue;
+  if(!w.hp||w.task==='restrained'||locked&&w!==locked)continue;
   const x=w.x-eye.x,y=w.y-eye.y,d=hypot(x,y),side=Math.abs(x*v-y*u);
   if(d>270||x*u+y*v<=0||side>16+d*(locked ? .43 : .20))continue;
   const rank=max(0,side-10)+d*.08;
@@ -6790,7 +6796,7 @@ function workerStatus(w){
  return time<w.panicUntil?'Panicked':'Worker'
 }
 function commandWorker(w,id){
- if(!w.hp||!civilians.includes(w))return;
+ if(!w.hp||w.task==='restrained'||!civilians.includes(w))return;
  const from=viewpoint(),field=acousticField(from),range=285;
  // A call can be overheard even if the intended listener misses it.
  // It is a local noise clue, never a sighting or a radio report.
@@ -6816,10 +6822,11 @@ function workerCovered(at,threat){
  return ray(threat,dx/d,dy/d,d,shoulder,-11/d)<d
 }
 function alarmWorker(w,source,kind){
- if(!w.hp)return;
+ if(!w.hp||w.task==='restrained')return;
  const fresh=!w.danger,visual=kind==='sight';
  const violent=kind==='pass'||(kind==='flash'||kind==='shot'||kind==='kick')&&dist(w,source)<225;
  if(violent){
+  if(p.action?.cuff===w)p.action=null;
   w.panicUntil=time+1.35+w.id*.17;
   if(w.command){
    w.command=null;w.path=[];w.nextPlan=time;w.freeze=0
@@ -6907,6 +6914,12 @@ function yieldWorker(w,other,dt){
 }
 function workerStep(w,dt){
  if(!w.hp){motion(w,dt);return}
+ // Keep the civilian in the world and vulnerable to crossfire. Only
+ // passive separation can move them once the restraint is fastened.
+ if(w.task==='restrained'){
+  workerPose(w,dt,false,false);
+  return
+ }
  if(time>=w.nextLook){
   w.nextLook=time+.14;
   if(workerSees(w))alarmWorker(w,viewpoint(),'sight')
@@ -6924,7 +6937,7 @@ function workerStep(w,dt){
  if(following&&!order.started){
   order.started=true;w.nextPlan=time;w.path=[];w.stuck=0
  }
- if(stopped)facePoint(w,order.from,dt);
+ if(stopped)facePoint(w,p.action?.cuff===w?p:order.from,dt);
  else if(following&&time>=w.nextPlan){
   w.path=workerCovered(w,order.from)?[]:workerPath(w,order.from);
   w.nextPlan=time+(w.path.length?2:.75);
@@ -6961,8 +6974,15 @@ function workerStep(w,dt){
  const hiding=!stopped&&(following||w.danger)&&!w.path.length;
  if(following)w.task=stopped?'stopped':!hiding?'seeking':workerCovered(w,order.from)?'covered':'pinned';
  else w.task=!w.danger?'work':frozen?'startled':hiding?'shelter':'flee';
+ workerPose(w,dt,stopped,hiding,frozen)
+}
+function workerPose(w,dt,stopped,hiding,frozen=false){
+ const binding=p.action?.cuff===w?ramp(p.action.age/p.action.span,.15,.58):0;
+ // Blend back to raised hands on cancellation instead of popping upright.
+ const joined=w.task==='restrained'?1:binding;
+ w.wrists+=(joined-w.wrists)*(1-Math.exp(-dt*19));
  w.hands+=(Number(!!stopped)-w.hands)*(1-Math.exp(-dt*10));
- w.duck+=(Number(!!hiding&&!frozen)-w.duck)*(1-Math.exp(-dt*7));
+ w.duck+=((hiding&&!frozen?1:.78*w.wrists)-w.duck)*(1-Math.exp(-dt*7));
  w.shield+=(Number(!!hiding)-w.shield)*(1-Math.exp(-dt*12));
  yieldWorker(w,p,dt);
  for(const e of enemies)yieldWorker(w,e,dt);
@@ -7091,18 +7111,25 @@ function staminaHUD(y){
 // A restraint stays in inventory until the same living target is secured.
 function canCuff(e,remaining){
  if(!e.hp||e.crisis?.secured)return false;
- if(!surrendered(e)&&!(e.stun>0&&e.stun+1e-8>=remaining))return false;
+ if(e.civilian){
+  if(!civilians.includes(e)||e.task!=='stopped'||e.hands<.85||
+     e.command?.id!=='stopWorker'||e.command.until+1e-8<time+remaining)return false
+ }else if(!surrendered(e)&&!(e.stun>0&&e.stun+1e-8>=remaining))return false;
  const d=dist(p,e);
  return d<=46&&(e.x-p.x)*sin(p.a)-(e.y-p.y)*cos(p.a)>=.55*d&&clearView(p,e)&&sightLine(p,e)
 }
+function cuffsReady(){return kit[6]===cuffKit&&charges>0&&!training&&state==='live'}
 function cuffTarget(){
- if(kit[6]!==cuffKit||!charges||training||state!=='live')return;
+ if(!cuffsReady())return;
  let best;
  for(const e of enemies)if(canCuff(e,cuffTime)&&(!best||dist(p,e)<dist(p,best)))best=e;
  return best
 }
 function startCuff(e){
- if(!e||e!==cuffTarget()||p.action||p.dressing||p.doorPress||reload||swap||fire||!p.hp)return;
+ if(!e||p.action||p.dressing||p.doorPress||reload||swap||fire||!p.hp)return;
+ if(e.civilian){
+  if(!cuffsReady()||!canCuff(e,cuffTime))return
+ }else if(e!==cuffTarget())return;
  gun.pending=false;focus=false;
  p.action={cuff:e,palm:e,age:0,span:cuffTime};
  play('cloth',.18)
@@ -7110,21 +7137,25 @@ function startCuff(e){
 function cuffDrawn(){return p.action?.cuff&&p.action.age>=.2}
 function cuffStep(dt){
  const a=p.action,e=a.cuff;
- if(!p.hp||!charges||kit[6]!==cuffKit||!canCuff(e,a.span-a.age)||
+ if(!p.hp||!cuffsReady()||!canCuff(e,a.span-a.age)||
     keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD){
   p.action=null;return
  }
  a.age+=dt;
  if(a.age+1e-8<a.span)return;
- if(!surrendered(e)){
-  if(e.aid)endAid(e.aid);
-  standDown(e);
-  e.crisis={at:pos(p),yielded:time};
-  changeTask(e,'surrender',null);
-  e.reaction=e.peek=0
+ if(e.civilian){
+  e.task='restrained';e.command=e.danger=null;e.path=[];e.speed=0
+ }else{
+  if(!surrendered(e)){
+   if(e.aid)endAid(e.aid);
+   standDown(e);
+   e.crisis={at:pos(p),yielded:time};
+   changeTask(e,'surrender',null);
+   e.reaction=e.peek=0
+  }
+  releasePrimary(e);
+  e.crisis.secured=true
  }
- releasePrimary(e);
- e.crisis.secured=true;
  charges--;p.action=null;play('snap',.2,e)
 }
 // Use the actual fallen actor as evidence. Patrol sight, radio calls and
@@ -8029,14 +8060,24 @@ function operator(o,origin){
     const swingY=k*12*swing;
     const top=joint(shift+k*13,lean,eye-2);
     const raised=o.hands*(1-fall);
-    const elbow=joint(shift+k*(15+6*protect+7*raised),lean-2+swingY*.55+6*protect,eye-13+10*protect+12*raised);
-    const palm=joint(shift+k*(14-4*protect+9*raised),lean+3+swingY*(1-protect),eye-22+30*protect+stride*7+35*raised);
+    const elbow=blend(joint(shift+k*(15+6*protect+7*raised),lean-2+swingY*.55+6*protect,eye-13+10*protect+12*raised),
+     joint(shift+k*16,lean+4,eye-14),o.wrists);
+    const palm=blend(joint(shift+k*(14-4*protect+9*raised),lean+3+swingY*(1-protect),eye-22+30*protect+stride*7+35*raised),
+     joint(shift+k*4,lean+15,eye-13),o.wrists);
     limb(top,elbow,8,jacket,trim);limb(elbow,palm,7,jacket,trim);
     span(blend(top,elbow,.3),blend(top,elbow,.45),7,tape);
-    dot(palm,4.5,4.5,dark);dot(palm,3.5,3.5,'#a88a68')
+    dot(palm,4.5,4.5,dark);dot(palm,3.5,3.5,'#a88a68');
+    if(o.task==='restrained'){
+     const wrist=blend(palm,elbow,.33);
+     span(wrist,joint(shift,lean+13,eye-13),1.7,teal);
+     const angle=atan2(elbow[1]-palm[1],elbow[0]-palm[0]);
+     local(...wrist,angle,()=>{
+      box(-2,-4,4,8,dark);box(-1.2,-3.5,2.4,7,'#b9dcd7')
+     })
+    }
    }
-   const near=sn>0?1:-1;
-   sleeve(-near);
+   const near=sn>0?1:-1,front=cs<-.5&&o.wrists>.3;
+   if(!front)sleeve(-near);
    limb(hips,chest,22,'#72882e',hi);
    span(joint(shift,lean,28),joint(shift,lean,eye),2,'#424a30');
    for(const k of [-1,1]){
@@ -8061,6 +8102,7 @@ function operator(o,origin){
     box(-5,6,10,2,'#845122');
     for(const k of [-1,1])box(k*6-1,-4,2,7,'#b075225f')
    });
+   if(front)sleeve(-near);
    sleeve(near);
    return
   }
@@ -8451,7 +8493,9 @@ function operator(o,origin){
     // Draw the tool from the belt. Picks return after working at latch height.
     const toolReach=picking?min(1,transfer*3,(1-transfer)*4):placing&&action.remove?1-transfer:transfer;
     if(placing&&(k===1||cuffing)){
-     const dx=action.palm.x-o.x,dy=action.palm.y-o.y,r=min(1,39/max(1,hypot(dx,dy)));
+     const target=action.palm,reach=cuffing&&target.civilian?15:0;
+     const dx=target.x-o.x+reach*sin(target.a||0),dy=target.y-o.y-reach*cos(target.a||0);
+     const r=min(1,39/max(1,hypot(dx,dy)));
      const height=cuffing?21:picking?37+1.4*sin(transfer*36):5;
      const contact=joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,height,'contact');
      const belt=medicalPocket(cuffing?1:action.remove?charges:charges-1);
@@ -10609,7 +10653,8 @@ function uiDraw(now){
  mono(won?'PERSONAL BEST   '+clockText(rec(op).best)+(detected?'':'     /     GHOST'):'LAST OBJECTIVE   /   '+objective(),0,399,15,teal);
  if(civilians.length){
   const down=civilians.filter(w=>!w.hp).length;
-  mono('CIVILIANS DOWN   '+down+' / '+civilians.length,0,374,12,down?'#ff9575':'#c6db52')
+  const held=civilians.filter(w=>w.hp&&w.task==='restrained').length;
+  mono('CIVILIANS DOWN   '+down+' / '+civilians.length+(held?'     RESTRAINED   '+held:''),0,374,12,down?'#ff9575':'#c6db52')
  }
  const secured=enemies.filter(e=>e.hp&&e.crisis?.secured).length;
  mono((secured?'SECURED '+secured+' / YIELDED ':'SURRENDERED  ')+enemies.filter(e=>e.hp&&surrendered(e)&&!e.crisis.secured).length+'    /    REPORTS  '+intel.contacts+'    /    DISCOVERIES  '+intel.discoveries+'    /    INTERRUPTED  '+intel.interrupted,0,426,12,gold);
