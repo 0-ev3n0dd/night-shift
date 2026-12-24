@@ -304,6 +304,10 @@ Check the briefing before choosing an entrance. Paper Trail moves the case betwe
 
 In **Paper Trail**, look for four unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
 
+Face a nearby worker with a clear line of sight. Tap **F** to ask them to **Stop** and raise their hands. Hold **F** to choose **Stop** or **Take cover** on the ring around the worker. Release to confirm. The next tap repeats your last choice for workers. Doors, guard interactions and other nearby tasks take priority.
+
+Machinery or temporary hearing loss can drown out the call. Nearby guards may still hear it and investigate. A panicked worker may ignore **Stop**. If they cannot reach cover, they crouch and try again. Orders last about ten seconds, and nearby gunfire can break compliance early.
+
 Guards hold fire when a worker crosses their firing lane. Stray rounds from either side can still bring a worker down. The debrief lists civilian casualties separately. They give no hit or clearance credit and do not change rank in this version.
 
 Hold Q or E to lean left or right. Ctrl toggles crouch. Hold F to choose a door action, including Kick. Hold F at objectives and extraction.

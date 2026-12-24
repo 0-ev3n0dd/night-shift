@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5A, Civilians and non-lethal play\
-**Next milestone** — Phase 5A, Step 44 — Civilian commands and compliance (proposed)
+**Next milestone** — Phase 5A, Step 45 — Civilian restraints (proposed)
 
-**Last gameplay release** — [#60](https://github.com/0-ev3n0dd/night-shift/pull/60) includes Step 42 physical kit preparation. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51666159023) succeeded at `f5e7e66`.
+**Last gameplay release** — [#61](https://github.com/0-ev3n0dd/night-shift/pull/61) includes Step 43 civilian behavior and threat reactions. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51667424444) succeeded at `551ffc7`.
 
-**In development** — Step 43 is implemented on `feature/civilians-step43` and awaits release.
+**In development** — Step 44 is implemented on `feature/compliance-step44` and awaits release.
 
-For Step 44, use the existing contextual interaction controls to ask a nearby worker to stop or take cover. Make compliance depend on whether the worker hears the command, how frightened they are and whether they can reach safety. Verify interruptions and avoid conflicts with doors or guard interactions.
+For Step 45, add a close-range restraint option for compliant workers using the existing interaction wheel and restraint supply. Check interrupted attempts, depleted supplies and mission resets. Keep civilian outcomes separate from hostile clearance.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Paper Trail civilians on branch |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Paper Trail civilians deployed, commands on branch |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -117,8 +117,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 40. Phase 4C weapon inspection (deployed).
 41. Phase 4C attachment model detail (deployed).
 42. Phase 4C physical kit preparation (deployed).
-43. Phase 5A civilian behavior and threat reactions (implemented on branch).
-44. Phase 5A civilian commands and compliance (proposed next).
+43. Phase 5A civilian behavior and threat reactions (deployed).
+44. Phase 5A civilian commands and compliance (implemented on branch).
+45. Phase 5A civilian restraints (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -207,7 +208,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 5A. Civilians and non-lethal play
 
 - [x] Paper Trail workers with independent movement, local threat perception, flight and shelter.
-- [ ] Civilian commands, compliance, restraints, escorting and hostage rescue.
+- [x] Stop and Take cover commands with hearing, panic and reachable shelter checks in Paper Trail (on branch).
+- [ ] Civilian restraints, escorting and hostage rescue.
 - [ ] Non-lethal alternatives, rules of engagement and conduct-based scoring.
 
 ### 5B. Facility routines
@@ -327,5 +329,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/kit-prep-step42` | Phase 4C, Step 42 — Physical kit preparation | Pack or clear individual vest and belt reserves, preview equipment and weight, and save the arrangement per preset. Tested 256 layouts, reloads, vacant pocket recovery, all ten equipment previews, three viewport sizes, save and cancel. All 18 targeted suites, four mission simulations and byte-identical repacking passed. Pouches take a full magazine or six loose rounds. Utility quantities are fixed. Unpublished. Step 43 proposes civilian behavior and threat reactions. |
 | [#60](https://github.com/0-ev3n0dd/night-shift/pull/60) / `f5e7e66` | Phase 4C, Step 42 released | GitHub Pages confirmed physical kit preparation. |
 | `feature/civilians-step43` | Phase 5A, Step 43 — Civilian behavior and threat reactions | Four Paper Trail workers, local sight and hearing, flight, shelter, guard fire checks, camera visibility, replay and separate casualty reporting. Checked 50 randomized shifts, smoke, lost contact, blocked and breached routes, crossfire and resets. 28 targeted suites, four mission simulations and byte-identical repacking passed. Paper Trail only. Commands and conduct scoring remain open. Unpublished. Step 44 proposes civilian commands and compliance. |
+| [#61](https://github.com/0-ev3n0dd/night-shift/pull/61) / `551ffc7` | Phase 5A, Step 43 released | GitHub Pages confirmed civilian behavior and threat reactions. A direct check of the public URL from the workspace returned HTTP 403. |
+| `feature/compliance-step44` | Phase 5A, Step 44 — Civilian commands and compliance | The worker wheel remembers Stop or Take cover. Checked masking, guard investigation, panic, interrupted orders, blocked routes, raised hands and braking at 30, 60 and 144 Hz. All 19 targeted suites, four mission simulations and byte-identical repacking passed. Paper Trail only. Simulated calls with no recorded dialogue. Unpublished. Step 45 proposes civilian restraints. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
