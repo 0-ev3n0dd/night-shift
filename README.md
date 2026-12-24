@@ -177,9 +177,17 @@ Player and guard beams, room lamps, emergency lighting and exterior fixtures cas
 
 ## Night vision
 
-Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys, wedges or medkits. They are reusable and stay raised in the hub and training areas.
+Save **Armory → Equipment → Night vision**. In a mission, tap **G** to lower or raise the goggles. Lowering them switches your flashlight off. Press **L** to turn it back on manually. The goggles weigh 0.72 kg and occupy the slot used for grenades, decoys, lockpicks, wedges or medkits. They are reusable and stay raised in the hub and training areas.
 
 The green image brightens dark rooms and dims the edges of your view. The bar below **NVG** shows available gain. If it falls and **GLARE** appears, turn away from the source or take cover while the image recovers. Guard beams, nearby lamps, restored mains power, your own flashlight and muzzle flashes can wash out detail. A suppressor reduces your muzzle flash. Reduced Motion softens glare and removes the extra flash response. Smoke and solid cover still obstruct sight.
+
+## Quiet entry
+
+Save **Armory → Equipment → Lockpicks** to carry a reusable 120 g kit in the belt utility slot. On the map, **L** marks a mechanical lock. Stand still near the yellow keyhole on either side of the door. Tap **F** when the card says **Pick lock**, or hold **F** to select it from the wheel. The wheel remembers your choice separately from ordinary door actions.
+
+Picking takes 2.4 seconds. Nearby guards can investigate the clicks. Tap **F** again or move to cancel. Interruptions reset progress. The door stays closed when unlocked, so you can listen, ease it open or leave it for later.
+
+Powered alert locks (**A**) and barricades (**×**) cannot be picked. Cutting power to the affected room releases an alert lock. **Shift + F** still breaches either lock type. Barricades require a detour.
 
 ## Door wedges
 
@@ -255,7 +263,7 @@ Hold **H** near an unlocked door to move it slowly. Release at the angle you wan
 
 Patrols can turn back to close a door once the last guard is through. During an alert, guards can lock up to two interior doors. Look for **A** on the live map. You can take another route, hold **F** to breach, cut power to the affected room or disable locks at Security. Temporary locks release when the alert ends.
 
-Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or choose Cut on the wheel to disable surveillance and release the locks.
+Hold Tab to check the map. Pick a yellow lock, breach it with Shift + F or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or choose Cut on the wheel to disable surveillance and release the locks.
 
 ## Continue development
 

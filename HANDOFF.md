@@ -298,6 +298,8 @@ Run `python tests/door_guards.py` for contested doors. `contestDoor` selects a n
 
 Run `python tests/door_push.py` for player contact, hinge clearance, coasting, obstructions and grip recovery. `pressDoor` reads attempted movement before collision. `coastDoor` advances the swing with friction and checks actors and vaults. An H grip takes back control and cancels momentum. Guard navigation waits for the swing to settle.
 
+Run `python tests/lockpicks.py` for Phase 4B, Step 34. Equipment index 6 is a reusable belt kit. Mechanical mission locks use `access === 'lock'` without a security assignment. Powered locks carry `secured` and `lockGate`. Keep their release logic separate. Picking shares latch reach and side checks with wedges. Only completion clears local access. Both intermediate clicks and the final latch use local hearing. Recheck ordinary door controls, guard locks, wedges and the wheel after changes.
+
 Run `python tests/wedges.py` for Phase 4B, Step 33. Wedges use equipment index 5. The hold uses the existing equipment binding. `wedgeProblem` validates the closed leaf, side, reach and line of sight. `wedgeStep` commits one charge only on completion. During recovery, `wedgeLifted` moves weight onto the operator while the door stays blocked until completion. Cancellation restores the previous state. The door owns the wedge independently of powered locks. A kick, destruction or mission reset clears it.
 
 Each wedge remembers which guards have tried it. Route and flank planning pass the guard into `blocked` so an unfamiliar stop does not give away the player. An individual guard can reroute but cannot remove a wedge. The live map shows W. Mission planning omits placed equipment.
