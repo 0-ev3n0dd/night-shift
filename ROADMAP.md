@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 4C, Armory\
-**Next milestone** — Phase 4C, Step 39 — Interactive armory workbench (proposed)
+**Next milestone** — Phase 4C, Step 40 — Weapon inspection (proposed)
 
-**Last gameplay release** — [#55](https://github.com/0-ev3n0dd/night-shift/pull/55) includes Step 37 restraints. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51655203395) succeeded at `268d4b0`.
+**Last gameplay release** — [#56](https://github.com/0-ev3n0dd/night-shift/pull/56) includes Step 38 saved loadout presets. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51656436497) succeeded at `4c46805`.
 
-**In development** — Step 38 is implemented on `feature/presets-step38` and awaits release.
+**In development** — Step 39 is implemented on `feature/workbench-step39` and awaits release.
 
-For Step 39, connect an interactive workbench to the existing armory. Preview attachment choices on the selected weapon and preserve preset save and cancel behavior.
+For Step 40, add weapon inspection using the existing controls. Check attachment visibility, interruption and preservation of magazine and chamber state across all six weapons.
 
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
@@ -113,8 +113,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 35. Phase 4B observation equipment and under-door inspection (deployed).
 36. Phase 4B expanded medical equipment (deployed).
 37. Phase 4B non-lethal equipment and restraints (deployed).
-38. Phase 4C saved loadout presets (implemented on branch).
-39. Phase 4C interactive armory workbench (proposed next).
+38. Phase 4C saved loadout presets (deployed).
+39. Phase 4C interactive armory workbench (implemented on branch).
+40. Phase 4C weapon inspection (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -191,7 +192,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 - [x] Walkable hub, saved kit, weapon attachments and connected training range.
 - [x] Four local loadout presets with legacy migration, preview, copy, save and cancel.
-- [ ] Interactive workbench, weapon inspection, attachment models, ammunition selection and physical kit preparation.
+- [x] Interactive workbench with clickable primary fittings, model previews, handling stats and weight differences.
+- [ ] Weapon inspection, further attachment detail and physical kit preparation. Primary ammo selection is available in the armory.
 
 ## Phase 5 — Living environments
 
@@ -304,5 +306,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/restraints-step37` | Phase 4B, Step 37 — Non-lethal equipment | Three sets of cuffs, contextual restraint, interrupted attempts, disarm, belt weight and debrief. Checked 30/60/120 Hz, morale, Last Watch, inventory, interactions and mission simulations. Requires surrender or sufficient stun. Other non-lethal options remain in Phase 5. Unpublished. Next proposal is Step 38, saved presets. |
 | [#55](https://github.com/0-ev3n0dd/night-shift/pull/55) / `268d4b0` | Phase 4B, Step 37 released | GitHub Pages confirmed the restraints release. |
 | `feature/presets-step38` | Phase 4C, Step 38 — Saved loadouts | Four armory slots, copy from preview, save all and equip, cancel, and older kit import. Verified pointer and keyboard controls, refresh, storage failures, range cancellation, mission issue and four mission simulations. Local browser storage only. Unpublished. Next proposal is Step 39, interactive workbench. |
+| [#56](https://github.com/0-ev3n0dd/night-shift/pull/56) / `4c46805` | Phase 4C, Step 38 released | GitHub Pages confirmed the saved presets release. |
+| `feature/workbench-step39` | Phase 4C, Step 39 — Interactive workbench | Clickable muzzle, sight and grip indicators, temporary fitting previews, handling metrics and load balance. Checked all four primaries and two fixed sidearms at three viewport sizes, preset persistence, cancellation, integration, four missions and byte-identical repacking. Unpublished. Step 40 proposes weapon inspection. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
