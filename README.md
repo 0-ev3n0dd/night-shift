@@ -6,15 +6,17 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 ## One interaction control
 
-**F** uses the action shown on the card. Tap to open a door or search a guard. Hold to kick, drag, complete an objective or extract. Release to stop dragging.
+**Tap F** to use the action on the card. **Hold F** for 0.28 seconds when several actions are available. Point, scroll or use unbound Up and Down arrows, then **release F** to use the highlighted action. Right-click or press Escape to cancel. The game keeps running while you choose.
 
-**Scroll** when the card offers several actions. At a door, the wheel surrounds the handle and shows the selected action just above it. Elsewhere the compact wheel opens above the ammo display. Point at a segment or scroll to highlight it, then tap or hold **F** as shown in the center. Right-click to cancel. Up and Down also cycle choices if those arrows are unbound. The simulation continues while you choose. The wheel uses the current Interact and Focus bindings.
+The wheel remembers your last confirmed choice for each context in this browser. If it is unavailable, the card shows a fallback. Your choice returns when it becomes available again. Changing the Interact or Focus binding also changes the wheel controls.
 
-- At a door, select **Ease** and hold F to control the opening. Release to stop. Select **Wedge** when equipped and within reach of a closed latch.
-- Near a guard, scroll between body handling, compatible ammo and swapping primary weapons. A nearby door or objective keeps its normal priority.
-- At the security console, scroll to **Feeds** and hold F to watch. A direct tap of F shuts down security.
-- Away from nearby objects, scroll for your kit. Inspect your load, change shoulder, toggle your light or choose a reload when you have a fuller magazine.
-- In free practice, scroll to change drills, reset targets or open the armory.
+- At a door, the wheel surrounds the handle. Choose Open, Close, Kick, Ease or Wedge as available. Tap F again to stop easing.
+- At a fallen guard, choose Search, Drag or a recovery action. Tap F again to stop a drag started from the wheel.
+- At the security console, choose Feeds to watch and tap F to exit. Choose Cut to disable security.
+- Away from objects, hold F for equipment, inspection, shoulder changes and reload options.
+- In free practice, hold F to choose a drill, reset targets or open the armory.
+
+When there is only one option, follow the card directly. Keep holding F for timed actions such as extraction when prompted.
 
 The direct shortcuts below remain available. No new binding is required.
 
@@ -181,7 +183,7 @@ The green image brightens dark rooms and dims the edges of your view. The bar be
 
 ## Door wedges
 
-Select **Armory → Equipment → Wedge ×2**. Each wedge weighs 180 g. Stop beside the latch of a fully closed, unlocked door. Scroll to **Wedge** and hold **F** for 0.85 seconds, or hold **G** directly. A teal stop appears under the door and **W** marks it on the mission map. Hold **G** on the same side for 0.55 seconds to recover it, even with an empty belt. Release early or move to cancel.
+Select **Armory → Equipment → Wedge ×2**. Each wedge weighs 180 g. Stop beside the latch of a fully closed, unlocked door. Hold **F**, select **Set wedge** and release to start placement (0.85 seconds), or hold **G** directly. A teal stop appears under the door and **W** marks it on the mission map. Hold **G** on the same side for 0.55 seconds to recover it, even with an empty belt. Release early or move to cancel.
 
 The wedge blocks ordinary opening from either side. A guard who tries the door will look for a detour. The latch makes a small sound that nearby guards can investigate. If you return from the opposite side, hold **F** to kick through. Breaching or destroying the door costs you the wedge. Cutting power leaves it in place.
 
@@ -243,7 +245,7 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 Check the briefing before choosing an entrance. Paper Trail moves the case between ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
 
-Hold Q or E to lean left or right. Ctrl toggles crouch. Tap F to open or close a door and hold F for 0.35 seconds to kick it. Hold F at objectives and extraction.
+Hold Q or E to lean left or right. Ctrl toggles crouch. Hold F to choose a door action, including Kick. Hold F at objectives and extraction.
 
 To push through a door, crack it with **H**, release, then walk into the panel from the side it swings away from. Your body pushes it farther open. Crouch for a gentle nudge or sprint for more momentum. Someone standing behind the door can stop it. A fully shut door still needs an interaction.
 
@@ -253,7 +255,7 @@ Hold **H** near an unlocked door to move it slowly. Release at the angle you wan
 
 Patrols can turn back to close a door once the last guard is through. During an alert, guards can lock up to two interior doors. Look for **A** on the live map. You can take another route, hold **F** to breach, cut power to the affected room or disable locks at Security. Temporary locks release when the alert ends.
 
-Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or press F to disable surveillance and release the locks.
+Hold Tab to check the map. Hold F to breach a yellow lock or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or choose Cut on the wheel to disable surveillance and release the locks.
 
 ## Continue development
 

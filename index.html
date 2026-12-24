@@ -11,7 +11,7 @@ body.ready button{position:absolute;min-width:0;padding:0;left:var(--deployX);to
 body:not(.ready) main{display:none}</style>
 <body class="home"><canvas id="view" aria-label="Night Shift tactical shooter"></canvas>
 <main><h1></h1><button>DEPLOY</button>
-<p><b>WASD</b> Move &nbsp; <b>MOUSE</b> Turn &nbsp; <b>LMB</b> Fire &nbsp; <b>RMB</b> Focus &nbsp; <b>F</b> Use / Hold to kick &nbsp; <b>Q/E</b> Lean &nbsp; <b>Ctrl</b> Crouch &nbsp; <b>R</b> Reload &nbsp; <b>L</b> Light &nbsp; <b>M</b> Mute &nbsp; <b>[ ]</b> Volume &nbsp; <b>TAB</b> Map &nbsp; <b>X</b> Swap &nbsp; <b>G</b> Gear</p></main>
+<p><b>WASD</b> Move &nbsp; <b>MOUSE</b> Turn &nbsp; <b>LMB</b> Fire &nbsp; <b>RMB</b> Focus &nbsp; <b>F</b> Use / Hold for options &nbsp; <b>Q/E</b> Lean &nbsp; <b>Ctrl</b> Crouch &nbsp; <b>R</b> Reload &nbsp; <b>L</b> Light &nbsp; <b>M</b> Mute &nbsp; <b>[ ]</b> Volume &nbsp; <b>TAB</b> Map &nbsp; <b>X</b> Swap &nbsp; <b>G</b> Gear</p></main>
 <script>
 'use strict';
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),button=document.querySelector('button');
@@ -1523,7 +1523,7 @@ function feedDisplay(){
  const z=min(W/1120,H/700);
  c.save();box(0,0,W,H,'#030910e8');c.translate(W/2,H/2);c.scale(z,z);
  label('SECURITY    /    DOCK 09',-516,-290,25,white,'left','Arial');
- label(`LIVE   •   RELEASE ${heldLabel('KeyV')} TO EXIT`,516,-290,14,teal,'right');
+ label(`LIVE   •   ${using?.toggle?'TAP':'RELEASE'} ${heldLabel('KeyV')} TO EXIT`,516,-290,14,teal,'right');
  for(const [i,cam] of security.cameras.entries()){
   const x=-516+348*(i%3),y=-245+250*Math.floor(i/3);
   box(x,y,332,235,'#10232c');
@@ -1547,8 +1547,10 @@ function feedDisplay(){
  }
  label('ACCESS CONTROL',180,42,20,white,'left','Arial');
  label('●  YOU',180,88,16,teal,'left');label('●  GUARD',306,88,16,'#ff7355','left');
- label(using?.id==='feeds'?'RELEASE TO RETURN':`${bindLabel('KeyF')}   SHUT DOWN CAMERAS`,180,150,15,gold,'left');
- label('    AND RELEASE DOOR LOCKS',180,179,15,gold,'left');
+ if(using?.id!=='feeds'){
+  label(`${bindLabel('KeyF')}   SHUT DOWN CAMERAS`,180,150,15,gold,'left');
+  label('    AND RELEASE DOOR LOCKS',180,179,15,gold,'left')
+ }
  label('The mission continues while you watch.',0,296,15,white);
  c.restore()
 }
@@ -2566,9 +2568,10 @@ function interactionList(expanded=false){
    if(d.access==='sealed')add('sealed',d,'Barricade','Check route');
    else{
     const title=d.wedge?'Wedged door':braced?'Braced door':d.access?(d.secured?'Alert lock':'Locked door'):'Door';
-    add('door',d,title,d.open?'Close':d.access||d.wedge||braced?'':'Open',d.open?'':d.access?'Breach':'Kick');
+    if(d.open||!d.access&&!d.wedge&&!braced)add('door',d,title,d.open?'Close':'Open');
     if(!d.access&&!d.wedge&&!braced&&!keys.ShiftLeft)add('ease',d,title,'',closeOnGrip(d)?'Ease shut':'Ease open','KeyH');
     if(kit[6]===5&&!keys.ShiftLeft&&!gearDelay&&!wedgeProblem(d))add('wedge',d,title,'',d.wedge?'Recover wedge':'Set wedge','KeyG')
+    if(!d.open)add('kick',d,title,'',d.access?'Breach':'Kick')
    }
   }
  }
@@ -2576,7 +2579,10 @@ function interactionList(expanded=false){
  if(panel)add('breaker',panel,panel.zone===generatorZone?'Generator':'Power',panel.off?'Restore':'Switch off');
  if(mag&&!checkingMag())add('mag',mag,mag.arm.name,'Recover M'+mag.mag.id+' · '+mag.mag.rounds);
  const body=nearbyBody();
- if(body&&!focus&&!keys.ShiftLeft)add('body',body,'Guard',canRestock(body)?'Take medkit':body.searched?'':'Search','Drag','KeyB');
+ if(body&&!focus&&!keys.ShiftLeft){
+  if(!body.searched||canRestock(body))add('body',body,'Guard',canRestock(body)?'Take medkit':'Search');
+  add('drag',body,'Guard','','Drag','KeyB')
+ }
  const drop=nearestKit();
  if(drop){
   const offer=spareOffer(drop.arm);
@@ -2587,8 +2593,7 @@ function interactionList(expanded=false){
  const cover=p.brace||findPlayerCover();
  if(vaultPlan(cover))add('vault',cover.r,'Cover','Vault');
  // Away from a target the same wheel handles personal equipment.
- // These choices never claim a normal tap of Interact.
- if(expanded&&(!list.length||list.length===1&&list[0].id==='pressure')){
+ if(expanded&&!list.length){
   add('inspect',p,'Inventory','','Inspect kit','KeyI');
   add('lamp',p,'Flashlight',lamp?'Light off':'Light on');
   if(!slot)add('shoulder',p,'Shoulder',gun.left?'Switch right':'Switch left');
@@ -2602,23 +2607,114 @@ function interactionList(expanded=false){
  }
  return list
 }
-function interactionIndex(list){
- if(choice){
-  const i=list.findIndex(a=>a.id===choice.id&&a.target===choice.target&&a.tap===choice.tap&&a.hold===choice.hold);
-  if(i>=0)return i;
-  choice=null
+// Hold belongs to the chooser whenever more than one action is available.
+// Store verbs per context, never references to actors from a past deployment.
+const wheelDelay=.28,preferenceKey='nightshift.interactions.1';
+const preferences=new Map();
+try{
+ const saved=JSON.parse(localStorage.getItem(preferenceKey));
+ if(Array.isArray(saved))for(const pair of saved)
+  if(Array.isArray(pair)&&pair.length===2&&pair.every(v=>typeof v==='string'))preferences.set(...pair)
+}catch{}
+let pendingUse=null;
+function contextOf(list){
+ if(training)return 'range';
+ switch(list[0]?.id){
+  case 'door':case 'wedge':case 'kick':case 'sealed':return 'door';
+  case 'body':case 'drag':case 'spare':case 'swap':case 'mag':return 'recovery';
+  case 'cut':return 'console';
+  case 'task':case 'breaker':case 'vault':return list[0].id;
+  default:return 'kit'
  }
- return 0
+}
+function preferred(list){
+ const id=preferences.get(contextOf(list));
+ return list.find(a=>a.id===id)||list[0]
+}
+function sameAction(a,b){
+ return a.id===b.id&&a.target===b.target&&a.tap===b.tap&&a.hold===b.hold
+}
+function interactionIndex(list){
+ if(!choice)return -1;
+ const i=list.findIndex(a=>sameAction(a,choice));
+ if(i<0)choice=null;
+ return i
+}
+function beginUse(){
+ if(pendingUse||using)return;
+ const list=interactionList(true),a=preferred(list);
+ if(!a)return;
+ if(list.length===1){
+  useInteraction(list[0],false);
+  return
+ }
+ pendingUse={list,initial:a,age:0}
+}
+function currentOptions(){
+ const list=interactionList(true);
+ // Never reinterpret an input when a door swings, a target disappears
+ // or another action takes priority during the press.
+ if(!pendingUse||list.length!==pendingUse.list.length||
+    list.some((a,i)=>!sameAction(a,pendingUse.list[i]))){
+  closeWheel();return []
+ }
+ return list
+}
+function updateUse(dt){
+ if(using?.toggle&&!ongoing(using))stopUse();
+ if(!pendingUse)return;
+ const list=currentOptions();
+ if(!list.length||wheel)return;
+ if((pendingUse.age+=dt)<wheelDelay)return;
+ choice=pendingUse.initial;
+ wheel={x:0,y:0,door:list.find(a=>a.target?.type==='door')?.target};
+ if(canvas.style)canvas.style.cursor='none'
+}
+function commitUse(){
+ const list=currentOptions();
+ if(!list.length)return;
+ const selected=wheel?choice:pendingUse.initial;
+ const a=list.find(item=>sameAction(item,selected));
+ const remember=!!wheel;
+ closeWheel();
+ if(!a||a.key&&keys[a.key])return;
+ if(remember){
+  preferences.set(contextOf(list),a.id);
+  try{localStorage.setItem(preferenceKey,JSON.stringify([...preferences]))}catch{}
+ }
+ useInteraction(a,true)
+}
+// A sustained action started on key-up runs until it completes or the
+// player taps Interact again. Direct shortcuts retain hold-to-use.
+function ongoing(a){
+ switch(a.id){
+  case 'inspect':return checkingMag();
+  case 'feeds':return atConsole();
+  case 'task':return nearTask()===a.target&&!fire&&!reload&&!swap&&!keys.Tab;
+  case 'ease':return p.action?.manual;
+  case 'drag':return p.action?.body===a.target;
+  case 'wedge':return p.action?.wedge;
+  case 'pressure':case 'heal':return p.dressing;
+  default:return false
+ }
+}
+function stopUse(){
+ const a=using;using=null;
+ if(a.key)keys[a.key]=false;
+ if(a.id==='task'){keys.KeyF=false;held=0}
+ if(a.id==='ease')releaseDoor();
+ if((a.id==='drag'&&p.action?.body===a.target)||(a.id==='wedge'&&p.action?.wedge))p.action=null;
+ if(a.id==='pressure'||a.id==='heal')p.dressing=null
 }
 // The wheel borrows look input, never pauses simulation and never activates
 // a choice on hover. Match the original target again before committing.
 let wheel=null;
 function closeWheel(){
- wheel=choice=null;
+ pendingUse=wheel=choice=null;
  if(canvas.style)canvas.style.cursor=''
 }
 function pointWheel(e){
- const list=interactionList(true);
+ const list=currentOptions();
  if(!list.length){closeWheel();return}
  const locked=document.pointerLockElement===canvas;
  const {x,y,scale}=wheelLayout();
@@ -2636,6 +2732,8 @@ const glyphPaths={
    nvg:'M-11-5H-3V6H-11ZM3-5H11V6H3ZM-3-2H3',
    shoulder:'M-11 1H11M-6-4L-11 1L-6 6M6-4L11 1L6 6',
    drop:'M0-10V4M-5-1L0 4L5-1M-9 5V10H9V5',
+   kick:'M-10-9H-3L0-2L10 1V6H-10ZM-10 9H10M5-5L9-9M7-3H12',
+   drag:'M-10 0H10M5-5L10 0L5 5M-4-6A3 3 0 1 1-10-6A3 3 0 1 1-4-6M-10 8L-7 3H0',
    door:'M-10 10H10M-7 9V-10H7V9M3 0H4',
    ease:'M-9 9V-9H5V9M-9-9L0-6V10L-9 9M-4 1H-3M7-4L11 0L7 4',
    wedge:'M-12 6L10-5V6ZM-6 6V4M0 6V1M6 6V-2',
@@ -2677,7 +2775,9 @@ function wheelLayout(){
  return {x:W-26*hud-radius,y:max(radius+8,H-(training?96:169)*hud-radius),scale}
 }
 function drawWheel(){
- const list=interactionList(true),i=interactionIndex(list);
+ const list=currentOptions();
+ if(!list.length)return;
+ const i=interactionIndex(list);
  if(!choice||list.length<2){closeWheel();return}
  const active=list[i],step=tau/list.length,{x,y,scale}=wheelLayout();
  c.save();c.translate(x,y);c.scale(scale,scale);
@@ -2692,8 +2792,8 @@ function drawWheel(){
  }
  if(wheel.door){
   // Leave the center open so the player can still see the lever and gap.
-  const key=bindLabel('KeyF');
-  const text=[active.tap,active.hold&&'Hold '+active.hold].filter(Boolean).join('  /  ').toUpperCase();
+  const key='RELEASE '+bindLabel('KeyF');
+  const text=(active.tap||active.hold).toUpperCase();
   c.restore();c.save();
   c.font='bold 12px Consolas,monospace';
   const cap=max(21,c.measureText(key).width+10),width=cap+24+c.measureText(text).width;
@@ -2708,7 +2808,7 @@ function drawWheel(){
  // Wrap the current action instead of fitting a legend around every icon.
  const lines=[];
  c.font='bold 12px Consolas,monospace';
- for(const text of active.tap?[active.tap,active.hold&&'Hold '+active.hold]:['Hold',active.hold]){
+ for(const text of ['Release',active.tap||active.hold]){
   if(!text)continue;
   let line='';
   for(const word of text.toUpperCase().split(/ +/)){
@@ -2722,7 +2822,7 @@ function drawWheel(){
  lines.forEach((line,n)=>{
   const top=10+(n-(lines.length-1)/2)*spacing;
   const available=2*Math.sqrt(54**2-(Math.abs(top)+6)**2);
-  label(line,0,top,min(12,available/(line.length*.7)),active.tap?(n&&active.hold?gold:white):n?white:teal)
+  label(line,0,top,min(12,available/(line.length*.7)),n?white:teal)
  });
  if(wheel.x||wheel.y){
   const angle=atan2(wheel.y,wheel.x);
@@ -2731,33 +2831,28 @@ function drawWheel(){
  c.restore()
 }
 function cycleInteraction(dir){
- if(using||keys.KeyF||keys.KeyV||keys.KeyI||p.doorPress)return false;
- const list=interactionList(true);
- if(list.length<2)return false;
- choice=list[(interactionIndex(list)+dir+list.length)%list.length];
- wheel={x:0,y:0,door:list.find(a=>a.id==='door')?.target};
- if(canvas.style)canvas.style.cursor='none';
+ if(!wheel)return false;
+ const list=currentOptions();
+ if(!list.length)return false;
+ const i=interactionIndex(list);
+ if(i<0){closeWheel();return false}
+ choice=list[(i+dir+list.length)%list.length];
+ wheel.x=wheel.y=0;
  return true
 }
 canvas.onwheel=e=>{
- if(state!=='live'||!e.deltaY||e.ctrlKey)return;
+ if(!wheel||state!=='live'||!e.deltaY||e.ctrlKey)return;
  const now=performance.now();
  if(wheel&&now-lastScroll<85&&Math.abs(e.deltaY)<60)return;
  if(cycleInteraction(Math.sign(e.deltaY))){lastScroll=now;e.preventDefault()}
 };
 function toggleLamp(){lamp=!lamp;play('snap',.12)}
 function switchShoulder(){unbraceWeapon();gun.left=!gun.left;play('cloth',.12)}
-function useInteraction(){
- const list=interactionList(!!wheel),a=list[interactionIndex(list)];
- if(wheel){
-  const valid=choice&&list.length>1;
-  closeWheel();
-  if(!valid)return
- }
+function useInteraction(a,toggle){
  if(!a||using||p.doorPress)return;
  const d=a.target;
  if(a.key&&keys[a.key])return;
- using=a;
+ using={...a,toggle};
  if(a.key)keys[a.key]=true;
  switch(a.id){
   case 'inspect':play('cloth',.13);break;
@@ -2766,14 +2861,16 @@ function useInteraction(){
   case 'heal':case 'nvg':useGear();break;
   case 'reload':case 'drop':loadGun(false,a.id==='drop');break;
   case 'task':keys.KeyF=true;break;
-  case 'door':
-   if(d.open||d.blocked)interact(d,false);
+  case 'door':interact(d,false);break;
+  case 'kick':
+   if(toggle)interact(d,true);
    else{keys.KeyF=true;p.doorPress={door:d,start:performance.now()}}
    break;
   case 'sealed':interact(d,false);break;
   case 'ease':gripDoor();break;
   case 'wedge':startWedge();break;
-  case 'body':handleBody();break;
+  case 'body':handleBody();releaseBody();break;
+  case 'drag':handleBody();break;
   case 'feeds':focus=fire=false;break;
   case 'cut':cutSecurity();break;
   case 'breaker':switchBreaker(d);break;
@@ -2785,6 +2882,7 @@ function useInteraction(){
   case 'drill':rangeMode=(rangeMode+1)%3;resetPlates();break;
   case 'reset':resetPlates();break
  }
+ if(using?.toggle&&!ongoing(using))stopUse()
 }
 function heldLabel(key){return bindLabel(using?.key===key?'KeyF':key)}
 // Keep the default tap and hold visible without listing every shortcut.
@@ -2792,8 +2890,8 @@ function actionCard(w,h,a,count=1,progress=0){
  c.save();
  c.font='bold 14px Consolas,monospace';
  const key=bindLabel('KeyF'),cap=max(36,c.measureText(key).width+16);
- const line=[a.tap,a.hold?'Hold  '+a.hold:''].filter(Boolean).join('   /   ').toUpperCase();
- const title=a.title.toUpperCase(),more=count>1?'SCROLL   /   '+count+' ACTIONS':'';
+ const line=(a.tap||(count>1?'':'Hold  ')+a.hold).toUpperCase();
+ const title=a.title.toUpperCase(),more=count>1?'HOLD   /   '+count+' ACTIONS':'';
  const width=Math.ceil(max(264,cap+44+c.measureText(line).width,52+c.measureText(title+more).width*.85));
  const scale=min(1,(w-28)/width),x=(w-width*scale)/2;
  c.translate(x,h-(training?154:184));c.scale(scale,scale);
@@ -2808,16 +2906,19 @@ function actionCard(w,h,a,count=1,progress=0){
 function interactionHUD(w,h){
  // A wound has one prompt beside HP, even when pressure is the default action.
  const list=wheel||keys.KeyI?[]:interactionList();
- const pressure=list[0]?.id==='pressure';
- traumaHUD(h-(keys.KeyI&&p.injuries?138:111),pressure);
+ const active=preferred(list);
+ const pressure=active?.id==='pressure'&&list.length===1;
+ if(pressure||active?.id!=='pressure')traumaHUD(h-(keys.KeyI&&p.injuries?138:111),pressure);
  if(!list.length||pressure)return;
- const active=using&&list.find(a=>a.target===using.target&&a.id===using.id)||list[0];
+
  actionCard(w,h,active,list.length,
   p.doorPress?(performance.now()-p.doorPress.start)/kickDelay:held);
  return true
 }
 function releaseInput(code){
  let k=actionFor(code);
+ if(k==='KeyF'&&pendingUse){commitUse();return}
+ if(k==='KeyF'&&using?.toggle)return;
  if(k==='KeyF'&&using){
   const a=using;using=null;
   if(a.key)k=a.key
@@ -2937,8 +3038,8 @@ function gameplayInput(e,physical){
  const action=actionFor(physical),k=action==='KeyY'?'KeyR':action;
  if(k||physical==='Escape'||e.ctrlKey)e.preventDefault();
  if(e.repeat)return;
- if(wheel&&physical==='Escape'){closeWheel();return}
- if(wheel&&k&&k!=='KeyF'){
+ if(pendingUse&&physical==='Escape'){closeWheel();return}
+ if(pendingUse&&k&&k!=='KeyF'){
   closeWheel();
   if(k==='Mouse0'||k==='Mouse2')return
  }
@@ -2954,12 +3055,13 @@ function gameplayInput(e,physical){
  if(p.action?.vault&&!['KeyP','KeyM','BracketLeft','BracketRight','Mouse2','KeyW','KeyA','KeyS','KeyD'].includes(k))return;
  if(state==='live'&&k==='KeyF'){
   if(primed){primed=false;return}
+  if(using?.toggle){stopUse();return}
   if(using)return;
   if(p.action?.manual){releaseDoor();return}
   if(p.action?.body||p.action?.pickup||p.action?.wedge){p.action=null;return}
   if(p.dressing){p.dressing=null;return}
   if(keys.KeyV&&atConsole()){cutSecurity();return}
-  useInteraction();return
+  beginUse();return
  }
  keys[action]=true;
  if(p.action?.wedge&&['KeyW','KeyA','KeyS','KeyD','Mouse0','Mouse2','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.action=null;
@@ -3746,12 +3848,12 @@ function magHUD(w,h){
   else if(full)hint='FULL';
   else if(!training&&!reserve(f))hint='NO RESERVE';
   else if(!training&&!internal&&nextMagazine(f).rounds<=f.inserted.rounds)hint='FULLEST MAGAZINE LOADED';
-  if(groundKits.length&&nearestKit())hint='RELEASE '+bindLabel('KeyI')+' FOR NORMAL CONTROLS';
+  if(using?.id==='inspect'||groundKits.length&&nearestKit())hint=(using?.toggle?'TAP ':'RELEASE ')+heldLabel('KeyI')+' FOR NORMAL CONTROLS';
   if(monitoring)hint='';
   label(hint,x+14,y+298,12,gold,'left')
  }
  c.restore()
- if(d&&(check||state==='hub'||course)){
+ if(d&&!wheel&&using?.id!=='inspect'&&(check||state==='hub'||course)){
   const key=magConflict()&&!check?bindLabel('KeyI')+' + ':'';
   const msg=key+bindLabel('KeyF')+'  RECOVER  '+d.arm.name+'  M'+d.mag.id+'  ·  '+d.mag.rounds;
   const width=msg.length*8+24,top=training?h-165:min(h-103,h*.765+36);
@@ -6544,6 +6646,7 @@ function update(dt){
   gun.pending=false;
   shoot(cool<=0&&cool>=-dt?cool:0)
  }
+ updateUse(dt);
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
@@ -8629,8 +8732,8 @@ function rangeHUD(){
  label((course?run.plates+' / '+goalCount+' TARGETS':stats.hits+' HITS    '+stats.fired+' SHOTS')+'     '+Math.round(100*accuracy(stats))+'%',w/2,33,17,teal);
  if(course)label(duration(elapsed()),w-26,34,24,white,'right');
  else if(!wheel&&!keys.KeyI&&!reload&&!swap){
-  const a=interactionList()[0];
-  if(a)label(bindLabel('KeyF')+'  '+a.tap.toUpperCase()+'     SCROLL  OPTIONS',w-26,33,13,white,'right')
+  const a=preferred(interactionList());
+  if(a)label(bindLabel('KeyF')+'  '+a.tap.toUpperCase()+'     HOLD  OPTIONS',w-26,33,13,white,'right')
  }
  if(course){
   const g=gates[run.stage]||{x:0,y:finishY};
@@ -9136,7 +9239,7 @@ function hud(){
  vitalsHUD(h);weaponHUD(w,h);
  let msg=swap?'SWITCHING':reload?(weapon.feed.job?.drop?'EMERGENCY RELOAD':'RELOADING'):weapon.feed.job?bindLabel('KeyR')+'  RESUME RELOAD':!ammo&&!reserve(weapon.feed)?emptyPrompt():ttl>0?notice:!ammo?`${bindLabel('KeyR')}   RELOAD`:'';
  const a=p.action;
- if(a?.manual)msg=(a.closing?'CLOSING':'OPENING')+'  '+Math.round(Math.abs(a.door.turn)*180/PI)+'°    RELEASE '+heldLabel('KeyH')+' TO STOP';
+ if(a?.manual)msg=(a.closing?'CLOSING':'OPENING')+'  '+Math.round(Math.abs(a.door.turn)*180/PI)+'°    '+(using?.toggle?'TAP ':'RELEASE ')+heldLabel('KeyH')+' TO STOP';
  if(p.dressing)msg='';
  awarenessHUD(m);
  if(security.exposure>0){
@@ -9145,7 +9248,7 @@ function hud(){
   label(security.alarm>time?'CCTV   /   REPORTED':'CCTV   /   TRACKING',m,y+15,14,gold)
  }
  if(primed)msg=`RELEASE ${bindLabel('KeyG')} THROW   /   ${bindLabel('Mouse2')} SHORT   /   ${bindLabel('Mouse0')} CANCEL`;
- if(a?.body)msg=a.search?(canRestock(a.body)?'RECOVERING MEDKIT':'SEARCHING GUARD'):a.age<gripTime?'TAKING HOLD':'RELEASE '+heldLabel('KeyB')+'   /   DROP BODY';
+ if(a?.body)msg=a.search?(canRestock(a.body)?'RECOVERING MEDKIT':'SEARCHING GUARD'):a.age<gripTime?'TAKING HOLD':(using?.toggle?'TAP ':'RELEASE ')+heldLabel('KeyB')+'   /   DROP BODY';
  if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
  const card=interactionHUD(w,h);
@@ -9248,8 +9351,8 @@ function uiDraw(now){
   'DISARM   /   '+site+'      EXTRACT AT ENTRY','RELAY   /   '+site+'      EXTRACT AT ENTRY','CLEAR ALL SECTORS'][op],1,328,14);
  mono(`L   LOCKED    /    HOLD ${bindLabel('KeyF')} TO BREACH       ×   BARRICADED`,495,464,13,gold);
  mono('SECURITY DESK    /    SOUTHWEST',495,514,14,white);
- mono(`Scroll to feeds, hold ${bindLabel('KeyF')} to view.`,495,551,14,teal);
- mono(`${bindLabel('KeyF')} cuts CCTV, radio relay and locks.`,495,582,14,teal);
+ mono(`Hold ${bindLabel('KeyF')} and select Feeds.`,495,551,14,teal);
+ mono('Choose Cut to disable CCTV, radio and locks.',495,582,14,teal);
  mono('S RANK    /    FINISH UNDER '+clockText([120,200,165,300][op])+' WITH 60+ HEALTH',1,374,13,gold);
  option('PLAN ENTRY',443,()=>{mode('ready');openGear(false)},'',460);diff(497);option('ALL MISSIONS',551,back,'',460)
  }else if(state==='rangeDesk'){
@@ -9265,7 +9368,7 @@ function uiDraw(now){
   txt('FIRING LINE',x+24,267,23,white);
   mono('PRECISION    /    MOVERS    /    REACTION',x+24,308,15,teal);
   drawWeapon(buildGun(0),x+245,388,320);
-  txt(`SCROLL   Choose drill, reset or armory      ${bindLabel('KeyF')}   Use`,x+24,487,17);
+  txt(`HOLD ${bindLabel('KeyF')}   Choose drill, reset or armory`,x+24,487,17);
   mono('Unlimited reloads   /   No campaign progress',x+24,521,14)
  }else{
   txt('BREAKWATER',x+24,271,26,white);
@@ -9370,7 +9473,7 @@ function uiDraw(now){
  },'',219,end-219);
  txt(bindingStatus||(capturing?'Press a key or mouse button. Esc cancels.':'Select an action to change its key or mouse button.'),
   174,623,15,capturing?gold:white);
- mono(capturing?'ESC   CANCEL':'SCROLL   ACTION WHEEL     /     '+bindLabel('KeyF')+'   CONFIRM     /     '+bindLabel('Mouse2')+'   CANCEL',0,670,12);
+ mono(capturing?'ESC   CANCEL':'HOLD '+bindLabel('KeyF')+'   ACTION WHEEL     /     RELEASE   CONFIRM     /     '+bindLabel('Mouse2')+'   CANCEL',0,670,12);
  }else if(state==='manual'){
  big('FIELD MANUAL',134);
  const group=(...codes)=>codes.map(bindLabel).join('  ');
@@ -9378,15 +9481,15 @@ function uiDraw(now){
   [movementLabel()+' / '+bindLabel('ShiftLeft'),'Move relative to aim. Hold the sprint key to run.'],
   ['MOUSE / '+group('ArrowLeft','ArrowRight'),'Turn the operator and camera together.'],
   [group('Mouse0','Mouse2'),'Fire / Hold to look farther downrange.'],
-  [bindLabel('KeyF'),'Use the highlighted action. Hold when prompted.'],
-  ['SCROLL','Open the action wheel. Point or scroll, then use Interact.'],
-  ['DOORS','Tap to open or close. Hold to kick. Scroll to ease or wedge.'],
-  ['GUARDS','Tap to search. Hold to drag. Release to drop.'],
+  [bindLabel('KeyF'),'Tap to repeat your last choice. Hold when prompted.'],
+  ['HOLD '+bindLabel('KeyF'),'Point or scroll. Release to use and remember your choice.'],
+  ['DOORS','Choose open, close, kick, ease or wedge at the handle.'],
+  ['GUARDS','Select Search or Drag. Tap Interact again to drop.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
   [group('KeyI','KeyY','KeyF'),'Hold to inspect ammo / Drop and reload / Recover magazine.'],
-  ['KIT WHEEL','Scroll away from objects to inspect, reload or change gear.'],
+  ['KIT WHEEL','Hold Interact away from objects to inspect or change gear.'],
   [group('KeyG','KeyL'),'Throw, treat, wedge or toggle NVG / Light.'],
-  [bindLabel('Tab'),'Hold for map. Scroll at the security desk for feeds.'],
+  [bindLabel('Tab'),'Hold for map. Choose Feeds at the security desk.'],
   [group('KeyM','BracketLeft','BracketRight','Minus','Equal'),'Mute, volume and mouse sensitivity.'],
   [bindLabel('KeyP')+' / ESC','Pause and access settings.'],
   [group('ControlLeft','KeyQ','KeyE','KeyC'),'Crouch / Lean left / Lean right / Vault low cover.'],

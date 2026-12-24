@@ -98,6 +98,8 @@ The interaction card and wheel share `interactionList`. Add contextual equipment
 
 Door wheels follow the visible lever on the rotating leaf. Keep the center open and the action label above the ring. Other wheels stay above the ammo display. Leave scene brightness unchanged. Use `wheelLayout` for both the drawing origin and pointer coordinates. Selection tracks a target and its displayed action. `using` remembers which held action owns the release, even when the operator moves. Keep that state clear on mode changes. Pointing uses relative movement under pointer lock. Scroll or unassigned Up and Down arrows cycle. Focus cancels the wheel. Outside a mission target, the wheel provides personal equipment choices. Existing shortcut codes remain compatible with saved profiles.
 
+`beginUse` starts single actions directly. For multiple options, `updateUse` opens the wheel and `commitUse` rechecks the targets on release. Only a confirmed wheel choice updates the saved verb for that context. Tap Interact again to stop a sustained wheel action. Direct shortcuts retain their hold behavior.
+
 Run `python tests/interactions.py` for wheel events, cancellation, overlapping targets, remapping, door and body holds, CCTV, recovery, range controls, and viewport sizes. Use `tests/bindings.py` and `tests/controls.py` to check direct controls.
 
 Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate physical codes to the original action codes. Use `bindLabel` for prompts. Ctrl and Shift each accept either side. Run `python tests/bindings.py` after packing to check swaps, cancellation, persistence, door timing and reset. The table lists defaults.
@@ -113,8 +115,8 @@ Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate 
 | Space | Walk into tall cover to attach automatically. Space toggles cover, including desks and crates. Keep moving toward the corner and tap Space at the prompt to follow the next face. Tap Space without moving or back away to leave. |
 | Hold I near a dropped weapon | X exchanges the primary and reserves. R takes compatible ammunition or trades spare magazines. |
 | B in missions | Tap to search a fallen guard. Hold to drag and release to drop. Ctrl slows the pull and reduces noise. |
-| Hold H | Ease an unlocked door. Release to stop, hold again to reverse. Tap F to finish opening a partial door or walk into its opening face. |
-| F · hold F | Tap to open or close a door. Hold for 0.35 s to kick a closed door. A blocked swing can be reversed. |
+| Hold H | Ease an unlocked door. Release to stop, hold again to reverse. Choose Open to finish opening a partial door or walk into its opening face. |
+| F · hold F | Tap for the saved action. Hold for 0.28 s with multiple options, select and release to confirm. A sole breach still takes a 0.35 s hold. |
 | Hold F | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
 | 1 / 2 · X · R · G | Select weapon, swap, reload, use equipment. |
 | L · hold Tab | Flashlight, tactical map. |
