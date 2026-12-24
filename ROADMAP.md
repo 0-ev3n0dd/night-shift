@@ -7,11 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 4B, Equipment\
-**Next milestone** — Phase 4B, Step 33 — Door wedges and contextual deployment\
-**Last gameplay release** — [#45](https://github.com/0-ev3n0dd/night-shift/pull/45) added magazine inspection, retention and recovery. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51409259449) succeeded at `e6f4a65`.\
-**In review** — [#46](https://github.com/0-ev3n0dd/night-shift/pull/46) adds Step 29 physical inventory. [#47](https://github.com/0-ev3n0dd/night-shift/pull/47) adds Step 30 recovery. [#48](https://github.com/0-ev3n0dd/night-shift/pull/48) adds Step 31 medical inventory. [#49](https://github.com/0-ev3n0dd/night-shift/pull/49) adds Step 32 weight distribution. Deploy in that order and confirm each PR targets main before merging.
+**Next milestone** — Phase 4B, Step 34 — Lockpicking tools and quiet entry
 
-For Step 33, add door wedges as physical belt equipment. Allow placement and recovery at a closed door. Check blocked movement and guard interactions from both sides, cancellation, destruction and inventory weight before moving on.
+**Last gameplay release** — Steps 29–32 merged in order through [#49](https://github.com/0-ev3n0dd/night-shift/pull/49). [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51437187685) succeeded at `32a8c48`.
+
+**In review** — [#50](https://github.com/0-ev3n0dd/night-shift/pull/50) adds Step 33 door wedges and contextual deployment.
+
+For Step 34, add a reusable lockpick kit to the armory and belt. Distinguish pickable locks from barricades and powered security locks in the prompt. Check interrupted use, sound, guard response and existing breach controls.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -22,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | Integration deployed, extensions open |
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
-| 4. Equipment simulation | High | 8 Inventory and equipment management | Foundation established |
+| 4. Equipment simulation | High | 8 Inventory and equipment management | Physical inventory deployed, equipment in progress |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Early foundation |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
@@ -62,7 +64,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Ease doors open and shut, stop at a gap, peek through it and stop the swing against characters.
 - [x] Let the player push through partially open doors with speed, hinge resistance and momentum.
 - [x] Give guards deliberate bracing and yielding behavior.
-- [ ] **Partial** — Expand electronic locks and observation panels. Add keycards, lockpicking and wedges.
+- [ ] **Partial** — Expand electronic locks and observation panels. Add keycards and lockpicking.
 - [x] Guards open and brace doors, close clear doors behind patrols and secure alternate interior routes during alerts.
 - [ ] Move or overturn furniture and account for its position in collision, cover and navigation.
 
@@ -102,11 +104,12 @@ Checked items describe implemented behavior. Open items describe remaining work.
 26. Phase 3C treatment animations and wounded guard decisions (deployed).
 27. Phase 4A individual magazines, persistent round counts and chamber state (deployed).
 28. Phase 4A magazine inspection, retention and recoverable dropped magazines (deployed).
-29. Phase 4A vest and belt slots, carried weight and equipment placement (implemented on branch).
-30. Phase 4A weapon recovery and ammunition compatibility (implemented on branch).
-31. Phase 4A medical supplies and inventory animations (implemented on branch).
-32. Phase 4A weight distribution and physical inventory integration (implemented on branch).
-33. Phase 4B door wedges and contextual deployment (next).
+29. Phase 4A vest and belt slots, carried weight and equipment placement (deployed).
+30. Phase 4A weapon recovery and ammunition compatibility (deployed).
+31. Phase 4A medical supplies and inventory animations (deployed).
+32. Phase 4A weight distribution and physical inventory integration (deployed).
+33. Phase 4B door wedges and contextual deployment (implemented on branch).
+34. Phase 4B lockpicking tools and quiet entry (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -172,7 +175,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 4B. Equipment
 
 - [x] Flash grenades, smoke, decoys, aimed throws, cancellation and basic medkits.
-- [ ] Expand medical equipment and add wedges, lockpicking tools, observation gear and non-lethal options. Night vision is available through 2A.
+- [x] Recoverable door wedges, timed placement, local guard detours and destructive breaches.
+- [ ] Expand medical equipment and add lockpicking tools, observation gear and non-lethal options. Night vision is available through 2A.
 
 ### 4C. Armory
 
@@ -268,5 +272,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/recovery-step30` / `708ee3b` / [#47](https://github.com/0-ev3n0dd/night-shift/pull/47) | Phase 4A, Step 30 — Weapon recovery and ammunition compatibility | Guard primary kits, compatible spare trades, shell limits and interrupted pickup. Saved kit unchanged. All 50 Chromium scripts passed across runs. Reran 12 after polish. Verified surrender, chamber state, mass, occlusion, pack round trip and scripted HUD preview. Primary weapons only. Awaiting #46 and deployment. Next is Step 31 for medical inventory. |
 | `feature/medical-step31` / `e49f939` / [#48](https://github.com/0-ev3n0dd/night-shift/pull/48) | Phase 4A, Step 31 — Medical supplies and inventory animations | Two physical packets on medkit loadouts, timed dressing and one-use recovery from guards. Quick heals remain immediate. All 51 Chromium scripts passed across runs. Reran 12 after visual adjustments. Checked 30, 60 and 144 Hz, interruption, mass, one-time rewards, guard aid, scripted animation preview and pack round trip. Awaiting #46, #47 and deployment. Next is Step 32 for weight distribution and integration. |
 | `feature/distribution-step32` / `5add912` / [#49](https://github.com/0-ev3n0dd/night-shift/pull/49) | Phase 4A, Step 32 — Weight distribution and physical inventory integration | Armory and live inspection share location weights. Transfers preserve mass. Load affects exertion, torso and belt motion, rattle and turn inertia. All 52 Chromium suites passed across runs, including issue, movement and drawing for 9,720 kits. Syntax and byte-identical repack passed. Weights are tuned for gameplay and placement is automatic. Pending review on Step 31. Next up is Step 33, door wedges. |
+| `32a8c48` / [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/51437187685) | Phase 4A, Steps 29–32 released | PRs #46–49 merged into main in order. Pages built and deployed the combined release. The committed index matched the tested Step 32 build. Network access to the public page and artifact download returned 403, so live rendering was unverified. |
+| `feature/wedges-step33` / `854f59e` / [#50](https://github.com/0-ev3n0dd/night-shift/pull/50) | Phase 4B, Step 33 — Door wedges | Two reusable 180 g belt stops, timed placement, same-side recovery, map markers and individual guard detours. Guards cannot remove stops. All 53 Chromium suites passed across runs, including 11,664 kit configurations. Rechecked 13 affected suites and byte-identical repack. In review. Next up is Step 34. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
