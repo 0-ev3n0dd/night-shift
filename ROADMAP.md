@@ -39,7 +39,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Wooden door and crate penetration, breakable glass, shootable lighting and electronics.
 - [x] Progressive door and crate damage, persistent fragments, debris sounds and guard reactions.
 - [x] Centered recoil, increasing sustained spread and tighter focused fire.
-- [x] Shots can penetrate striped timber partitions and ordinary desks. Repeated hits open sightlines above the remaining sill or base.
+- [x] Shots can penetrate timber partitions and ordinary desks. Timber breaches open routes for movement and sound. Desks retain a low base.
 
 ### 1B. Physical movement
 
@@ -286,5 +286,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `cd75da7` / [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/51485648111) | Phase 4B — Step 33 and interaction updates released | Merged #50 then #51 into main. Both Pages runs succeeded. The public URL returned HTTP 403 from the development environment. |
 | `feature/lockpicks-step34` | Phase 4B, Step 34 — Quiet entry | Reusable 120 g lockpicks, belt transfer, timed hand animation, local clicks and guard investigation. Leaves the door closed. Excludes powered locks and barricades. Checked 13 Chromium suites across runs, including remapped controls and equipment mass. Unpublished. Proposed next step is observation equipment. |
 | [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) | Phase 4B — Fixture alignment | Wall panels and lamps follow their mounting surfaces. Vent grilles stay aligned to the floor. Checked seven camera angles, both wall directions, lighting, shadows, ventilation, outages, integration and quiet entry. Rendering only. In review, unpublished. Step 35 remains proposed. |
+| [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) | Phase 4B — Timber breaches and sprint carry | Weathered boards fracture at impacts and clear the opening on collapse. Moved obstructing furniture and a lamp. Checked both directions through six spans, guard routes, sound, reset and board physics. Sprint carry crosses the chest with mirrored primary shoulders, matching light and shadow direction. Chromium checks and byte-identical repack passed. In review, unpublished. Step 35 remains proposed. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

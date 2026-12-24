@@ -65,7 +65,7 @@ function partition(vertical,axis,start,end,breaks=[],thick=24,external=false){
  function segment(to){
   if(to<=at)return;
   // Keep structural jambs and fixture mounts intact. Each timber
-  // infill panel owns its wear and leaves a low sill after collapse.
+  // infill panel owns its wear and clears the full span on collapse.
   if(vertical&&!external&&[640,820,1280,2380].includes(axis)&&to-at>=164){
    const edge=(to-at-98)/2;
    wall(axis-thick/2,at,thick,edge);
@@ -114,9 +114,9 @@ function stack(x,y,n=1,m=1){
 }
 for(let a of [[1335,2035,2],[1214,2200],[1890,2060,2,2],[2060,2185],[1292,2420,2],[2430,2060,2],[808,2350,2],[580,176],[1540,137,2],[3000,1170],[190,595],[3000,1760,2],[1380,1750,2],[1760,1585,2,2],[1295,1525],[1650,1140,2],[1430,1160],[2380,1805,2],[2760,1520],[1540,395,2],[2470,1300],[839,1280],[725,839],[2320,831],[2980,145]])stack(...a);
 function fit(type,list){for(let [x,y,w,h] of list)wall(x,y,w,h,type)}
-fit('desk',[[412,414,175,64],[650,590,63,134],[850,379,102,55],[1000,578,172,66],[412,1750,135,57],[395,1110,70,164],[590,1220,154,75],[2380,1080,163,63],[2680,1145,110,66]]);
-fit('locker',[[352,462,42,226],[850,721,136,46],[670,1800,240,65],[904,1495,57,110],[359,1520,46,174],[353,1280,42,115],[765,1028,188,46],[2750,1050,88,52],[2440,700,120,65]]);
-fit('rack',[[1410,374,76,258],[1740,354,72,172],[1290,1067,74,103],[1815,1060,79,158],[2310,1580,218,76],[2700,1660,79,161],[2415,340,75,70],[1240,1750,70,140]]);
+fit('desk',[[412,414,175,64],[650,590,63,134],[898,379,102,55],[1000,578,172,66],[412,1750,135,57],[395,1110,70,164],[590,1220,154,75],[2380,1080,163,63],[2680,1145,110,66]]);
+fit('locker',[[352,462,42,226],[850,721,136,46],[718,1800,240,65],[904,1495,57,110],[359,1520,46,174],[353,1280,42,115],[765,1028,188,46],[2750,1050,88,52],[2458,700,120,65]]);
+fit('rack',[[1410,374,76,258],[1740,354,72,172],[1290,1067,74,103],[1815,1060,79,158],[2310,1580,218,76],[2700,1660,79,161],[2458,340,75,70],[1240,1750,70,140]]);
 fit('plant',[[1970,387,105,135],[2180,444,78,125],[2694,347,117,150],[2520,578,115,97],[2332,1258,95,65],[2820,2330,180,87],[60,1570,110,180],[3000,1310,108,180]]);
 const map=document.createElement('canvas');map.width=MW;map.height=MH;c=map.getContext('2d');
 box(0,0,MW,MH,'#38464e');
@@ -203,6 +203,8 @@ for(const pool of pools){
  c.restore()
 }
 for(let p of props){
+ // Keep the original floor under destructible wall spans.
+ if(p.panel)continue;
  let {x,y,w,h,type}=p;
  c.shadowColor='#000c';c.shadowBlur=19;c.shadowOffsetY=11;c.shadowOffsetX=5;box(x-2,y-2,w+4,h+5,'#11181b');c.shadowColor='transparent';
  if(type==='wall'){
@@ -787,6 +789,18 @@ function drawScars(r,X,Y,dx,dy,len){
    if(x<0||x>=len)continue
   }
   const size=m.size,w=size*(m.material==='wood'?1.55:1);
+  if(r.panel&&len&&!m.top){
+   const damage=(r.source||r).wear;
+   c.save();c.beginPath();c.rect(0,0,len,coverHeight(r));c.clip();
+   for(const sign of [-1,1]){
+    const reach=sign*(4+damage*2+4*sin(x+y));
+    const edge=x+sign*w*.8;
+    line(x,y,edge,y+reach*.52,'#201612',1.8);
+    line(edge,y+reach*.52,x+sign*1.2,y+reach,'#1e1713',1);
+    line(x+.8,y,edge+.7,y+reach*.42,'#dda867',.8)
+   }
+   c.restore()
+  }
   oval(x,y,w*1.5,size*1.45,'#090c1066');
   oval(x,y,w,size,m.material==='stone'?'#beb9aa':m.material==='wood'?'#d1a063':'#aab6bd');
   oval(x,y+.36,w*.74,size*.81,'#111316')
@@ -1144,6 +1158,17 @@ function tickCases(dt){
 function drawCase(b){
  c.save();lift(b.h);c.translate(b.x,b.y);c.rotate(b.angle);
  const w=b.length*(b.h>(b.floor||0)?.8+.2*cos(b.roll):1),h=b.shell?3.9:2.55;
+ if(b.board){
+  const tilt=min(1,b.h/(b.length*.55),max(0,1-b.age*1.8));
+  const u=b.length*.5*Math.sqrt(1-tilt*tilt);
+  const dz=b.length*.5*tilt*Math.SQRT2,a=p.a-b.angle;
+  const x=u+dz*sin(a),y=-dz*cos(a);
+  line(-x,-y,x,y,'#251f1b',6);
+  line(-x,-y,x,y,'#70533f',4.4);
+  line(-x,-y-1,x,y-1,'#a17850',.9);
+  for(let i=-2;i<=2;i+=2)line(x*.83,y*.83+i,x+2+i,y+i,'#be905e',1);
+  c.restore();return
+ }
  if(b.fragment){
   const glass=b.fragment==='glass',wood=b.fragment==='wood';
   c.beginPath();c.moveTo(-w/2,-2);c.lineTo(w/2,-1);c.lineTo(w*.19,2);c.closePath();
@@ -1666,7 +1691,7 @@ function markers(){
 }
 
 function coverHeight(r){
- if((r.source||r).ruined)return 9;
+ if((r.source||r).ruined)return r.panel?0:9;
  return r.type==='desk'?38:r.type==='crate'?42:r.type==='wall'?98:r.type==='door'?84:r.type==='rack'?89:r.type==='plant'?74:r.type==='locker'?85:91
 }
 function gunHeight(o){return shoulder-22*(o.duck||0)+(o.action?.lift||0)}
@@ -1935,6 +1960,11 @@ function drawProgress(){return slot?1-swap/swapLength:swap/swapLength}
 function shoulderSide(){
  return 1-2*ramp(gun.transfer,0,1)*(1-ramp(drawProgress(),.04,.45))
 }
+// Carry the muzzle across the chest toward the support side. Follow the
+// moving stock through shoulder changes, with a tighter arc for pistols.
+function readyYaw(){
+ return .18*max(0,gun.ready)-(slot?.6:1.12)*shoulderSide()*max(0,-gun.ready)
+}
 function shoulderOffset(){return 10.5*shoulderSide()}
 function shoulderStep(dt){
  if(swap||slot)return;
@@ -2040,8 +2070,10 @@ function installFixtures(){
   }
   // The open north ends of the east and west halls have no lintel.
   if(slots.length<10)for(const wall of props){
-   if(wall.type!=='wall'||wall.x+wall.w!==x+12)continue;
-   for(let v=max(y+42,wall.y+30);v<min(Y-35,wall.y+wall.h-30);v+=20){
+   if(wall.type!=='wall'||wall.panel||wall.x+wall.w!==x+12)continue;
+   const inset=min(30,wall.h/2);
+   if(inset<22)continue;
+   for(let v=max(y+42,wall.y+inset);v<=min(Y-35,wall.y+wall.h-inset);v+=20){
     if(!props.some(r=>r!==wall&&overlap(x+35,v,r,19)))slots.push({x:x+17,y:v,mount:-PI/2})
    }
   }
@@ -2370,6 +2402,24 @@ function disturb(at,radius){
   changeTask(e,'investigate',e.memory,5)
  }
 }
+// Split each board around the impact height. The two halves fall from
+// their original positions and use the same collisions as loose debris.
+function splinterPanel(r,b){
+ const middle=r.x+r.w/2;
+ for(let i=0;i<7;i++){
+  const y=r.y+7+i*14,split=max(24,min(74,b.z+rand()*28-14));
+  const impulse=Math.exp(-Math.abs(y-b.y)/32);
+  for(const [low,high] of [[4,split],[split,94]]){
+   const length=(high-low)*(.53+rand()*.25);
+   keepCase({fragment:'wood',board:true,length,r:3.4,x:middle+rand()*8-4,y,h:(low+high)/2,
+    vx:b.dx*(24+impulse*102)+(rand()-.5)*96,vy:b.dy*60+rand()*54-27,vz:rand()*43-26,
+    angle:rand()*tau,spin:rand()*13-6.5,roll:0,pitch:.8+rand()*.28,age:0,quietUntil:.08,stepUntil:0,rollAt:0})
+  }
+  if(!reduce||i%2===0)particles.push({kind:'dust',x:middle,y,h:split,vx:b.dx*78,vy:rand()*80-40,
+   vz:rand()*34,age:0,life:.55+rand()*.35,color:'#a48c6b'})
+ }
+ fragments(b,'wood',reduce?3:9)
+}
 function fragments(at,kind,count){
  const glass=kind==='glass';
  for(let i=0;i<count;i++){
@@ -2440,6 +2490,11 @@ function strikeCover(b,hit){
   if(r.wear>=(r.panel?8:r.type==='desk'?4:door?5:6)){
    for(const item of casings)if(item.floor&&touches(item.x,item.y,r,item.r))item.asleep=false;
    r.ruined=true;
+   if(r.panel){
+    solid=solid.filter(s=>s!==r);
+    refreshPanelRoute(r);
+    splinterPanel(r,b)
+   }
    if(door){
     r.wedge=null;if((p.action?.pick||p.action?.wedge)&&p.action.door===r)p.action=null;
     r.access=null;r.secured=r.lockGate=null;r.moving=false;r.open=true;
@@ -2447,7 +2502,8 @@ function strikeCover(b,hit){
    }
    if(p.brace?.r===r||p.brace?.turn?.next.r===r)releaseCover();
    for(const e of enemies)if(e.cover&&dist(e.cover.hide,b)<145)resumePost(e);
-   fragments(b,'wood',15);play('breach',.6,b,{wet:.46});disturb(b,630)
+   if(!r.panel)fragments(b,'wood',15);
+   play('breach',.6,b,{wet:.46});disturb(b,630)
   }else fragments(b,'wood',2)
  }
  // Charge once for the complete path through the slab, even when the
@@ -2465,7 +2521,11 @@ function reset(destination='mission'){
  ripples=[];standby=adaptation=beamExposure=0;
  training=destination==='range'||destination==='hub';
  planOps();fixtures=[];circuits=[];
- for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){r.ruined=false;r.wear=0}
+ for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){
+  const restore=r.panel&&r.ruined;
+  r.ruined=false;r.wear=0;
+  if(restore)refreshPanelRoute(r)
+ }
  particles=[];marks=[];scars=new WeakMap();clearCases();stats={fired:0,hits:0};
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.earLoad=0;p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
@@ -3156,7 +3216,7 @@ function orient(d,turn){
  d.cx=d.hx+45*d.u;d.cy=d.hy+45*d.v
 }
 function touches(x,y,d,r){
- if(d.type!=='door')return overlap(x,y,d,r);
+ if(d.type!=='door')return !(d.panel&&d.ruined)&&overlap(x,y,d,r);
  if(d.ruined)return false;
  let dx=x-d.cx,dy=y-d.cy;
  let a=max(0,Math.abs(dx*d.u+dy*d.v)-45),b=max(0,Math.abs(dy*d.u-dx*d.v)-8);
@@ -4878,17 +4938,39 @@ const portals=doors.map(d=>{
  let x=d.x+d.w/2,y=d.y+d.h/2;
  return {x,y,d,rooms:[room(point(x-20,y-20)),room(point(x+20,y+20))]}
 });
-const acousticLinks=portals.concat(passages.map(({x,y,vertical})=>({x,y,rooms:[sector(x-18,y-18),sector(x+18,y+18)]})),
+const fixedLinks=portals.concat(passages.map(({x,y,vertical})=>({x,y,rooms:[sector(x-18,y-18),sector(x+18,y+18)]})),
  [{x:220,y:210,rooms:[16,17]},{x:3000,y:210,rooms:[16,18]},{x:220,y:2070,rooms:[15,17]},{x:3000,y:2070,rooms:[15,18]}]);
+let acousticLinks=fixedLinks;
 for(let i=0;i<strideN*MH/20;i++){
  let x=i%strideN*20+10,y=Math.floor(i/strideN)*20+10;
  cells.push({x,y,i,free:!props.some(r=>overlap(x,y,r,16)),links:[]})
 }
-for(let a of cells)if(a.free)for(let dir of dirs){
- let b=cells[a.i+dir];if(!b?.free)continue;
- let offset=b.x===a.x?0:b.x>a.x?1:-1;
- if(offset&&a.y!==b.y&&(!cells[a.i+offset].free||!cells[b.i-offset].free))continue;
- a.links.push(b)
+function linkCell(a){
+ a.links.length=0;
+ if(!a.free)return;
+ for(let dir of dirs){
+  let b=cells[a.i+dir];if(!b?.free)continue;
+  let offset=b.x===a.x?0:b.x>a.x?1:-1;
+  if(offset&&a.y!==b.y&&(!cells[a.i+offset].free||!cells[b.i-offset].free))continue;
+  a.links.push(b)
+ }
+}
+for(const a of cells)linkCell(a);
+// Rebuild just the opening and its one-cell border, including diagonals.
+function refreshPanelRoute(panel){
+ const affected=[];
+ for(let y=Math.floor((panel.y-36)/20);y<=Math.floor((panel.y+panel.h+36)/20);y++)
+  for(let x=Math.floor((panel.x-36)/20);x<=Math.floor((panel.x+panel.w+36)/20);x++){
+   const a=cells[y*strideN+x];
+   if(overlap(a.x,a.y,panel,16))a.free=!props.some(r=>touches(a.x,a.y,r,16));
+   affected.push(a)
+  }
+ for(const a of affected)linkCell(a);
+ // Open sound paths without changing the mission generator's room graph.
+ acousticLinks=fixedLinks.concat(props.filter(r=>r.panel&&r.ruined).map(r=>{
+  const x=r.x+r.w/2,y=r.y+r.h/2;
+  return {x,y,rooms:[sector(x-18,y),sector(x+18,y)]}
+ }))
 }
 function blocked(cell,actor){
  if(!cell.gates)cell.gates=doors.filter(d=>(cell.x-d.hx)**2+(cell.y-d.hy)**2<120*120);
@@ -4954,7 +5036,7 @@ for(let a of cells){
  if(doors.some(d=>hypot(a.x-d.x-(d.w===16?8:0),a.y-d.y-(d.w===16?0:8))<121))continue;
  patrolPools[zone].push(a)
 }
-const insideLinks=acousticLinks.filter(g=>g.rooms.every(n=>n<rooms.length));
+const insideLinks=fixedLinks.filter(g=>g.rooms.every(n=>n<rooms.length));
 function mix(array){
  let result=array.slice();
  for(let i=result.length-1;i>0;i--){
@@ -6749,6 +6831,45 @@ for(let r of props){
  let w=r.w/(r.w>r.h?count:1),h=r.h/(r.h>=r.w?count:1);
  for(let i=0;i<count;i++)blocks.push({...r,w,h,x:r.x+(w<r.w?w*i:0),y:r.y+(h<r.h?h*i:0),source:r})
 }
+// One cached, weathered plank surface in wall coordinates. Damage and
+// illumination are overlaid per face so scars stay at the impact point.
+let timberSkin;
+function timberFace(len,height){
+ if(!timberSkin){
+  timberSkin=document.createElement('canvas');
+  timberSkin.width=timberSkin.height=294;
+  const g=timberSkin.getContext('2d');
+  g.scale(3,3);
+  const fill=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+  let seed=177;
+  const grain=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  fill(0,0,98,98,'#161d21');
+  for(let i=0;i<7;i++){
+   const x=i*14;
+   fill(x+1,0,13,98,['#795f49','#705846','#876d54','#675345','#7d634b','#6b5747','#786452'][i]);
+   fill(x+1,0,1,98,'#e1c29b60');fill(x+12,0,2,98,'#130f1259');
+   for(let j=0;j<90;j++)fill(x+1+grain()*12,grain()*98,.25+grain()*.7,2+grain()*18,
+    j%3?'#170e0a25':'#ffe3ad29')
+  }
+  for(const z of [8,79]){
+   fill(0,z-2,98,12,'#0a1015aa');fill(0,z,98,9,'#293138');
+   fill(0,z+7,98,1,'#939d9b');fill(0,z+1,98,1,'#141b21');
+   for(let x=7;x<98;x+=14){
+    fill(x-1.6,z+2,3,3,'#0d1216');fill(x-1,z+3,2,1.5,'#9da5a1')
+   }
+  }
+  for(const x of [0,92]){
+   fill(x,0,6,98,'#1b252e');fill(x+1,0,1,98,'#627077');
+   for(let z=6;z<98;z+=21)fill(x+2,z,2,2,'#879095')
+  }
+  // Stencilled diagonal warning paint and a faded inventory tag.
+  for(let j=0;j<6;j++)for(let i=0;i<5;i++)fill(8+i*6+j*.65,80+j,3,1,'#da9c40');
+  fill(64,61,22,12,'#c2b299');fill(66,69,15,2,'#534d45');
+  for(let i=0;i<17;i++)fill(66+i,63,i%3?.45:1,4,'#3c3e3a');
+  for(let i=0;i<2100;i++)fill(grain()*98,grain()*98,grain()*1.3,grain()*2,i%3?'#020d172e':'#ffefcc25')
+ }
+ c.drawImage(timberSkin,0,0,len,height)
+}
 function structure(r,origin){
  let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
  let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
@@ -6788,6 +6909,8 @@ function structure(r,origin){
     box(len-17,33,8,13,'#2a241f');box(len-24,39,13,3,gold);
     box(5,5,len-10,5,'#332f2a')
    }
+  }else if(r.panel){
+   if(len>40)timberFace(len,height);else box(0,0,len,height,'#38434a')
   }else if((r.source||r).ruined){
    box(0,0,len,height,'#463427')
   }else if(type==='desk'){
@@ -6824,7 +6947,7 @@ function structure(r,origin){
   light.addColorStop(0,'#03080c92');light.addColorStop(1,'#07121a05');
   box(0,0,len,height,light);
   if(height>=40){
-   if(wall&&len>55){
+   if(wall&&!r.panel&&len>55){
     for(let y of [8,height-12]){
      box(0,y,len,3,'#11171e');box(0,y+2,len,1,'#808b8b');
      for(let k of [5,len-6]){box(k,y-1,3,5,'#13181d');box(k,y+2,3,1,'#adb0a6')}
@@ -6895,12 +7018,7 @@ function structure(r,origin){
     }
    }
   }
-  if(r.panel&&height>15){
-   box(0,0,len,height,'#775d45');
-   for(let i=0;i<len;i+=14){box(i,0,2,height,'#372b24');box(i+2,0,1,height,'#ab8f70')}
-   for(const z of [24,32])box(0,z,len,4,'#e9bc70')
-  }
-  if((door||crate||r.panel||type==='desk')&&height>15){
+  if((door||crate||type==='desk')&&height>15){
    for(let j=0;j<Math.floor((r.source||r).wear||0);j++){
     const u=10+j*11;if(u+7>len)break;line(u,4,u+7,22,'#311b11',2);line(u+7,22,u+3,height-2,'#25180e',1.5)
    }
@@ -6937,13 +7055,16 @@ function structure(r,origin){
  c.save();lift(height);
  if(door){box(x,y,w,h,'#442f20');box(x+2,y+2,w-4,h-4,'#eda940')}
  else {
-  if(training)annexTop(r);else c.drawImage(map,x,y,w,h,x,y,w,h);
+  if(training)annexTop(r);else if(!src.panel)c.drawImage(map,x,y,w,h,x,y,w,h);
   if(src.ruined){
    box(x,y,w,h,'#241a15');
    for(let j=3;j<w-8;j+=10)box(x+j,y+3+j%3*3,7,max(3,h-9-j%3*4),'#876849')
   }else if(src.panel){
-   box(x,y,w,h,'#684f3d');
-   for(const offset of [7,14])box(x+offset,y,3,h,'#e9bc70')
+   box(x,y,w,h,'#212a30');box(x+3,y+2,w-6,h-4,'#514439');
+   for(let i=0;i<h;i+=14){
+    box(x+3,y+i,w-6,1,'#211e1c');box(x+4,y+i+1,w-8,1,'#94775c');
+    for(const k of [1,w-3])box(x+k,y+i+5,2,2,'#929c9e')
+   }
   }
   if(!training&&!wall){
    const dim=visualDarkness(sector(x+w/2,y+h/2));
@@ -6974,7 +7095,7 @@ function drawArchitecture(origin,parts){
   r.depth=((r.cy??r.y+r.h/2)-p.y)*cy-((r.cx??r.x+r.w/2)-p.x)*sx;
   r.side=(r.x+r.w/2-p.x)*cy+(r.y+r.h/2-p.y)*sx
  }
- const visible=list.filter(r=>Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
+ const visible=list.filter(r=>!(r.panel&&r.source.ruined)&&Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
  .sort((a,b)=>a.depth-b.depth);
  // Ground cases belong under walls and boots. Airborne cases and
  // cases on furniture need the same foreground clipping as characters.
@@ -7264,7 +7385,7 @@ function operator(o,origin){
  const drop=max(extend*(action?.aid?1.48:.94),close*.98)+fall*.88;
  const ready=own?gun.ready:0;
  const lowReady=max(0,-ready),highReady=max(0,ready);
- const gunAngle=aim+(drop+pose.angle)*(1-tuck)+.64*lowReady+.18*highReady;
+ const gunAngle=aim+(drop+pose.angle)*(1-tuck)+(own?readyYaw():0);
  const rear=recoil+max(pose.pull,extend*10,close*19);
  const eye=shoulder+bob*.48-2*steady-3*reaction;
  const cameraPitch=pitch();
@@ -7305,11 +7426,11 @@ function operator(o,origin){
   if(own){
    // Fold both grips back with the muzzle while the stock stays seated.
    const along=d;
-   d*=origin.reach/length*cos(lowReady*.88);
+   d*=origin.reach/length*cos(lowReady*.61);
    // Rotate about the firing grip. The support hand follows the same
    // points as the barrel. Limit the dip when the operator crouches.
    h+=d*origin.slope*(1-Math.abs(ready))-tuck*6*max(0,1-n/length);
-   h+=(along-9)*(.79*highReady-(.68-.29*o.duck)*lowReady);
+   h+=(along-9)*(.79*highReady-(.6-.25*o.duck)*lowReady)-3*lowReady;
    x+=highReady*4*stock
   }
   if(!own)d*=min(1,max(11,clearance-2)/arm.len);
@@ -7322,7 +7443,7 @@ function operator(o,origin){
   h+=tilt*(3+.14*d);
   if(rook)h+=tilt*(1+.05*d);
   // Bring the sidearm back toward the sternum for the reload.
-  return joint((own?origin.offset:0)-(sidearm?6*tilt:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
+  return joint((own?origin.offset-4*stock*lowReady:0)-(sidearm?6*tilt:0)+sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,
    shoulder+h-drop*6-reaction*3,'gun')
  }
  local(o.x,o.y,p.a,()=>{
@@ -7854,7 +7975,7 @@ function operator(o,origin){
   }else if(own&&lowerKit>.25&&(retrieving||placing||medical?.kit)){
    rifle();arms(-1);vest();arms(1);head()
   }else if(front){vest();head();arms();rifle()}
-  else if(own&&draw<.11&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
+  else if(own&&lowReady<.32&&draw<.11&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
   else{rifle();arms();vest();head()}
  })
 }
@@ -7864,7 +7985,7 @@ const cone=.415,throwDist=610;
 function lampReach(){return throwDist*(1-.82*Math.abs(gun.ready))}
 function lampBearing(){
  let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
- return bearing()+hand+.64*max(0,-gun.ready)+.18*max(0,gun.ready)+(reload?reloadPose(reloadProgress(),weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
+ return bearing()+hand+readyYaw()+(reload?reloadPose(reloadProgress(),weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
 }
 function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80){
  let u=sin(a),v=-cos(a),angles=[-width,width];
@@ -7935,7 +8056,8 @@ function cutSilhouette(o,angle,length){
   const barrel=new Path2D(),side=o===p&&gun.left?-1:1;
   const x=lean+side*6*u,y=-L*.65;
   const reach=min(40,arm.len)*(1-.25*duck);
-  const tip=x+v*reach,end=y-u*reach*.42;
+  const yaw=turn+(o===p?readyYaw():0);
+  const tip=x+sin(yaw)*reach,end=y-cos(yaw)*reach*.42;
   barrel.rect(-1600,-1600,3200,3200);
   barrel.moveTo(x-5*u,y-5*v);barrel.lineTo(tip-2*u,end-2*v);
   barrel.lineTo(tip+2*u,end+2*v);barrel.lineTo(x+5*u,y+5*v);barrel.closePath();
@@ -9201,6 +9323,7 @@ function floorPlan(print=false,layout=null){
   box(x,y,X-x,Y-y,[5,9,12].includes(i)?'#2a494d':!layout&&i===sector(p.x,p.y)?'#295264':'#243746')
  }
  for(let a of props){
+  if(!layout&&!print&&a.panel&&a.ruined)continue;
   let wall=a.type==='wall';
   box(a.x,a.y,a.w,a.h,wall?'#adc2ca':'#101f2b');
   if(!wall)box(a.x+4,a.y+4,a.w-8,a.h-8,'#405461')

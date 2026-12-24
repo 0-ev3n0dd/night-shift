@@ -79,7 +79,7 @@ Press **Z** to switch the primary weapon between shoulders. Hold focus near a co
 
 The operator builds speed when starting and brakes on release. Turning leaves a brief carry in the previous direction. Hold right mouse for slower steps, including in the hub. Walk into a tall wall to attach, move along it to a corner and hold focus to peek. Move away to detach. Sprinting bypasses automatic attachment.
 
-Your weapon lowers during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
+Your weapon lowers across your chest toward the support side during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
 
 To round a corner, keep moving along cover toward the edge. At a connected corner, tap **Space**. The operator pulls out of the peek, checks the path and follows the adjoining face. This works between two tall faces or two low faces. Release movement and tap Space to detach, or back away. Sprinting also breaks contact.
 
@@ -243,7 +243,7 @@ In a mission, hold right mouse and line up the reticle with a wall light, breake
 - Switch your flashlight off with L to make yourself harder to spot. Guards turn on helmet lights in dim rooms and when looking into dark doorways. A beam can expose you to other guards with a clear view. Smoke, doors and tall cover block the beam. Your view gradually adjusts to darkness. Look for light under doors to judge the next room.
 - Each monitor at Security controls one feed. Cutting power in Security takes down all feeds. Use F at the console to release electronic locks.
 - Shoot a door window while standing to open a sightline in both directions. Crouch to hit the wood below it. Repeated hits can destroy ordinary doors and collapse wooden crates to low pallets. Barricades stay intact.
-- Look for two gold stripes on timber partitions. Rounds can pass through them and ordinary desks, losing speed and damage along the way. Repeated hits break them down to a low obstacle. The Security console stays intact. Breaking things and stepping on shards can draw guards to the noise.
+- Look for timber boards with bolted rails and a short yellow hazard stencil. Rounds lose speed and damage passing through timber and ordinary desks. Destroyed partitions open a route for you, guards and sound. Collapsed desks still leave a low obstacle. The Security console stays intact. Breaking things and stepping on shards can draw guards to the noise.
 - In missions, grazing hits can ricochet once off metal or at a shallower angle off stone. Training disables ricochets and destruction.
 - Choose **Primary ammo** in the armory. Standard is the default for existing kits. Barrier penetrates deeper with more recoil. Frangible breaks cover faster with less recoil, little penetration and no ricochets.
 

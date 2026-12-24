@@ -41,6 +41,11 @@ with sync_playwright() as runner:
         setup(index);
         keys={KeyW:true,ShiftLeft:true};ticks(66);
         check(gun.ready===-1&&lampReach()<throwDist/4,'low ready '+weapon.name);
+        const cross=lampBearing()-bearing();
+        check(cross<0&&shoulderOffset()+sin(cross)*weapon.len*cos(.61)<0,'support side');
+        gun.transfer=1;
+        check(nearValue(lampBearing()-bearing(),-cross),'mirrored carry');
+        gun.transfer=0;
         shoot();
         check(!stats.fired&&gun.pending,'buffer tap');
         let delay=0;

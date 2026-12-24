@@ -288,7 +288,7 @@ Run `python tests/firefight.py` on an idle machine for a warm-up and four seeded
 
 The combined figure takes the median of the three run totals. Shot counts and ending player health matched for each mission. Individual batches can still spike, including a 37.2 ms 95th percentile for 24 ticks in a separate Short Fuse run.
 
-Run `python tests/ballistics.py` for Step 8. Seven-slot kits default to Standard primary ammunition. Sidearms and guards use Standard. `softCover` excludes the Security desk and sealed doors. `strikeCover` accounts for path length and material. Striped partitions and desks keep their footprint after collapse. `rebound` reflects the velocity at the entry face once, reduces energy and restarts the tracer at contact. Training skips rebounds.
+Run `python tests/ballistics.py` for Step 8. Seven-slot kits default to Standard primary ammunition. Sidearms and guards use Standard. `softCover` excludes the Security desk and sealed doors. `strikeCover` accounts for path length and material. Desks retain a low base. Timber panels leave the collision and render lists on collapse. `refreshPanelRoute` updates local navigation and sound paths on collapse and reset. Run `python tests/partitions.py` for both directions through all six openings. `rebound` reflects the velocity at the entry face once, reduces energy and restarts the tracer at contact. Training skips rebounds.
 
 Run `python tests/bodies.py` for Step 7. `nearbyBody` checks reach and clearance. `bodyStep` handles search timing and rewards. `pullBody` moves the original guard with a short tether and collision checks. `inspectScene` sees the current location, while `beginCall` snapshots the sighting. Patrol post markers use the guard’s fixed home position.
 
