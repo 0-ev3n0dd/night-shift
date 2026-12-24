@@ -62,7 +62,11 @@ You start each mission with three spare primary magazines and two spare pistol m
 
 Press **R** to insert the fullest available magazine. You keep the partial magazine and any chambered round. An MX-4 with a fresh 30-round magazine and a round already chambered shows **31**. Inspect to see each spare’s remaining rounds.
 
-Hold **I** to see your current load in kilograms, chamber status, spare counts, remaining equipment and dropped magazines. The three vest pockets hold primary magazines or six shells each. Two belt pockets hold pistol magazines or six revolver rounds each. A dash marks a vacant pocket. A magazine marked **0** still weighs something.
+Hold **I** to inspect the weapon in your hands. In a mission, you can also hold **F** away from nearby interactions, choose **Inspect kit**, then tap **F** to finish. The operator turns the weapon to show its receiver and fittings. The weapon icon expands to show the current configuration, including the attachments on a recovered primary. Tight spaces limit the turn. The inventory stays available.
+
+Release **I** to lower the weapon. Firing, aiming, sprinting or taking a hit interrupts the inspection. Reload and swap animations take priority while you monitor inventory. Inspection leaves the chamber, magazine and any paused reload unchanged.
+
+The inventory shows your current load in kilograms, chamber status, spare counts, remaining equipment and dropped magazines. The three vest pockets hold primary magazines or six shells each. Two belt pockets hold pistol magazines or six revolver rounds each. A dash marks a vacant pocket. A magazine marked **0** still weighs something.
 
 The armory shows the weight of a fresh kit. Firing, dropping magazines and spending equipment lighten your load. Recovery adds back the magazine and its remaining rounds. Weight affects sprint speed, exertion, recovery and equipment noise. Night vision stays on the helmet even when switched off.
 
