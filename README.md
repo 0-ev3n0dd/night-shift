@@ -185,7 +185,7 @@ The green image brightens dark rooms and dims the edges of your view. The bar be
 
 Save **Armory → Equipment → Probe**. The reusable 350 g camera occupies your utility slot. Stop close to either side of a closed door, hold **F**, select **Inspect gap** and release. The wheel remembers the choice. Locked doors work, while barricades, wedges and moving doors block insertion.
 
-After 0.85 seconds, the live view appears above the ammo display. Pan with the mouse or left and right arrows. Tap **F** again or move away to withdraw. Pressing Fire while inspecting puts the probe away without firing.
+After 0.85 seconds, the closed door fades and the main view shifts toward the room beyond. Pan with the mouse or left and right arrows. Tap **F** again or move away to withdraw. Pressing Fire while inspecting puts the probe away without firing.
 
 The operator stays on the original side. The mission continues and nearby guards can hear the insertion. The low camera cannot see through cover or dense smoke. Darkness shortens its range. Opening or breaking the door interrupts the feed.
 

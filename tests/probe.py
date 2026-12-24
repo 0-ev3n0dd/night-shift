@@ -38,17 +38,27 @@ with sync_playwright() as runner:
     run("""()=>{
       function check(v,msg){if(!v)throw Error(msg)}
       const a=p.action,o=a.lens,g=guards[0];
-      const see=()=>probeView(a).actors.some(b=>b.e===g);
+      const see=()=>probeSees(a,g);
       Object.assign(g,{x:o.x,y:o.y-154,hp:100});enemies=[g];
       check(see()&&!sightLine(p,g),'separate optical origin');
-      hud();operator(p,weaponOrigin());
+      const oldOperator=operator,oldLabel=label;
+      let drawn=0;
+      operator=(actor,...args)=>{if(actor===g)drawn++;oldOperator(actor,...args)};
+      label=(text,...args)=>{
+        check(!String(text).includes('DOOR PROBE')&&!String(text).includes('PAN'),'no monitor');
+        oldLabel(text,...args)
+      };
+      try{
+        frame(last+16);
+        check(drawn===1&&panY>0&&!leaf.open,'native guard in main scene')
+      }finally{operator=oldOperator;label=oldLabel}
       solid.push({type:'crate',x:o.x-40,y:o.y-80,w:80,h:40});
       check(!see(),'low cover');solid.pop();
       clouds=[{x:o.x,y:o.y-80,radius:65,rim:Array(plumeRays).fill(65),opacity:1}];
       check(!see(),'smoke');clouds=[];
       const grid=circuits[room(o)];
       grid.panel.off=true;grid.lamps.forEach(f=>f.broken=true);
-      check(!see()&&probeView(a).light===0,'outage');
+      check(!see()&&probeRange(o)===105,'outage');
       grid.panel.off=false;grid.lamps.forEach(f=>f.broken=false);
       check(see(),'power restored');
       turnOperator(4);check(a.yaw===1.1&&!see()&&p.a===0,'pan only');
@@ -104,7 +114,7 @@ with sync_playwright() as runner:
       startProbe(d);animateDoors(.9);
       if(!p.action?.probe||p.action.lens.x<=d.hx)throw Error('side mount');
       const g=guards[0];Object.assign(g,{x:d.hx+88,y:d.hy+45});enemies=[g];
-      if(!probeView(p.action).actors.length)throw Error('side view');
+      if(!probeSees(p.action,g))throw Error('side view');
       d.ruined=true;animateDoors(.01);
       if(p.action)throw Error('stale view')
     }""")

@@ -11,7 +11,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Last gameplay release** — [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) includes Step 34, fixture alignment, timber breaches and sprint carry. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51492542993) succeeded at `d28123d`.
 
-**In development** — Step 35 is implemented on `feature/scope-step35` and awaits release.
+**In development** — Step 35 is implemented in [#53](https://github.com/0-ev3n0dd/night-shift/pull/53) and awaits release.
 
 For Step 36, evaluate a bleeding-control kit alongside the existing medkit. Keep supplies visible on the belt, use the interaction wheel and check interrupted treatment, resupply and weight changes.
 
@@ -180,7 +180,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] One contextual prompt and an action wheel for nearby interactions, personal kit and practice controls. Direct shortcuts are optional.
 - [x] Recoverable door wedges, timed placement, local guard detours and destructive breaches.
 - [x] Reusable lockpicks, interrupted quiet entry, local sound and distinct powered locks.
-- [x] Reusable door probe with a live, pannable feed, optical occlusion, light limits and audible insertion.
+- [x] Reusable door probe with a pannable view directly into the room, optical occlusion, light limits and audible insertion.
 - [ ] Expand medical equipment and add non-lethal options. Night vision is available through 2A.
 
 ### 4C. Armory
@@ -291,5 +291,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) | Phase 4B — Timber breaches and sprint carry | Weathered boards fracture at impacts and clear the opening on collapse. Moved obstructing furniture and a lamp. Checked both directions through six spans, guard routes, sound, reset and board physics. Sprint carry crosses the chest with mirrored primary shoulders, matching light and shadow direction. Chromium checks and byte-identical repack passed. In review, unpublished. Step 35 remains proposed. |
 | [#52](https://github.com/0-ev3n0dd/night-shift/pull/52) / `d28123d` | Phase 4B, Step 34 released | GitHub Pages build and deployment succeeded. |
 | `feature/scope-step35` | Phase 4B, Step 35 — Observation equipment | Added the 350 g Probe, insertion animation, pan controls and live inspection through closed doors. Floor-height rays, smoke and light constrain the simplified feed. Nearby guards can investigate. Checked kit persistence, belt mass, remaps, cancellation, optical limits and guard reactions. Unpublished. Next proposal is expanded medical equipment. |
+| [#53](https://github.com/0-ev3n0dd/night-shift/pull/53) | Phase 4B, Step 35 — In-world inspection | Removed the inset. The closed door fades as the view shifts into the room. Checked native guard rendering in Chromium, pan, smoke, cover, outages and byte-identical repack. The lens affects visibility only. In review, unpublished. Step 36 remains proposed. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

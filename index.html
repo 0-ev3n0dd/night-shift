@@ -275,7 +275,7 @@ for(let i=0;i<29000;i++){
  if(i%136===0)box(x,y,rand()*5,rand()*27,'#12090425')
 }
 c=ctx;
-let panX=0,panY=0,aimDepth=0;
+let panX=0,panY=0,aimDepth=0,probeX=0,probeY=0;
 let p,enemies,solid,keys={},state='home',fire,focus,shots,time,hit,hurt,zoom,ammo,reload,cool,shake,ac,step,near,angleHit,sensitivity=.0037,notice='',ttl=0;
 let gun,effects,particles,marks,stats,scars;
 // Little-endian PCM, embedded for offline file:// play. Decoded once per take.
@@ -2532,7 +2532,7 @@ function reset(destination='mission'){
  doors.forEach(d=>{
   Object.assign(d,{open:false,wedge:null,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,secured:null,lockGate:null,breached:false,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
- });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=0;near=null;
+ });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
  if(training){setupRange();return}
  installLayout(destination!=='boot');installFixtures();
@@ -3264,129 +3264,31 @@ function probeStep(dt){
   play('cloth',.1,a.lens);disturb(a.lens,74)
  }
 }
-// Short-range, floor-height perspective. Keep each column's depth for
-// clipping patrol silhouettes at door frames, furniture and dense smoke.
-function probeRange(light){return 105+light*515}
-function probeView(a){
- const o=a.lens,angle=a.heading+a.yaw,fx=sin(angle),fy=-cos(angle);
- const light=1-darkness(room(o)),range=probeRange(light);
- const columns=[],actors=[];
- for(let i=0;i<160;i++){
-  const t=(i-79.5)/80,k=1/hypot(1,t),x=(fx-fy*t)*k,y=(fy+fx*t)*k;
-  const hit={},limit=smokeLimit(o,x,y,range);
-  const d=ray(o,x,y,limit,o.z,0,hit),r=hit.surface;
-  const along=r?(hit.axis==='x'?o.y+y*d:o.x+x*d):0;
-  columns.push({depth:d*k,r,along,side:hit.axis==='x',fog:!r&&limit<range})
- }
- for(const e of enemies){
-  const dx=e.x-o.x,dy=e.y-o.y,z=dx*fx+dy*fy,u=dy*fx-dx*fy;
-  // A bright doorway does not illuminate a distant unpowered room.
-  const visibility=min(light,1-darkness(room(e)));
-  if(z<2||Math.abs(u)>z+13||hypot(dx,dy)>probeRange(visibility)||obscured(o,e))continue;
-  const x=160+160*u/z,scale=160/z;
-  const first=max(0,Math.floor((x-14*scale)/2)),last=min(159,Math.floor((x+14*scale)/2));
-  let visible=false;
-  for(let i=first;i<=last;i++)if(columns[i].depth>z){visible=true;break}
-  if(visible)actors.push({e,x,z,scale,first,last})
- }
- return {light,range,columns,actors:actors.sort((a,b)=>b.z-a.z)}
+// The probe contributes a second sightline to the world renderer only.
+// Keep the physical door in collision, targeting and AI perception.
+function activeProbe(){
+ const a=p.action;
+ return a?.probe&&a.age>=a.span&&canProbe(a.door)?a:null
 }
-function probeActor(actor,columns,angle){
- const {e,x,z,scale,first,last}=actor;
- c.save();c.beginPath();
- for(let i=first;i<=last;i++)if(columns[i].depth>z)c.rect(2*i,0,2.1,154);
- c.clip();c.translate(x,110+5*scale);c.scale(scale,scale);
- c.lineCap='round';
- const hip=29-10*(e.duck||0),top=hip+20,coat='#586667',ink='#0b1419';
- oval(0,0,14,2.5,'#050a0ea8');
- if(!e.hp){
-  oval(0,-4,15,5,ink);box(-9,-8,13,6,coat);box(5,-7,4,4,'#ad5334')
- }else{
-  const side=sin(e.a-angle),front=-cos(e.a-angle),width=6+3*Math.abs(front);
-  const step=sin(e.phase||0)*min(6,hypot(e.forward||0,e.right||0)*5);
-  const yielding=surrendered(e);
-  for(const s of [-1,1]){
-   const foot=s*(5+step*side),knee=foot*.6+4*side*(e.duck||0);
-   line(foot,-4,knee,-hip*.48,ink,8);line(knee,-hip*.48,s*4,-hip,ink,9);
-   line(foot,-6,knee,-hip*.48,'#344149',5);line(knee,-hip*.48,s*4,-hip,'#29353c',6);
-   box(knee-3,-hip*.5,6,5,'#142027');box(foot-4+side,-5,9,5,ink);
-   const arm=s*width,hand=yielding?-top-8:-top+10;
-   line(arm,-top+4,arm+s*2,hand,ink,7);line(arm,-top+4,arm+s*2,hand,'#733e30',4);
-   box(arm-2.5,4-top,5,2,e.loadout.band)
-  }
-  box(-width,-top,width*2,23,ink);box(1-width,2-top,width*2-2,16,coat);
-  for(let j=5;j<15;j+=4)box(1-width,j-top,width*2-2,2,'#28373c');
-  for(let j=-1;j<=1;j++)box(j*4-1.5,17-top,3,5,'#1e292e');
-  oval(0,-top-5,6,7,ink);oval(0,-top-8,6.3,4.5,'#3a454d');
-  line(-5,-top-10,4,-top-10,'#809298',1);
-  if(front>-.3)box(side*4-3,-top-5,6,1.8,'#ba8360');
-  if(!yielding){
-   const muzzle=side*12,level=9-top;
-   line(-side*7,level+3,muzzle,level,ink,4);box(muzzle-2,level-2,4,5,'#080e13');
-   if(front>0)oval(muzzle,level,1.5,1.5,'#50636a');
-   if(torchStrength(e)&&front>.15)glow(muzzle,level,14,'#ffe3acbd')
-  }
- }
- c.restore()
+function probeRange(o){return 105+515*(1-darkness(room(o)))}
+const probeArc=PI/4;
+function probeSees(a,e){
+ const o=a.lens,v=viewpoint(e),dx=v.x-o.x,dy=v.y-o.y,d=hypot(dx,dy);
+ const angle=a.heading+a.yaw;
+ if(!d||d>min(probeRange(o),probeRange(v))||
+    dx*sin(angle)-dy*cos(angle)<d*cos(probeArc))return false;
+ return !obscured(o,v)&&ray(o,dx/d,dy/d,d+.1,o.z)>d
 }
-function probeHUD(a,w,h){
- // Limit ray work to camera refreshes. Panning always gets a fresh image.
- if(!a.view||a.lastYaw!==a.yaw||time-a.sampled>=1/24){
-  a.view=probeView(a);a.sampled=time;a.lastYaw=a.yaw
+// Express the lens footprint in the same eye-relative coordinates as
+// the ordinary floor visibility mask. Occlusion uses the low lens height.
+function probeFootprint(a,eye){
+ const o=a.lens,dx=o.x-eye.x,dy=o.y-eye.y,u=cos(p.a),v=sin(p.a);
+ const x=dx*u+dy*v,y=dy*u-dx*v,path=new Path2D();
+ path.moveTo(x,y);
+ for(const r of beamPath(o,a.heading+a.yaw,probeRange(o),probeArc,112)){
+  path.lineTo(x+r.d*(r.dx*u+r.dy*v),y+r.d*(r.dy*u-r.dx*v))
  }
- const {columns,actors,range,light}=a.view;
- const fit=min(1,w*.4/328,h*.37/202);
- c.save();c.translate(w-26-324*fit,h-130-198*fit);c.scale(fit,fit);
- box(-4,-24,328,202,'#061119f7');box(-4,-24,3,22,teal);
- label('● LIVE   /   DOOR PROBE',7,-12,11,teal,'left');
- label(bindLabel('KeyF')+'  EXIT',312,-12,11,white,'right');
- c.save();c.beginPath();c.rect(0,0,320,154);c.clip();
- const floor=c.createLinearGradient(0,0,0,154);
- floor.addColorStop(0,'#192c36');floor.addColorStop(.7,'#475b60');
- floor.addColorStop(.715,'#141f26');floor.addColorStop(1,'#485963');
- box(0,0,320,154,floor);
- // Floor seams stay fixed in world coordinates while panning.
- const yaw=a.heading+a.yaw,fx=sin(yaw),fy=-cos(yaw);
- for(let y=112;y<154;y++){
-  const z=800/(y-110);
-  for(const [base,forward,right] of [[a.lens.x,fx,-fy],[a.lens.y,fy,fx]]){
-   if(Math.abs(right)<.001)continue;
-   const center=base+z*forward;
-   for(let u=Math.ceil((center-z)/64)*64;u<=center+z;u+=64)
-    box(160+160*(u-center)/(right*z),y,1,1,'#0c151baa')
-  }
- }
- for(let d=20;d<range;d+=34)box(0,110+800/d,320,1,'#0c151b55');
- for(let i=0;i<columns.length;i++){
-  const {depth,r,along,side,fog}=columns[i],x=2*i;
-  if(fog){box(x,0,2.2,154,'#728087a6');continue}
-  if(!r)continue;
-  const s=160/max(1,depth),bottom=110+5*s,top=bottom-coverHeight(r)*s;
-  c.globalAlpha=max(.14,1-depth/range)*(side?.72:1);
-  const wood=surfaceKind(r)==='wood';
-  box(x,top,2.2,bottom-top,wood?'#85694f':'#526371');
-  if(Math.floor(along/4)%7===0)box(x,top,2.2,bottom-top,'#17262e');
-  box(x,bottom-5*s,2.2,5*s,'#17232d');
-  box(x,top,2.2,2*s,'#899fa4');
-  if(r.type==='crate'){
-   box(x,top+5*s,2.2,3*s,'#2d2923');
-   box(x,bottom-10*s,2.2,3*s,'#282724')
-  }
-  if(r.type==='wall'&&!wood)box(x,bottom-30*s,2.2,5*s,'#bd833b');
-  if(r.type==='door')box(x,bottom-60*s,2.2,20*s,'#23313a')
- }
- c.globalAlpha=1;
- for(const actor of actors)probeActor(actor,columns,a.heading+a.yaw);
- c.globalAlpha=.88*(1-light);box(0,0,320,154,'#01040a');c.globalAlpha=1;
- for(let y=0;y<154;y+=3)box(0,y,320,1,'#03101938');
- const edge=c.createRadialGradient(160,77,55,160,77,190);
- edge.addColorStop(0,'#00000000');edge.addColorStop(1,'#010508b0');box(0,0,320,154,edge);
- c.restore();
- label(light<.5?'LOW LIGHT':'◀ PAN ▶',8,166,10,light<.5?gold:'#a8bcc6','left');
- line(90,166,230,166,'#465864',2);box(159,162,2,8,'#a8bcc6');
- box(157+a.yaw*60,163,6,6,teal);
- label(Math.round(a.yaw*180/PI)+'°',311,166,11,white,'right');
- c.restore()
+ path.closePath();return path
 }
 function latchSide(d){return Math.sign((p.y-d.hy)*d.u-(p.x-d.hx)*d.v)}
 function latchPoint(d,side){
@@ -6983,6 +6885,17 @@ function frameAim(dt){
  panX=-base*(zoom-1)*(p.peek+origin.offset);
  const anchor=base*(zoom-1)*(height+aimDepth*pitch());
  panY=anchor*(1-open)+H*(training?.21:.265)*steady*open;
+ // Ease the existing view through the doorway and follow the lens pan.
+ const probe=activeProbe();
+ if(probe||probeX||probeY){
+  const angle=probe?probe.heading+probe.yaw-p.a:0;
+  const look=probe?min(1,probeRange(probe.lens)/350):0;
+  const blend=reduce?1:1-Math.exp(-10*dt);
+  probeX+=(-.22*look*sin(angle)-probeX)*blend;
+  probeY+=(.15*look*cos(angle)-probeY)*blend;
+  if(!probe&&Math.abs(probeX)+Math.abs(probeY)<.0001)probeX=probeY=0;
+  panX+=H*probeX;panY+=H*probeY
+ }
  // Limit the laser only after projection so focus can acquire distant hits.
  const margin=min(94,H*.14);
  const reach=((footLine()-margin)/scaleView()-height)/forward;
@@ -7054,7 +6967,7 @@ function structure(r,origin){
  }
  let clearance=max(0,Math.abs(side)-across-18,front-92,20-back);
  let t=min(1,clearance/45);
- let target=.13+.87*t*t*(3-2*t);
+ let target=door&&activeProbe()?.door===r ? .18 : .13+.87*t*t*(3-2*t);
  let elapsed=max(0,min(.25,(weather-(r.drawTime??weather))/1000));
  r.opacity=r.opacity===undefined?target:target+(r.opacity-target)*Math.exp(-elapsed*19);
  r.drawTime=weather;
@@ -8376,6 +8289,9 @@ function objectiveStrip(){
 
 function scene({distance:d,body,origin}){
  let eyePos=viewpoint(),casters=shadowActors();
+ const probe=activeProbe();
+ const observed=probe?new Set(enemies.filter(e=>e.hp&&probeSees(probe,e))):null;
+ if(observed)for(const e of observed)if(!casters.includes(e))casters.push(e);
  c.drawImage(map,0,0);drawGrilles();drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
@@ -8400,12 +8316,16 @@ function scene({distance:d,body,origin}){
  viewMask.lineTo(x*r,y*r)
  }
  viewMask.closePath();
+ const extra=probe&&probeFootprint(probe,eyePos);
  // Keep an unseen patrol's cone inside the player's visible floor polygon.
  if(enemies.some(torchStrength)){
-  c.save();c.clip(viewMask);c.rotate(-p.a);c.translate(-eyePos.x,-eyePos.y);
+  const visible=new Path2D(viewMask);
+  if(extra)visible.addPath(extra);
+  c.save();c.clip(visible);c.rotate(-p.a);c.translate(-eyePos.x,-eyePos.y);
   patrolLights(casters);c.restore();
  }
  c.save();viewMask.rect(-2300,-2300,4600,4600);c.clip(viewMask,'evenodd');
+ if(extra){extra.rect(-2300,-2300,4600,4600);c.clip(extra,'evenodd')}
  let fog=c.createLinearGradient(0,-150,0,165);fog.addColorStop(0,'#010710ad');fog.addColorStop(1,'#0409171a');
  box(-2300,-2300,4600,4600,fog);c.restore();
  c.restore();
@@ -8418,6 +8338,8 @@ function scene({distance:d,body,origin}){
  drawClouds();
  if(primed)throwGuide();
  const scenery=drawArchitecture(origin);
+ // Only the inspected leaf fades out of the foreground clipping mask.
+ const beyond=probe&&scenery.filter(r=>r!==probe.door);
  for(const f of fixtures)if(!f.exterior&&(f.kind==='light'||f.kind==='breaker')&&dist(f,p)<1150&&!obscured(eyePos,f))
   drawOccluded(f,scenery,drawFixture);
  for(const cam of security.cameras)if(dist(cam,p)<1150&&!obscured(eyePos,cam))
@@ -8425,7 +8347,9 @@ function scene({distance:d,body,origin}){
  for(let e of enemies)if(e.hp||!(e.fall>=1)){
  let center=viewpoint(e),x=center.x-eyePos.x,y=center.y-eyePos.y,d=hypot(x,y);
  const inView=d<110||(x*sin(p.a)-y*cos(p.a))>.215*d;
- if(inView){
+ if(observed?.has(e)){
+  drawOccluded(e,beyond,operator)
+ }else if(inView){
   // A narrow gap can admit the exact laser ray between the samples.
   if(!obscured(eyePos,center)&&(e===body||guardVisible(e,x,y,d)))drawGuard(e,scenery)
  }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
@@ -8859,7 +8783,7 @@ function deckMap(w,h){
 function drawHub(dt){
  zoom=1;
  const s=hubScale(),z=scaleView();
- panX=panY=aimDepth=0;
+ panX=panY=aimDepth=probeX=probeY=0;
  c.save();c.translate(W/2,footLine());c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
  const visible=drawAnnex();
  for(const t of enemies)drawGuard(t,visible,targetArt);
@@ -9613,7 +9537,7 @@ function hud(){
  if(a?.body)msg=a.search?(canRestock(a.body)?'RECOVERING MEDKIT':'SEARCHING GUARD'):a.age<gripTime?'TAKING HOLD':(using?.toggle?'TAP ':'RELEASE ')+heldLabel('KeyB')+'   /   DROP BODY';
  if(a?.probe){
   if(a.age<a.span)msg='INSERTING PROBE';
-  else{msg='';probeHUD(a,w,h)}
+  else msg=''
  }
  if(a?.pick)msg='PICKING LOCK   /   '+bindLabel('KeyF')+' CANCEL';
  if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
