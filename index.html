@@ -7478,6 +7478,7 @@ function operator(o,origin){
  const drop=max(extend*(action?.aid?1.48:.94),close*.98)+fall*.88;
  const ready=own?gun.ready:0;
  const lowReady=max(0,-ready),highReady=max(0,ready);
+ const sprintCarry=lowReady>=.32;
  const gunAngle=aim+(drop+pose.angle)*(1-tuck)+(own?readyYaw():0);
  const rear=recoil+max(pose.pull,extend*10,close*19);
  const eye=shoulder+bob*.48-2*steady-3*reaction;
@@ -7998,11 +7999,12 @@ function operator(o,origin){
      const guide=joint(shift+k*(medical.zone==='arm'?25:23),2,medical.zone==='leg'?24:31);
      elbow=visibleElbow(shoulderPt,hand,blend(elbow,guide,medical.lower),medical.lower)
     }
-    // The upper sleeve covers the forearm, glove and carried ammo
-    // while reaching back to the belt, sling or holster.
+    // Both sleeves hide the gloves as the weapon folds across the chest.
+    // Reloads, swaps and interactions retain their own reach timing.
     const reachingBack=(placing&&k===1&&toolReach<.43)||(retrieving&&lowerKit>.25)||(medical?.lower>.3&&(medical.t<.4||medical.zone==='leg'))||(k<0&&atBelt)||(own&&swap&&draw>=.11&&draw<(k<0?.79:.81));
+    const sleeveOnTop=reachingBack||(sprintCarry&&!swap&&!reload&&!action&&!medical);
     if(handsUp)elbow=blend(elbow,joint(shift+k*29,lean+2,eye+3),handsUp);
-    if(!reachingBack)limb(shoulderPt,elbow,10,coat,edge);
+    if(!sleeveOnTop)limb(shoulderPt,elbow,10,coat,edge);
     limb(elbow,hand,8,coat,'#737661');
     if(k<0&&loading)heldAmmo(hand);
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
@@ -8034,7 +8036,7 @@ function operator(o,origin){
       box(-1,-2,2,5,cross);box(-2.5,0,5,1.7,cross)
      })
     }
-    if(reachingBack)limb(shoulderPt,elbow,10,coat,edge);
+    if(sleeveOnTop)limb(shoulderPt,elbow,10,coat,edge);
     dot(shoulderPt,6,6,dark);dot(shoulderPt,5,5,coat);
     span([shoulderPt[0]-3,shoulderPt[1]],[shoulderPt[0]+3,shoulderPt[1]],2,own?gold:o.loadout.band)
    }
@@ -8079,7 +8081,7 @@ function operator(o,origin){
   }else if(own&&lowerKit>.25&&(retrieving||placing||medical?.kit)){
    rifle();arms(-1);vest();arms(1);head()
   }else if(front){vest();head();arms();rifle()}
-  else if(own&&lowReady<.32&&draw<.11&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
+  else if(own&&!sprintCarry&&draw<.11&&(!loading||loading<.08||loading>.94)){arms();rifle();vest();head()}
   else{rifle();arms();vest();head()}
  })
 }
