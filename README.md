@@ -34,7 +34,7 @@ Walk north through the striped doorway in the right wing to practice. Walk back 
 
 ### Saved loadouts
 
-Open the armory in the hub or from the free practice wheel. Click a preset or press **1–4** while the armory is open. Your existing kit starts in **01**. Choose **+ Copy Kit** to fill an empty slot with the current preview. Each preset stores both weapons, muzzle, sight, grip, armor, equipment and primary ammunition.
+Open the armory in the hub or from the free practice wheel. Click a preset or press **1–4** while the armory is open. Your existing kit starts in **01**. Choose **+ Copy Kit** to fill an empty slot with the current preview. Each preset stores both weapons, muzzle, sight, grip, armor, equipment, primary ammunition and which pockets to fill.
 
 - Use the arrow keys or click an option to edit. A gold dot marks a changed preset. Switching slots keeps your pending edits.
 - **Save & Equip** or **Enter** saves all edited slots and equips the highlighted one for training and future deployments.
@@ -50,7 +50,15 @@ Look for the scope rings, reflex window, muzzle ports and grip texture in the si
 
 Hover over an option in the list to preview the model, load balance and weight difference in grams. Sight previews show magnification and the time to reach 90% focus. Grip previews show sway and recovery. Click to fit the part to the current preset. Moving away ends a hover preview, and saving ignores any part you only hovered over.
 
-**Save & Equip** commits the edits. **Cancel** discards them across all presets.
+### Packing the vest and belt
+
+Click any of the three vest pouches or two belt pouches below the weapon to leave it empty. Click the **+** in an empty pouch to refill it. Hovering shows how many rounds and grams would change. The totals above the pouches count spares only. Both weapons start loaded.
+
+- Each vest pouch holds one primary magazine or six Forge shells. Magazine bands are teal for Standard, gold for Barrier and coral for Frangible.
+- Each belt pouch holds one P-17 magazine or six Rook rounds. Click the utility item to cycle equipment. Night vision mounts on the helmet.
+- Empty pouches save weight and can take compatible recovered ammunition. Leave at least one spare for a weapon you plan to reload in practice.
+
+**Save & Equip** saves the arrangement with the preset. **Cancel** discards the edits across all presets. Existing presets start with all five ammo pouches filled.
 
 ## Reading the HUD
 
