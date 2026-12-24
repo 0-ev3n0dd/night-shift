@@ -153,6 +153,13 @@ with sync_playwright() as runner:
             kit[2]=m;kit[3]=s;kit[4]=g;issueKit();
             const profile=weaponProfile(weapon);
             check(Math.abs(profile.start+profile.end*profile.unit-weaponReach())<1e-6,'muzzle alignment');
+            const {sight,grip,muzzle,rail,end,trim}=profile;
+            check(sight[1]<0&&grip[1]>0&&sight[0]<grip[0]&&grip[0]<rail&&
+                  rail<muzzle[0]&&muzzle[0]<end,'misplaced fitting');
+            check(!!profile.lens===!!s,'wrong optic');
+            check(trim.length&&[...profile.parts,...trim].every(({color,xy})=>
+              gunColors[color]&&xy.every((v,j)=>Number.isFinite(v)&&(j%2||v<=end))),
+              'invalid surface or geometry beyond muzzle');
             c.clearRect(0,0,320,240);
             drawWeapon(weapon,160,120,280);
             variants.add(sheet.toDataURL());
@@ -166,6 +173,42 @@ with sync_playwright() as runner:
           guard.loadout=loadout;
           for(const a of [0,1.4,2.45,PI,-1.4]){guard.a=p.a+a;render(guard)}
         }
+        // Compare the painted gloves with the mount projected by the weapon
+        // renderer. The far arm can be drawn before or after the rifle.
+        const drawModel=heldWeapon,drawOval=oval,gloves=[];
+        let contact;
+        heldWeapon=function(w,profile,project){
+          if(profile.rail&&w.grip){
+            const [x,y]=profile.grip;
+            contact=project(profile.start+x*profile.unit,-2,(-y-4)*.18)
+          }
+          drawModel(...arguments)
+        };
+        oval=function(x,y,w,h,color){
+          if(w===3.5&&h===3.2&&color==='#303a38')gloves.push([x,y]);
+          drawOval(...arguments)
+        };
+        function checkGrip(actor){
+          contact=null;gloves.length=0;
+          operator(actor,actor===p?weaponOrigin():undefined);
+          check(contact&&gloves.some(([x,y])=>Math.hypot(x-contact[0],y-contact[1])<1e-5),
+                'support glove left the grip')
+        }
+        for(let i=0;i<4;i++)for(const grip of [1,2]){
+          kit[0]=i;kit[4]=grip;issueKit();
+          for(const side of [0,1])for(const peek of [-15,0,15])for(const lift of [0,1]){
+            gun.transfer=side;p.peek=peek;p.checkAge=.87*lift;p.checkLift=lift;
+            checkGrip(p)
+          }
+        }
+        for(const loadout of guardKits)if(loadout.gun.grip){
+          guard.loadout=loadout;
+          for(const a of [0,1.4,PI,-1.4]){
+            guard.a=p.a+a;checkGrip(guard)
+          }
+        }
+        heldWeapon=drawModel;oval=drawOval;
+        gun.transfer=p.peek=0;
         kit[1]=1;issueKit();switchTo(1);swap=0;
         for(const duck of [0,1]){
           p.duck=duck;ammo=0;reload=0;
@@ -193,4 +236,4 @@ with sync_playwright() as runner:
       }finally{c=original}
     }""")
     browser.close()
-    print("108 primary variants, guard equipment, muzzle lengths and Rook poses passed.")
+    print("108 primary variants, grip contact, guard equipment, muzzle lengths and Rook poses passed.")

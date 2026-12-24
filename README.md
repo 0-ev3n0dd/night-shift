@@ -46,6 +46,8 @@ Presets live in the current browser profile. If storage is unavailable, they las
 
 In the armory, select a primary weapon. Click a dot on the weapon or its **Sight**, **Muzzle** or **Grip** label to cycle fittings. You can also use the arrow keys to edit the corresponding row. Sidearm fittings are fixed.
 
+Look for the scope rings, reflex window, muzzle ports and grip texture in the side view. After equipping the weapon, hold the inventory key to inspect the same fittings in hand.
+
 Hover over an option in the list to preview the model, load balance and weight difference in grams. Sight previews show magnification and the time to reach 90% focus. Grip previews show sway and recovery. Click to fit the part to the current preset. Moving away ends a hover preview, and saving ignores any part you only hovered over.
 
 **Save & Equip** commits the edits. **Cancel** discards them across all presets.
