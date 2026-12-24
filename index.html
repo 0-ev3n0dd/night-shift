@@ -529,7 +529,7 @@ function exposeEars(source,amount,radius,height){
   o.earLoad=min(1,prior+dose*(1-.68*prior))
  }
  expose(p);
- if(!training)for(const e of enemies)if(e.hp)expose(e)
+ if(!training)for(const e of [...enemies,...civilians])if(e.hp)expose(e)
 }
 function hearingStep(dt){
  const decay=Math.exp(-dt*1.08);
@@ -538,6 +538,7 @@ function hearingStep(dt){
  }
  recover(p);
  if(training)return;
+ for(const w of civilians)if(w.hp)recover(w);
  let contact=false;
  for(const e of enemies)if(e.hp){
   recover(e);
@@ -681,7 +682,7 @@ function footContact(o,travel,dt,side){
  // Separate heel weight, toe drag and equipment movement.
  play('floor',strength*.51,o,{pan,rate:.66,cutoff:370,height:3,delay:.009,wet:.16});
  play('cloth',strength*(own?.23+.085*kit[5]:.32),o,{delay:.115/(.6+pace),pan:-pan,rate:.89+.13*pace,height:35,wet:.12});
- if(jostle>.18)play('rattle',strength*.46*jostle,o,
+ if(!o.civilian&&jostle>.18)play('rattle',strength*.46*jostle,o,
   {delay:.115/(.65+pace),rate:1.14-load*.014+side*.035,pan:-pan,wet:.21,height:32})
 }
 // Local suspicion only. Footfalls do not give the squad a sighting.
@@ -1107,7 +1108,7 @@ function tickCases(dt){
  if(!casings.length)return;
  if(caseWorld!==solid)indexCaseWorld();
  const moving=training?[]:doors.filter(d=>d.moving||d.angularSpeed);
- const actors=training?[p]:[p,...enemies];
+ const actors=training?[p]:[p,...enemies,...civilians];
  for(const b of casings){
   b.age+=dt;
   for(const o of actors)caseActor(b,o);
@@ -1267,7 +1268,7 @@ function capture(force=false){
  // Replays use recorded endpoints, even if a responder has since moved.
  const links=enemies.map(e=>e.receipt).filter(r=>r&&time-r.received<.8);
  const posts=enemies.filter(g=>g.station).map(g=>({...g.station,ready:!!readyPost(g)}));
- track.push({time,smoke,posts,event:intel.event,links,received:intel.received,dropped:intel.dropped,agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ track.push({time,smoke,posts,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1303,6 +1304,13 @@ function replayFrame(dt){
   c.setLineDash([24,14]);
   line(source.x,source.y,to.x,to.y,local?gold:teal,6);
   c.setLineDash([]);oval(to.x,to.y,49,49,local?gold:teal);c.restore()
+ }
+ for(const [j,[x,y,hp,task]] of a.workers.entries()){
+  const [u,v]=b.workers[j];
+  local(x+(u-x)*f,y+(v-y)*f,PI/4,()=>{
+   box(-25,-25,50,50,'#081722');box(-19,-19,38,38,hp?'#c6db52':'#ff9575');
+   if(task==='work')box(-11,-11,22,22,'#081722')
+  })
  }
  for(let [j,[u,v,r,hp,alert,crisis]] of a.agents.entries()){
  let [U,V,R]=b.agents[j],col=j?alert?'#ff7257':'#edbd73':teal;
@@ -1560,10 +1568,10 @@ function feedDisplay(){
    c.drawImage(map,0,0);box(0,0,MW,MH,'#000815ac');
    for(const d of doors)if(!d.ruined)local(d.hx,d.hy,d.angle,()=>box(0,-8,90,16,d.access?'#ff7952':'#6d9999'));
    drawClouds(true);cameraFan(cam,shoulder,teal);
-   for(const actor of [p,...enemies]){
+   for(const actor of [p,...enemies,...civilians]){
     const v=viewpoint(actor);
     if(!actor.hp||!cameraSees(cam,v))continue;
-    const col=actor===p?teal:'#ff7355';
+    const col=actor===p?teal:actor.civilian?'#c6db52':'#ff7355';
     oval(v.x,v.y,19,19,'#06111d');oval(v.x,v.y,13,13,col);
     line(v.x,v.y,v.x+sin(actor.a)*30,v.y-cos(actor.a)*30,col,5)
    }
@@ -2381,7 +2389,7 @@ function fixtureAim(o,x,y){
   if(d<35||d>=best||Math.abs(u*y-v*x)>f.r)continue;
   const slope=(f.z-o.z)/d;
   if(obscured(o,f)||ray(o,x,y,d+.01,o.z,slope)<=d)continue;
-  if(enemies.some(g=>{
+  if([...enemies,...civilians].some(g=>{
    if(!g.hp||obscured(o,g))return false;
    const a=viewpoint(g),dx=a.x-o.x,dy=a.y-o.y,t=dx*x+dy*y;
    return t>0&&t<d&&Math.abs(dx*y-dy*x)<16&&ray(o,x,y,t+.1,o.z,(a.z-o.z)/t)>t
@@ -2534,10 +2542,12 @@ function reset(destination='mission'){
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
+ civilians=[];
  if(training){setupRange();return}
  installLayout(destination!=='boot');installFixtures();
  enemies=rollSquad();
- prepareGuards();postOperator();staffPosts()
+ prepareGuards();postOperator();staffPosts();
+ if(op===0&&destination!=='boot')staffFloor()
 }
 // The simulation uses the original action codes. Only the input boundary
 // translates physical buttons, keeping held-state checks and releases paired.
@@ -3505,7 +3515,7 @@ function respondAtDoor(e,dt){
 function doorObstructed(d){
  return (p.action?.body&&touches(p.action.body.x,p.action.body.y,d,15))||
   (p.action?.vault&&vaultObstacle(p.action,d))||
-  [p,...enemies].some(o=>o.hp&&touches(o.x,o.y,d,14.99))
+  [p,...enemies,...civilians].some(o=>o.hp&&touches(o.x,o.y,d,14.99))
 }
 function easeDoor(dt){
  const a=p.action,d=a.door;
@@ -3565,7 +3575,7 @@ function interact(d,kick,actor=p){
   d.clock=0;d.duration=.42;d.delay=0;d.blocked=false;d.kick=false;return
  }
  d.blocked=false;
- if(d.open&&[p,...enemies].some(o=>o.hp&&overlap(o.x,o.y,d,15))){
+ if(d.open&&[p,...enemies,...civilians].some(o=>o.hp&&overlap(o.x,o.y,d,15))){
   notice='DOOR BLOCKED';ttl=.9;return
  }
  if(!d.open){
@@ -3690,7 +3700,7 @@ function move(o,x,y){
  o.mx=o.x-startX;o.my=o.y-startY
 }
 function motion(o,dt){
- if(o!==p&&o.hp&&dt>0)guardBreathing(o,dt);
+ if(o!==p&&!o.civilian&&o.hp&&dt>0)guardBreathing(o,dt);
  let dx=o.mx||0,dy=o.my||0;
  let rate=1-Math.exp(-dt*16);
  o.right=(o.right||0)*(1-rate)+rate*(dx*cos(o.a)+dy*sin(o.a))/(dt*177);
@@ -4728,7 +4738,8 @@ function contact(o,x,y,limit,own,slope=o.slope||0,hit=null){
   distance=t;
   if(hit)hit.fixture=f
  }
- for(let b of own?enemies:[p]){
+ const actors=own?enemies:[p];
+ for(let b of civilians.length?actors.concat(civilians):actors){
   if(!b.hp)continue;
   let center=b===p||b.peek?viewpoint(b):b;
   let u=center.x-o.x,v=center.y-o.y,along=u*x+v*y,side=u*y-v*x;
@@ -5001,7 +5012,10 @@ function advanceRounds(dt){
   while(remaining>0){
    const strike={crossed:b.crossed};
    let range=min(b.speed*remaining,4500-b.travel),{distance,body}=contact(b,b.dx,b.dy,range,b.own,b.slope||0,strike);
-   if(b.own&&!training)nearGuards(b,distance,body);
+   if(!training){
+    if(b.own)nearGuards(b,distance,body);
+    if(civilians.length)nearMiss(b,distance,body,civilians)
+   }
    if(!b.own&&!b.passed&&body!==p){
     let x=p.x-b.x,y=p.y-b.y,along=x*b.dx+y*b.dy,offset=x*b.dy-y*b.dx;
     if(along>=0&&along<distance&&Math.abs(offset)<90){
@@ -5032,6 +5046,9 @@ function advanceRounds(dt){
     interruptInspection();armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
     p.hp=max(0,p.hp-b.damage+absorb);wound(p,b,b.damage-absorb);
     hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
+   }else if(body?.civilian){
+    body.hp=0;body.task='down';body.path=[];body.reaction=1;
+    play('body',.39,body,{wet:.23})
    }else if(body){
     if(!body.safe&&!b.group?.hit){stats.hits++;if(b.group)b.group.hit=true}
     if(training){
@@ -5156,9 +5173,11 @@ function refreshPanelRoute(panel){
   return {x,y,rooms:[sector(x-18,y),sector(x+18,y)]}
  }))
 }
+function nearbyDoors(cell){
+ return cell.gates??=doors.filter(d=>(cell.x-d.hx)**2+(cell.y-d.hy)**2<120*120)
+}
 function blocked(cell,actor){
- if(!cell.gates)cell.gates=doors.filter(d=>(cell.x-d.hx)**2+(cell.y-d.hy)**2<120*120);
- return cell.gates.some(d=>(d.access||wedgeKnown(d,actor)||d.open&&!d.moving)&&touches(cell.x,cell.y,d,16))
+ return nearbyDoors(cell).some(d=>(d.access||wedgeKnown(d,actor)||d.open&&!d.moving)&&touches(cell.x,cell.y,d,16))
 }
 function closestCell(pt){
  let base=Math.floor(pt.y/20)*strideN+Math.floor(pt.x/20),best,score=Infinity;
@@ -5714,6 +5733,7 @@ function signal(at,kind,actor,details=null,sent=time){
  // Local noise and the mission relay have their own propagation rules.
  const hear=acousticField(at),range=kind==='relay'?Infinity:kind==='kick'?1190:
   kind==='shot'?weapon.noise:kind==='decoy'?1400:990;
+ if(civilians.length&&kind!=='relay')workerNoise(hear,range*.68,kind);
  let order=report?.kind===kind&&dist(report.at,at)<90?report:null,added=false;
  for(const e of enemies){
   if(!available(e)||e.task==='monitor'&&room(at)!==7)continue;
@@ -5738,6 +5758,7 @@ function signal(at,kind,actor,details=null,sent=time){
 function emitNoise(source,kind,actor){
  if(training)return;
  if(actor!==p){
+  if(civilians.length&&kind==='shot')workerNoise(acousticField(source),actor.loadout.gun.noise*.68,kind);
   if(actor.alert&&!actor.order)disturb(actor,560);
   return
  }
@@ -5993,9 +6014,10 @@ function guardReload(e){
 }
 // A near miss is local. It cannot give the squad a sighting or a target
 // position. Count each muzzle report at most once per guard, even for pellets.
-function nearGuards(b,distance,body){
+function nearGuards(b,distance,body){nearMiss(b,distance,body,enemies)}
+function nearMiss(b,distance,body,people){
  const group=b.group||b;
- for(const e of enemies){
+ for(const e of people){
   if(!e.hp||e===body||group.passedBy?.has(e))continue;
   const v=viewpoint(e),x=v.x-b.x,y=v.y-b.y,t=x*b.dx+y*b.dy;
   if(t<0||t>distance)continue;
@@ -6004,7 +6026,10 @@ function nearGuards(b,distance,body){
   const at={x:b.x+t*b.dx,y:b.y+t*b.dy};
   if(!clearView(at,v))continue;
   (group.passedBy??=new Set()).add(e);
-  pressureGuard(e,.62-.004*gap)
+  if(e.civilian){
+   // A passing round is local evidence, not a fix on its shooter.
+   if(!e.danger)alarmWorker(e,at,'pass')
+  }else pressureGuard(e,.62-.004*gap)
  }
 }
 // Pressure is the immediate flinch. Stress outlasts a burst, but conveys
@@ -6201,7 +6226,7 @@ function guardFire(e,d){
  if(!e.shots)e.burst=d>kit.reach*1.55?1:kit.burst;
  // Check the entire dispersion cone, including stragglers entering mid-burst.
  const u=sin(aim),v=-cos(aim);
- if(enemies.some(b=>{
+ if([...enemies,...civilians].some(b=>{
   if(b===e||!b.hp)return false;
   const buddy=viewpoint(b),x=buddy.x-origin.x,y=buddy.y-origin.y,t=x*u+y*v;
   return t>0&&t<d&&Math.abs(x*v-y*u)<18+t*spread*.5
@@ -6698,6 +6723,146 @@ function guardThink(e,dt){
   if(walkRoute(e,dt,57,false)||time>e.until)changeTask(e,'guard',null,1.6+e.id*.25)
  }
 }
+// Paper Trail workers have local memories. They never join the radio,
+// the hostile roster or the set of bodies the player can search.
+let civilians=[];
+function staffFloor(){
+ for(const [id,zone] of [1,6,11,13].entries()){
+  const pool=patrolPools[zone];
+  const free=pool.filter(a=>a.free&&dist(a,p)>150&&
+   !enemies.some(e=>dist(a,e)<86)&&!targets.some(t=>dist(a,t)<72));
+  if(!free.length)continue;
+  // Vary stations with the existing shift without rerolling guard traits.
+  const seed=enemies[id].x+enemies[id].y*7;
+  const at=free[Math.floor(seed)%free.length];
+  civilians.push({...pos(at),civilian:true,id,zone,a:seed%tau,hp:1,duck:0,
+   task:'work',path:[],nextLook:id*.04,nextPlan:1+id*.63,station:seed,
+   danger:null,until:0,freeze:0,shield:0,stuck:0,disarmed:true})
+ }
+}
+function alarmWorker(w,source,kind){
+ if(!w.hp)return;
+ const fresh=!w.danger,visual=kind==='sight';
+ // A distant sound must not replace a person still in view.
+ if(!visual&&w.seenUntil>time&&dist(w,source)>95)return;
+ if(fresh){
+  w.freeze=time+.23+w.id*.065;
+  w.path=[];w.task='startled';w.nextPlan=w.freeze
+ }else if(dist(source,w.danger)>100)w.nextPlan=min(w.nextPlan,time+.15);
+ if(visual)w.seenUntil=time+.28;
+ w.danger=pos(source);
+ w.until=max(w.until,time+(visual?4:kind==='decoy'?3:6)+w.id*.35)
+}
+function workerNoise(field,range,kind){
+ for(const w of civilians)if(w.hp){
+  const path=field.path(w,range);
+  if(path.cost<=range)alarmWorker(w,path.at,kind)
+ }
+}
+function workerSees(w){
+ const at=viewpoint(),dx=at.x-w.x,dy=at.y-w.y,d=hypot(dx,dy);
+ const beam=lamp&&dx*sin(lampBearing())-dy*cos(lampBearing())<-d*cos(cone);
+ const range=(355-115*p.duck)*(beam?1:1-.68*concealment());
+ return d<range&&(d<55||dx*sin(w.a)-dy*cos(w.a)>d*.32)&&sightLine(w,p)
+}
+// Use the same grid as patrols, but never plan to open a door. Test
+// the actual rotated leaf, including partially open and moving doors.
+function workerBlocked(cell){
+ return nearbyDoors(cell).some(d=>touches(cell.x,cell.y,d,16))
+}
+function workerPath(w){
+ const start=closestCell(w);
+ if(!start)return [];
+ const danger=w.danger,origin=danger||w;
+ const away=dist(w,origin),zone=room(w);
+ const people=[p,...enemies,...civilians].filter(o=>o!==w&&o.hp&&dist(o,w)<350);
+ const pool=patrolPools[zone];
+ const goal=!danger&&pool?.length?pool[Math.floor(w.station+=37)%pool.length]:null;
+ if(!danger&&!goal)return [];
+ // A bounded flood considers only reachable refuges. Sample sight lines
+ // sparsely and reward cover that would hide a crouching worker.
+ const queue=[start],parent=new Map([[start,null]]);
+ let best=start,score=danger?away+30:0;
+ for(let i=0;i<queue.length&&i<370;i++){
+  const cell=queue[i];
+  if(danger&&i%5===0&&dist(w,cell)>55){
+   const gap=dist(cell,danger);
+   if(gap>away-10){
+    const hidden=!sightLine(danger,cell,shoulder-22);
+    const rank=gap+(hidden?190:0)-dist(cell,w)*.24;
+    if(rank>score){best=cell;score=rank}
+   }
+  }else if(goal&&dist(cell,goal)<dist(best,goal))best=cell;
+  for(const next of cell.links){
+   if(parent.has(next)||workerBlocked(next)||(!danger&&room(next)!==zone)||
+      (danger&&dist(next,danger)<min(away-12,125))||
+      people.some(o=>dist(o,next)<33))continue;
+   parent.set(next,cell);queue.push(next)
+  }
+ }
+ const path=[];
+ for(let a=best;a!==start;a=parent.get(a))path.push(a);
+ return path.reverse()
+}
+// Yield to a passing actor without pinning a patrol in a doorway.
+// Only accept a separation step on walkable floor.
+function yieldWorker(w,other,dt){
+ if(!other.hp||other===w)return;
+ const dx=w.x-other.x,dy=w.y-other.y,d=hypot(dx,dy);
+ if(d>=32)return;
+ const step=min(32-d,dt*200),x=step*(d?dx/d:1),y=d?step*dy/d:0;
+ for(const [u,v] of [[x,y],[-y,x],[y,-x]]){
+  const px=w.x+u,py=w.y+v;
+  if(solid.some(r=>touches(px,py,r,15)))continue;
+  w.x=px;w.y=py;w.mx=(w.mx||0)+u;w.my=(w.my||0)+v;
+  return
+ }
+}
+function workerStep(w,dt){
+ if(!w.hp){motion(w,dt);return}
+ if(time>=w.nextLook){
+  w.nextLook=time+.14;
+  if(workerSees(w))alarmWorker(w,viewpoint(),'sight')
+ }
+ if(w.danger&&time>w.until){
+  w.danger=null;w.path=[];w.task='work';w.nextPlan=time+1.6
+ }
+ const frozen=time<w.freeze;
+ if(!frozen&&time>=w.nextPlan){
+  const hidden=w.danger&&dist(w,w.danger)>90&&!sightLine(w.danger,w,shoulder-22);
+  w.path=hidden?[]:workerPath(w);
+  w.nextPlan=time+(w.danger?1.05:5+w.id*.53);
+  w.stuck=0
+ }
+ while(w.path.length&&dist(w,w.path[0])<3)w.path.shift();
+ const step=w.path[0];
+ if(step&&!frozen){
+  const d=dist(w,step);
+  facePoint(w,step,dt,w.danger?11:5);
+  // Turn into a run before accelerating. Ease off at the refuge, not
+  // between adjacent cells on the same escape route.
+  const facing=((step.x-w.x)*sin(w.a)-(step.y-w.y)*cos(w.a))/d;
+  const speed=(w.danger?152+w.id*6:52)*(.24+.76*max(0,facing));
+  const approach=w.path.length>1?1:.3+.7*min(1,d/18);
+  w.speed=min((w.speed||0)+dt*750,speed*approach);
+  const stride=min(d,dt*w.speed)/d;
+  const dx=(step.x-w.x)*stride,dy=(step.y-w.y)*stride;
+  if(!workerBlocked(step)&&!civilians.some(o=>o!==w&&o.hp&&hypot(o.x-w.x-dx,o.y-w.y-dy)<31))
+   move(w,dx,dy);
+  w.stuck=hypot(w.mx||0,w.my||0)<.2*stride*d?w.stuck+dt:0;
+  if(w.stuck>.18){w.path=[];w.nextPlan=time+.18}
+ }else{
+  w.speed=0;
+  if(w.danger)facePoint(w,w.danger,dt,5)
+ }
+ const hiding=w.danger&&!w.path.length;
+ w.task=!w.danger?'work':frozen?'startled':hiding?'shelter':'flee';
+ w.duck+=(Number(!!hiding&&!frozen)-w.duck)*(1-Math.exp(-dt*7));
+ w.shield+=(Number(!!hiding)-w.shield)*(1-Math.exp(-dt*12));
+ yieldWorker(w,p,dt);
+ for(const e of enemies)yieldWorker(w,e,dt);
+ motion(w,dt)
+}
 reset('boot');
 
 // World-space velocity keeps the feet moving along the original path when
@@ -7023,6 +7188,7 @@ function update(dt){
  powerStep(dt);lightingStep(dt);teamTick();releaseLocks();rollCall();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
+ for(const w of civilians)workerStep(w,dt);
  aidStep(dt);radioTick();
 }
 // Orthographic projection. Height travels opposite the camera's ground vector.
@@ -7587,8 +7753,8 @@ function operator(o,origin){
  const lowerKit=retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
  const draw=own?drawProgress()+((.44-slot)*lowerKit):0;
  const sidearm=own&&draw>=.5;
- const model=own?equipped[Number(sidearm)]:o.loadout.gun;
- const length=model.len+(sidearm?14:0);
+ const model=own?equipped[Number(sidearm)]:o.loadout?.gun;
+ const length=(model?.len||0)+(sidearm?14:0);
  if(own&&model!==weapon)origin=weaponOrigin(undefined,length);
  const fw=o.forward||0,rt=o.right||0,pace=hypot(fw,rt),phase=o.phase||0;
  const breathe=own?(1+1.4*p.wind)*sin(p.respiration):(1+1.4*(o.wind||0))*sin(o.respiration??time*2.55+o.x*.01),stride=min(1,pace),reaction=own?max(0,hurt/.48)**3:o.reaction||0;
@@ -7604,13 +7770,13 @@ function operator(o,origin){
  const arm=o.loadout?.gun;
  const cycles=o.feed?.job?.cycles||3;
  const loading=own?(reload?reloadProgress():0):o.reload?1-o.reload/(arm.load*(arm.pellets?cycles:1)):0;
- const tube=model.pellets,rook=model.name==='Rook';
- const profile=rook?null:weaponProfile(model);
+ const tube=model?.pellets,rook=model?.name==='Rook';
+ const profile=rook||!model?null:weaponProfile(model);
  const shells=tube&&!own&&o.reload>0;
  const cycleTime=shells?loading*cycles%1:loading;
  const continuing=own?reload>0&&gun.continuing:shells&&loading>=1/cycles;
  const more=own?ammo+Number(loading<.64)<model.cap:shells&&loading<1-1/cycles;
- const pose=reloadPose(cycleTime,model,own?ammo:more?0:model.cap,sidearm,continuing);
+ const pose=model?reloadPose(cycleTime,model,own?ammo:more?0:model.cap,sidearm,continuing):{lift:0,pull:0,angle:0};
  const tilt=pose.lift;
  const steady=own?gun.steady:0, recoil=own?gun.kick:o.kickback||0;
  const bob=stride*(.95*cos(2*phase)-.95)+.8*breathe-(own?2.6*hypot(o.loadX,o.loadY):0);
@@ -7619,12 +7785,12 @@ function operator(o,origin){
  const push=own?load*(o.loadX*sin(o.a)-o.loadY*cos(o.a)):0;
  const lean=6*dragging+5*brace+6*tuckLegs+2.3*fw-9*kick-4*reaction+steady*2+4*push;
  const shift=-4*tuckLegs+1.8*rt+3.2*sideLoad+stride*sin(phase)*1.4-7*kick;
- const coat=own?'#596554':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
+ const coat=own?'#596554':o.civilian?'#314c60':'#924936',edge=own?'#949c80':'#bb7962',dark='#0b1216',belt='#212929',glove='#303a38';
  const pack=own?'#414d42':'#4a352f';
  const aim=own?bearing()-p.a:o.recoil||0;
- const reachLen=own?weaponReach()+2:arm.len+2;
+ const reachLen=own?weaponReach()+2:arm?arm.len+2:0;
  const tuck=own?origin.tuck:0;
- const clearance=own?origin.clearance:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
+ const clearance=own?origin.clearance:!arm?0:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
  const close=own?0:max(0,(reachLen-clearance)/(reachLen-12));
  const drop=max(extend*(action?.aid?1.48:.94),close*.98)+fall*.88;
  const ready=own?gun.ready:0;
@@ -7708,8 +7874,13 @@ function operator(o,origin){
     limb([k*11,15],elbow,9,coat,edge);limb(elbow,hand,7,coat);dot(hand,5,5,glove)
    }
    limb([0,-4],[0,15],24,belt,pack);box(-12,-5,24,4,dark);
-   for(let k=-9;k<10;k+=6)box(k,3,5,10,'#38423f');
-   oval(-3,28,11,11,dark);oval(-4,29,9,9,'#633d31');box(-12,23,17,4,'#181d1e');
+   if(o.civilian){
+    box(-10,0,20,24,'#aabc45');box(-10,6,20,3,white);box(-10,15,20,3,white);
+    oval(-3,28,11,11,dark);oval(-4,29,10,9,gold)
+   }else{
+    for(let k=-9;k<10;k+=6)box(k,3,5,10,'#38423f');
+    oval(-3,28,11,11,dark);oval(-4,29,9,9,'#633d31');box(-12,23,17,4,'#181d1e')
+   }
 
    c.restore();
    if(fade===1)return;
@@ -7743,6 +7914,50 @@ function operator(o,origin){
    if(own){local(ankle[0],ankle[1],k*.12,()=>{box(-5,-3,10,8,dark);box(-4,-3,8,5,'#262f2d');box(-3,-2,6,1,'#50574b')});span(blend(hip,knee,.56),blend(hip,knee,.62),11,'#1c2525')}dot(knee,5,4,'#171e20');dot(knee,3.8,2.6,'#333d39')
   }
   let hips=joint(shift*.4,-3,26+bob*.55),chest=joint(shift,lean,eye-3);
+  // The work coat, reflective vest and hard hat follow the same spine,
+  // boots and fall transform as operators. No weapon or tactical rig.
+  if(o.civilian){
+   const jacket='#314c60',trim='#61819a',hi='#c6db52',tape='#e5f1d7';
+   const swing=sin(phase)*stride,protect=o.shield*(1-fall);
+   const cap=joint(shift,lean+2,eye+10);
+   function sleeve(k){
+    const swingY=k*12*swing;
+    const top=joint(shift+k*13,lean,eye-2);
+    const elbow=joint(shift+k*(15+6*protect),lean-2+swingY*.55+6*protect,eye-13+10*protect);
+    const palm=joint(shift+k*(14-4*protect),lean+3+swingY*(1-protect),eye-22+30*protect+stride*7);
+    limb(top,elbow,8,jacket,trim);limb(elbow,palm,7,jacket,trim);
+    span(blend(top,elbow,.3),blend(top,elbow,.45),7,tape);
+    dot(palm,4.5,4.5,dark);dot(palm,3.5,3.5,'#a88a68')
+   }
+   const near=sn>0?1:-1;
+   sleeve(-near);
+   limb(hips,chest,22,'#72882e',hi);
+   span(joint(shift,lean,28),joint(shift,lean,eye),2,'#424a30');
+   for(const k of [-1,1]){
+    span(joint(shift*.5+k*7,-1,30),joint(shift+k*8,lean,eye-1),3,tape)
+   }
+   for(const h of [31,36])span(joint(shift-10,lean,h),joint(shift+10,lean,h),2.5,tape);
+   const waist=joint(shift,-2,26);
+   span([waist[0]-10,waist[1]],[waist[0]+10,waist[1]],4,belt);
+   box(waist[0]-3,waist[1]-2,6,4,'#697575');
+   if(Math.abs(cs)>.5){
+    const badge=joint(shift+5,lean,39);
+    box(badge[0]-3,badge[1]-2,6,6,jacket);box(badge[0]-2,badge[1]-1,4,2,tape)
+   }
+   dot(cap,10,10,dark);
+   dot([cap[0]+sn*2,cap[1]-cs*2+2],8,8,'#a78563');
+   local(cap[0],cap[1]-2,delta,()=>{
+    oval(0,-2,12,11,dark);oval(0,-2,11,10,'#c17d25');
+    const hat=c.createRadialGradient(-3,-4,0,0,0,11);
+    hat.addColorStop(0,'#ffe799');hat.addColorStop(.7,'#efae30');hat.addColorStop(1,'#9c621c');
+    oval(0,0,10,9,hat);
+    box(-2,-8,4,15,'#ffda72');box(-7,-8,14,2,'#ffea92');
+    box(-5,6,10,2,'#845122');
+    for(const k of [-1,1])box(k*6-1,-4,2,7,'#b075225f')
+   });
+   sleeve(near);
+   return
+  }
   limb(hips,chest,own?20:25,belt,pack);
   const drift=(o.gait?.side||0)*(1-amount*.7),lag=o.gait?.push||0;
   const sway=sin(phase)*stride;
@@ -8302,7 +8517,7 @@ function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80
 // sources for the frame, but trace illumination separately from each light.
 function shadowActors(){
  const actors=[p],eye=viewpoint();
- for(const e of enemies){
+ for(const e of [...enemies,...civilians]){
   if(!e.hp)continue;
   const v=viewpoint(e),x=v.x-eye.x,y=v.y-eye.y,d=hypot(x,y);
   if(d>950||d>=110&&x*sin(p.a)-y*cos(p.a)<=.215*d)continue;
@@ -8492,7 +8707,8 @@ function objectiveStrip(){
 function scene({distance:d,body,origin}){
  let eyePos=viewpoint(),casters=shadowActors();
  const probe=activeProbe();
- const observed=probe?new Set(enemies.filter(e=>e.hp&&probeSees(probe,e))):null;
+ const actors=civilians.length?[...enemies,...civilians]:enemies;
+ const observed=probe?new Set(actors.filter(e=>e.hp&&probeSees(probe,e))):null;
  if(observed)for(const e of observed)if(!casters.includes(e))casters.push(e);
  c.drawImage(map,0,0);drawGrilles();drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
@@ -8509,7 +8725,7 @@ function scene({distance:d,body,origin}){
    box(1,-7,88,14,'#a56a33');box(4,-5,82,9,'#6c4327');box(5,5,80,2,gold);box(69,-4,11,8,'#171719');box(71,-2,12,3,white)
   })
  }
- for(let e of enemies)if(!e.hp&&e.fall>=1&&!obscured(eyePos,e))operator(e);
+ for(let e of actors)if(!e.hp&&e.fall>=1&&!obscured(eyePos,e))operator(e);
  c.save();c.translate(eyePos.x,eyePos.y);c.rotate(p.a);
  const viewMask=new Path2D();
  for(let i=0;i<=480;i++){
@@ -8546,17 +8762,20 @@ function scene({distance:d,body,origin}){
   drawOccluded(f,scenery,drawFixture);
  for(const cam of security.cameras)if(dist(cam,p)<1150&&!obscured(eyePos,cam))
   drawOccluded(cam,scenery,drawCamera);
- for(let e of enemies)if(e.hp||!(e.fall>=1)){
+ for(let e of actors)if(e.hp||!(e.fall>=1)){
  let center=viewpoint(e),x=center.x-eyePos.x,y=center.y-eyePos.y,d=hypot(x,y);
  const inView=d<110||(x*sin(p.a)-y*cos(p.a))>.215*d;
  if(observed?.has(e)){
   drawOccluded(e,beyond,operator)
  }else if(inView){
   // A narrow gap can admit the exact laser ray between the samples.
-  if(!obscured(eyePos,center)&&(e===body||guardVisible(e,x,y,d)))drawGuard(e,scenery)
+  if(!obscured(eyePos,center)&&(e===body||guardVisible(e,x,y,d))){
+   if(e.civilian)drawOccluded(e,scenery,operator);
+   else drawGuard(e,scenery)
+  }
  }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
  }
- drawPlayerAndFire(d,origin)
+ drawPlayerAndFire(d,origin,body?.civilian)
 }
 // A short dark interval separates ignition from the muzzle flash.
 // The visible streak spans a fixed exposure time, never untraveled space.
@@ -8609,7 +8828,7 @@ function drawTracer(b,fade){
  if(start!==null)streak(start,span);
  c.restore()
 }
-function drawPlayerAndFire(d,origin){
+function drawPlayerAndFire(d,origin,worker=false){
  operator(p,origin);drawFX();renderGear();
  c.save();
  for(const b of shots)if(b.tracer)drawTracer(b,1);
@@ -8654,7 +8873,7 @@ function drawPlayerAndFire(d,origin){
   oval(0,0,2.2,2.2,'#ffe6da');
   let gap=(weapon.pellets?16:8)-3*gun.steady+gun.heat*4+gun.pace*2+gun.kick*.42;
   for(let i=0;i<4;i++)local(0,0,i*PI/2+(hit>0?PI/4:0),()=>{
-   box(-2,gap-1,4,10,'#080c10ac');box(-1,gap,2,8,hit>0?'#ff6541':white)
+   box(-2,gap-1,4,10,'#080c10ac');box(-1,gap,2,8,worker?'#70dfff':hit>0?'#ff6541':white)
   })
  });
  c.restore()
@@ -10282,6 +10501,10 @@ function uiDraw(now){
  mono(a,i*113,301);txt(b,i*113,341,28,i===4?gold:white)
  }
  mono(won?'PERSONAL BEST   '+clockText(rec(op).best)+(detected?'':'     /     GHOST'):'LAST OBJECTIVE   /   '+objective(),0,399,15,teal);
+ if(civilians.length){
+  const down=civilians.filter(w=>!w.hp).length;
+  mono('CIVILIANS DOWN   '+down+' / '+civilians.length,0,374,12,down?'#ff9575':'#c6db52')
+ }
  const secured=enemies.filter(e=>e.hp&&e.crisis?.secured).length;
  mono((secured?'SECURED '+secured+' / YIELDED ':'SURRENDERED  ')+enemies.filter(e=>e.hp&&surrendered(e)&&!e.crisis.secured).length+'    /    REPORTS  '+intel.contacts+'    /    DISCOVERIES  '+intel.discoveries+'    /    INTERRUPTED  '+intel.interrupted,0,426,12,gold);
  if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
