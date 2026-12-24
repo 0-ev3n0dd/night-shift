@@ -11,9 +11,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Last gameplay release** — Steps 29–32 merged in order through [#49](https://github.com/0-ev3n0dd/night-shift/pull/49). [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51437187685) succeeded at `32a8c48`.
 
-**In review** — [#50](https://github.com/0-ev3n0dd/night-shift/pull/50) adds Step 33 door wedges and contextual deployment.
+**In review** — [#50](https://github.com/0-ev3n0dd/night-shift/pull/50) adds Step 33 door wedges and contextual deployment. [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) adds the interaction wheel on top of #50. Merge in order and verify each base is main before merging.
 
-For Step 34, add a reusable lockpick kit to the armory and belt. Distinguish pickable locks from barricades and powered security locks in the prompt. Check interrupted use, sound, guard response and existing breach controls.
+For Step 34, add a reusable lockpick kit to the armory and belt. Use the existing Interact action and wheel. Keep the primary prompt short and avoid adding a dedicated key for each new tool. Distinguish pickable locks from barricades and powered security locks in the prompt. Check interrupted use, sound, guard response and existing breach controls.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 
@@ -175,6 +175,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 4B. Equipment
 
 - [x] Flash grenades, smoke, decoys, aimed throws, cancellation and basic medkits.
+- [x] One contextual prompt and an action wheel for nearby interactions, personal kit and practice controls. Direct shortcuts are optional.
 - [x] Recoverable door wedges, timed placement, local guard detours and destructive breaches.
 - [ ] Expand medical equipment and add lockpicking tools, observation gear and non-lethal options. Night vision is available through 2A.
 
@@ -274,5 +275,11 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/distribution-step32` / `5add912` / [#49](https://github.com/0-ev3n0dd/night-shift/pull/49) | Phase 4A, Step 32 — Weight distribution and physical inventory integration | Armory and live inspection share location weights. Transfers preserve mass. Load affects exertion, torso and belt motion, rattle and turn inertia. All 52 Chromium suites passed across runs, including issue, movement and drawing for 9,720 kits. Syntax and byte-identical repack passed. Weights are tuned for gameplay and placement is automatic. Pending review on Step 31. Next up is Step 33, door wedges. |
 | `32a8c48` / [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/51437187685) | Phase 4A, Steps 29–32 released | PRs #46–49 merged into main in order. Pages built and deployed the combined release. The committed index matched the tested Step 32 build. Network access to the public page and artifact download returned 403, so live rendering was unverified. |
 | `feature/wedges-step33` / `854f59e` / [#50](https://github.com/0-ev3n0dd/night-shift/pull/50) | Phase 4B, Step 33 — Door wedges | Two reusable 180 g belt stops, timed placement, same-side recovery, map markers and individual guard detours. Guards cannot remove stops. All 53 Chromium suites passed across runs, including 11,664 kit configurations. Rechecked 13 affected suites and byte-identical repack. In review. Next up is Step 34. |
+| `feature/context-actions` / `eb77f31` / [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Interaction and HUD revision before Step 34 | One Interact binding, radial selection and optional shortcuts. Simulation stays live while selecting. All 54 Chromium suites passed across runs, 12 rerun after polish. Tested 960×540 to 1920×1080 and byte-identical repack. In review on #50. Next up is Step 34. |
+| [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Compact wheel | Anchored above ammo without full-screen shading. Checked pointer alignment, HUD clearance and unchanged scene pixels at 960×540, 1280×720 and 1920×1080. Five Chromium suites and byte-identical repack passed. In review. Step 34 remains next. |
+| [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Door handle placement | Open ring centered on the visible handle, with the selected action above. Checked pointer and camera alignment, partially open doors, and non-door placement at three viewport sizes. Pending deployment. Step 34 remains next. |
+| [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Gameplay HUD cleanup | Shared weapon and spare counters, combined health and armor bar, inspection-only details and one contextual bleeding prompt. Removed routine stance and pause reminders. 18 targeted Chromium suites passed across runs, including eight after the pressure prompt revision. Byte-identical repack passed. In review, pending deployment. Step 34 remains next. |
+| `feature/context-actions` / [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Hold Interact and remember actions | Hold for a choice, release to use and tap to repeat. Browser storage keeps one preference per context. Single actions retain direct controls. Checked cancellation, remapping, changing targets, saved defaults, HUD and mission regressions in Chromium. Preferences are session-only when storage is blocked. In review, unpublished. Next is Step 34. |
+| `feature/context-actions` / [#51](https://github.com/0-ev3n0dd/night-shift/pull/51) | Phase 4B — Sprint door shortcut | Sprint + Interact kicks a closed door without changing the saved wheel default. Sealed barricades remain impassable. Controls, bindings, interactions, doors, guard response and wedge checks passed. In review, unpublished. Next is Step 34. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
