@@ -2568,10 +2568,12 @@ function interactionList(expanded=false){
    if(d.access==='sealed')add('sealed',d,'Barricade','Check route');
    else{
     const title=d.wedge?'Wedged door':braced?'Braced door':d.access?(d.secured?'Alert lock':'Locked door'):'Door';
-    if(d.open||!d.access&&!d.wedge&&!braced)add('door',d,title,d.open?'Close':'Open');
+    // Sprint replaces Open for this press without changing the saved wheel choice.
+    if(keys.ShiftLeft&&!d.open)add('kick',d,title,d.access?'Breach':'Kick');
+    else if(d.open||!d.access&&!d.wedge&&!braced)add('door',d,title,d.open?'Close':'Open');
     if(!d.access&&!d.wedge&&!braced&&!keys.ShiftLeft)add('ease',d,title,'',closeOnGrip(d)?'Ease shut':'Ease open','KeyH');
     if(kit[6]===5&&!keys.ShiftLeft&&!gearDelay&&!wedgeProblem(d))add('wedge',d,title,'',d.wedge?'Recover wedge':'Set wedge','KeyG')
-    if(!d.open)add('kick',d,title,'',d.access?'Breach':'Kick')
+    if(!d.open&&!keys.ShiftLeft)add('kick',d,title,'',d.access?'Breach':'Kick')
    }
   }
  }
@@ -2863,7 +2865,7 @@ function useInteraction(a,toggle){
   case 'task':keys.KeyF=true;break;
   case 'door':interact(d,false);break;
   case 'kick':
-   if(toggle)interact(d,true);
+   if(toggle||a.tap)interact(d,true);
    else{keys.KeyF=true;p.doorPress={door:d,start:performance.now()}}
    break;
   case 'sealed':interact(d,false);break;
@@ -9483,7 +9485,7 @@ function uiDraw(now){
   [group('Mouse0','Mouse2'),'Fire / Hold to look farther downrange.'],
   [bindLabel('KeyF'),'Tap to repeat your last choice. Hold when prompted.'],
   ['HOLD '+bindLabel('KeyF'),'Point or scroll. Release to use and remember your choice.'],
-  ['DOORS','Choose open, close, kick, ease or wedge at the handle.'],
+  ['DOORS',group('ShiftLeft','KeyF')+' together to kick. Hold Interact for options.'],
   ['GUARDS','Select Search or Drag. Tap Interact again to drop.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
   [group('KeyI','KeyY','KeyF'),'Hold to inspect ammo / Drop and reload / Recover magazine.'],

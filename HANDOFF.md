@@ -116,7 +116,7 @@ Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate 
 | Hold I near a dropped weapon | X exchanges the primary and reserves. R takes compatible ammunition or trades spare magazines. |
 | B in missions | Tap to search a fallen guard. Hold to drag and release to drop. Ctrl slows the pull and reduces noise. |
 | Hold H | Ease an unlocked door. Release to stop, hold again to reverse. Choose Open to finish opening a partial door or walk into its opening face. |
-| F · hold F | Tap for the saved action. Hold for 0.28 s with multiple options, select and release to confirm. A sole breach still takes a 0.35 s hold. |
+| F · hold F | Tap for the saved action. Hold for 0.28 s with multiple options, select and release to confirm. A sole breach takes a 0.35 s hold. Sprint + Interact kicks a closed door immediately, including a breachable lock. |
 | Hold F | Collect or link for 1.1 s, disarm for 2.6 s, extract for 1.25 s. Firing, reloading, weapon changes and opening the map interrupt interaction. |
 | 1 / 2 · X · R · G | Select weapon, swap, reload, use equipment. |
 | L · hold Tab | Flashlight, tactical map. |
