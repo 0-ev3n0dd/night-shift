@@ -343,6 +343,10 @@ Check the briefing before choosing an entrance. Paper Trail moves the case betwe
 
 In **Paper Trail**, look for four unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
 
+Watch the blue totes to anticipate foot traffic. One worker carries freight from Receiving to Sorting. Three shorter runs move supplies around Dispatch, the Staff Room and the Workshop. Workers lift cartons at gold floor markings, walk more slowly under load and return empty totes from pale markings. In replay, a gold center marks a loaded tote and a blue center marks an empty one.
+
+When workers spot danger or respond to a command, they put the tote down. You can move over it. Once the area quiets down, the worker can come back for it and finish the run. A closed door can delay that return.
+
 Face a nearby worker with a clear line of sight. Tap **F** to ask them to **Stop** and raise their hands. Hold **F** to choose **Stop** or **Take cover** on the ring around the worker. Release to confirm. The next tap repeats your last choice for workers. Doors, guard interactions and other nearby tasks take priority.
 
 Machinery or temporary hearing loss can drown out the call. Nearby guards may still hear it and investigate. A panicked worker may ignore **Stop**. If they cannot reach cover, they crouch and try again. Stop and Take cover last about ten seconds, and nearby gunfire can break compliance early.

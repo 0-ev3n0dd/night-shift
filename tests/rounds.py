@@ -15,6 +15,8 @@ with sync_playwright() as runner:
       function check(ok,msg){if(!ok)throw Error(msg)}
       let seed=491;
       Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      // Discard the mission preview rolled at boot before the test seeded the RNG.
+      pending.length=0;
       const far=point(90,2480);
       let g,desk,r,dt;
       function start(hz=60){
@@ -35,6 +37,7 @@ with sync_playwright() as runner:
 
       // Run the unmodified mission update across the four randomized layouts.
       for(op=0;op<4;op++){
+        seed=491;
         reset();mode('live');muted=true;Object.assign(p,far);
         const roster=enemies.filter(e=>e.round);
         check(roster.length===7&&new Set(roster.map(e=>e.until)).size===7,'staggered roster');
