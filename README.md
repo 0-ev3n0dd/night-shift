@@ -307,7 +307,11 @@ Only one patrol can take a break at a time. Both reserves must be ready when a b
 
 If a patrol misses a report by five seconds, Security can send the nearest available reserve to the last confirmed location. A completed contact or evidence call also updates the caller’s position. An overdue patrol alone preserves Ghost. The operator and repeater must be available for dispatch. During a blackout, rounds continue and nearby guards can still react to sounds.
 
-In the replay, **CHECK-IN** and **OVERDUE** mark the last location Security heard from. **READY** and **AWAY** show reserve availability. **INBOUND**, **RELIEF** and **BREAK** identify a handoff in progress. A sighting or CCTV contact can also draw backup. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
+Look for two pale chevrons on a guard’s helmet. The most experienced patroller doubles as the shift supervisor. On a quiet shift they leave their usual route to inspect a reserve post and a patrol checkpoint. They walk up, turn toward the site and wait for a clear view. Smoke can interrupt the check. Break coverage, authorized dispatches and newer radio reports can explain an empty spot.
+
+An unexplained vacancy gives you a short window to interrupt the radio call. With a working link, Security can send a reserve to the empty post or to a missing patroller’s last confirmed location. If no one is free, the supervisor searches in person. A coverage gap alone preserves Ghost.
+
+In the replay, **CHECK-IN** and **OVERDUE** mark the last location Security heard from. **READY** and **AWAY** show reserve availability. **INBOUND**, **RELIEF** and **BREAK** identify a handoff in progress. **SUP** marks the supervisor. A line shows what they are inspecting and a brief label records the outcome. A sighting or CCTV contact can also draw backup. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
 
 A guard who finds a wounded teammate can crouch beside them and provide first aid. The bar above the helper shows progress. Gunfire that suppresses either guard, smoke between them or a new threat can interrupt treatment. Each helper carries one use and each patient can receive aid once.
 
