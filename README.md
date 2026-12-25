@@ -312,6 +312,16 @@ Face a nearby worker with a clear line of sight. Tap **F** to ask them to **Stop
 
 Machinery or temporary hearing loss can drown out the call. Nearby guards may still hear it and investigate. A panicked worker may ignore **Stop**. If they cannot reach cover, they crouch and try again. Stop and Take cover last about ten seconds, and nearby gunfire can break compliance early.
 
+### Rescuing the supervisor
+
+**Paper Trail** has an optional second objective. Check the briefing for the holding room and look for the orange **H** on the map. The supervisor wears a white hard hat and an orange vest. A guard starts in that room and may leave on patrol.
+
+Get close, face the supervisor and tap **F** to **Cut ties**. If several actions are available, hold **F** and choose **Cut ties**. Stay in reach for 1.2 seconds. Moving, turning away or taking fire can interrupt the release. Tap **F** again to cancel. Any kit can do it.
+
+The supervisor follows as soon as the ties come off. Tap **F** to have them wait somewhere safe while you get the case. If gunfire makes them stop or you lose contact, return and call **Follow**. Check **Tab** for their orange marker and status. Open doors for them and lead them into the active teal **X** after collecting the case. If they are waiting near the exit, face them and choose **Follow** from the interaction wheel.
+
+Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the four workers and guards. The rescue does not affect rank.
+
 ### Escorting workers
 
 In **Paper Trail**, order a worker to **Stop**. Once their hands are up, hold **F** and choose **Follow**. Cuffs are optional. Give the order to each worker you want to lead. Choose **Wait** to leave someone in place and **Follow** to call them back. For a restrained worker, tap **F** to switch between those two orders.

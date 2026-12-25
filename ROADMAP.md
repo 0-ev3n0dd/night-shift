@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5A, Civilians and non-lethal play\
-**Next milestone** — Phase 5A, Step 47 — Hostage rescue (proposed)
+**Next milestone** — Phase 5A, Step 48 — Rules of engagement and conduct scoring (proposed)
 
-**Last gameplay release** — [#63](https://github.com/0-ev3n0dd/night-shift/pull/63) includes Step 45 civilian restraints. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51734137115) succeeded at `4223b75`.
+**Last gameplay release** — [#64](https://github.com/0-ev3n0dd/night-shift/pull/64) includes Step 46 civilian escorting and the revised sprint carry. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51741636090) succeeded at `ff743ba`.
 
-**In development** — Step 46 and the player sprint carry revision are on `feature/escorting-step46` and await release.
+**In development** — Step 47 hostage rescue is on `feature/hostage-rescue-step47` and awaits release.
 
-For Step 47, add a hostage rescue scenario using the existing interaction wheel and escort routes. Verify release interruptions, safe extraction and distinct outcomes for hostages, workers and guards.
+For Step 48, distinguish responsibility for injuries to civilians, hostages and surrendered guards. Show the conduct breakdown in the debrief and test crossfire, non-lethal resolutions and rescues before changing rank or saved records.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Civilian restraints deployed, escorting on branch |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Civilian escorting deployed, hostage rescue on branch |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -120,8 +120,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 43. Phase 5A civilian behavior and threat reactions (deployed).
 44. Phase 5A civilian commands and compliance (deployed).
 45. Phase 5A civilian restraints (deployed).
-46. Phase 5A civilian escorting (implemented on branch).
-47. Phase 5A hostage rescue (proposed next).
+46. Phase 5A civilian escorting (deployed).
+47. Phase 5A hostage rescue (implemented on branch).
+48. Phase 5A rules of engagement and conduct scoring (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -212,8 +213,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Paper Trail workers with independent movement, local threat perception, flight and shelter.
 - [x] Stop and Take cover commands with hearing, panic and reachable shelter checks in Paper Trail.
 - [x] Civilian restraints with shared supply, interruption handling and separate debrief counts in Paper Trail.
-- [x] Follow, Wait, separation, threat reactions and optional civilian extraction in Paper Trail (on branch).
-- [ ] Hostage rescue.
+- [x] Follow, Wait, separation, threat reactions and optional civilian extraction in Paper Trail.
+- [x] Optional Paper Trail hostage rescue with interruptible release, escort, extraction and separate outcomes (on branch).
 - [ ] Non-lethal alternatives, rules of engagement and conduct-based scoring.
 
 ### 5B. Facility routines
@@ -340,5 +341,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#63](https://github.com/0-ev3n0dd/night-shift/pull/63) / `4223b75` | Phase 5A, Step 45 released | GitHub Pages confirmed civilian restraints. Direct verification of the public page from the workspace returned HTTP 403. |
 | `feature/escorting-step46` | Phase 5A, Step 46 — Civilian escorting | Follow and Wait for compliant or restrained workers, local hearing, lost contact, panic, map indicators and safe counts. Tested solo and group passage at all nine exits, door closure, smoke, remapping, replay identity and resets. All 25 targeted suites, four mission simulations and byte-identical repacking passed. Optional Paper Trail rescue after retrieving the manifest. Workers cannot open doors. Unpublished. Step 47 proposes hostage rescue. |
 | [#64](https://github.com/0-ev3n0dd/night-shift/pull/64) / `feature/escorting-step46` | Sprint carry refinement | The player carries weapons across the upper chest using the inspection projection, with grip and elbow placement, length, loaded mass and clearance around the stock and muzzle. Checked all six weapons in motion, 1,984 pose samples, 22 targeted suites, four mission simulations and byte-identical repacking. Original isometric player only. Unpublished. Step 47 remains next. |
+| [#64](https://github.com/0-ev3n0dd/night-shift/pull/64) / `ff743ba` | Phase 5A, Step 46 released | GitHub Pages confirmed escorting and sprint carry. The workspace proxy returned HTTP 403 for the public game URL. |
+| `feature/hostage-rescue-step47` | Phase 5A, Step 47 — Hostage rescue | Guarded supervisor in five possible rooms, interruptible release, Follow and Wait, group queuing, extraction recall, replay and separate outcomes. All 29 targeted suites, four mission simulations and byte-identical repacking passed. Checked 80 deployments and mixed groups at all nine exits at 30, 60 and 120 Hz. Optional in Paper Trail only, with no rank change. Unpublished. Step 48 proposes rules of engagement and conduct scoring. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

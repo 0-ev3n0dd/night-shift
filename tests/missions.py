@@ -42,7 +42,7 @@ with sync_playwright() as runner:
           const at=point(g.x+(g.x===320?42:g.x===2880?-42:0),g.y+(g.y===300?42:g.y===1960?-42:0));
           check(reachable.has(closestCell(at)),'trapped entry '+JSON.stringify(at))
         }
-        for(const t of [...targets,...enemies]){
+        for(const t of [...targets,...enemies,...civilians]){
           check(reachable.has(closestCell(t)),'trapped '+JSON.stringify(pos(t)))
         }
         if(op===3)continue;

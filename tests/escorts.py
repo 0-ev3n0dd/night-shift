@@ -111,29 +111,37 @@ with sync_playwright() as runner:
       }
     }""")
 
-    # A group must queue and clear a single opening without stacking.
+    # Walk the original group and a mixed group through each real leaf.
+    # Leave room behind the queue for the desk in Security.
     run("""()=>{
-      for(const [i,g] of entries.entries()){
+      const groups=[[4,60],[5,30],[5,60],[5,120]];
+      for(const [count,hz] of groups)for(const [i,g] of entries.entries()){
+        const dt=1/hz,mixed=count===5;
         reset();mode('live');enemies=[];layoutPlan.exit=i;extract();
+        if(mixed){
+          Object.assign(hostage,{x:p.x+40,y:p.y});p.a=PI/2;startRelease(hostage);animateDoors(1.2);
+          if(!hostage.escort?.moving)throw Error('hostage release '+i)
+        }else civilians=civilians.filter(w=>!w.hostage);
         const dx=Math.sign(exitZone.x-g.x),dy=Math.sign(exitZone.y-g.y);
         g.d.access=null;orient(g.d,PI/2);g.d.open=true;
         Object.assign(p,{x:g.x-25*dx,y:g.y-25*dy});
         for(const [j,w] of civilians.entries()){
-          const back=j<2?72:113,side=j%2?20:-20;
+          const back=j===4?135:j<2?72:mixed?108:113,side=j===4?0:j%2?20:-20;
           Object.assign(w,{x:g.x-back*dx-side*dy,y:g.y-back*dy+side*dx,a:atan2(dx,-dy)});
+          if(solid.some(r=>touches(w.x,w.y,r,15)))throw Error("spawn "+i+" "+j)
           escortOrder(w,true)
         }
-        for(let j=0;j<600&&civilians.length;j++){
-          time+=1/60;
-          const stride=min(2.8,dist(p,exitZone));
+        for(let j=0;j<10/dt&&civilians.length;j++){
+          time+=dt;
+          const stride=min(168*dt,dist(p,exitZone));
           p.x+=dx*stride;p.y+=dy*stride;
           for(const w of civilians){
-            workerStep(w,1/60);
+            workerStep(w,dt);
             if(civilians.some(v=>w!==v&&dist(v,w)<30))throw Error('worker overlap '+i)
           }
           evacuateWorkers()
         }
-        if(evacuated!==4)throw Error('group exit '+i)
+        if(evacuated!==4||!!hostage.safe!==mixed)throw Error('group exit '+i+' / '+count+' people at '+hz+' Hz')
       }
     }""")
 

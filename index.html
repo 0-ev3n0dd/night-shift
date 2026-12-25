@@ -1237,7 +1237,7 @@ function drawFX(){
 
 
 const ops=[
- ['PAPER TRAIL','01  /  RECOVERY','The night crew vanished. Recover the duplicate manifest.','Collect the case and reach the marked extraction point.','The manifest lists two demolition charges. Both are live.'],
+ ['PAPER TRAIL','01  /  RECOVERY','The crew’s supervisor is captive. Recover the duplicate manifest.','Collect the case and reach the marked extraction point.','The manifest lists two demolition charges. Both are live.'],
  ['SHORT FUSE','02  /  DISPOSAL','Two charges threaten the evidence at opposite ends of the site.','Disarm both in either order. You have 90s after the first. Then extract.','Charges safe. An encrypted relay is still transmitting in Sorting.'],
  ['OPEN CHANNEL','03  /  INTERCEPT','The relay can identify the crew behind the shipment.','Link the relay. Stay in range for 25 seconds, then extract.','Transfer complete. The buyers are on site for the handoff.'],
  ['LAST WATCH','04  /  CLEARANCE','The final crew has occupied the terminal. Take back Dock 09.','Clear ten hostiles. Surrenders count. Map shows the final two.','The port is secure. Day shift has the evidence. Stand down.']
@@ -1268,7 +1268,7 @@ function capture(force=false){
  // Replays use recorded endpoints, even if a responder has since moved.
  const links=enemies.map(e=>e.receipt).filter(r=>r&&time-r.received<.8);
  const posts=enemies.filter(g=>g.station).map(g=>({...g.station,ready:!!readyPost(g)}));
- track.push({time,smoke,posts,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ track.push({time,smoke,posts,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1306,11 +1306,12 @@ function replayFrame(dt){
   c.setLineDash([]);oval(to.x,to.y,49,49,local?gold:teal);c.restore()
  }
  // Evacuation removes a worker from later snapshots. Match by shift ID.
- for(const [x,y,hp,task,id,escorting] of a.workers){
+ for(const [x,y,hp,task,id,escorting,supervisor] of a.workers){
   const [u,v]=b.workers.find(next=>next[4]===id)||[x,y];
   local(x+(u-x)*f,y+(v-y)*f,PI/4,()=>{
-   box(-25,-25,50,50,'#081722');box(-19,-19,38,38,hp?'#c6db52':'#ff9575');
+   box(-25,-25,50,50,'#081722');box(-19,-19,38,38,hp?supervisor?rescueColor:'#c6db52':'#ff9575');
    if(escorting)box(-13,-13,26,26,teal);
+   if(supervisor)local(0,0,-PI/4,()=>label('H',0,0,29,'#081722'));
    if(task==='work')box(-11,-11,22,22,'#081722');
    if(task==='restrained'){oval(0,0,14,14,'#081722');oval(0,0,8,8,teal)}
   })
@@ -1431,7 +1432,10 @@ function rollLayout(index){
   if(cams.every(b=>hypot(m[0]-b[0],m[1]-b[1])>460))cams.push(m);
   if(cams.length===5)break
  }
- return {sites,zones,access,exit,cams,key}
+ // Reserve a known clear station in a different room from the case.
+ // Like the objective, the location stays fixed while comparing entries.
+ const holding=index===0?mix([0,2,3,4,10]).find(z=>!zones.includes(z)):null;
+ return {sites,zones,access,exit,cams,key,holding}
 }
 function previewFor(i){return pending[i]??=rollLayout(i)}
 function siteNames(plan){return plan.zones.map(z=>rooms[z][4]).join(' + ')}
@@ -1453,7 +1457,7 @@ function installLayout(consume){
   cameras:layoutPlan.cams.map(mountCamera)}
 }
 function postOperator(){
- const g=enemies.find(e=>room(e)===7)||enemies.at(-1);
+ const g=enemies.find(e=>room(e)===7)||enemies.findLast(e=>room(e)!==layoutPlan.holding);
  security.operator=g;
  Object.assign(g,{x:480,y:1700,a:PI});
  g.home=pos(g);changeTask(g,'monitor',null)
@@ -1590,6 +1594,7 @@ function feedDisplay(){
  label('The mission continues while you watch.',0,296,15,white);
  c.restore()
 }
+const rescueColor='#ffaf70';
 function securityMap(plan,unit,live){
  const online=!live||staffed();
  for(const [i,[x,y,base]] of plan.cams.entries())local(x,y,live?security.cameras[i].a:base,()=>{
@@ -1607,6 +1612,11 @@ function securityMap(plan,unit,live){
  }
  if(live)for(const d of doors)if(d.wedge){
   box(d.cx-unit,d.cy-unit,unit*2,unit*2,'#06111b');label('W',d.cx,d.cy,unit*1.8,teal)
+ }
+ if(plan.holding!=null&&(!live||hostage?.task==='captive')){
+  const at=live?hostage:point(...sitePool[plan.holding]);
+  oval(at.x,at.y,unit*1.55,unit*1.55,'#081418');
+  label('H',at.x,at.y,unit*2.2,rescueColor)
  }
  if(plan.exit!==null&&(!live||!exitZone)){
   const at=entryPoint(plan.exit);
@@ -2565,7 +2575,7 @@ function reset(destination='mission'){
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
- civilians=[];evacuated=0;
+ civilians=[];evacuated=0;hostage=null;
  if(training){setupRange();return}
  installLayout(destination!=='boot');installFixtures();
  enemies=rollSquad();
@@ -2663,6 +2673,7 @@ function interactionList(expanded=false){
  }
  const task=nearTask(),desk=atConsole(),d=near;
  if(task)add('task',task,'Objective','',task.action);
+ if(canFree(hostage))add('freeHostage',hostage,'Hostage','Cut ties');
  if(desk){
   add('cut',consoleDesk,'Security','Cut CCTV, radio & locks');
   add('feeds',consoleDesk,'Security','','View feeds','KeyV')
@@ -2709,15 +2720,17 @@ function interactionList(expanded=false){
  const cover=p.brace||findPlayerCover();
  if(vaultPlan(cover))add('vault',cover.r,'Cover','Vault');
  // Keep door, guard, objective and medical actions in their own contexts.
- if(!list.length&&!near&&!checkingMag()&&!keys.ShiftLeft){
+ // A waiting follower can be recalled from inside the extraction zone.
+ const atExit=task&&task===exitZone;
+ if((atExit||!list.length&&!near)&&!checkingMag()&&!keys.ShiftLeft){
   const w=commandTarget();
-  if(w){
+  if(w&&(!atExit||w.escort&&!w.escort.moving)){
    const title=workerStatus(w);
    if(w.escort){
     if(w.escort.moving)add('waitWorker',w,title,'Wait');
     else add('followWorker',w,title,'Follow')
    }
-   if(w.task!=='restrained'){
+   if(!atExit&&!w.hostage&&w.task!=='restrained'){
     add('stopWorker',w,title,'Stop');
     add('coverWorker',w,title,'Take cover')
    }
@@ -2756,6 +2769,7 @@ function contextOf(list){
  if(list[0]?.id==='pressure'||list[0]?.id==='heal')return 'bleeding';
  switch(list[0]?.id){
   case 'stopWorker':case 'coverWorker':case 'followWorker':case 'waitWorker':return 'worker';
+  case 'freeHostage':return 'rescue';
   case 'probe':case 'door':case 'wedge':case 'kick':case 'sealed':return 'door';
   case 'body':case 'drag':case 'spare':case 'swap':case 'mag':return 'recovery';
   case 'cut':return 'console';
@@ -2864,6 +2878,7 @@ function pointWheel(e){
  choice=list[(index+list.length)%list.length]
 }
 const glyphPaths={
+   freeHostage:'M-5 3L9-10M5 3L-9-10M-4 6A3 3 0 1 1-10 6A3 3 0 1 1-4 6M10 6A3 3 0 1 1 4 6A3 3 0 1 1 10 6',
    followWorker:'M-8-10A3 3 0 1 0-2-10A3 3 0 1 0-8-10M-11 2L-9-3L-4-5L0 0H3M-4-5L-6 2L-1 6V11M-6 2L-10 10M4-7H12L8-11M12-7L8-3',
    waitWorker:'M-8-9H-3V9H-8ZM3-9H8V9H3Z',
    stopWorker:'M-6 10L-11 1Q-12-3-9-2L-6 1V-7Q-4-10-2-7V-1V-10Q0-13 2-10V-1V-8Q4-11 6-8V0V-5Q8-8 10-5V4L6 10Z',
@@ -3021,6 +3036,7 @@ function useInteraction(a,toggle){
   case 'sealed':interact(d,false);break;
   case 'ease':gripDoor();break;
   case 'cuff':startCuff(d);break;
+  case 'freeHostage':startRelease(d);break;
   case 'stopWorker':case 'coverWorker':case 'followWorker':case 'waitWorker':commandWorker(d,a.id);break;
   case 'probe':startProbe(d);break;
   case 'pick':startPicking(d);break;
@@ -5329,9 +5345,16 @@ function rollSquad(){
  // Distribute ten starts over four wings without fixing who guards a door.
  let zones=mix([...mix([0,1,2,3,4]).slice(0,3),...mix([6,7,8,9]).slice(0,2),
   ...mix([12,13,14]).slice(0,2),...mix([5,10,11])]);
+ // Use an existing patrol in the holding room. Sorting always has one.
+ const holding=layoutPlan.holding;
+ if(holding!=null&&!zones.includes(holding))zones[zones.findIndex(z=>z<5)]=holding;
  let starts=[];
  return zones.map((zone,i)=>{
   let options=mix(patrolPools[zone]);
+  if(zone===holding){
+   const captive=point(...sitePool[zone]);
+   options=options.filter(at=>dist(at,captive)>92)
+  }
   let home=options.find(a=>starts.every(b=>dist(a,b)>160))||options[0];
   starts.push(home);
   let links=mix(insideLinks.filter(g=>!g.d?.access&&g.rooms.includes(zone)));
@@ -6802,7 +6825,13 @@ function guardThink(e,dt){
 }
 // Paper Trail workers have local memories. They never join the radio,
 // the hostile roster or the set of bodies the player can search.
-let civilians=[],evacuated=0;
+let civilians=[],evacuated=0,hostage=null;
+function shiftCivilian(at,id,zone,seed){
+ return {...pos(at),civilian:true,id,zone,a:seed%tau,hp:1,duck:0,
+  task:'work',path:[],nextLook:id*.04,nextPlan:1+id*.63,station:seed,
+  danger:null,until:0,freeze:0,shield:0,stuck:0,disarmed:true,
+  command:null,escort:null,panicUntil:0,hands:0,wrists:0,missedUntil:0}
+}
 function staffFloor(){
  for(const [id,zone] of [1,6,11,13].entries()){
   const pool=patrolPools[zone];
@@ -6812,11 +6841,11 @@ function staffFloor(){
   // Vary stations with the existing shift without rerolling guard traits.
   const seed=enemies[id].x+enemies[id].y*7;
   const at=free[Math.floor(seed)%free.length];
-  civilians.push({...pos(at),civilian:true,id,zone,a:seed%tau,hp:1,duck:0,
-   task:'work',path:[],nextLook:id*.04,nextPlan:1+id*.63,station:seed,
-   danger:null,until:0,freeze:0,shield:0,stuck:0,disarmed:true,
-   command:null,escort:null,panicUntil:0,hands:0,wrists:0,missedUntil:0})
+  civilians.push(shiftCivilian(at,id,zone,seed))
  }
+ const zone=layoutPlan.holding,at=point(...sitePool[zone]);
+ hostage={...shiftCivilian(at,4,zone,zone*11),hostage:true,task:'captive',wrists:1,duck:.78};
+ civilians.push(hostage)
 }
 // Select by aim, then distance. Keep the original worker through the
 // chooser while they move, without reaching through walls or smoke.
@@ -6825,7 +6854,7 @@ function commandTarget(){
  const eye=viewpoint(),u=sin(p.a),v=-cos(p.a);
  let best=null,score=Infinity;
  for(const w of civilians){
-  if(!w.hp||locked&&w!==locked)continue;
+  if(!w.hp||w.task==='captive'||locked&&w!==locked)continue;
   const x=w.x-eye.x,y=w.y-eye.y,d=hypot(x,y),side=Math.abs(x*v-y*u);
   if(d>270||x*u+y*v<=0||side>16+d*(locked ? .43 : .20))continue;
   const rank=max(0,side-10)+d*.08;
@@ -6836,7 +6865,7 @@ function commandTarget(){
 }
 function workerStatus(w){
  if(time<w.missedUntil)return 'Not heard';
- if(w.escort)return w.escort.moving?'Following':'Waiting';
+ if(w.escort)return (w.hostage?'Hostage / ':'')+(w.escort.moving?'Following':'Waiting');
  if(w.task==='restrained')return 'Restrained';
  if(w.command){
   if(!w.command.started)return 'Responding';
@@ -6852,7 +6881,7 @@ function commandWorker(w,id){
  const follow=id==='followWorker',escort=follow||id==='waitWorker';
  if(escort){
   if(!canEscort(w)||Boolean(w.escort?.moving)===follow)return
- }else if(w.task==='restrained')return;
+ }else if(w.hostage||w.task==='restrained')return;
  const from=viewpoint(),field=acousticField(from),range=285;
  // A call can be overheard even if the intended listener misses it.
  // It is a local noise clue, never a sighting or a radio report.
@@ -6883,9 +6912,13 @@ function alarmWorker(w,source,kind){
  if(!w.hp)return;
  const fresh=!w.danger,visual=kind==='sight';
  const violent=kind==='pass'||(kind==='flash'||kind==='shot'||kind==='kick')&&dist(w,source)<225;
+ if(w.task==='captive'){
+  if(violent&&p.action?.cuff===w)p.action=null;
+  return
+ }
  if(w.escort){
   if(!violent)return;
-  if(w.task==='restrained'){
+  if(w.hostage||w.task==='restrained'){
    if(w.escort.moving)waitBehind(w,'ESCORT UNDER FIRE  /  WAITING');
    return
   }
@@ -6933,7 +6966,8 @@ function workerPath(w,coverFrom=null,leader=null){
  if(!start)return [];
  const danger=coverFrom||w.danger,origin=danger||w;
  const away=dist(w,origin),zone=room(w);
- const people=[p,...enemies,...civilians].filter(o=>o!==w&&o.hp&&dist(o,w)<350);
+ const people=[p,...enemies,...civilians].filter(o=>o!==w&&o.hp&&dist(o,w)<350&&
+  !(leader&&o.escort?.moving));
  const pool=patrolPools[zone];
  const goal=leader||(!danger&&pool?.length?pool[Math.floor(w.station+=37)%pool.length]:null);
  if(!danger&&!goal)return [];
@@ -7011,7 +7045,10 @@ function escortStep(w,dt){
   const goal=arriving?exitZone:e.last;
   const close=visible&&!arriving&&dist(w,goal)<(w.path.length?53:74)&&clearView(w,goal);
   if(time-e.seen>2.5)waitBehind(w,'ESCORT LOST SIGHT  /  WAITING');
-  else if(close){
+  // Give the nearest follower room to clear the opening. Tight groups
+  // otherwise detour around one another into blind corners behind doors.
+  else if(close||civilians.some(o=>o!==w&&o.escort?.moving&&dist(w,o)<52&&
+    (dist(o,goal)<dist(w,goal)||dist(o,goal)===dist(w,goal)&&o.id<w.id)&&clearView(w,o))){
    w.speed=0;w.path=[];w.nextPlan=time;e.blockedAt=null;
    facePoint(w,goal,dt)
   }else{
@@ -7033,14 +7070,18 @@ function evacuateWorkers(){
  for(let i=civilians.length-1;i>=0;i--){
   const w=civilians[i];
   if(!w.hp||!w.escort?.moving||time<w.escort.ready||dist(w,exitZone)>=85||!clearView(w,exitZone))continue;
-  civilians.splice(i,1);evacuated++;
-  notice='CIVILIANS SAFE  /  '+evacuated;ttl=1.7
+  civilians.splice(i,1);
+  if(w.hostage){w.safe=true;w.escort=null}
+  else evacuated++;
+  notice=[hostage?.safe?'HOSTAGE SAFE':'',evacuated?'CIVILIANS SAFE  /  '+evacuated:''].filter(Boolean).join('    ');
+  ttl=1.7
  }
 }
 function workerStep(w,dt){
  if(!w.hp){motion(w,dt);return}
  if(w.escort){escortStep(w,dt);return}
- if(w.task==='restrained'){
+ if(w.task==='restrained'||w.task==='captive'){
+  if(p.action?.cuff===w)facePoint(w,p,dt,8);
   workerPose(w,dt,false,false);
   return
  }
@@ -7107,7 +7148,7 @@ function walkWorker(w,dt,pace,braking,look){
 function workerPose(w,dt,stopped,hiding,frozen=false){
  const binding=p.action?.cuff===w?ramp(p.action.age/p.action.span,.15,.58):0;
  // Blend back to raised hands on cancellation instead of popping upright.
- const joined=w.task==='restrained'?1:binding;
+ const joined=w.task==='restrained'||w.task==='captive'?1:binding;
  w.wrists+=(joined-w.wrists)*(1-Math.exp(-dt*19));
  w.hands+=(Number(!!stopped)-w.hands)*(1-Math.exp(-dt*10));
  const crouch=w.escort?(w.escort.moving?0:.78):hiding&&!frozen?1:.78*w.wrists;
@@ -7248,8 +7289,22 @@ function canCuff(e,remaining){
   if(!civilians.includes(e)||e.task!=='stopped'||e.hands<.85||
      e.command?.id!=='stopWorker'||e.command.until+1e-8<time+remaining)return false
  }else if(!surrendered(e)&&!(e.stun>0&&e.stun+1e-8>=remaining))return false;
+ return withinReach(e)
+}
+function withinReach(e){
  const d=dist(p,e);
  return d<=46&&(e.x-p.x)*sin(p.a)-(e.y-p.y)*cos(p.a)>=.55*d&&clearView(p,e)&&sightLine(p,e)
+}
+// Cutting ties shares the two-hand reach, interrupt rules and animation
+// with applying cuffs. It never draws a set from the operator's belt.
+function canFree(w){
+ return w&&w===hostage&&w.hp&&w.task==='captive'&&civilians.includes(w)&&withinReach(w)
+}
+function startRelease(w){
+ if(!canFree(w)||p.action||p.dressing||p.doorPress||reload||swap||fire||!p.hp)return;
+ gun.pending=false;focus=false;
+ p.action={cuff:w,freeing:true,palm:w,age:0,span:1.2};
+ play('cloth',.18)
 }
 function cuffsReady(){return kit[6]===cuffKit&&charges>0&&!training&&state==='live'}
 function cuffTarget(){
@@ -7267,15 +7322,22 @@ function startCuff(e){
  p.action={cuff:e,palm:e,age:0,span:cuffTime};
  play('cloth',.18)
 }
-function cuffDrawn(){return p.action?.cuff&&p.action.age>=.2}
+function cuffDrawn(){return p.action?.cuff&&!p.action.freeing&&p.action.age>=.2}
 function cuffStep(dt){
  const a=p.action,e=a.cuff;
- if(!p.hp||!cuffsReady()||!canCuff(e,a.span-a.age)||
+ const valid=a.freeing?canFree(e):cuffsReady()&&canCuff(e,a.span-a.age);
+ if(!p.hp||!valid||
     keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD){
   p.action=null;return
  }
  a.age+=dt;
  if(a.age+1e-8<a.span)return;
+ if(a.freeing){
+  p.action=null;play('snap',.19,e);
+  escortOrder(e,true);
+  notice='TIES CUT';ttl=1.1;
+  return
+ }
  if(e.civilian){
   e.task='restrained';e.command=e.danger=null;e.path=[];e.speed=0
  }else{
@@ -8147,8 +8209,8 @@ function operator(o,origin){
    }
    limb([0,-4],[0,15],24,belt,pack);box(-12,-5,24,4,dark);
    if(o.civilian){
-    box(-10,0,20,24,'#aabc45');box(-10,6,20,3,white);box(-10,15,20,3,white);
-    oval(-3,28,11,11,dark);oval(-4,29,10,9,gold)
+    box(-10,0,20,24,o.hostage?'#e57936':'#aabc45');box(-10,6,20,3,white);box(-10,15,20,3,white);
+    oval(-3,28,11,11,dark);oval(-4,29,10,9,o.hostage?white:gold)
    }else{
     for(let k=-9;k<10;k+=6)box(k,3,5,10,'#38423f');
     oval(-3,28,11,11,dark);oval(-4,29,9,9,'#633d31');box(-12,23,17,4,'#181d1e')
@@ -8189,7 +8251,7 @@ function operator(o,origin){
   // The work coat, reflective vest and hard hat follow the same spine,
   // boots and fall transform as operators. No weapon or tactical rig.
   if(o.civilian){
-   const jacket='#314c60',trim='#61819a',hi='#c6db52',tape='#e5f1d7';
+   const jacket='#314c60',trim='#61819a',hi=o.hostage?'#ec823b':'#c6db52',tape='#e5f1d7';
    const swing=sin(phase)*stride,protect=o.shield*(1-fall);
    const cap=joint(shift,lean+2,eye+10);
    function sleeve(k){
@@ -8203,9 +8265,9 @@ function operator(o,origin){
     limb(top,elbow,8,jacket,trim);limb(elbow,palm,7,jacket,trim);
     span(blend(top,elbow,.3),blend(top,elbow,.45),7,tape);
     dot(palm,4.5,4.5,dark);dot(palm,3.5,3.5,'#a88a68');
-    if(o.task==='restrained'){
+    if(o.task==='restrained'||o.task==='captive'){
      const wrist=blend(palm,elbow,.33);
-     span(wrist,joint(shift,lean+13,eye-13),1.7,teal);
+     span(wrist,joint(shift,lean+13,eye-13),1.7,o.hostage?white:teal);
      const angle=atan2(elbow[1]-palm[1],elbow[0]-palm[0]);
      local(...wrist,angle,()=>{
       box(-2,-4,4,8,dark);box(-1.2,-3.5,2.4,7,'#b9dcd7')
@@ -8214,7 +8276,7 @@ function operator(o,origin){
    }
    const near=sn>0?1:-1,front=cs<-.5&&o.wrists>.3;
    if(!front)sleeve(-near);
-   limb(hips,chest,22,'#72882e',hi);
+   limb(hips,chest,22,o.hostage?'#98401f':'#72882e',hi);
    span(joint(shift,lean,28),joint(shift,lean,eye),2,'#424a30');
    for(const k of [-1,1]){
     span(joint(shift*.5+k*7,-1,30),joint(shift+k*8,lean,eye-1),3,tape)
@@ -8230,12 +8292,13 @@ function operator(o,origin){
    dot(cap,10,10,dark);
    dot([cap[0]+sn*2,cap[1]-cs*2+2],8,8,'#a78563');
    local(cap[0],cap[1]-2,delta,()=>{
-    oval(0,-2,12,11,dark);oval(0,-2,11,10,'#c17d25');
+    const pale=o.hostage;
+    oval(0,-2,12,11,dark);oval(0,-2,11,10,pale?'#a2b5bc':'#c17d25');
     const hat=c.createRadialGradient(-3,-4,0,0,0,11);
-    hat.addColorStop(0,'#ffe799');hat.addColorStop(.7,'#efae30');hat.addColorStop(1,'#9c621c');
+    hat.addColorStop(0,pale?white:'#ffe799');hat.addColorStop(.7,pale?'#cbd7da':'#efae30');hat.addColorStop(1,pale?'#71848c':'#9c621c');
     oval(0,0,10,9,hat);
-    box(-2,-8,4,15,'#ffda72');box(-7,-8,14,2,'#ffea92');
-    box(-5,6,10,2,'#845122');
+    box(-2,-8,4,15,pale?white:'#ffda72');box(-7,-8,14,2,pale?white:'#ffea92');
+    box(-5,6,10,2,pale?'#687b81':'#845122');
     for(const k of [-1,1])box(k*6-1,-4,2,7,'#b075225f')
    });
    if(front)sleeve(-near);
@@ -8712,6 +8775,13 @@ function operator(o,origin){
     if(bound===1&&o.crisis?.secured){
      span(hand,joint(shift,lean+15,eye-14),2,teal);
      dot(hand,2.8,1.5,'#dfebcd')
+    }
+    if(cuffing&&action.freeing&&k===1&&transfer>.22&&transfer<.85){
+     const snip=1-ramp(transfer,.58,.72);
+     for(const sign of [-1,1]){
+      line(hand[0],hand[1],hand[0]-7,hand[1]-3+sign*snip*2,'#b9d2d7',1.5);
+      oval(hand[0]+2,hand[1]+sign*2,2,1.4,'#d48e45')
+     }
     }
     if(cuffing&&k===1&&cuffDrawn())local(...hand,0,()=>{
      for(const x of [-3,3]){oval(x,0,3.5,4,teal);oval(x,0,2.2,2.7,dark)}
@@ -9581,7 +9651,7 @@ function missionPreview(x,y,index){
  }
  c.restore();
  label(index===3?'CLEAR ALL SECTORS':'TARGET   /   '+siteNames(plan),16,394,13,gold,'left');
- label('09 ENTRIES',408,394,13,teal,'right');
+ label(index===0?'H  HOSTAGE':'09 ENTRIES',408,394,13,index===0?rescueColor:teal,'right');
  c.restore()
 }
 // Breakwater: a fixed five-bay course. Positive/negative plates are
@@ -10410,7 +10480,7 @@ function deployment(){
   }
   label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
   label('N ↑',x,y-10*s,12*s,gold,'left');
-  label(`L  ${kit[6]===6?'Pick or breach':'Hold '+bindLabel('KeyF')+' to breach'}      ×  Barricade      ●  CCTV      X  Extraction      ESC  Briefing`,W/2,H-26*s,13*s,dim);
+  label(`L  ${kit[6]===6?'Pick or breach':'Hold '+bindLabel('KeyF')+' to breach'}      ×  Barricade      ●  CCTV      ${op===0?'H  Hostage      ':''}X  Extraction      ESC  Briefing`,W/2,H-26*s,13*s,dim);
  }else{
   label('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,mint,'left');
   label('Select 1–9',W-pad,by-26*s,15*s,dim,'right')
@@ -10453,7 +10523,9 @@ function floorPlan(print=false,layout=null){
   }
  }
  for(let [x,y,X,Y,name] of rooms){
-  let a=(x+X)/2,b=(y+Y)/2;if(!print&&targets.some(t=>sector(t.x,t.y)===sector(a,b)))b=Y-90;
+  let a=(x+X)/2,b=(y+Y)/2;
+  const zone=sector(a,b);
+  if(!print&&(targets.some(t=>room(t)===zone)||layoutPlan.holding===zone))b=Y-90;
   local(a,b,X-x===200?-PI/2:0,()=>{
    let scale=min(f/z,(max(Y-y,X-x)-46)/(.65*name.length));
    if(name==='SECURITY'||name==='LOCKERS')scale=min(scale,44);
@@ -10493,12 +10565,12 @@ function floorPlan(print=false,layout=null){
  });
  // Only mark workers who accepted an escort order.
  if(!layout)for(const w of civilians)if(w.hp&&w.escort){
-  const size=.82*f/z;
+  const size=.82*f/z,col=w.hostage?rescueColor:'#c6db52';
   local(w.x,w.y,w.escort.moving?w.a:0,()=>{
    oval(0,0,size,size,'#081418');
    for(const k of [-1,1]){
-    if(w.escort.moving)line(0,-size*.51,k*size*.49,size*.34,'#c6db52',size*.25);
-    else box(k*size*.28-size*.12,-size*.46,size*.24,size*.92,'#c6db52')
+    if(w.escort.moving)line(0,-size*.51,k*size*.49,size*.34,col,size*.25);
+    else box(k*size*.28-size*.12,-size*.46,size*.24,size*.92,col)
    }
   })
  }
@@ -10517,6 +10589,11 @@ function floorPlan(print=false,layout=null){
  c.restore();
  if(!print){
   const linked=repeaterOnline();
+  if(hostage){
+   const status=hostage.safe?'SAFE':!hostage.hp?'DOWN':hostage.task==='captive'?
+    rooms[hostage.zone][4]:hostage.escort?.moving?'FOLLOWING':'WAITING';
+   label('H  HOSTAGE  /  '+status,x0,H-48,min(12,W/52),hostage.safe?teal:rescueColor,'left')
+  }
   box(W-x0-176,H-60,176,24,'#04121af2');
   label(linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE',W-x0-6,H-48,12,linked?gold:mint,'right')
  }
@@ -10563,7 +10640,7 @@ function hud(){
   if(a.age<a.span)msg='INSERTING PROBE';
   else msg=''
  }
- if(a?.cuff)msg='RESTRAINING   /   '+bindLabel('KeyF')+' CANCEL';
+ if(a?.cuff)msg=(a.freeing?'CUTTING TIES':'RESTRAINING')+'   /   '+bindLabel('KeyF')+' CANCEL';
  if(a?.pick)msg='PICKING LOCK   /   '+bindLabel('KeyF')+' CANCEL';
  if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
@@ -10665,6 +10742,10 @@ function uiDraw(now){
  const site=siteNames(layoutPlan);
  mono(['CASE   /   '+site+'      EXTRACT   /   '+entryNames[layoutPlan.exit]?.toUpperCase(),
   'DISARM   /   '+site+'      EXTRACT AT ENTRY','RELAY   /   '+site+'      EXTRACT AT ENTRY','CLEAR ALL SECTORS'][op],1,328,14);
+ if(op===0){
+  mono('H   OPTIONAL RESCUE   /   '+rooms[layoutPlan.holding][4],495,368,14,rescueColor);
+  mono(bindLabel('KeyF')+'  Cut ties, then lead the supervisor to X.',495,401,14,white)
+ }
  mono(`L   LOCKED    /    ${kit[6]===6?'PICK OR BREACH':'HOLD '+bindLabel('KeyF')+' TO BREACH'}       ×   BARRICADED`,495,464,13,gold);
  mono('SECURITY DESK    /    SOUTHWEST',495,514,14,white);
  mono(`Hold ${bindLabel('KeyF')} and select Feeds.`,495,551,14,teal);
@@ -10823,10 +10904,15 @@ function uiDraw(now){
  mono(a,i*113,301);txt(b,i*113,341,28,i===4?gold:white)
  }
  mono(won?'PERSONAL BEST   '+clockText(rec(op).best)+(detected?'':'     /     GHOST'):'LAST OBJECTIVE   /   '+objective(),0,399,15,teal);
- if(civilians.length||evacuated){
-  const down=civilians.filter(w=>!w.hp).length;
-  const held=civilians.filter(w=>w.hp&&w.task==='restrained').length;
-  const totals='CIVILIANS DOWN   '+down+' / '+(civilians.length+evacuated);
+ if(hostage){
+  const outcome=hostage.safe?'RESCUED':!hostage.hp?'KILLED':hostage.task==='captive'?'STILL CAPTIVE':'LEFT BEHIND';
+  mono('HOSTAGE   /   '+outcome,620,341,16,hostage.safe?teal:hostage.hp?rescueColor:'#ff9575')
+ }
+ const workers=civilians.filter(w=>!w.hostage);
+ if(workers.length||evacuated){
+  const down=workers.filter(w=>!w.hp).length;
+  const held=workers.filter(w=>w.hp&&w.task==='restrained').length;
+  const totals='CIVILIANS DOWN   '+down+' / '+(workers.length+evacuated);
   mono(totals+(held?'     RESTRAINED   '+held:'')+(evacuated?'     SAFE   '+evacuated:''),0,374,12,down?'#ff9575':'#c6db52')
  }
  const secured=enemies.filter(e=>e.hp&&e.crisis?.secured).length;
