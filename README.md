@@ -349,6 +349,10 @@ An amber light sweeps across a running lift. Teal means idle, orange means waiti
 
 The two ends of the Receiving route use separate breakers. Cut power in Sorting and a worker can still bring a full tote from Receiving and put it down. The lift waits for local power, even under emergency lights. Restoring the circuit lets the lift finish where it stopped. A destroyed breaker keeps it offline for the rest of the mission.
 
+A guard gets the first chance to restore power. If an outage lasts about seven seconds and no guard is working on it, an available freight worker in the room can take over. Watch for a worker crouching beside a stalled lift and walking to the wall panel. **M** marks the visit in replay.
+
+A worker needs a clear view and time at the breaker. Dense smoke interrupts the check. Both workers and guards wait if someone is standing on a lift that would restart. You can interrupt a worker with the usual commands. Once the area is safe, they can try again. A damaged panel stays offline after inspection.
+
 When workers spot danger or respond to a command, they put the tote down. You can move over it. Once the area quiets down, the worker can come back for it and finish the run. A closed door can delay that return.
 
 Face a nearby worker with a clear line of sight. Tap **F** to ask them to **Stop** and raise their hands. Hold **F** to choose **Stop** or **Take cover** on the ring around the worker. Release to confirm. The next tap repeats your last choice for workers. Doors, guard interactions and other nearby tasks take priority.
