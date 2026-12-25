@@ -1273,7 +1273,13 @@ function capture(force=false){
   if(roll&&(roll.late||time-roll.confirmed<1))checks.push({...roll.at,late:!!roll.late})
  }
  const rotation=relief&&{stage:relief.stage,guard:pos(relief.g),cover:pos(relief.cover)};
- track.push({time,smoke,posts,checks,rotation,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const lead=security?.inspector;
+ const visit=lead?.audit,found=lead?.finding;
+ const inspection=lead?.hp&&{
+  from:pos(lead),at:visit?.arrived&&visit.at,calling:!!visit?.calling,
+  finding:found&&time-found.time<2.5?found:null
+ };
+ track.push({time,smoke,posts,checks,rotation,inspection,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1307,6 +1313,12 @@ function replayFrame(dt){
   const {guard,cover,stage}=a.rotation;
   label(stage==='meet'?'INBOUND':'RELIEF',cover.x,cover.y+67,27,teal);
   if(stage==='rest')label('BREAK',guard.x,guard.y+67,27,gold)
+ }
+ if(a.inspection){
+  const {from,at,calling,finding}=a.inspection;
+  if(at)line(from.x,from.y,at.x,at.y,calling?gold:white,4);
+  label('SUP',from.x-49,from.y,26,white,'right');
+  if(finding)label(finding.result,finding.at.x,finding.at.y+74,27,gold)
  }
  for(const fix of a.checks){
   const col=fix.late?'#ff9464':teal;
@@ -2629,7 +2641,7 @@ function reset(destination='mission'){
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
  civilians=[];evacuated=0;hostage=null;
- if(training){setupRange();return}
+ if(training){if(security)security.inspector=null;setupRange();return}
  installLayout(destination!=='boot');installFixtures();
  enemies=rollSquad();
  prepareGuards();postOperator();staffPosts();
@@ -5386,6 +5398,10 @@ function facePoint(e,target,dt,speed=5){
  return cos(delta)>.999
 }
 function changeTask(e,task,goal,duration=0,lead=null){
+ if(e.audit){
+  e.audit=null;
+  e.roll.due=max(e.roll.due,time+20)
+ }
  e.rotating=false;
  if(task!=='scan')e.scanSite=null;
  if(task!=='scan')e.lead=lead;
@@ -5962,6 +5978,8 @@ function staffPosts(){
    g.roll={at:pos(g),due:depart+1,late:0,sent:false}
   }
  }
+ const lead=roster.filter(g=>g.round).sort((a,b)=>b.traits.experience-a.traits.experience)[0];
+ security.inspector=lead;lead.nextTour=31;lead.lastVisit={}
 }
 function atCheckpoint(g){
  const stop=g.loop[g.index];
@@ -6045,6 +6063,7 @@ function finishBreak(completed){
  const {g,cover}=relief;
  relief=null;
  security.nextBreak=time+8;
+ cover.excusedUntil=time+45;
  g.round.breakAt=time+(completed?240:24);
  // Preserve the last confirmed point. A return still needs a physical
  // check-in, even when an alert or a blocked path interrupted the break.
@@ -6102,6 +6121,96 @@ function reliefDuty(e,dt){
   facePoint(e,point(e.x+sin(a)*90,e.y-cos(a)*90),dt,1.7)
  }
 }
+// The desk supplies fixed posts and the next stops announced at check-in.
+// Never aim a route or a welfare request at someone's unseen live position.
+function inspectionLeg(g,posts){
+ const candidates=enemies.filter(b=>b!==g&&(posts?b.station:b.roll?.next));
+ const site=b=>posts?b.station:b.roll.next;
+ const kind=posts?'post':'checkpoint';
+ const cost=b=>dist(g,site(b))+(b.id===g.lastVisit[kind]?3000:0);
+ for(const b of candidates.sort((a,b)=>cost(a)-cost(b))){
+  const at=pos(site(b));
+  // Leave the checkpoint itself clear for the guard being inspected.
+  let stand,score=Infinity;
+  for(const cell of patrolPools[room(at)]){
+   const d=dist(cell,at);
+   if(d<62||d>94||dist(g,cell)>=score||!clearView(cell,at))continue;
+   if(enemies.some(e=>e!==g&&e.hp&&dist(cell,e)<38))continue;
+   stand=cell;score=dist(g,cell)
+  }
+  if(!stand)continue;
+  const path=route(g,stand,true);
+  if(path.at(-1)!==stand&&dist(g,stand)>=16)continue;
+  changeTask(g,'patrol',stand,14+path.length*.42);
+  g.path=path;
+  g.audit={at,b,posts,confirmed:b.roll?.confirmed,seen:0,clear:0,calling:0};
+  g.lastVisit[kind]=b.id;
+  return true
+ }
+ return false
+}
+function startTour(g){
+ if(g!==security.inspector||g.rotating||time<g.nextTour||!fitForRelief(g)||
+    g.passage||report||security.alarm>time||!onDesk())return;
+ g.nextTour=time+85;
+ if(!inspectionLeg(g,true)&&!inspectionLeg(g,false))g.nextTour=time+15
+}
+function endVisit(g,result){
+ const {at,posts}=g.audit;
+ g.finding={at,result,time,posts};
+ if(onDesk()){
+  checkIn(g);
+  play('snap',.12,g,{rate:1.08,wet:.18});
+  if(posts&&inspectionLeg(g,false))return
+ }
+ // Allow the walk back to the original checkpoint before the next roll call.
+ release(g);
+ g.roll.due=max(g.roll.due,g.until+4)
+}
+function inspectDuty(g,dt){
+ const job=g.audit,{at,b,posts}=job;
+ if(time>=g.until){endVisit(g,'SKIPPED');return}
+ if(!job.arrived){
+  if(!walkRoute(g,dt,74,false))return;
+  if(dist(g,g.goal)>=16||!clearView(g,g.goal)){endVisit(g,'BLOCKED');return}
+  job.arrived=true;g.until=time+(posts?8:18)
+ }
+ const eye=viewpoint(g);
+ const visible=target=>dist(eye,target)<145&&visualClarity(eye,target,dist(eye,target),eye.z,38)>.62;
+ if(!facePoint(g,at,dt,3.6)||!visible(at)){
+  job.seen=job.clear=job.calling=0;return
+ }
+ // Require a sustained look. Seeing an empty floor through a gap doesn't
+ // establish absence when the person standing there is obscured.
+ const present=available(b)&&b.stun<=0&&dist(b,at)<36;
+ if(present&&!visible(b)){job.seen=job.clear=job.calling=0;return}
+ job.seen=present?job.seen+dt:0;
+ job.clear=present?0:job.clear+dt;
+ if(job.seen>=.6){endVisit(g,'STAFFED');return}
+ if(job.clear<1.6){job.calling=0;return}
+ if(!onDesk()){endVisit(g,'NO LINK');return}
+ if(b.rotating||time<b.excusedUntil){endVisit(g,'EXCUSED');return}
+ const r=b.roll;
+ if(r){
+  // Patrol checkpoints are only staffed briefly. The desk can confirm
+  // a later report, or let the inspector wait until the scheduled slot.
+  if(r.confirmed!==job.confirmed){endVisit(g,'MOVED ON');return}
+  if(!r.late)return;
+  if(r.sent||transmissions.some(m=>m.roll===r)){endVisit(g,'ASSIGNED');return}
+ }
+ // Recheck the sightline, coverage and repeater through the radio call.
+ if(!job.calling)play('snap',.14,g,{wet:.2});
+ job.calling+=dt;
+ if(job.calling<1.2)return;
+ const sent=dispatchPost(r?r.at:at,r?'missing':'vacancy',r);
+ if(posts||!sent)logIntel(posts?'POST VACANT':'CHECKPOINT MISSED',at);
+ if(sent){endVisit(g,'REPORTED');return}
+ if(r)r.sent=true;
+ // With nobody free the inspector searches the last known point in person.
+ g.finding={at,result:'SEARCH',time,posts};
+ checkIn(g);g.memory=pos(r?r.at:at);g.search=2;
+ changeTask(g,'investigate',g.memory,18)
+}
 function atStation(g){
  return g.station&&!g.rotating&&g.task==='guard'&&dist(g,g.station)<25
 }
@@ -6128,6 +6237,7 @@ function checkIn(g,checkpoint=false){
  const r=g.round;
  const due=checkpoint?max(time,r.depart)+legTime(g,g.index)+4:time+20;
  Object.assign(g.roll,{at:pos(g),due,late:0,sent:false,confirmed:time});
+ g.roll.next=checkpoint?pos(g.loop[(g.index+1)%g.loop.length]):null;
  if(checkpoint){
   r.check=due;
   play('snap',.13,g,{rate:1.16,wet:.16})
@@ -6137,14 +6247,21 @@ function rollCall(){
  const online=onDesk();
  for(const g of enemies){
   const r=g.roll;
+  if(g.excusedUntil&&atStation(g))g.excusedUntil=0;
   if(!r||g.rotating)continue;
+  if(g.audit){
+   if(!fitForRelief(g)||report||security.alarm>time){
+    if(available(g))release(g);
+    else{g.audit=null;r.due=time+20}
+   }else continue
+  }
   // The desk cannot distinguish absences from missed packets during an
   // outage. Allow a full leg to report after communications return.
   if(!online){r.late=0;r.due=max(r.due,time+20);continue}
   if(g.task==='guard'&&time>=g.round.check&&available(g)&&
      g.stun<=0&&!g.call&&!g.alert&&!g.glimpse&&!g.aid&&!g.doorDuty&&!g.action&&
      !g.reload&&atCheckpoint(g)){
-   checkIn(g,true);offerBreak(g);continue
+   checkIn(g,true);offerBreak(g);startTour(g);continue
   }
   if(time<r.due||r.sent)continue;
   if(!r.late){r.late=time+5;continue}
@@ -6156,10 +6273,11 @@ function rollCall(){
 function leavePost(g,msg){
  const {order,roll,id}=msg;
  if(roll)roll.sent=true;
+ g.excusedUntil=time+65;
  g.orderSerial=id;g.memory=pos(order.at);g.search=0;g.threat=true;
  g.listenUntil=time+.22;
  changeTask(g,'investigate',order.at,32);
- logIntel(roll?'PATROL OVERDUE':'BACKUP DISPATCHED',g.station);
+ if(order.kind!=='vacancy')logIntel(roll?'PATROL OVERDUE':'BACKUP DISPATCHED',g.station);
  play('snap',.16,g,{wet:.22})
 }
 
@@ -6945,6 +7063,7 @@ function guardThink(e,dt){
  if(e.action?.door&&!e.alert&&!e.action.door.open)return;
  if(e.listenUntil>time){facePoint(e,e.memory,dt);return}
  if(e.rotating){reliefDuty(e,dt);return}
+ if(e.audit){inspectDuty(e,dt);return}
  if(e.task==='anchor'||e.task==='flank'){watchPost(e,dt);return}
  if(e.task==='watch'){
   let at=e.watch||e.memory;
@@ -9093,6 +9212,11 @@ function operator(o,origin){
       const y=goggles?-16:-12;
       oval(k,y,4,4,'#080f12');oval(k,y,2.6,2.6,goggles?'#68cd97':'#394855');
       oval(k-1,y-1,.8,.8,'#c9eff3')
+     }
+    }
+    if(o===security?.inspector){
+     for(const y of [-3,1]){
+      line(-4,y+2,0,y,'#f4edd9',1.9);line(0,y,4,y+2,'#f4edd9',1.9)
      }
     }
     if(!own&&torchStrength(o)){

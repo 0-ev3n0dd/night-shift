@@ -27,7 +27,8 @@ with sync_playwright() as runner:
         Object.assign(b,{x:2600,y:1650});
         a.station=a.home=pos(a);b.station=b.home=pos(b);
         Object.assign(g,{x:1600,y:1680,a:PI,until:100});
-        g.loop[0]=pos(g);
+        // Keep this isolated roll call local and before the first relief slot.
+        g.loop=[pos(g),point(1600,1820)];
         r=g.roll;r.due=time;
         rollCall();
         check(dist(r.at,g)===0,'confirmed check-in');
