@@ -54,7 +54,7 @@ with sync_playwright() as runner:
         for(let i=0;i<40*hz&&!j.lift;i++)tick(1,hz);
         check(j.lift&&j.bin===j.store&&!j.carrying,'lost load in transit');
         tick(5*hz,hz);
-        check(!j.deliveries&&j.loaded&&!j.handling&&!w.speed,'unpowered delivery');
+        check(!j.deliveries&&j.loaded&&!j.handling&&(!w.speed||w.maintenance),'unpowered delivery');
         switchBreaker(store);tick(2*hz,hz);
         check(liftRunning(j)&&j.loaded&&!j.deliveries,'credit before return');
         const mark=j.lift.age;

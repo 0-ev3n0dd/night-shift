@@ -4,6 +4,27 @@
 
 The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
 
+## Dock 09 port map
+
+The west terminal occupies the northwest corner of a continuous 12,000 × 6,800 site. Cross the freight yards to reach the bonded warehouse, labs, motor pool, cold chain, refinery, shipyard and export terminal. Three guard shacks cover the inner roads. The nine yellow deployment markers are starting positions. Other exterior doors also work.
+
+[View the in-game map at full resolution](docs/dock09.png)
+
+Scroll over the deployment map to zoom toward a building. During a mission, hold **Tab** and scroll to zoom. Move the mouse to pan the enlarged map. Release **Tab** to return to the operator. The simulation keeps running.
+
+### Find a breaker
+
+Zoom in on the tactical map and match the code under a room to a gold electrical room. **E2** controls all five rooms of Warehouse B. **D1** cuts Security and Lockers together. Approach the labeled switch and tap **F** to operate it. The prompt names the loads before you switch.
+
+| Bank | Location | Main loads |
+| --- | --- | --- |
+| G1–G3 | Generator | Standby supply, Admin, Dispatch, Cold Store and Pump Room |
+| D1–D5 | Dock Power | Security, central and southern terminal rooms, Gate 01 |
+| E1–E5 | East Power | Bonded, Customs, Warehouse B, Rail Depot, Fabrication, Gates 02 and 03 |
+| N1–N6 | North Grid | Labs, Distribution and Port Authority |
+| S1–S5 | South Grid | Impound, Cold Chain and Refinery |
+| Q1–Q6 | Quay Grid | Motor Pool, Shipyard and Export Terminal |
+
 ## One interaction control
 
 **Tap F** to use the action on the card. **Hold F** for 0.28 seconds when several actions are available. Point, scroll or use unbound Up and Down arrows, then **release F** to use the highlighted action. Right-click or press Escape to cancel. The game keeps running while you choose.
@@ -225,13 +246,13 @@ Nearby gunfire, kicked doors and flash grenades briefly muffle your hearing. Rep
 
 Listen for short bursts of radio static when guards share a report. A confirmed sighting can bring up a two-note PA warning. Cutting power in your room or Security silences the speakers. Guards keep their radios. Both sounds fade as the search winds down.
 
-Hold Tab during a mission to find paired ventilation grilles V1–V6. Listen near a grille for muffled footsteps from the room at the other end. A guard who hears your footsteps through a duct may check the opening on their side.
+Hold Tab and zoom in on the west terminal to find paired ventilation grilles V1–V6. Listen near a grille for muffled footsteps from the room at the other end. A guard who hears your footsteps through a duct may check the opening on their side.
 
 In **Paper Trail**, a downpour crosses Dock 09 from the east or west. Hold **Tab** to see the moving blue rain band. Listen for rain building on the metal roofs over Transfer Hall, Sorting, Receiving, Workshop and Parts Store.
 
 Time a crossing for when the rain reaches the guard. Rain masks footsteps most effectively in the yard. An open or broken exterior door lets rain noise into the adjoining room, even during a blackout. Guards can still hear a sprint up close, and you may miss their footsteps too. Sight lines stay the same.
 
-Powered fans and machinery can hide quiet movement. Try walking between the pumps, then repeat with the Pump Room breaker off. Darkness makes you harder to see, but the silence makes you easier to hear. Standby lights leave the pumps off. The Generator room gets louder as backup power starts.
+Powered fans and machinery can hide quiet movement. Try walking between the pumps, then repeat with the G3 breaker in Generator off. Darkness makes you harder to see, but the silence makes you easier to hear. Standby lights leave the pumps off. The Generator room gets louder as backup power starts.
 
 Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
 
@@ -291,7 +312,7 @@ Patrols can also discover fallen guards and broken cameras, lights, monitors or 
 
 Hold Tab to check the Security repeater. With the link up, guards can send reports across Dock 09. Nearby guards can also reach one another directly. Distance, walls and closed doors limit that short-range connection.
 
-Cut the Security room breaker to disable the repeater until power returns. The standby lights leave the repeater off. Shutting down the Security console also disables the repeater for the rest of the mission. The **Short range** warning means nearby guards can still get the call. They can also hear footsteps and gunfire.
+Cut D1 in Dock Power to disable the repeater until power returns. The standby lights leave the repeater off. Shutting down the Security console also disables the repeater for the rest of the mission. The **Short range** warning means nearby guards can still get the call. They can also hear footsteps and gunfire.
 
 A guard who misses an update keeps searching the last location they received. Restoring power allows fresh calls through. It won’t deliver missed reports. In the replay, gold lines show direct delivery and teal lines show repeater delivery. The counters track individual recipients, so one call can have several deliveries and misses.
 
@@ -303,7 +324,7 @@ Headphones help locate the speaker. Walls muffle calls, and machinery can mask t
 
 ## Patrol checks and reinforcements
 
-Dock 09 has ten guards. Seven walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
+Dock 09 has 38 guards. Thirty-five walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
 
 Patrol breaks start becoming available 36 seconds into a mission. Watch for a reserve walking up to a checkpoint. The two guards face each other before the patroller steps away for a 12-second break nearby. The reserve watches the next leg until the patroller walks back and takes over. Both can still spot you and hear disturbances.
 
@@ -311,7 +332,7 @@ Only one patrol can take a break at a time. Both reserves must be ready when a b
 
 If a patrol misses a report by five seconds, Security can send the nearest available reserve to the last confirmed location. A completed contact or evidence call also updates the caller’s position. An overdue patrol alone preserves Ghost. The operator and repeater must be available for dispatch. During a blackout, rounds continue and nearby guards can still react to sounds.
 
-Look for two pale chevrons on a guard’s helmet. The most experienced patroller doubles as the shift supervisor. On a quiet shift they leave their usual route to inspect a reserve post and a patrol checkpoint. They walk up, turn toward the site and wait for a clear view. Smoke can interrupt the check. Break coverage, authorized dispatches and newer radio reports can explain an empty spot.
+Look for two pale chevrons on a guard’s helmet. The most experienced west terminal patroller doubles as the shift supervisor. On a quiet shift they leave their usual route to inspect a reserve post and a patrol checkpoint. They walk up, turn toward the site and wait for a clear view. Smoke can interrupt the check. Break coverage, authorized dispatches and newer radio reports can explain an empty spot.
 
 An unexplained vacancy gives you a short window to interrupt the radio call. With a working link, Security can send a reserve to the empty post or to a missing patroller’s last confirmed location. If no one is free, the supervisor searches in person. A coverage gap alone preserves Ghost.
 
@@ -329,11 +350,11 @@ A guard who finds a wounded teammate can crouch beside them and provide first ai
 
 In a mission, hold right mouse and line up the reticle with a wall light, breaker, camera or security monitor. The weapon adjusts elevation when the device name appears. A nearer guard takes priority.
 
-- Shoot a light to dim the room. Walk up to an intact lightning-bolt panel and press F to switch room power and local camera feeds off or on. Shooting the panel disables it for the mission. Restoring power leaves broken fixtures and disabled surveillance offline.
-- A blackout starts the shared generator. After four seconds, one surviving fixture per affected room glows amber. Guards can see farther in this light than in a blackout. Cameras and locks receive no backup power. Switch off the **GEN** panel in the Generator room to isolate the supply, or shoot it to disable backup for the mission.
+- Shoot a light to dim the room. Use an intact breaker at its service room to switch all rooms on its circuit together. Shooting the panel disables it for the mission. Restoring power leaves broken fixtures and disabled surveillance offline.
+- A blackout starts the shared generator. After four seconds, one surviving fixture per affected room glows amber. Guards can see farther in this light than in a blackout. Cameras and locks receive no backup power. Switch off the **G1** breaker in the Generator room to isolate the supply, or shoot it to disable backup for the mission.
 - A local patrol can walk to a switched-off breaker and turn it back on. A guard needs time and a clear path to the panel. Stuns interrupt the reset and damage makes it impossible.
 - Switch your flashlight off with L to make yourself harder to spot. Guards turn on helmet lights in dim rooms and when looking into dark doorways. A beam can expose you to other guards with a clear view. Smoke, doors and tall cover block the beam. Your view gradually adjusts to darkness. Look for light under doors to judge the next room.
-- Each monitor at Security controls one feed. Cutting power in Security takes down all feeds. Use F at the console to release electronic locks.
+- Each monitor at Security controls one feed. Cutting power to Security takes down all feeds. Use F at the console to release electronic locks.
 - Shoot a door window while standing to open a sightline in both directions. Crouch to hit the wood below it. Repeated hits can destroy ordinary doors and collapse wooden crates to low pallets. Barricades stay intact.
 - Look for timber boards with bolted rails and a short yellow hazard stencil. Rounds lose speed and damage passing through timber and ordinary desks. Destroyed partitions open a route for you, guards and sound. Collapsed desks still leave a low obstacle. The Security console stays intact. Breaking things and stepping on shards can draw guards to the noise.
 - In missions, grazing hits can ricochet once off metal or at a shallower angle off stone. Training disables ricochets and destruction.
@@ -343,7 +364,7 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 ## Planning a mission
 
-Check the briefing before choosing an entrance. Paper Trail starts the case in one of ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
+Check the briefing before choosing an entrance. Paper Trail starts the case in one of 35 rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
 
 To plan an interception in **Paper Trail**, look for the purple clipboard on the **Tab** map. Use **F** at the Dispatch desk to read the original transfer order. You can also hold **F** at the powered Security desk and select **View feeds** to check for delays or a new destination before pickup.
 
@@ -361,15 +382,15 @@ In the South Yard, listen for the reversing alarm and watch the marked bays. A t
 
 A parked truck gives you temporary cover. When the amber lights come back on, the operator releases cover and the truck is about to leave. You can track it on the map and in replay. The engine can mask quiet footsteps nearby.
 
-In **Paper Trail**, look for four unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
+In **Paper Trail**, look for 17 unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
 
-Watch the blue totes to anticipate foot traffic. One worker carries freight from Receiving to Sorting. Three shorter runs move supplies around Dispatch, the Staff Room and the Workshop. Workers collect full totes from gold-striped lifts, walk more slowly under load and return empties from pale-striped lifts. In replay, a gold center marks a loaded tote and a blue center marks an empty one.
+Watch the blue totes to anticipate foot traffic. One worker carries freight from Receiving to Sorting. Sixteen more runs move supplies in the terminal and outlying buildings. Workers collect full totes from gold-striped lifts, walk more slowly under load and return empties from pale-striped lifts. In replay, a gold center marks a loaded tote and a blue center marks an empty one.
 
 An amber light sweeps across a running lift. Teal means idle, orange means waiting and a dark strip means the room has lost power. The motor can cover quiet footsteps nearby. Stepping onto the center of the hatch stops the mechanism and takes away that sound cover.
 
 The two ends of the Receiving route use separate breakers. Cut power in Sorting and a worker can still bring a full tote from Receiving and put it down. The lift waits for local power, even under emergency lights. Restoring the circuit lets the lift finish where it stopped. A destroyed breaker keeps it offline for the rest of the mission.
 
-A guard gets the first chance to restore power. If an outage lasts about seven seconds and no guard is working on it, an available freight worker in the room can take over. Watch for a worker crouching beside a stalled lift and walking to the wall panel. **M** marks the visit in replay.
+A guard gets the first chance to restore power. If an outage lasts about seven seconds and no guard is working on it, an available freight worker on the same circuit can take over. Watch for a worker crouching beside a stalled lift and walking to the service room, sometimes across the yard. **M** marks the visit in replay.
 
 A worker needs a clear view and time at the breaker. Dense smoke interrupts the check. Both workers and guards wait if someone is standing on a lift that would restart. You can interrupt a worker with the usual commands. Once the area is safe, they can try again. A damaged panel stays offline after inspection.
 
@@ -387,7 +408,7 @@ Get close, face the supervisor and tap **F** to **Cut ties**. If several actions
 
 The supervisor follows as soon as the ties come off. Tap **F** to have them wait somewhere safe while you get the case. If gunfire makes them stop or you lose contact, return and call **Follow**. Check **Tab** for their orange marker and status. Open doors for them and lead them into the active teal **X** after collecting the case. If they are waiting near the exit, face them and choose **Follow** from the interaction wheel.
 
-Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the four workers and guards. A successful rescue earns 20 conduct points.
+Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the 17 workers and guards. A successful rescue earns 20 conduct points.
 
 ### Escorting workers
 

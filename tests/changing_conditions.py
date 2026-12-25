@@ -22,7 +22,7 @@ with sync_playwright() as runner:
         Object.assign(p,{x:90,y:2450})
       }
       function front(westbound=false){
-        squall={start:16,westbound,speed:200,duration:29}
+        squall={start:16,westbound,speed:MW/16,duration:29}
       }
       const directions=new Set(),starts=new Set();
       for(let i=0;i<12;i++){

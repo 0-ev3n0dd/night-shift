@@ -21,7 +21,7 @@ with sync_playwright() as runner:
       const starts=new Set();
       for(let i=0;i<50;i++){
         entryIndex=i%9;reset();
-        check(civilians.filter(w=>!w.hostage).length===4&&civilians.length===5&&enemies.length===10,'staffing');
+        check(civilians.filter(w=>!w.hostage).length===17&&civilians.length===18&&enemies.length===38,'staffing');
         for(const w of civilians){
           check(!w.loadout&&!enemies.includes(w)&&w.task===(w.hostage?'captive':'work')&&w.hp,'worker');
           check(room(w)===w.zone&&!solid.some(r=>touches(w.x,w.y,r,15)),'spawn in wall');

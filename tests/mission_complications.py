@@ -30,12 +30,12 @@ with sync_playwright() as runner:
         time=6;trafficStep(1/hz);
         const truck=traffic.truck;
         if(priority!==undefined)truck.priority=priority;
-        while(truck.phase==='reverse'&&time<18)tick(1/hz);
+        while(truck.phase==='reverse'&&time<72)tick(1/hz);
         check(truck.phase==='dock','truck failed to dock');
         return traffic.diversion
       }
       function crossing(){
-        for(let i=0;i<20;i++){
+        for(let i=0;i<80;i++){
           deploy();const job=dock(30,true);
           if(job)return job
         }
@@ -48,9 +48,9 @@ with sync_playwright() as runner:
       function routes(){
         const seen=new Set([closestCell(security.desk)]);
         for(const a of seen)for(const b of a.links)
-          if(!seen.has(b)&&!outside(b.x,b.y)&&!blocked(b))seen.add(b);
+          if(!seen.has(b)&&!blocked(b))seen.add(b);
         for(const g of entries){
-          const inside=point(max(380,min(2820,g.x)),max(360,min(1900,g.y)));
+          const inside=entryInside(g);
           check(!g.d.access&&seen.has(closestCell(inside)),'isolated entry')
         }
         for(const at of [manifest.site,...manifest.stops,hostage,...civilians])
@@ -58,7 +58,7 @@ with sync_playwright() as runner:
       }
       let triggered=0,ordinary=0,detours=0,read=0,skipped=0;
       const starts=new Set();
-      for(let i=0;i<54;i++){
+      for(let i=0;i<220&&starts.size<siteChoices[0].length;i++){
         const hz=[30,60,120][i%3];
         deploy(0,i%9);
         const m=manifest,exit=layoutPlan.exit;
@@ -96,7 +96,7 @@ with sync_playwright() as runner:
         check(!traffic.diversion&&!d.secured&&!d.access&&traffic.truck.phase==='depart','late release');
         for(const door of doors)check(door.access===(layoutPlan.access.get(door)||null),'changed layout')
       }
-      check(starts.size===10&&read&&skipped&&detours&&ordinary,'insufficient coverage');
+      check(starts.size===siteChoices[0].length&&read&&skipped&&detours&&ordinary,'insufficient coverage');
 
       // Let an actual courier take the case during a closure. Their path
       // must diverge from the paper copy without revealing the new route.
@@ -110,7 +110,7 @@ with sync_playwright() as runner:
         check(m.sheet.path.some(a=>overlap(a.x,a.y,d,16)),'no affected order');
         Object.assign(p,{x:918,y:461,a:0});readOrder();Object.assign(p,far);
         latch(job);
-        const g=enemies.find(e=>e.round&&e!==security.inspector&&e.round.breakAt>100);
+        const g=enemies.find(e=>e.round&&e!==security.inspector&&e.round.breakAt>time+60);
         Object.assign(g,pos(m.site),{a:0});g.roll.confirmed=time;m.next=time;manifestStep();
         check(m.guard===g,'assignment under freight lock');
         for(let i=0;i<60&&!m.carrying;i++){tick();guardThink(g,1/60);manifestStep()}
@@ -158,7 +158,7 @@ with sync_playwright() as runner:
       let warning,engaged;
       for(let i=0;i<16&&!engaged;i++){
         deploy();
-        for(let j=0;j<21*30;j++){
+        for(let j=0;j<76*30;j++){
           update(1/30);
           if(traffic.truck&&!traffic.truck.priority)break;
           const job=traffic.diversion;

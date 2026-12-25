@@ -32,14 +32,15 @@ with sync_playwright() as runner:
         if(op!==3)check(previous[op]!==plan.zones.join(),'repeated objective');
         previous[op]=plan.zones.join();
         check(plan.access.size===7&&plan.cams.length===5,'layout counts');
-        check(enemies.length===10&&staffed(),'missing guard or operator');
-        // Traverse the actual walking grid without using exterior shortcuts.
+        check(enemies.length===38&&staffed(),'missing guard or operator');
+        // Check indoor continuity independently of the campus-wide walking grid.
+        check(linkedInterior(plan.access),"disconnected building");
         const reachable=new Set([closestCell(security.desk)]);
         for(const a of reachable)for(const b of a.links){
-          if(!reachable.has(b)&&!blocked(b)&&!outside(b.x,b.y))reachable.add(b)
+          if(!reachable.has(b)&&!blocked(b))reachable.add(b)
         }
         for(const g of entries){
-          const at=point(g.x+(g.x===320?42:g.x===2880?-42:0),g.y+(g.y===300?42:g.y===1960?-42:0));
+          const at=entryInside(g);
           check(reachable.has(closestCell(at)),'trapped entry '+JSON.stringify(at))
         }
         for(const t of [...targets,...enemies,...civilians]){
