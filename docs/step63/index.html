@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dock 09 • Paper Trail field trials</title>
+<style>
+:root{color-scheme:dark;--ink:#eff5f4;--muted:#a1b5bf;--rule:#2a4149;--a:#54ebcc;--b:#ffc15f}
+*{box-sizing:border-box}
+body{margin:0;background:#091116;color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1400px;margin:auto;padding:28px clamp(15px,3.4vw,60px)}
+header,nav,.bar,.summary,.legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,nav,.summary{justify-content:space-between}
+small,.eyebrow,th,button,select,output,.legend{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.055em;text-transform:uppercase}
+.eyebrow{color:var(--a)}small,th,p,footer{color:var(--muted)}
+h1{font-size:clamp(25px,3vw,38px);letter-spacing:-.035em;margin:.16em 0 .25em;line-height:1.2}
+h2{font-size:21px;margin:0}
+a{color:var(--a);text-underline-offset:4px}
+.summary{padding:14px 0;margin:16px 0 24px;border-block:1px solid var(--rule)}
+.summary b{font-size:24px;display:block;font-weight:600}
+nav{margin-bottom:14px}
+button,select{background:#16252d;color:var(--ink);border:1px solid #37515d;cursor:pointer;padding:10px 12px;border-radius:4px;max-width:100%}
+button:hover,select:hover{border-color:var(--a)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--b)}
+#inspect{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,29%);gap:22px}
+figure{margin:0}
+.legend{justify-content:space-between;padding:0 0 9px}
+.a{color:var(--a)}.b{color:var(--b)}
+svg{display:block;width:100%;background:#101f28;border:1px solid #35525d}
+#map text{font-family:ui-monospace,monospace;letter-spacing:3px;text-anchor:middle;font-weight:bold;paint-order:stroke;stroke:#0a151b;stroke-width:27px;stroke-linejoin:round}
+.bar{margin-top:12px;gap:9px}input{accent-color:var(--a);width:100px;flex:1;cursor:pointer}
+output{font-size:13px;text-transform:none}#play{width:89px}
+table{border-collapse:collapse;width:100%}td,th{text-align:right;padding:8px 0;border-bottom:1px solid var(--rule)}
+td:first-child,th:first-child{text-align:left;color:var(--muted)}
+td{font-size:14px}
+#note{font-size:14px;margin:15px 0 0}#route{font-size:13px}
+footer{margin-top:20px;padding-top:15px;border-top:1px solid var(--rule);font-size:13px}
+details{margin-top:17px}summary{cursor:pointer;font-weight:600}
+#details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:25px}
+#details p{font-size:14px}#details div{min-width:0}
+@media(max-width:880px){#inspect,#details{grid-template-columns:1fr}.summary{display:grid;grid-template-columns:1fr 1fr}.summary b{font-size:19px}.legend{font-size:10px}}
+</style>
+<main>
+<header><div><div class="eyebrow">Night Shift &nbsp; / &nbsp; Dock 09 &nbsp; · &nbsp; Phase 5C</div>
+<h1>Paper Trail field trials</h1><small>50 automated deployments &nbsp; · &nbsp; Operator &nbsp; · &nbsp; MX-4</small></div>
+<a href="runs.csv" download>Download run log ↓</a></header>
+<div class="summary" id="summary"></div>
+<nav><div><small id="pair"></small><h2 id="title"></h2></div>
+<div class="bar"><button id="prev" aria-label="Previous pair">←</button><select aria-label="Comparison" id="choice"></select>
+<button id="next" aria-label="Next pair">→</button></div></nav>
+<section id="inspect">
+<figure>
+<div class="legend"><span class="a">━━ Direct</span><span class="b" id="alt"></span><span>◇ Case start &nbsp; × Exit</span></div>
+<svg id="map" viewBox="-160 -160 12320 7120" role="img" aria-label="Matched player routes through the facility">
+<defs><pattern id="grid" width="400" height="400" patternUnits="userSpaceOnUse"><path d="M400 0H0V400" stroke="#20333e" stroke-width="6" fill="none"/></pattern></defs>
+<rect width="12000" height="6800" fill="url(#grid)"/>
+<g id="structures"></g><g id="markers"></g><g id="paths"></g>
+</svg>
+<div class="bar"><button id="play">Play 8×</button><input id="time" aria-label="Simulation time" type="range" min="0" step="0.01"><output id="clock"></output></div>
+<p id="note"></p>
+</figure>
+<aside>
+<table><thead><tr><th>Full run</th><th class="a">Direct</th><th class="b" id="variant"></th></tr></thead><tbody id="stats"></tbody></table>
+<p id="route"></p>
+</aside>
+</section>
+<details><summary>Room sequences and event logs</summary><div id="details"></div></details>
+<footer>Both operators start with the same case, exit, guards, civilians and weather. The direct plan starts at the closest marker by straight-line distance. Lines connect half-second samples. Return overlap is the mean share of samples within 120 map units of the other return path, measured in both directions. A stall means the driver stopped after six navigation retries. The time limit is 270 seconds. These trials measure the scripted player's behavior. Human difficulty remains untested.</footer>
+</main>
+<script src="trials.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const names={west:'West Transfer',power:'Cut D1',late:'Wait 110 s',walk:'Walk inside',rescue:'Rescue'};
+const note={
+ west:'Start at West Transfer regardless of the case location. The Admin pair uses the same start twice as a repeatability check.',
+ power:'Visit Dock Power and switch off D1 before approaching the case. The breaker can be restored during the run.',
+ late:'Defend the entry for 110 seconds before moving. The facility keeps running and a courier can relocate the case.',
+ walk:'Walk indoors and sprint in the yard when the path is clear. Compare the time to pickup and first detection.',
+ rescue:'After pickup, detour to free the captive supervisor. The escort can fall behind, lose contact or miss extraction.'
+};
+const titles=['WEST TERMINAL','BONDED','WAREHOUSE B','EAST POWER','RAIL DEPOT','FABRICATION','G01','G02','G03','D1',...port.districts.map(d=>d[0])];
+function rect(x,y,w,h,fill){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>'}
+$('structures').innerHTML=port.rooms.map(([x,y,X,Y])=>rect(x,y,X-x,Y-y,'#203743')).join('')+
+ port.props.map(([x,y,w,h,wall])=>rect(x,y,w,h,wall?'#77919e':'#334e5b')).join('')+
+ port.doors.map(d=>rect(...d,'#bcd1d9')).join('')+
+ port.footprints.map(([x,y,X,Y],i)=>'<text x="'+((X+x)/2)+'" y="'+(y-65)+'" font-size="126" fill="#b2c8d0">'+titles[i]+'</text>').join('');
+const count=fn=>trials.filter(fn).length;
+$('summary').innerHTML=[[count(r=>r.rank)+'/50','Extracted'],[count(r=>r.outcome==='lost'),'Killed'],[count(r=>r.outcome==='stalled'),'Stalls'],[count(r=>r.outcome==='cap'),'Time limits'],[count(r=>r.tagAt!==null),'Tag armed'],[count(r=>r.rescued),'Rescues']].map(([n,t])=>'<div><small>'+t+'</small><b>'+n+'</b></div>').join('');
+const pairs=trials.filter(r=>r.plan!=='direct');
+for(const r of pairs)$('choice').add(new Option(String(r.pair).padStart(2,'0')+'  '+names[r.plan]+' · '+r.origin,r.pair));
+const sec=t=>t==null?'—':t.toFixed(1)+' s';
+let rows,anim=0,last,limit;
+const stop=()=>{cancelAnimationFrame(anim);anim=0;$('play').textContent='Play 8×'};
+function select(id){
+ stop();
+ const r=pairs[(id-1+pairs.length)%pairs.length];
+ $('choice').value=r.pair;
+ rows=trials.filter(t=>t.pair===r.pair);
+ $('pair').textContent='Pair '+String(r.pair).padStart(2,'0')+' / 25   ·   Seed '+r.scenario;
+ $('title').textContent=r.origin+' → '+r.exit.toUpperCase();
+ $('variant').textContent=names[r.plan];$('alt').textContent='┄┄ '+names[r.plan];
+ $('note').textContent=note[r.plan];
+ const [x,y]=port.sites[r.site],e=port.entries[r.exit];
+ $('markers').innerHTML='<path d="M'+x+' '+y+'m-125 0 125 -125 125 125 -125 125Z M'+e.x+' '+e.y+'m-110 -110 220 220 m0 -220 -220 220" stroke="white" stroke-width="45" fill="#091116"/>';
+ const results={won:'Extracted',lost:'Killed',stalled:'Stalled',cap:'Time limit'};
+ const stats=[['Entry',t=>t.entry],['Outcome',t=>results[t.outcome]],['Elapsed',t=>sec(t.time)],['Case taken',t=>sec(t.pickup)],['Return',t=>t.rank?sec(t.time-t.pickup):'—'],['Spotted',t=>sec(t.contact)],['Tag armed',t=>sec(t.tagAt)],['Chirps',t=>t.pings],['Shots',t=>t.shots],['Health',t=>t.hp],['Rank',t=>t.rank||'—'],['Rescued',t=>t.rescued?'Yes':'No']];
+ $('stats').innerHTML=stats.map(([name,value])=>'<tr><td>'+name+'</td>'+rows.map(t=>'<td>'+value(t)+'</td>').join('')+'</tr>').join('');
+ $('route').textContent='Holding room · '+r.holding+'   /   Rain from '+(r.rainFrom==='W'?'west':'east')+
+   (r.sharedReturnPct==null?'':'   /   '+r.sharedReturnPct+'% return overlap');
+ $('details').innerHTML=rows.map((t,i)=>'<div><p class="'+(i?'b':'a')+'">'+(names[t.plan]||'Direct')+'</p><p>'+t.route.join(' → ')+'</p>'+t.events.map(([at,ev,z])=>sec(at)+' · '+ev+' · '+z).join('<br>')+'</div>').join('');
+ limit=Math.max(...rows.map(t=>t.time));$('time').max=limit;draw(limit)
+}
+function draw(t){
+ $('time').value=t;$('clock').textContent=sec(t)+' / '+sec(limit);
+ $('paths').innerHTML=rows.map((r,i)=>{
+  const sample=r.trace.filter(pt=>pt[0]<=t),next=r.trace[sample.length];
+  let [s,x,y]=sample.at(-1)||r.trace[0];
+  if(next&&s<=t){const f=(t-s)/(next[0]-s);x+=f*(next[1]-x);y+=f*(next[2]-y)}
+  const d=sample.map(p=>p[1]+','+p[2]).join(' ')+' '+x+','+y;
+  const color=i?'#ffc15f':'#54ebcc';
+  return '<polyline points="'+d+'" stroke="'+color+'" stroke-linejoin="round" stroke-width="'+(i?38:68)+'" stroke-dasharray="'+(i?'98 65':'none')+'" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="'+(i?70:114)+'" fill="'+color+'" stroke="#081014" stroke-width="24"/>'
+ }).join('')
+}
+function animate(now){
+ const t=Math.min(limit,Number($('time').value)+(now-last)*.008);
+ last=now;draw(t);
+ if(t>=limit)stop();else anim=requestAnimationFrame(animate)
+}
+$('choice').onchange=e=>select(+e.target.value);
+$('prev').onclick=()=>select(+$('choice').value-1);
+$('next').onclick=()=>select(+$('choice').value+1);
+$('time').oninput=e=>{stop();draw(+e.target.value)};
+$('play').onclick=()=>{if(anim)return stop();if(+$('time').value>=limit)draw(0);last=performance.now();$('play').textContent='Pause';anim=requestAnimationFrame(animate)};
+select(4)
+</script>
+</html>
