@@ -1281,7 +1281,7 @@ function capture(force=false){
  };
  const shift=shiftJob?{from:pos(shiftJob.g),at:pos(shiftJob.out),arrived:shiftJob.arrived}:
   time-security?.lastShift?.time<2.5?security.lastShift:null;
- track.push({time,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ track.push({time,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1342,13 +1342,14 @@ function replayFrame(dt){
   c.setLineDash([]);oval(to.x,to.y,49,49,local?gold:teal);c.restore()
  }
  // Evacuation removes a worker from later snapshots. Match by shift ID.
- for(const [x,y,hp,task,id,escorting,supervisor] of a.workers){
+ for(const [x,y,hp,task,id,escorting,supervisor,cargo] of a.workers){
   const [u,v]=b.workers.find(next=>next[4]===id)||[x,y];
   local(x+(u-x)*f,y+(v-y)*f,PI/4,()=>{
    box(-25,-25,50,50,'#081722');box(-19,-19,38,38,hp?supervisor?rescueColor:'#c6db52':'#ff9575');
    if(escorting)box(-13,-13,26,26,teal);
    if(supervisor)local(0,0,-PI/4,()=>label('H',0,0,29,'#081722'));
    if(task==='work')box(-11,-11,22,22,'#081722');
+   if(cargo)box(-9,-7,18,14,cargo===2?'#edbd73':'#65899c');
    if(task==='restrained'){oval(0,0,14,14,'#081722');oval(0,0,8,8,teal)}
   })
  }
@@ -2649,7 +2650,7 @@ function reset(destination='mission'){
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
- civilians=[];evacuated=0;hostage=null;
+ civilians=[];freightJobs=[];evacuated=0;hostage=null;
  if(training){if(security)security.inspector=null;setupRange();return}
  installLayout(destination!=='boot');installFixtures();
  enemies=rollSquad();
@@ -5223,6 +5224,7 @@ function advanceRounds(dt){
     hurt=.48;angleHit=atan2(-b.dx,b.dy);shake=5
    }else if(body?.civilian){
     if(p.action?.cuff===body)p.action=null;
+    leaveFreight(body);
     body.hp=0;body.task='down';body.path=[];body.command=body.escort=null;body.reaction=1;
     recordHarm(body,impactSource(body,b));
     play('body',.39,body,{wet:.23})
@@ -5307,6 +5309,54 @@ function machineField(at){
   }
  }
  return {level:min(1,level),pan:.85*side/max(.12,level)}
+}
+function drawFreightPads(){
+ for(const job of freightJobs)for(const pad of [job.load,job.store]){
+  local(pad.x,pad.y,pad.a,()=>{
+   for(const k of [-1,1])for(const j of [-1,1]){
+    const ink=pad===job.load?'#eac06b99':'#c5d7d99c';
+    box(k*16-1,j*13-1,2,-j*7,ink);
+    box(k*16-1,j*13-1,-k*8,2,ink)
+   }
+  })
+ }
+}
+// Project both the floor and carried tote in the operator's camera plane.
+function drawTote([u,v],angle,loaded){
+ const co=cos(angle),si=sin(angle);
+ const at=(x,y,h)=>[u+x*co+y*si,v+(x*si-y*co)*pitch()-h*Math.sqrt(2/3)];
+ function face(color,...points){
+  c.fillStyle=color;c.beginPath();
+  for(const q of points)c.lineTo(...at(...q));
+  c.closePath();c.fill()
+ }
+ function lid(x,y,h,color){
+  face(color,[-x,-y,h],[x,-y,h],[x,y,h],[-x,y,h])
+ }
+ const x=si>0?12:-12,y=co>0?-9:9;
+ face('#132635',[-x,y,0],[x,y,0],[x,y,14],[-x,y,14]);
+ face('#1b3547',[x,-y,0],[x,y,0],[x,y,14],[x,-y,14]);
+ for(const r of [-.85,-.6,.6,.85]){
+  line(...at(x*r,y,1),...at(x*r,y,13),'#496474',1.4);
+  line(...at(x,y*r,1),...at(x,y*r,13),'#577989',1.3)
+ }
+ face('#070e17',[x,-4,7],[x,4,7],[x,4,11],[x,-4,11]);
+ face('#d2d0b4',[-4,y,5],[4,y,5],[4,y,10],[-4,y,10]);
+ lid(13,10,14,'#74909e');lid(11,8,14,'#091521');
+ if(loaded){
+  lid(10,7,15,'#a57246');lid(10,6,16,'#c69056');lid(2,6,16,'#f3d28c');
+  line(...at(-10,0,16),...at(10,0,16),'#553723',.8)
+ }
+}
+function floorTotes(scenery){
+ for(const job of freightJobs){
+  const b=job.bin;
+  if(job.carrying||dist(b,p)>1000||!sightLine(p,b,12))continue;
+  drawOccluded(b,scenery,()=>local(b.x,b.y,p.a,()=>{
+   c.scale(1,1/pitch());oval(1,2,18,8,'#05090db5');
+   drawTote([0,0],b.a-p.a,job.loaded)
+  }))
+ }
 }
 function drawGrilles(){
  for(const {inlet,outlet,id} of ducts)for(const g of [inlet,outlet]){
@@ -7293,7 +7343,82 @@ function guardThink(e,dt){
 }
 // Paper Trail workers have local memories. They never join the radio,
 // the hostile roster or the set of bodies the player can search.
-let civilians=[],evacuated=0,hostage=null;
+let civilians=[],freightJobs=[],evacuated=0,hostage=null;
+// Each pair gives a place to stand and a direction to face. Keep the
+// handoff clear of door swings, mission sites and the middle of the aisles.
+const freightRuns=[
+ [[1090,410,0],[1170,690,1]], // Dispatch
+ [[570,1110,0],[790,1330,2]], // Staff supplies
+ [[1470,1870,2],[1550,1130,0]], // Receiving to Sorting
+ [[2650,1310,1],[2310,1110,3]] // Workshop
+];
+function freightPad([x,y,turn]){
+ const a=turn*PI/2;
+ return {stand:closestCell({x,y}),x:x+17*sin(a),y:y-17*cos(a),a}
+}
+function assignFreight(w){
+ const [load,store]=freightRuns[w.id].map(freightPad);
+ const job={load,store,bin:load,loaded:true,carrying:false,
+  handling:0,deliveries:0,ready:w.nextPlan};
+ freightJobs.push(job);
+ w.freight=job
+}
+function leaveFreight(w){
+ const job=w.freight;
+ if(!job)return;
+ job.handling=0;
+ if(!job.carrying)return;
+ // Leave the same tote within reach, even if startled mid-stride. Small
+ // floor props never join solid or the navigation graph.
+ const stand=closestCell(w);
+ let bin=pos(w);
+ for(const offset of [0,PI/2,-PI/2,PI]){
+  const a=w.a+offset,x=w.x+15*sin(a),y=w.y-15*cos(a);
+  if(!solid.some(r=>touches(x,y,r,14))){bin={x,y};break}
+ }
+ job.bin={...bin,stand,a:w.a};
+ job.carrying=false;
+ play('floor',.24,w,{height:3,rate:.85})
+}
+function freightStep(w,dt){
+ const job=w.freight;
+ w.task='work';
+ if(time<job.ready&&!w.path.length){w.speed=0;return}
+ // Stay at the same pad through both halves of a lift or set-down.
+ const destination=job.loaded?job.store:job.load;
+ const pad=job.handling?job.at:job.carrying?destination:job.bin;
+ const goal=pad.stand;
+ if(dist(w,goal)>=3||workerBlocked(goal)){
+  job.handling=0;
+  if(!w.path.length&&time>=w.nextPlan){
+   w.path=workerPath(w,null,null,goal);
+   w.nextPlan=time+1.2+w.id*.14;
+   w.stuck=0
+  }
+  walkWorker(w,dt,!job.carrying?52:job.loaded?35:46,false,null);
+  return
+ }
+ w.path=[];w.speed=0;
+ if(!facePoint(w,pad,dt)||!clearView(w,pad))return;
+ const before=job.handling;
+ job.at=pad;
+ job.handling=min(1,before+dt/1.2);
+ if(before<.5&&job.handling>=.5){
+  job.carrying=!job.carrying;
+  if(job.carrying)play('cloth',.22,w,{rate:.88});
+  else{
+   job.bin=pad;
+   if(job.loaded)job.deliveries++;
+   play('floor',job.loaded?.26:.16,w,{height:3,rate:job.loaded?.75:1.08});
+   job.loaded=!job.loaded
+  }
+ }
+ if(job.handling>=1){
+  job.handling=0;w.nextPlan=time;
+  if(!job.carrying)job.ready=time+2+w.id*.42
+ }
+}
+
 function shiftCivilian(at,id,zone,seed){
  return {...pos(at),civilian:true,id,zone,a:seed%tau,hp:1,duck:0,
   task:'work',path:[],nextLook:id*.04,nextPlan:1+id*.63,station:seed,
@@ -7309,7 +7434,9 @@ function staffFloor(){
   // Vary stations with the existing shift without rerolling guard traits.
   const seed=enemies[id].x+enemies[id].y*7;
   const at=free[Math.floor(seed)%free.length];
-  civilians.push(shiftCivilian(at,id,zone,seed))
+  const worker=shiftCivilian(at,id,zone,seed);
+  assignFreight(worker);
+  civilians.push(worker)
  }
  const zone=layoutPlan.holding,at=point(...sitePool[zone]);
  hostage={...shiftCivilian(at,4,zone,zone*11),hostage:true,task:'captive',wrists:1,duck:.78};
@@ -7369,6 +7496,7 @@ function commandWorker(w,id){
  const fear=time<w.panicUntil ? .64 : w.danger ? .22 : 0;
  const respond=time+.12+w.id*.04+cost/range*.13+fear;
  const threat=id==='coverWorker'&&w.danger?w.danger:from;
+ leaveFreight(w);
  w.command={id,from:pos(threat),respond,until:respond+10}
 }
 function workerCovered(at,threat){
@@ -7405,6 +7533,7 @@ function alarmWorker(w,source,kind){
  // A distant sound must not replace a person still in view.
  if(!visual&&w.seenUntil>time&&dist(w,source)>95)return;
  if(fresh){
+  leaveFreight(w);
   w.freeze=time+.23+w.id*.065;
   w.path=[];w.task='startled';w.nextPlan=w.freeze
  }else if(dist(source,w.danger)>100)w.nextPlan=min(w.nextPlan,time+.15);
@@ -7429,7 +7558,7 @@ function workerSees(w){
 function workerBlocked(cell){
  return nearbyDoors(cell).some(d=>touches(cell.x,cell.y,d,16))
 }
-function workerPath(w,coverFrom=null,leader=null){
+function workerPath(w,coverFrom=null,leader=null,freight=null){
  const start=closestCell(w);
  if(!start)return [];
  const danger=coverFrom||w.danger,origin=danger||w;
@@ -7437,14 +7566,15 @@ function workerPath(w,coverFrom=null,leader=null){
  const people=[p,...enemies,...civilians].filter(o=>o!==w&&o.hp&&dist(o,w)<350&&
   !(leader&&o.escort?.moving));
  const pool=patrolPools[zone];
- const goal=leader||(!danger&&pool?.length?pool[Math.floor(w.station+=37)%pool.length]:null);
+ const goal=freight||leader||(!danger&&pool?.length?pool[Math.floor(w.station+=37)%pool.length]:null);
  if(!danger&&!goal)return [];
  // A bounded flood considers only reachable refuges. Sample sight lines
  // sparsely and reward cover that would hide a crouching worker.
  const queue=[start],parent=new Map([[start,null]]);
  let best=start,score=danger?away+30:0;
- for(let i=0;i<queue.length&&i<(leader?1000:370);i++){
+ for(let i=0;i<queue.length&&i<(freight?2000:leader?1000:370);i++){
   const cell=queue[i];
+  if(cell===freight){best=cell;break}
   if(leader&&dist(cell,goal)<38&&clearView(cell,goal)){best=cell;break}
   if(danger&&(coverFrom||i%5===0)&&dist(w,cell)>(coverFrom?25:55)){
    const gap=dist(cell,danger);
@@ -7459,11 +7589,17 @@ function workerPath(w,coverFrom=null,leader=null){
    }
   }else if(goal&&dist(cell,goal)<dist(best,goal))best=cell;
   for(const next of cell.links){
-   if(parent.has(next)||workerBlocked(next)||(!leader&&!danger&&room(next)!==zone)||
+   if(parent.has(next)||workerBlocked(next)||(freight?outside(next.x,next.y):!leader&&!danger&&room(next)!==zone)||
       (danger&&dist(next,danger)<min(away-12,125))||
       people.some(o=>dist(o,next)<33))continue;
    parent.set(next,cell);queue.push(next)
   }
+ }
+ // A partial path could leave a carrier pacing against a shut door.
+ if(freight){
+  if(best!==freight)return [];
+  // A passing guard can nudge a worker off the mark within one cell.
+  if(start===best)return [start]
  }
  const path=[];
  for(let a=best;a!==start;a=parent.get(a))path.push(a);
@@ -7564,6 +7700,9 @@ function workerStep(w,dt){
  if(w.command&&time>=w.command.until){
   w.command=null;w.path=[];w.nextPlan=time
  }
+ if(w.freight&&!w.danger&&!w.command){
+  freightStep(w,dt);workerPose(w,dt,false,false);return
+ }
  const order=w.command,following=order&&time>=order.respond;
  const stopped=following&&order.id==='stopWorker';
  const frozen=!following&&time<w.freeze;
@@ -7619,7 +7758,7 @@ function workerPose(w,dt,stopped,hiding,frozen=false){
  const joined=w.task==='restrained'||w.task==='captive'?1:binding;
  w.wrists+=(joined-w.wrists)*(1-Math.exp(-dt*19));
  w.hands+=(Number(!!stopped)-w.hands)*(1-Math.exp(-dt*10));
- const crouch=w.escort?(w.escort.moving?0:.78):hiding&&!frozen?1:.78*w.wrists;
+ const crouch=w.escort?(w.escort.moving?0:.78):hiding&&!frozen?1:max(.78*w.wrists,.96*sin(PI*(w.freight?.handling||0)));
  w.duck+=(crouch-w.duck)*(1-Math.exp(-dt*7));
  w.shield+=(Number(!!hiding)-w.shield)*(1-Math.exp(-dt*12));
  yieldWorker(w,p,dt);
@@ -8727,14 +8866,22 @@ function operator(o,origin){
    const jacket='#314c60',trim='#61819a',hi=o.hostage?'#ec823b':'#c6db52',tape='#e5f1d7';
    const swing=sin(phase)*stride,protect=o.shield*(1-fall);
    const cap=joint(shift,lean+2,eye+10);
+   const job=o.freight,reach=sin(PI*(job?.handling||0));
+   const hold=job?.carrying?1:reach;
+   const crate=(x,h)=>joint(shift+x,17+lean*(1-reach),h+(22+stride*sin(phase)*.85)*(1-reach),'contact');
+   const cargo=()=>drawTote(crate(0,0),delta,job.loaded);
    function sleeve(k){
     const swingY=k*12*swing;
     const top=joint(shift+k*13,lean,eye-2);
     const raised=o.hands*(1-fall);
-    const elbow=blend(joint(shift+k*(15+6*protect+7*raised),lean-2+swingY*.55+6*protect,eye-13+10*protect+12*raised),
+    let elbow=blend(joint(shift+k*(15+6*protect+7*raised),lean-2+swingY*.55+6*protect,eye-13+10*protect+12*raised),
      joint(shift+k*16,lean+4,eye-14),o.wrists);
-    const palm=blend(joint(shift+k*(14-4*protect+9*raised),lean+3+swingY*(1-protect),eye-22+30*protect+stride*7+35*raised),
+    let palm=blend(joint(shift+k*(14-4*protect+9*raised),lean+3+swingY*(1-protect),eye-22+30*protect+stride*7+35*raised),
      joint(shift+k*4,lean+15,eye-13),o.wrists);
+    if(hold){
+     elbow=blend(elbow,joint(shift+k*17,lean+4,eye-14),hold);
+     palm=blend(palm,crate(k*12,9),hold)
+    }
     limb(top,elbow,8,jacket,trim);limb(elbow,palm,7,jacket,trim);
     span(blend(top,elbow,.3),blend(top,elbow,.45),7,tape);
     dot(palm,4.5,4.5,dark);dot(palm,3.5,3.5,'#a88a68');
@@ -8748,7 +8895,10 @@ function operator(o,origin){
     }
    }
    const near=sn>0?1:-1,front=cs<-.5&&o.wrists>.3;
+   const back=job?.carrying&&cs>.6;
    if(!front)sleeve(-near);
+   if(back)sleeve(near);
+   if(job?.carrying&&cs>=0)cargo();
    limb(hips,chest,22,o.hostage?'#98401f':'#72882e',hi);
    span(joint(shift,lean,28),joint(shift,lean,eye),2,'#424a30');
    for(const k of [-1,1]){
@@ -8774,8 +8924,9 @@ function operator(o,origin){
     box(-5,6,10,2,pale?'#687b81':'#845122');
     for(const k of [-1,1])box(k*6-1,-4,2,7,'#b075225f')
    });
+   if(job?.carrying&&cs<0)cargo();
    if(front)sleeve(-near);
-   sleeve(near);
+   if(!back)sleeve(near);
    return
   }
   limb(hips,chest,own?20:25,belt,pack);
@@ -9569,7 +9720,7 @@ function scene({distance:d,body,origin}){
  const actors=civilians.length?[...enemies,...civilians]:enemies;
  const observed=probe?new Set(actors.filter(e=>e.hp&&probeSees(probe,e))):null;
  if(observed)for(const e of observed)if(!casters.includes(e))casters.push(e);
- c.drawImage(map,0,0);drawGrilles();drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
+ c.drawImage(map,0,0);drawFreightPads();drawGrilles();drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
@@ -9615,6 +9766,7 @@ function scene({distance:d,body,origin}){
  drawClouds();
  if(primed)throwGuide();
  const scenery=drawArchitecture(origin);
+ floorTotes(scenery);
  // Only the inspected leaf fades out of the foreground clipping mask.
  const beyond=probe&&scenery.filter(r=>r!==probe.door);
  for(const f of fixtures)if(!f.exterior&&(f.kind==='light'||f.kind==='breaker')&&dist(f,p)<1150&&!obscured(eyePos,f))
