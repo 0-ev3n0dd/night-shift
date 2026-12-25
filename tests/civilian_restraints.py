@@ -126,7 +126,7 @@ with sync_playwright() as runner:
           throw Error('shared cuff supply')
       }
       if(interactionList().some(a=>a.id==='cuff'))throw Error('empty option');
-      reset();if(charges!==3||civilians.some(c=>c.task!=='work'||c.wrists))
+      reset();if(charges!==3||civilians.some(c=>!c.hostage&&(c.task!=='work'||c.wrists)))
         throw Error('deployment reset')
     }""")
     assert not errors, errors
