@@ -341,6 +341,10 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 Check the briefing before choosing an entrance. Paper Trail moves the case between ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
 
+In the South Yard, listen for the reversing alarm and watch the marked bays. A truck backs in, parks for 16 seconds and pulls out. The next truck uses the other bay. Both drivers wait for people or obstructions to clear.
+
+A parked truck gives you temporary cover. When the amber lights come back on, the operator releases cover and the truck is about to leave. You can track it on the map and in replay. The engine can mask quiet footsteps nearby.
+
 In **Paper Trail**, look for four unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
 
 Watch the blue totes to anticipate foot traffic. One worker carries freight from Receiving to Sorting. Three shorter runs move supplies around Dispatch, the Staff Room and the Workshop. Workers collect full totes from gold-striped lifts, walk more slowly under load and return empties from pale-striped lifts. In replay, a gold center marks a loaded tote and a blue center marks an empty one.

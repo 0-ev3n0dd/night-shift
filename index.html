@@ -89,6 +89,8 @@ function partition(vertical,axis,start,end,breaks=[],thick=24,external=false){
  segment(end)
 }
 wall(0,0,MW,30);wall(0,0,30,MH);wall(MW-30,0,30,MH);wall(0,MH-30,MW,30);
+const yardBoundary=props.at(-1);
+
 partition(false,1960,303,2897,[480,1100,1600,2100,2650],34,true);
 partition(false,300,303,2897,[1070,2610],34,true);
 for(let x of [320,2880])partition(true,x,317,1943,[900],34,true);
@@ -350,6 +352,23 @@ function alertLoop(pa){
  }
  return buf
 }
+// Seamless diesel pulses and the reversing alarm share the world bus.
+function truckLoop(alarm){
+ const hz=24000,buf=ac.createBuffer(1,hz,hz),data=buf.getChannelData(0);
+ let seed=56,rumble=0;
+ for(let i=0;i<hz;i++){
+  const t=i/hz,a=t*tau;
+  if(alarm){
+   data[i]=.36*ramp(t,0,.014)*(1-ramp(t,.29,.34))*(sin(976*a)+.16*sin(1952*a));
+   continue
+  }
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  rumble+=.085*(seed/2147483648-1-rumble);
+  const phase=41*a+.17*sin(3*a);
+  data[i]=.28*sin(phase)+.22*sin(2*phase)+(.21*sin(3*phase)+rumble)*(.6+.37*sin(phase))
+ }
+ return buf
+}
 function mixer(){
  if(!ac||master)return;
  master=ac.createGain();master.gain.value=muted?0:mixVolume;
@@ -363,12 +382,12 @@ function mixer(){
    convolver.connect(worldBus);verb[id]=convolver
   }catch(error){console.warn('Using direct sound for '+id,error)}
  }
- bed=['rain','machinery','radio','pa'].map((name,i)=>{
-  let src=ac.createBufferSource(),gain=ac.createGain();src.buffer=i<2?sample(name,0,true):alertLoop(i===3);src.loop=true;
+ bed=['rain','machinery','radio','pa','engine','reverse'].map((name,i)=>{
+  let src=ac.createBufferSource(),gain=ac.createGain();src.buffer=i<2?sample(name,0,true):i<4?alertLoop(i===3):truckLoop(i===5);src.loop=true;
   const eq=ac.createBiquadFilter(),pan=ac.createStereoPanner();
   eq.Q.value=.2;gain.gain.value=0;
   src.connect(eq);eq.connect(gain);gain.connect(pan);pan.connect(worldBus);src.start();
-  return {gain,eq,pan}
+  return {gain,eq,pan,src}
  });
  ambient=true
 }
@@ -397,6 +416,17 @@ function adjustBeds(){
           1800+8400*plant.level,plant.pan);
  bedLevel(bed[2],.104*radioActivity,out?1550:3400,0);
  bedLevel(bed[3],.086*paActivity,out?1050:2600,0);
+ const truck=traffic?.truck;
+ if(truck){
+  const source=truckSpeaker(truck),mix=spatial(source,true,26);
+  const gain=mix.level*(1-ramp(dist(source,p),510,840));
+  const drive=truck.speed/116;
+  bed[4].src.playbackRate.setTargetAtTime(.9+.68*drive,t,.16);
+  bedLevel(bed[4],gain*(.22+.15*drive),min(mix.cutoff,750+drive*900),mix.pan);
+  bedLevel(bed[5],truck.phase==='reverse'?.17*gain:0,mix.cutoff,mix.pan)
+ }else{
+  bedLevel(bed[4],0,900,0);bedLevel(bed[5],0,1500,0)
+ }
  applyHearing(live)
 }
 function spaceAt(pt){
@@ -768,6 +798,7 @@ function stampHit(r,b,material){
  const mark={x:door?x*r.u+y*r.v:x,y:door?y*r.u-x*r.v:y,
   z:b.z,top:Math.abs(b.z-coverHeight(r))<.001&&b.slope<0,
   size:(b.pellet?1.1:1.9)+rand()*.7,material};
+ if(r.vehicle)mark.y-=r.y;
  let list=scars.get(r);
  if(!list)scars.set(r,list=[]);
  if(list.length>=32)list.shift();
@@ -778,7 +809,7 @@ function drawScars(r,X,Y,dx,dy,len){
  if(!list)return;
  for(const m of list){
   if(m.z>coverHeight(r)+.01)continue;
-  let x=m.x,y=m.y;
+  let x=m.x,y=r.vehicle?m.y+r.y:m.y;
   if(r.type==='door'){
    x=r.hx+m.x*r.u-m.y*r.v;y=r.hy+m.x*r.v+m.y*r.u
   }
@@ -1281,7 +1312,9 @@ function capture(force=false){
  };
  const shift=shiftJob?{from:pos(shiftJob.g),at:pos(shiftJob.out),arrived:shiftJob.arrived}:
   time-security?.lastShift?.time<2.5?security.lastShift:null;
- track.push({time,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const truck=traffic?.truck;
+ const vehicle=truck&&{x:truck.x,y:truck.y,trip:truck.trip,phase:truck.phase,blocked:truck.blocked};
+ track.push({time,vehicle,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1298,6 +1331,10 @@ function replayFrame(dt){
  label('AFTER ACTION   /   '+ops[op][0],32,32,16,gold,'left');label(a.goal,W-32,32,14,white,'right');
  c.save();c.translate(x,y);c.scale(z,z);
  c.drawImage(map,0,0);box(0,0,MW,MH,'#031321a6');
+ if(a.vehicle){
+  const t=a.vehicle,next=b.vehicle;
+  truckMap({x:t.x,y:next?.trip===t.trip?t.y+(next.y-t.y)*f:t.y})
+ }
  for(const plume of a.smoke){
   c.save();traceRim(plume,plume.rim);c.globalAlpha=plume.opacity;
   c.fillStyle='#a1c9db77';c.fill();c.lineWidth=6;c.strokeStyle='#cdf5ffbb';c.stroke();c.restore()
@@ -1787,6 +1824,7 @@ function markers(){
 }
 
 function coverHeight(r){
+ if(r.vehicle)return r.cab?73:96;
  if((r.source||r).ruined)return r.panel?0:9;
  return r.type==='desk'?38:r.type==='crate'?42:r.type==='wall'?98:r.type==='door'?84:r.type==='rack'?89:r.type==='plant'?74:r.type==='locker'?85:91
 }
@@ -1819,7 +1857,7 @@ function guardVisible(e,x,y,d){
 function findPlayerCover(dx=0,dy=0){
  const speed=hypot(dx,dy);
  let best=null,score=Infinity;
- for(let r of training?solid:props){
+ for(let r of coverSurfaces()){
   if(r.ruined)continue;
   if(p.x<r.x-52||p.x>r.x+r.w+52||p.y<r.y-52||p.y>r.y+r.h+52)continue;
   for(let [nx,ny,face,lo,hi] of [[0,1,r.y+r.h,r.x,r.x+r.w],[0,-1,r.y,r.x,r.x+r.w],[1,0,r.x+r.w,r.y,r.y+r.h],[-1,0,r.x,r.y,r.y+r.h]]){
@@ -1928,7 +1966,7 @@ function connectedCorner(b){
  const atEnd=(end-t)*dir<=inset+4;
  const xy=(along,normal)=>b.nx?point(normal,along):point(along,normal);
  let outside;
- for(const r of training?solid:props){
+ for(const r of coverSurfaces()){
   if(r.ruined||r.type==='door'||(coverHeight(r)<shoulder)!==b.low)continue;
   const lo=b.nx?r.x:r.y,hi=lo+(b.nx?r.w:r.h);
   if(hi-lo<38)continue;
@@ -2016,7 +2054,7 @@ function attachCover(b){
   let more=true;
   while(more){
    more=false;
-   for(let r of training?solid:props){
+   for(let r of coverSurfaces()){
     if(r.type!=='crate'||r.ruined)continue;
     let face=b.nx?r.x+(b.nx>0?r.w:0):r.y+(b.ny>0?r.h:0);
     let lo=b.nx?r.y:r.x,hi=lo+(b.nx?r.h:r.w);
@@ -2635,12 +2673,99 @@ function strikeCover(b,hit){
  (b.crossed??=new Set()).add(r);
  return true
 }
+// A single dispatcher alternates the two south access lanes. Coordinates
+// refer to the rear bumper. The cab faces south, even while backing in.
+const loadingLanes=[{x:1776,stop:2060},{x:2208,stop:2266}];
+let traffic=null;
+function truckAtGate(){
+ const lane=loadingLanes[traffic.trip%loadingLanes.length];
+ const t={type:'truck',x:lane.x-40,y:MH+86,w:80,h:192,lane,
+  trip:traffic.trip++,phase:'reverse',speed:0,blocked:false,hold:0,brake:false};
+ // Separate heights keep shots, occlusion and the drawn cab in agreement.
+ t.parts=[{type:'truck',vehicle:t,x:t.x,y:t.y,w:80,h:132},
+          {type:'truck',vehicle:t,cab:true,x:t.x,y:t.y+132,w:80,h:60}];
+ solid.push(...t.parts);
+ traffic.truck=t
+}
+function truckBlocks(cell){
+ const t=traffic?.truck;
+ return t&&cell.y>2000&&touches(cell.x,cell.y,t,17)
+}
+function coverSurfaces(){
+ if(training)return solid;
+ const t=traffic?.truck;
+ return t?.phase==='dock'?props.concat(t):props
+}
+// Reserve the full swept width, including vault landings. Test the leading
+// bumper only, so a truck can pull away from someone behind it.
+function truckClearance(t,dir){
+ const front=dir<0?t.y:t.y+t.h;
+ let room=Infinity;
+ function obstacle(x,y,w,h,margin){
+  if(x+w<=t.x||x>=t.x+t.w)return;
+  const gap=dir<0?front-y-h:y-front;
+  // A pedestrian can step diagonally across a bumper corner.
+  if(gap>=-h)room=min(room,max(0,gap-margin))
+ }
+ function person(o){
+  let x=o.x,y=o.y,X=x,Y=y;
+  const v=o.action;
+  if(v?.vault){X=v.x+v.dx*v.range;Y=v.y+v.dy*v.range}
+  obstacle(min(x,X)-15,min(y,Y)-15,Math.abs(X-x)+30,Math.abs(Y-y)+30,22)
+ }
+ person(p);
+ for(const e of enemies)person(e);
+ for(const w of civilians)person(w);
+ for(const r of solid){
+  if(r.vehicle===t||r===yardBoundary||r.ruined||r.y+r.h<t.lane.stop-10)continue;
+  obstacle(r.x,r.y,r.w,r.h,10)
+ }
+ return room
+}
+function trafficStep(dt){
+ if(!traffic||dt<=0)return;
+ const t=traffic.truck;
+ if(!t){if(time>=traffic.next)truckAtGate();return}
+ if(t.phase==='dock'){
+  if(time<t.depart)return;
+  if(p.brace?.r===t||p.brace?.turn?.next.r===t)releaseCover();
+  t.phase='depart';t.hold=time+.8
+ }
+ const backing=t.phase==='reverse',dir=backing?-1:1;
+ const remaining=backing?t.y-t.lane.stop:MH+86-t.y;
+ const gap=truckClearance(t,dir),clear=min(remaining,gap);
+ const maxSpeed=backing?82:116,braking=145;
+ if(gap<.1){t.blocked=true;t.hold=time+.6}
+ else if(time>=t.hold)t.blocked=false;
+ const target=time<t.hold?0:min(maxSpeed,Math.sqrt(2*braking*clear));
+ t.brake=t.blocked||time<t.hold||target<t.speed;
+ t.speed=min(max(0,clear/dt),max(t.speed-braking*dt,min(target,t.speed+74*dt)));
+ const travel=min(clear,t.speed*dt);
+ t.y+=dir*travel;
+ t.parts[0].y=t.y;t.parts[1].y=t.y+132;
+ if(remaining-travel>.001)return;
+ if(backing){
+  t.phase='dock';t.speed=0;t.brake=true;t.depart=time+16;
+  play('latch',.45,{x:t.lane.x,y:t.y},{rate:.6,wet:.14});
+  return
+ }
+ solid=solid.filter(r=>r.vehicle!==t);
+ traffic.truck=null;traffic.next=time+12
+}
+function truckMap(t){
+ if(!t||t.y>=MH)return;
+ const x=t.x,y=t.y;
+ box(x,y,80,min(192,MH-y),'#0a121a');
+ box(x+5,y,70,min(128,MH-y),'#819ba3');
+ if(y+140<MH)box(x+5,y+135,70,min(51,MH-y-135),gold)
+}
 function reset(destination='mission'){
  relief=shiftJob=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
  ripples=[];standby=adaptation=beamExposure=0;
  training=destination==='range'||destination==='hub';
+ traffic=destination==='mission'?{trip:0,next:6,truck:null}:null;
  planOps();fixtures=[];circuits=[];
  for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){
   const restore=r.panel&&r.ruined;
@@ -3878,7 +4003,7 @@ function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null){
  let t=max(min(x,X),min(y,Y),0);
  let end=min(max(x,X),max(y,Y),range);
  if(t>=range||t>end)continue;
- if(z>0&&(r.ruined||r.type==='desk'||r.type==='crate')){
+ if(z>0&&(r.vehicle||r.ruined||r.type==='desk'||r.type==='crate')){
   let top=coverHeight(r);
   if(z+slope*t>top){
    if(slope>=0||z+slope*end>top)continue;
@@ -5294,6 +5419,9 @@ function ductPath(from,to){
 }
 // Both listeners and patrols use this field. The generator ramps up
 // locally on standby while fans on a failed mains circuit stay silent.
+function truckSpeaker(t){
+ return {x:t.lane.x,y:t.phase==='reverse'?t.y-2:t.y+t.h+2}
+}
 function machineField(at){
  let level=0,side=0;
  if(!training){
@@ -5305,6 +5433,8 @@ function machineField(at){
    if(at===p)side+=strength*((o.x-at.x)*cos(p.a)+(o.y-at.y)*sin(p.a))/max(d,24);
    level+=strength
   }
+  const truck=traffic?.truck;
+  if(truck&&zone===15)add(truckSpeaker(truck),.33+.27*truck.speed/116,340);
   for(const m of machines)if(m.zone===zone&&powered(zone)){
    add(m,zone===generatorZone?.62+.58*standby/startupSeconds:.96,410)
   }
@@ -5461,7 +5591,7 @@ function nearbyDoors(cell){
  return cell.gates??=doors.filter(d=>(cell.x-d.hx)**2+(cell.y-d.hy)**2<120*120)
 }
 function blocked(cell,actor){
- return nearbyDoors(cell).some(d=>(d.access||wedgeKnown(d,actor)||d.open&&!d.moving)&&touches(cell.x,cell.y,d,16))
+ return truckBlocks(cell)||nearbyDoors(cell).some(d=>(d.access||wedgeKnown(d,actor)||d.open&&!d.moving)&&touches(cell.x,cell.y,d,16))
 }
 function closestCell(pt){
  let base=Math.floor(pt.y/20)*strideN+Math.floor(pt.x/20),best,score=Infinity;
@@ -7716,7 +7846,7 @@ function workerSees(w){
 // Use the same grid as patrols, but never plan to open a door. Test
 // the actual rotated leaf, including partially open and moving doors.
 function workerBlocked(cell){
- return nearbyDoors(cell).some(d=>touches(cell.x,cell.y,d,16))
+ return truckBlocks(cell)||nearbyDoors(cell).some(d=>touches(cell.x,cell.y,d,16))
 }
 function workerPath(w,coverFrom=null,leader=null,freight=null){
  const start=closestCell(w);
@@ -8292,7 +8422,7 @@ function update(dt){
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  for(const w of civilians)workerStep(w,dt);
  if(civilians.length)evacuateWorkers();
- aidStep(dt);radioTick();shiftTick(dt);
+ aidStep(dt);radioTick();shiftTick(dt);trafficStep(dt);
 }
 // Orthographic projection. Height travels opposite the camera's ground vector.
 readProfile();
@@ -8337,8 +8467,17 @@ function frameAim(dt){
 function lift(h){
  c.translate(sin(p.a)*h*Math.SQRT2,-cos(p.a)*h*Math.SQRT2)
 }
+// Split only the rendered perimeter. Pedestrians and pathfinding retain
+// the continuous yard boundary while the two freight tunnels stay open.
 const blocks=[];
-for(let r of props){
+const southWall=[];
+let edge=0;
+for(const lane of loadingLanes){
+ southWall.push({...yardBoundary,x:edge,w:lane.x-64-edge});
+ edge=lane.x+64
+}
+southWall.push({...yardBoundary,x:edge,w:MW-edge});
+for(let r of props.filter(r=>r!==yardBoundary).concat(southWall)){
  let count=r.type==='wall'?Math.ceil(max(r.w,r.h)/105):1;
  let w=r.w/(r.w>r.h?count:1),h=r.h/(r.h>=r.w?count:1);
  for(let i=0;i<count;i++)blocks.push({...r,w,h,x:r.x+(w<r.w?w*i:0),y:r.y+(h<r.h?h*i:0),source:r})
@@ -8382,6 +8521,122 @@ function timberFace(len,height){
  }
  c.drawImage(timberSkin,0,0,len,height)
 }
+// The road extends into a dark freight tunnel. The striped threshold is
+// still the pedestrian map limit, even when a truck occupies the lane.
+function yardRoad(){
+ for(const lane of loadingLanes){
+  const x=lane.x,y=lane.stop;
+  box(x-64,MH-30,128,315,'#121b22');
+  for(const k of [-1,1]){
+   box(x+54*k,y,3,MH-y-30,'#ded5a87d');
+   for(let i=y;i<MH-42;i+=29)box(x+49*k,i,2,16,'#e5d2917a');
+   for(let i=0;i<4;i++)line(x+k*51,y+5+i*11,x+k*40,y+11+i*11,'#e2ac4a9e',4);
+   box(x+k*57,MH-31,5,189,'#3c4547')
+  }
+  box(x-55,y-3,112,4,'#e5c7739e');
+  label('BAY  '+(lane===loadingLanes[0]?'A':'B'),x,y+79,17,'#ddd3b581');
+  for(let i=-60;i<56;i+=14)line(x+i,MH-30,x+i+8,MH-19,'#b77f32',6);
+  const shade=c.createLinearGradient(0,MH-10,0,MH+170);
+  shade.addColorStop(0,'#05091000');shade.addColorStop(1,'#080e14');
+  box(x-64,MH-10,128,295,shade)
+ }
+ const t=traffic?.truck;
+ if(!t)return;
+ const x=t.lane.x,y=t.y;
+ c.save();c.globalAlpha*=truckFade(t);
+ box(x-43,y-3,89,t.h+10,'#02050870');box(x-39,y,78,t.h+5,'#020508be');
+ c.globalCompositeOperation='lighter';
+ for(const k of [-1,1]){
+  const u=x+30*k;
+  glow(u,y-4,t.brake?46:22,t.brake?'#ff321baf':'#ed1f155e');
+  if(t.phase==='reverse')glow(u,y-14,46,'#f9eac06b');
+  if(t.phase==='depart')glow(u,y+t.h+29,94,'#ffe4a061')
+ }
+ c.restore()
+}
+function truckFade(t){return 1-ramp(t.y,MH-40,MH+86)}
+function truckFlash(t){return t.phase!=='dock'&&(reduce||sin(time*9)>0)}
+function truckTire(x,travel){
+ oval(x,13,14,13,'#070c10');oval(x,13,10,10,'#1a2024');
+ oval(x,13,7,7,'#899396');oval(x,13,5,5,'#34414a');
+ for(let i=0;i<6;i++){
+  const a=i*tau/6+travel/13;
+  oval(x+4*cos(a),13+4*sin(a),.88,.88,'#acb1a8')
+ }
+}
+// Face coordinates run along the edge and up from pavement level.
+function truckFace(r,side,Y){
+ const t=r.vehicle,cab=r.cab,len=side?r.h:r.w;
+ const paint=t.trip%2?'#b07039':'#39828d',metal='#859197',dark='#101a23';
+ box(0,0,len,26,'#09121a');box(0,9,len,11,'#394653');
+ if(side){
+  if(cab){
+   box(0,19,60,52,paint);box(5,39,52,28,dark);
+   box(9,42,44,22,'#264559');box(12,44,37,3,'#82b4be');
+   box(36,41,3,24,dark);box(5,23,2,43,'#23373f');box(11,34,10,3,dark);
+   box(46,32,13,4,'#f4cd82');truckTire(32,t.y)
+  }else{
+   box(0,22,len,74,'#71858b');box(4,26,len-8,66,'#415761');
+   for(let i=7;i<128;i+=8){
+    box(i,27,4,64,'#2b404d');box(i,27,1,64,'#859399')
+   }
+   box(0,52,len,16,paint);box(0,51,len,2,'#c6ceb9');
+   for(let x=0;x<len-8;x+=16)box(x,24,8,3,x%32?'#e9e0b4':'#ae3426');
+   for(const x of [25,54])truckTire(x,t.y);
+   box(78,6,40,13,'#51616a');box(80,8,36,9,'#253640')
+  }
+ }else if(cab){
+  box(1,15,78,57,paint);box(4,40,72,28,dark);
+  box(7,42,66,24,'#254153');box(8,58,63,6,'#547483');
+  line(12,43,34,49,dark,2);line(42,43,64,49,dark,2);
+  box(17,14,46,22,dark);
+  for(let h=17;h<36;h+=4)box(18,h,44,1,metal);
+  for(const u of [4,64]){box(u,18,12,10,dark);box(u+1,20,10,6,t.phase==='depart'?white:'#c3ac79')}
+  box(4,8,72,6,'#627077');box(31,9,18,6,'#e9c767')
+ }else if(Y===r.y){
+  box(0,19,80,77,metal);box(3,22,74,71,'#425662');
+  for(let h=25;h<91;h+=6)box(4,h,72,1.6,'#273942');
+  box(39,22,2,70,dark);
+  for(const x of [13,31,48,66]){
+   box(x-1,26,3,63,dark);box(x,27,1,62,'#afbcbb');
+   for(const z of [30,58,84])box(x-2,z,6,3,metal)
+  }
+  box(2,10,76,11,dark);box(26,13,28,5,'#d2c598');
+  for(const u of [5,62]){
+   box(u,12,13,6,t.brake?'#ff3c21':'#a92d25');
+   if(t.phase==='reverse')box(u+4,13,5,4,white);
+   if(t.brake)glow(u+6,15,14,'#ff2a1499')
+  }
+ }else box(0,16,len,80,'#263942')
+}
+function truckRoof(r){
+ const t=r.vehicle;
+ local(r.x,r.y,0,()=>{
+  if(r.cab){
+   box(0,0,80,60,'#15222e');box(2,1,76,57,t.trip%2?'#b0723c':'#377780');
+   box(5,5,70,33,'#1c353f');box(7,6,66,30,t.trip%2?'#cc905a':'#508892');
+   for(let x=13;x<70;x+=9)box(x,11,3,20,'#15232e62');
+   box(5,39,70,14,'#101f29');box(7,41,66,9,'#416278');
+   box(9,42,62,2,'#91b7c4');box(2,54,76,3,'#a8b5ae');
+   for(let x of [3,68])box(x,57,9,3,t.phase==='depart'?white:'#bead7a');
+   for(let x of [10,62]){
+    box(x-2,5,12,7,'#15212b');box(x,6,8,4,truckFlash(t)?'#ffce58':'#a56419');
+    if(truckFlash(t))glow(x+4,8,18,'#ffa730bf')
+   }
+  }else{
+   box(0,0,80,132,'#162731');box(2,2,76,128,'#909c9b');
+   box(5,4,70,123,'#536976');
+   for(let y=7;y<125;y+=9){
+    box(6,y,68,4,'#354a56');box(6,y,68,1,'#a2afb0')
+   }
+   for(const x of [3,74])for(let y=7;y<130;y+=12)box(x,y,2,3,'#263944');
+   box(15,39,50,45,'#293e4a');box(16,40,48,43,t.trip%2?'#87552f':'#2a626b');
+   label(t.trip%2?'27':'14',40,61,29,'#dce4d6');
+   for(let x of [5,63])box(x,0,12,3,t.brake?'#ff3c21':'#83251b')
+  }
+  c.save();c.globalAlpha*=.55;c.drawImage(grit,0,0,r.w,r.h,0,0,r.w,r.h);c.restore()
+ })
+}
 function structure(r,origin){
  let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
  let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
@@ -8402,7 +8657,7 @@ function structure(r,origin){
  let elapsed=max(0,min(.25,(weather-(r.drawTime??weather))/1000));
  r.opacity=r.opacity===undefined?target:target+(r.opacity-target)*Math.exp(-elapsed*19);
  r.drawTime=weather;
- c.save();c.globalAlpha=r.opacity;
+ c.save();c.globalAlpha=r.opacity*(r.vehicle?truckFade(r.vehicle):1);
  function face(X,Y,dx,dy,len,shade){
   c.save();c.transform(dx,dy,sx*Math.SQRT2,-cy*Math.SQRT2,X,Y);
   if(door&&r.shattered&&len>50){
@@ -8410,7 +8665,8 @@ function structure(r,origin){
   }
   let red=x===635||x===3005||x===180;
   box(0,0,len,height,door?'#88502d':crate?'#896445':cargo?(red?'#773624':'#274b60'):'#344149');
-  if(door){
+  if(r.vehicle)truckFace(r,dy,Y);
+  else if(door){
    box(2,2,len-4,height-4,'#3c2c24');box(5,5,len-10,height-10,'#97552c');
    if(len>50&&height>55){
     box(16,37,58,28,'#141d20');
@@ -8567,7 +8823,7 @@ function structure(r,origin){
  c.save();lift(height);
  if(door){box(x,y,w,h,'#442f20');box(x+2,y+2,w-4,h-4,'#eda940')}
  else {
-  if(training)annexTop(r);else if(!src.panel)c.drawImage(map,x,y,w,h,x,y,w,h);
+  if(r.vehicle)truckRoof(r);else if(training)annexTop(r);else if(!src.panel)c.drawImage(map,x,y,w,h,x,y,w,h);
   if(src.ruined){
    box(x,y,w,h,'#241a15');
    for(let j=3;j<w-8;j+=10)box(x+j,y+3+j%3*3,7,max(3,h-9-j%3*4),'#876849')
@@ -8603,6 +8859,7 @@ function structure(r,origin){
 function drawArchitecture(origin,parts){
  let sx=sin(p.a),cy=cos(p.a);
  let list=parts||blocks.concat(doors.filter(d=>!d.ruined));
+ if(!parts&&traffic?.truck)list.push(...traffic.truck.parts);
  for(let r of list){
   r.depth=((r.cy??r.y+r.h/2)-p.y)*cy-((r.cx??r.x+r.w/2)-p.x)*sx;
   r.side=(r.x+r.w/2-p.x)*cy+(r.y+r.h/2-p.y)*sx
@@ -9892,7 +10149,7 @@ function scene({distance:d,body,origin}){
  const actors=civilians.length?[...enemies,...civilians]:enemies;
  const observed=probe?new Set(actors.filter(e=>e.hp&&probeSees(probe,e))):null;
  if(observed)for(const e of observed)if(!casters.includes(e))casters.push(e);
- c.drawImage(map,0,0);drawFreightPads();drawGrilles();drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
+ c.drawImage(map,0,0);yardRoad();drawFreightPads();drawGrilles();drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
@@ -11310,6 +11567,7 @@ function floorPlan(print=false,layout=null){
   box(a.x,a.y,a.w,a.h,wall?'#adc2ca':'#101f2b');
   if(!wall)box(a.x+4,a.y+4,a.w-8,a.h-8,'#405461')
  }
+ if(!layout&&!print)truckMap(traffic?.truck);
  for(let d of doors){
   
   if(!layout&&!print&&d.ruined)continue;
