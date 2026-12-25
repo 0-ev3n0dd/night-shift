@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Next milestone** — Phase 5C, Step 62 — Consequences lasting through extraction (proposed)
+**Next milestone** — Phase 5C, Step 63 — Paper Trail replayability and balance testing (proposed)
 
-**Last gameplay release** — [#78](https://github.com/0-ev3n0dd/night-shift/pull/78) includes Step 60 mission complications. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51848836621) succeeded at `fafe713`.
+**Last gameplay release** — [#79](https://github.com/0-ev3n0dd/night-shift/pull/79) shipped Step 61 changing conditions, followed by [#80](https://github.com/0-ev3n0dd/night-shift/pull/80) expanding Dock 09 to 19 buildings. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51854624118) succeeded at `873ab79`.
 
-**In development** — [Step 61](https://github.com/0-ev3n0dd/night-shift/pull/79) awaits release. The requested Dock 09 expansion on `feature/dock09-expansion` builds on Step 61. Review and release in that order. Step 62 remains next.
+**In development** — [Phase 5C, Step 62](https://github.com/0-ev3n0dd/night-shift/pull/81) on `feature/extraction-step62` adds a persistent case alarm in Paper Trail. Gameplay commit `375cd8b` awaits release.
 
-For Step 62, carry a consequence of the player's earlier choices in Paper Trail through the return to extraction. Verify that it survives case pickup, respects what guards actually know, leaves the exit reachable and clears on retry.
+For Step 63, playtest 50 Paper Trail deployments on the expanded port. Record entry, case site, exit, route, elapsed time, alarms and rescues. Track when shift changes, outages, deliveries, rain, the supervisor or civilian traffic change the player's decisions. Compare repeated solutions and document balance issues before adding mechanics.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Mission complications deployed, changing conditions on branch |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Changing conditions and expanded Dock 09 deployed, extraction consequences on branch |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -135,8 +135,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 58. Phase 5C moving objectives (deployed).
 59. Phase 5C optional intelligence (deployed).
 60. Phase 5C mission complications (deployed).
-61. Phase 5C changing conditions (implemented on branch).
-62. Phase 5C consequences lasting through extraction (proposed next).
+61. Phase 5C changing conditions (deployed).
+62. Phase 5C consequences lasting through extraction (implemented on branch).
+63. Phase 5C Paper Trail replayability and balance testing (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -250,9 +251,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] A patrol guard can move the Paper Trail case once. A dispatch slip, sightings and the Security desk help track the case. Interrupted transfers leave it recoverable.
 - [x] Optional transfer orders in Dispatch and Security show a planned route and timing on the map. The case tag supersedes the plan.
 - [x] A priority delivery can temporarily lock one interior freight door in Paper Trail. Blue lights, two warning tones and the live map give players time to intervene or detour.
-- [x] A passing downpour in Paper Trail masks quiet sounds according to listener location, roof and door state. Players can follow it on the map and in replay (on branch).
-- [x] Expand Dock 09 to 19 buildings with multi-room facilities, a shared yard and six electrical rooms serving 98 rooms (on branch).
-- [ ] Consequences lasting through extraction.
+- [x] A passing downpour in Paper Trail masks quiet sounds according to listener location, roof and door state. Players can follow it on the map and in replay.
+- [x] Expand Dock 09 to 19 buildings with multi-room facilities, a shared yard and six electrical rooms serving 98 rooms.
+- [x] In Paper Trail, a confirmed report to staffed Security arms the case alarm through extraction. Nearby guards can investigate chirps after pickup. D1 pauses the alarm and disabling the console stops it (on branch).
 - [ ] Playtest repeated Paper Trail deployments across routine shifts, maintenance outages, deliveries, supervisor movements and civilian occupancy. Track repeated solutions and which decisions changed across 50 runs.
 
 ## Work across every phase
@@ -399,5 +400,8 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#78](https://github.com/0-ev3n0dd/night-shift/pull/78) / `fafe713` | Phase 5C, Step 60 released | GitHub Pages confirmed mission complications. The workspace proxy returned HTTP 403 for the public game URL. |
 | `feature/conditions-step61` | Phase 5C, Step 61 — Changing conditions | Verified directional rain, quiet and loud footsteps, open and destroyed entrances, power loss during transfer at 30, 60 and 120 Hz, recovery, replay and rendered audio. Visual review led to clipping rain streaks to the yard. One downpour per Paper Trail deployment. Sight lines stay unchanged. Human headphone tuning remains open. Awaiting release. Next proposed step is consequences lasting through extraction. |
 | `feature/dock09-expansion` | Requested Dock 09 expansion after Step 61 | Expanded to 98 rooms across 19 buildings, 30 grouped breakers in six service rooms, a zoomable map, new objective sites, staff and freight. Checked all insertions, indoor and yard connectivity, power isolation, physical service visits, standby, camera feeds and map selection in Chromium. Tested 80 deployments, all 35 case starts and freight cycles at 30, 60 and 120 Hz. Larger rosters and travel times need balance testing on desktop hardware. Awaiting release. Continue with Step 62. |
+| [#79](https://github.com/0-ev3n0dd/night-shift/pull/79) / `589681f` | Phase 5C, Step 61 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51854514624) succeeded for changing conditions. |
+| [#80](https://github.com/0-ev3n0dd/night-shift/pull/80) / `873ab79` | Dock 09 expansion released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51854624118) succeeded. GitHub's copy of the deployed commit matched the local release byte for byte and passed the Chromium campus suite. The workspace proxy returned 403 on the public URL, so the public page itself remains unverified. |
+| `feature/extraction-step62` / `375cd8b` | Phase 5C, Step 62 — Consequences lasting through extraction | Verified quiet and reported pickups, interrupted calls, lasting alarms, all nine exits across 30, 60 and 120 Hz, local hearing through doors and vents, rain masking, D1 recovery, console cuts, replay, audio and reset. Fixed a countdown rounding error. Checked the HUD and map at 1000 × 600. The 330-unit hearing range and eight-second cadence still need playtesting across full return routes. Awaiting release. Next proposed step is the 50-run balance review. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
