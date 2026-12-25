@@ -349,6 +349,10 @@ In **Paper Trail**, a guard can move the manifest once during the mission. You c
 
 The ring around **A** on the map marks a moving signal. Out of sight, the battery tag updates every five seconds, even during a blackout. Interrupt the courier with a stun, a distraction that draws them away, or a lockdown and look for the case where they stopped. Hold **F** to take it once it’s on the ground. The original extraction point stays the same.
 
+In **Paper Trail**, blue chevrons on the first truck mark a priority delivery. When it docks, two tones and flashing blue lights can warn that a freight door will lock in five seconds. Check **Tab** for a blue **!** at the crossing. Opening the door during the warning cancels the lock.
+
+Blue stripes on the door and **II** on the map indicate a locked crossing. Follow another route or check the map for the release countdown. You can also breach with **Shift + F**, disable the Security console or cut power to Receiving, Security or either side of the door. The courier may detour, so a printed transfer order can be out of date. Extraction stays at the original **X**.
+
 In the South Yard, listen for the reversing alarm and watch the marked bays. A truck backs in, parks for 16 seconds and pulls out. The next truck uses the other bay. Both drivers wait for people or obstructions to clear.
 
 A parked truck gives you temporary cover. When the amber lights come back on, the operator releases cover and the truck is about to leave. You can track it on the map and in replay. The engine can mask quiet footsteps nearby.

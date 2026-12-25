@@ -74,6 +74,10 @@ with sync_playwright() as runner:
       changeTask(e,'patrol',{x:1600,y:1680},20);
       tick(300);
       check(wedgeKnown(gate,e)&&!gate.open&&!e.alert&&!report,'guard probes without player fix');
+      // Slower patrols can still be turning at 2.5s. Allow up to half a
+      // second more for lateral progress, keeping the discovery deadline.
+      for(let i=0;i<60&&Math.abs(e.x-1600)<=50;i++)tick(1);
+      check(!gate.open&&!e.alert&&!report,'guard forced the door or found the player');
       check(Math.abs(e.x-1600)>50,'guard detour '+[e.x,e.y]);
       const d=setup(1);
       d.access='lock';hold();check(!d.wedge&&charges===2,'lock');

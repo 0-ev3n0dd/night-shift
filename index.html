@@ -1316,8 +1316,10 @@ function capture(force=false){
  const vehicle=truck&&{x:truck.x,y:truck.y,trip:truck.trip,phase:truck.phase,blocked:truck.blocked};
  const alarm=lockdown&&{active:lockdown.active,doors:lockdown.planned.filter(g=>
   lockdown.active?g.d.secured===lockdown:lockWarning(g.d)).map(g=>[g.x,g.y])};
+ const job=traffic?.diversion;
+ const diversion=job&&{...pos(job.gate),active:job.active};
  const parcel=manifest&&!manifest.site.done&&{...pos(manifest.site),moving:manifest.carrying};
- track.push({time,parcel,alarm,vehicle,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ track.push({time,parcel,alarm,diversion,vehicle,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1341,6 +1343,11 @@ function replayFrame(dt){
  for(const plume of a.smoke){
   c.save();traceRim(plume,plume.rim);c.globalAlpha=plume.opacity;
   c.fillStyle='#a1c9db77';c.fill();c.lineWidth=6;c.strokeStyle='#cdf5ffbb';c.stroke();c.restore()
+ }
+ if(a.diversion){
+  const {x,y,active}=a.diversion;
+  label(active?'FREIGHT LOCK':'FREIGHT WARNING',MW/2,120,60,freightInk);
+  oval(x,y,48,48,freightInk)
  }
  if(a.alarm){
   const color=a.alarm.active?'#ff7157':gold;
@@ -1532,6 +1539,7 @@ function rollLayout(index){
 function previewFor(i){return pending[i]??=rollLayout(i)}
 function siteNames(plan){return plan.zones.map(z=>rooms[z][4]).join(' + ')}
 function planOps(){
+ endFreightLock();
  manifest=null;report=null;transmissions=[];sequence=0;
  track=[];nextSample=0;intel={event:null,contacts:0,discoveries:0,interrupted:0,received:0,dropped:0};
  layoutPlan=previewFor(op);
@@ -1562,7 +1570,7 @@ function atConsole(){
  return !training&&!security.offline&&room(p)===7&&touches(p.x,p.y,consoleDesk,45)
 }
 function cutSecurity(){
- security.offline=true;security.exposure=0;endLockdown();
+ security.offline=true;security.exposure=0;endFreightLock();endLockdown();
  security.terminal={x:consoleDesk.x+consoleDesk.w/2,y:consoleDesk.y-2,z:44,kind:'console'};
  for(const d of doors)if(d.access==='lock')d.access=null;
  const g=security.operator;
@@ -1707,9 +1715,16 @@ function securityMap(plan,unit,live){
   oval(0,0,unit,unit,'#08141c');oval(0,0,unit*.59,unit*.59,col)
  });
  for(const [d,access] of live?doors.filter(d=>d.access).map(d=>[d,d.access]):plan.access){
+  if(live&&traffic?.diversion?.gate.d===d)continue;
   const x=d.x+d.w/2,y=d.y+d.h/2;
   const col=access==='lock'?gold:'#ff6252';
   box(x-unit,y-unit,unit*2,unit*2,'#06111b');label(live&&d.secured?'A':access==='lock'?'L':'×',x,y,unit*1.8,col)
+ }
+ if(live&&traffic?.diversion){
+  const {gate:{x,y},active}=traffic.diversion;
+  oval(x,y,unit*1.35,unit*1.35,freightInk);
+  oval(x,y,unit*1.11,unit*1.11,'#06111b');
+  label(active?'II':'!',x,y,unit*1.6,freightInk)
  }
  if(live&&lockdown&&!lockdown.active)for(const {x,y,d} of lockdown.planned)if(lockWarning(d)){
   box(x-unit,y-unit,unit*2,unit*2,'#06111b');label('!',x,y,unit*1.8,gold)
@@ -2945,6 +2960,8 @@ function truckAtGate(){
  t.parts=[{type:'truck',vehicle:t,x:t.x,y:t.y,w:80,h:132},
           {type:'truck',vehicle:t,cab:true,x:t.x,y:t.y+132,w:80,h:60}];
  solid.push(...t.parts);
+ // Only some loads require a clear freight crossing.
+ t.priority=op===0&&t.trip===0&&Math.random()<.5;
  traffic.truck=t
 }
 function truckBlocks(cell){
@@ -2982,8 +2999,61 @@ function truckClearance(t,dir){
  }
  return room
 }
+// The first inbound load can reserve one internal crossing for unloading.
+// Work from the shipment plan, never the player's current route or intel.
+const freightInk='#71caff';
+function warnFreightLock(truck){
+ if(op!==0||!truck.priority||facilityBusy()||!powered(11)||!repeaterOnline())return;
+ const gates=insideLinks.filter(g=>g.d&&g.rooms.some(z=>[5,9,10,11,12,13,14].includes(z)));
+ gates.sort((a,b)=>dist(a,truck)-dist(b,truck));
+ function crossing(path){
+  return gates.find(g=>path.some(a=>overlap(a.x,a.y,g.d,16))&&canSecure(g,null))
+ }
+ // Prefer the transfer lane. If it has no safe crossing, check the
+ // outbound route from the original site to the inside of the exit.
+ let gate=manifest&&!manifest.moved&&crossing(manifest.sheet.path);
+ if(!gate){
+  const {x,y}=entries[layoutPlan.exit];
+  const inside=point(max(380,min(2820,x)),max(360,min(1900,y)));
+  gate=crossing(route(point(...layoutPlan.sites[0]),inside,true))
+ }
+ if(!gate)return;
+ traffic.diversion={gate,start:time+5,until:truck.depart,active:false};
+ cue([640,640])
+}
+function endFreightLock(){
+ const job=traffic?.diversion;
+ if(!job)return;
+ traffic.diversion=null;
+ const {gate}=job;
+ // Another owner may have taken over this door during the warning.
+ if(gate.d.secured===job){
+  releaseLocks();
+  play('latch',.35,gate,{impact:true})
+ }
+}
+function freightLockStep(){
+ const job=traffic.diversion;
+ if(!job)return;
+ const {gate,active}=job,d=gate.d;
+ if(traffic.truck?.phase!=='dock'||time>=job.until||facilityBusy()||
+    !powered(11)||!lockPowered(gate)||d.open||d.turn||d.moving||d.wedge||
+    d.breached||d.ruined||(active?d.secured!==job:d.access)){
+  endFreightLock();return
+ }
+ if(active||time<job.start)return;
+ // Never shut a door on someone, move a warning or isolate a room.
+ if(!canSecure(gate,null)){endFreightLock();return}
+ job.active=true;
+ latchPowered(gate,job);
+}
+function freightLabel(job){
+ const left=Math.ceil(max(0,(job.active?job.until:job.start)-time));
+ return 'FREIGHT  /  '+(job.active?'RELEASE':'LOCK')+' IN '+left+'s'
+}
 function trafficStep(dt){
  if(!traffic||dt<=0)return;
+ freightLockStep();
  const t=traffic.truck;
  if(!t){
   if(!lockdown&&time>=traffic.next)truckAtGate();
@@ -3011,6 +3081,7 @@ function trafficStep(dt){
  if(remaining-travel>.001)return;
  if(backing){
   t.phase='dock';t.speed=0;t.brake=true;t.depart=time+16;
+  warnFreightLock(t);
   play('latch',.45,{x:t.lane.x,y:t.y},{rate:.6,wet:.14});
   return
  }
@@ -3154,7 +3225,7 @@ function interactionList(expanded=false){
    const braced=doorHeld(d)&&d.defender.doorDuty.felt;
    if(d.access==='sealed')add('sealed',d,'Barricade','Check route');
    else{
-    const title=d.wedge?'Wedged door':braced?'Braced door':d.access?(d.secured?'Powered lock':'Mechanical lock'):'Door';
+    const title=d.wedge?'Wedged door':braced?'Braced door':d.access?(traffic?.diversion?.gate.d===d?'Freight lock':d.secured?'Powered lock':'Mechanical lock'):'Door';
     if(pickable(d)&&!keys.ShiftLeft)add('pick',d,title,'Pick lock');
     // Sprint replaces Open for this press without changing the saved wheel choice.
     if(keys.ShiftLeft&&!d.open)add('kick',d,title,d.access?'Breach':'Kick');
@@ -6053,6 +6124,7 @@ let lockdown=null;
 function facilityBusy(){return report||lockdown||security.alarm>time}
 function requestLockdown(order){
  if(!traffic||!onDesk())return;
+ endFreightLock();
  if(lockdown){
   lockdown.until=max(lockdown.until,time+24);
   return
@@ -6115,7 +6187,7 @@ function lockPowered(g){
  return !security.offline&&powered(7)&&g.rooms.every(powered)
 }
 function releaseLocks(){
- for(const d of doors)if(d.secured&&((d.secured!==lockdown&&d.secured!==report)||!lockPowered(d.lockGate))){
+ for(const d of doors)if(d.secured&&((d.secured!==lockdown&&d.secured!==report&&d.secured!==traffic?.diversion)||!lockPowered(d.lockGate))){
   if(d.access==='lock')d.access=null;
   d.secured=d.lockGate=null
  }
@@ -8972,6 +9044,12 @@ function truckRoof(r){
    for(const x of [3,74])for(let y=7;y<130;y+=12)box(x,y,2,3,'#263944');
    box(15,39,50,45,'#293e4a');box(16,40,48,43,t.trip%2?'#87552f':'#2a626b');
    label(t.trip%2?'27':'14',40,61,29,'#dce4d6');
+   if(t.priority){
+    box(20,89,40,28,'#0f2430');
+    for(const y of [94,105]){
+     line(24,y+6,40,y,freightInk,4);line(40,y,56,y+6,freightInk,4)
+    }
+   }
    for(let x of [5,63])box(x,0,12,3,t.brake?'#ff3c21':'#83251b')
   }
   c.save();c.globalAlpha*=.55;c.drawImage(grit,0,0,r.w,r.h,0,0,r.w,r.h);c.restore()
@@ -9119,7 +9197,7 @@ function structure(r,origin){
    }else{
     box(57,28,24,34,'#111c20');
     if(r.secured){
-     box(61,48,16,9,'#fc7642');
+     box(61,48,16,9,traffic?.diversion?.gate.d===r?freightInk:'#fc7642');
      for(let j=0;j<3;j++)box(62,33+j*4,13,2,'#988561')
     }else{
      oval(69,45,9,10,gold);oval(69,47,3,3,'#271e18');box(67,39,4,8,'#271e18')
@@ -9150,13 +9228,19 @@ function structure(r,origin){
   lift(height);c.translate(hx,hy);c.rotate(r.angle);
   box(0,-8,90,16,'#271e18');box(1,-7,88,13,'#bc7533');box(1,-5,88,3,'#efa852');
   box(4,-3,82,8,'#63432b');oval(5,0,3,3,'#23292b');box(68,-5,12,9,'#292b29');box(71,-3,15,3,'#e7d9a5');
-  if(lockWarning(r)){
+  const freight=traffic?.diversion?.gate.d===r;
+  if(freight&&!r.access){
+   const lit=reduce||sin(time*8)>0;
+   box(26,-7,38,14,'#131c21');
+   for(const x of [30,40,50])box(x,-4,7,8,lit?freightInk:'#295782');
+   if(lit)glow(45,0,34,'#52baffab')
+  }else if(lockWarning(r)){
    const lit=reduce||sin(time*9)>0;
    box(26,-7,38,14,'#171819');box(29,-4,32,8,lit?gold:'#99531c');
    if(lit)glow(45,0,34,'#ffb31b9f')
   }
   if(r.access){
-   const color=r.secured?'#fc7642':r.access==='lock'?gold:'#ff6147';
+   const color=freight?freightInk:r.secured?'#fc7642':r.access==='lock'?gold:'#ff6147';
    box(1,-7,88,14,'#131c21');
    for(let x=4;x<84;x+=14)line(x,-6,x+7,6,color,6)
   }
@@ -12009,6 +12093,7 @@ function floorPlan(print=false,layout=null){
  if(!print){
   const linked=repeaterOnline(),statusSize=min(12,MW*z/60);
   if(lockdown)label(lockdownLabel(lockdown),W/2,H-48,statusSize,lockdown.active?'#ff7157':gold);
+  else if(traffic?.diversion)label(freightLabel(traffic.diversion),W/2,H-48,statusSize,freightInk);
   if(hostage){
    const status=hostage.safe?'SAFE':!hostage.hp?'DOWN':hostage.task==='captive'?
     rooms[hostage.zone][4]:hostage.escort?.moving?'FOLLOWING':'WAITING';
@@ -12064,10 +12149,15 @@ function hud(){
  if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
  const card=interactionHUD(w,h);
+ const job=traffic?.diversion;
+ const warning=!msg&&job&&!job.active&&!card&&!p.dressing;
+ if(warning){
+  msg=freightLabel(job)+'  /  '+job.gate.rooms.map(z=>rooms[z][4]).join(' ↔ ')
+ }
  if(msg&&state==='live'&&!wheel){
- const l=msg.length*8+32,aiming=gun.steady>=.35;
+ const l=(warning?msg.length*9.2:msg.length*8)+32,aiming=gun.steady>=.35;
  const cx=aiming?w-32-l/2:m,top=card?h-223:aiming?h-190:h*.765;
- box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,gold);
+ box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,warning?freightInk:gold);
  if(p.action?.body)box(cx-l/2,top+30,l*min(1,p.action.age/(p.action.search?p.action.span:gripTime)),3,teal);
  if(p.action?.cuff||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
  if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
