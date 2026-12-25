@@ -11,7 +11,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Last gameplay release** — [#79](https://github.com/0-ev3n0dd/night-shift/pull/79) shipped Step 61 changing conditions, followed by [#80](https://github.com/0-ev3n0dd/night-shift/pull/80) expanding Dock 09 to 19 buildings. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51854624118) succeeded at `873ab79`.
 
-**In development** — Phase 5C, Step 62 on `feature/extraction-step62` adds a persistent case alarm in Paper Trail. Gameplay commit `375cd8b` awaits release.
+**In development** — [Phase 5C, Step 62](https://github.com/0-ev3n0dd/night-shift/pull/81) on `feature/extraction-step62` adds a persistent case alarm in Paper Trail. Gameplay commit `375cd8b` awaits release.
 
 For Step 63, playtest 50 Paper Trail deployments on the expanded port. Record entry, case site, exit, route, elapsed time, alarms and rescues. Track when shift changes, outages, deliveries, rain, the supervisor or civilian traffic change the player's decisions. Compare repeated solutions and document balance issues before adding mechanics.
 
@@ -400,8 +400,8 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#78](https://github.com/0-ev3n0dd/night-shift/pull/78) / `fafe713` | Phase 5C, Step 60 released | GitHub Pages confirmed mission complications. The workspace proxy returned HTTP 403 for the public game URL. |
 | `feature/conditions-step61` | Phase 5C, Step 61 — Changing conditions | Verified directional rain, quiet and loud footsteps, open and destroyed entrances, power loss during transfer at 30, 60 and 120 Hz, recovery, replay and rendered audio. Visual review led to clipping rain streaks to the yard. One downpour per Paper Trail deployment. Sight lines stay unchanged. Human headphone tuning remains open. Awaiting release. Next proposed step is consequences lasting through extraction. |
 | `feature/dock09-expansion` | Requested Dock 09 expansion after Step 61 | Expanded to 98 rooms across 19 buildings, 30 grouped breakers in six service rooms, a zoomable map, new objective sites, staff and freight. Checked all insertions, indoor and yard connectivity, power isolation, physical service visits, standby, camera feeds and map selection in Chromium. Tested 80 deployments, all 35 case starts and freight cycles at 30, 60 and 120 Hz. Larger rosters and travel times need balance testing on desktop hardware. Awaiting release. Continue with Step 62. |
-
-For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
 | [#79](https://github.com/0-ev3n0dd/night-shift/pull/79) / `589681f` | Phase 5C, Step 61 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51854514624) succeeded for changing conditions. |
 | [#80](https://github.com/0-ev3n0dd/night-shift/pull/80) / `873ab79` | Dock 09 expansion released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51854624118) succeeded. GitHub's copy of the deployed commit matched the local release byte for byte and passed the Chromium campus suite. The workspace proxy returned 403 on the public URL, so the public page itself remains unverified. |
 | `feature/extraction-step62` / `375cd8b` | Phase 5C, Step 62 — Consequences lasting through extraction | Verified quiet and reported pickups, interrupted calls, lasting alarms, all nine exits across 30, 60 and 120 Hz, local hearing through doors and vents, rain masking, D1 recovery, console cuts, replay, audio and reset. Fixed a countdown rounding error. Checked the HUD and map at 1000 × 600. The 330-unit hearing range and eight-second cadence still need playtesting across full return routes. Awaiting release. Next proposed step is the 50-run balance review. |
+
+For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
