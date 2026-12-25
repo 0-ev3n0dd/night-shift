@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Next milestone** — Phase 5C, Step 60 — Mission complications (proposed)
+**Next milestone** — Phase 5C, Step 61 — Changing conditions (proposed)
 
-**Last gameplay release** — [#76](https://github.com/0-ev3n0dd/night-shift/pull/76) includes Step 58 moving objectives. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51832686094) succeeded at `7b9b80b`.
+**Last gameplay release** — [#77](https://github.com/0-ev3n0dd/night-shift/pull/77) includes Step 59 optional intelligence. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51835971595) succeeded at `e158f72`.
 
-**In development** — Step 59 optional intelligence is on `feature/intel-step59` and awaits release.
+**In development** — Step 60 mission complications are on `feature/complications-step60` and await release.
 
-For Step 60, introduce a mission complication that can change the player's route during Paper Trail. Give the player a visible or audible warning. Verify that the case and extraction remain reachable with or without transfer intelligence.
+For Step 61, introduce a change in facility conditions that alters visibility or sound during Paper Trail. Make its onset perceptible and test how players and guards adapt, including during a transfer or power outage.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Moving manifest deployed, optional intelligence on branch |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Optional intelligence deployed, mission complications on branch |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -133,8 +133,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 56. Phase 5B vehicle arrivals and departures (deployed).
 57. Phase 5B facility lockdowns (deployed).
 58. Phase 5C moving objectives (deployed).
-59. Phase 5C optional intelligence (implemented on branch).
-60. Phase 5C mission complications (proposed next).
+59. Phase 5C optional intelligence (deployed).
+60. Phase 5C mission complications (implemented on branch).
+61. Phase 5C changing conditions (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -246,8 +247,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 - [x] Variable objective sites, randomized access restrictions, patrols and extraction choices on Dock 09.
 - [x] A patrol guard can move the Paper Trail case once. A dispatch slip, sightings and the Security desk help track the case. Interrupted transfers leave it recoverable.
-- [x] Optional transfer orders in Dispatch and Security show a planned route and timing on the map. The case tag supersedes the plan (on branch).
-- [ ] Mission complications, changing conditions and consequences lasting through extraction.
+- [x] Optional transfer orders in Dispatch and Security show a planned route and timing on the map. The case tag supersedes the plan.
+- [x] A priority delivery can temporarily lock one interior freight door in Paper Trail. Blue lights, two warning tones and the live map give players time to intervene or detour (on branch).
+- [ ] Changing conditions and consequences lasting through extraction.
 - [ ] Playtest repeated Paper Trail deployments across routine shifts, maintenance outages, deliveries, supervisor movements and civilian occupancy. Track repeated solutions and which decisions changed across 50 runs.
 
 ## Work across every phase
@@ -389,5 +391,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/manifest-step58` | Phase 5C, Step 58 — Moving objectives | Paper Trail dispatches an existing patrol to carry the case. Verified ten quiet transfers, early pickup, delayed tracking at 30, 60 and 120 Hz, interruptions, power loss, lockdown, replay and extraction. A break conflict in testing led to reserving guards due for relief within a minute. Passed 57 targeted Chromium suites, 80 deployment checks, four seeded firefights and byte-identical repacking. One transfer per mission, with the original exit retained. Awaiting release. Next proposed step is optional intelligence. |
 | [#76](https://github.com/0-ev3n0dd/night-shift/pull/76) / `7b9b80b` | Phase 5C, Step 58 released | GitHub Pages confirmed moving objectives. The workspace proxy returned HTTP 403 for the public game URL. |
 | `feature/intel-step59` | Phase 5C, Step 59 — Optional intelligence | Verified access to the Dispatch order from all ten case starts, Security feed updates, power cuts, a destroyed desk, stale plans, and slip recovery through extraction with and without intel. Testing revealed a reach gap at the desk, now fixed. Paper Trail only. The plan can become outdated after leaving Security. Awaiting release. Next proposed step is mission complications. |
+| [#77](https://github.com/0-ev3n0dd/night-shift/pull/77) / `e158f72` | Phase 5C, Step 59 released | GitHub Pages confirmed optional intelligence. The workspace proxy returned HTTP 403 for the public game URL. |
+| `feature/complications-step60` | Phase 5C, Step 60 — Mission complications | Verified freight lock timing at 30, 60 and 120 Hz, all ten case starts, safe cancellation, power cuts, lockdown priority, replay and extraction with and without intel. Of 54 seeded deployments, 24 locked a crossing and 16 changed the planned transfer path. Only the first truck can trigger a lock in Paper Trail. Awaiting release. Next proposed step is changing conditions. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
