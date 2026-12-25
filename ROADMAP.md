@@ -11,7 +11,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Last gameplay release** — [#63](https://github.com/0-ev3n0dd/night-shift/pull/63) includes Step 45 civilian restraints. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51734137115) succeeded at `4223b75`.
 
-**In development** — Step 46 is implemented on `feature/escorting-step46` and awaits release.
+**In development** — Step 46 and the player sprint carry revision are on `feature/escorting-step46` and await release.
 
 For Step 47, add a hostage rescue scenario using the existing interaction wheel and escort routes. Verify release interruptions, safe extraction and distinct outcomes for hostages, workers and guards.
 
@@ -50,7 +50,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 ### 1C. Weapon handling and cover
 
-- [x] Player high ready near walls, low ready during sprints and weapon inertia during rapid turns.
+- [x] Player high ready near walls, chest carry during sprints and weapon inertia during rapid turns.
 - [x] Switch primary shoulders with a rebindable key. Adjust automatic peeks for the selected shoulder.
 - [x] Turn between connected inside and outside faces of the same cover class while preserving automatic attachment and minimum-exposure peeks.
 - [x] Support focused primary weapons on reachable ledges and corners.
@@ -339,5 +339,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/civilian-restraints-step45` | Phase 5A, Step 45 — Civilian restraints | Restrain compliant Paper Trail workers using the worker wheel or equipment shortcut. Shared cuffs, wrist and crouch poses, separate debrief counts and replay. Checked interruptions, depletion, timing at 30, 60 and 120 Hz, crossfire and reset. Fixed the startled worker pose during regression testing. All 22 targeted suites, four mission simulations and byte-identical repacking passed. Restrained workers stay in place until mission end. Unpublished. Step 46 proposes civilian escorting. |
 | [#63](https://github.com/0-ev3n0dd/night-shift/pull/63) / `4223b75` | Phase 5A, Step 45 released | GitHub Pages confirmed civilian restraints. Direct verification of the public page from the workspace returned HTTP 403. |
 | `feature/escorting-step46` | Phase 5A, Step 46 — Civilian escorting | Follow and Wait for compliant or restrained workers, local hearing, lost contact, panic, map indicators and safe counts. Tested solo and group passage at all nine exits, door closure, smoke, remapping, replay identity and resets. All 25 targeted suites, four mission simulations and byte-identical repacking passed. Optional Paper Trail rescue after retrieving the manifest. Workers cannot open doors. Unpublished. Step 47 proposes hostage rescue. |
+| [#64](https://github.com/0-ev3n0dd/night-shift/pull/64) / `feature/escorting-step46` | Sprint carry refinement | The player carries weapons across the upper chest using the inspection projection, with grip and elbow placement, length, loaded mass and clearance around the stock and muzzle. Checked all six weapons in motion, 1,984 pose samples, 22 targeted suites, four mission simulations and byte-identical repacking. Original isometric player only. Unpublished. Step 47 remains next. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

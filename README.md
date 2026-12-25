@@ -111,7 +111,7 @@ Press **Z** to switch the primary weapon between shoulders. Hold focus near a co
 
 The operator builds speed when starting and brakes on release. Turning leaves a brief carry in the previous direction. Hold right mouse for slower steps, including in the hub. Walk into a tall wall to attach, move along it to a corner and hold focus to peek. Move away to detach. Sprinting bypasses automatic attachment.
 
-Your weapon lowers across your chest toward the support side during a sprint and lifts when the muzzle gets close to a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
+When you sprint, you carry your weapon across your upper chest toward the support side. Longer, heavier rifles sit closer and slightly lower. Pistols stay in a compact two-handed grip. The carry angle adjusts for clearance around the stock and muzzle, and the barrel lifts near a wall. Hold focus to bring it back on target. A quick tap of Fire queues one shot until the weapon levels. Switching weapons or pausing cancels it. After a fast turn, watch the laser settle before firing. The Kite settles faster than the MX-4, and the Atlas takes the longest of the three.
 
 To round a corner, keep moving along cover toward the edge. At a connected corner, tap **Space**. The operator pulls out of the peek, checks the path and follows the adjoining face. This works between two tall faces or two low faces. Release movement and tap Space to detach, or back away. Sprinting also breaks contact.
 
