@@ -395,23 +395,61 @@ function ambience(){
  if(!ambient)return;
  try{adjustBeds()}catch(error){audioUnavailable(error)}
 }
+// The rain band travels in world coordinates. The same mission clock drives
+// roof noise, physical hearing, surface impacts and the after-action map.
+let squall=null;
+function scheduleRain(){
+ squall={start:16+Math.random()*18,westbound:Math.random()<.5,
+  speed:165+Math.random()*65,duration:20+Math.random()*10}
+}
+function rainAt(x,at=time){
+ if(!squall)return 0;
+ const {start,westbound,speed,duration}=squall;
+ const age=at-start-(westbound?MW-x:x)/speed;
+ if(age<=0||age>=duration)return 0;
+ return ramp(age,0,5)*(1-ramp(age,duration-6,duration))
+}
+// An open entrance admits yard noise only into the adjoining room.
+// The listener can turn toward it even after a breach removes the leaf.
+function rainSpill(at,zone){
+ let leak=0,gate=null;
+ for(const g of exteriorDoors){
+  if(!g.rooms.includes(zone))continue;
+  const strength=max(0,1-dist(g,at)/345)*(g.d.ruined?1:Math.abs(sin(g.d.turn)));
+  if(strength>leak){leak=strength;gate=g}
+ }
+ return {leak,gate}
+}
+function rainNoise(at,zone=room(at),spill=null){
+ const intensity=rainAt(at.x);
+ if(!intensity)return 0;
+ if(zone>=15)return .86*intensity;
+ // Corrugated freight roofs are louder than the insulated offices.
+ const roof=[5,10,11,13,14].includes(zone)?.55:.17;
+ const leak=(spill||rainSpill(at,zone)).leak;
+ return intensity*(roof+(.86-roof)*leak)
+}
+function listenerMask(at){
+ const plant=machineField(at).level;
+ return plant+(1-plant)*rainNoise(at)
+}
 function adjustBeds(){
  const live=state==='live'||state==='hub',out=!training&&outside(p.x,p.y),t=ac.currentTime;
  // Let exterior noise spill through open entrances and pan the plant
  // hum toward the pump and generator rooms as the listener turns.
- let leak=0,direction=0;
- if(live&&!out&&!training)for(const gate of portals){
-  if(!gate.rooms.some(r=>r>=15))continue;
-  const strength=max(0,1-dist(gate,p)/345)*Math.abs(sin(gate.d.turn));
-  if(strength>leak){leak=strength;direction=spatial(gate,true).pan}
- }
+ const zone=room(p);
+ const spill=live&&!out&&!training?rainSpill(p,zone):{leak:0};
+ const {leak,gate}=spill;
+ const direction=gate?spatial(gate,true).pan:0;
+ const downpour=rainNoise(p,zone,spill);
  const plant=machineField(p);
  function bedLevel({gain,eq,pan},level,hz,side){
   gain.gain.setTargetAtTime(live?level:0,t,.18);
   eq.frequency.setTargetAtTime(hz,t,.18);
   pan.pan.setTargetAtTime(side,t,.11)
  }
- bedLevel(bed[0],out?.088:.012+.057*leak,out?16000:1300+8200*leak,direction*leak);
+ bedLevel(bed[0],(out?.088:.012+.057*leak)+.19*downpour,
+          out?16000:1300+8200*leak+3200*downpour,direction*leak);
  bedLevel(bed[1],(training?.052:out?.014:.021)+.34*plant.level,
           1800+8400*plant.level,plant.pan);
  bedLevel(bed[2],.104*radioActivity,out?1550:3400,0);
@@ -593,7 +631,7 @@ function updateAudio(){
  const t=ac.currentTime;mixAt=t+.05;
  try{
   if(t>=bedAt){adjustBeds();bedAt=t+.13}else applyHearing(true);
-  const mask=machineField(p).level;
+  const mask=listenerMask(p);
   for(const voice of activeSounds){
    const {source,options,g,pan,eq,level,send,amount}=voice;
    if(!source)continue;
@@ -619,7 +657,7 @@ function playVoice(name,level,o,options){
  if(!master||muted||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
  const source=o&&o!==p?pos(o):null;
  const spot=source?spatial(source,options.impact,options.height):null;
- const mask=source?machineField(p).level:0;
+ const mask=source?listenerMask(p):0;
  const vent=source&&ventMix(source,mask);
  let strength=maskedLevel(level,mask)*(spot?.level??1);
  if(max(strength,level*(vent?.level||0))<.0035||activeSounds.size>=120||activeSounds.size>80&&strength<.1)return;
@@ -1335,7 +1373,7 @@ function replayFrame(dt){
  box(0,0,W,H,'#07131c');
  label('AFTER ACTION   /   '+ops[op][0],32,32,16,gold,'left');label(a.goal,W-32,32,14,white,'right');
  c.save();c.translate(x,y);c.scale(z,z);
- c.drawImage(map,0,0);box(0,0,MW,MH,'#031321a6');
+ c.drawImage(map,0,0);box(0,0,MW,MH,'#031321a6');rainMap(replayAt);
  if(a.vehicle){
   const t=a.vehicle,next=b.vehicle;
   truckMap({x:t.x,y:next?.trip===t.trip?t.y+(next.y-t.y)*f:t.y})
@@ -1539,7 +1577,7 @@ function rollLayout(index){
 function previewFor(i){return pending[i]??=rollLayout(i)}
 function siteNames(plan){return plan.zones.map(z=>rooms[z][4]).join(' + ')}
 function planOps(){
- endFreightLock();
+ endFreightLock();squall=null;
  manifest=null;report=null;transmissions=[];sequence=0;
  track=[];nextSample=0;intel={event:null,contacts:0,discoveries:0,interrupted:0,received:0,dropped:0};
  layoutPlan=previewFor(op);
@@ -3121,7 +3159,7 @@ function reset(destination='mission'){
  installLayout(destination!=='boot');installFixtures();
  enemies=rollSquad();
  prepareGuards();postOperator();staffPosts();
- if(op===0&&destination!=='boot'){staffFloor();scheduleManifest()}
+ if(op===0&&destination!=='boot'){staffFloor();scheduleManifest();scheduleRain()}
 }
 // The simulation uses the original action codes. Only the input boundary
 // translates physical buttons, keeping held-state checks and releases paired.
@@ -5892,6 +5930,7 @@ const portals=doors.map(d=>{
  let x=d.x+d.w/2,y=d.y+d.h/2;
  return {x,y,d,rooms:[room(point(x-20,y-20)),room(point(x+20,y+20))]}
 });
+const exteriorDoors=portals.filter(g=>g.rooms.some(r=>r>=15));
 const fixedLinks=portals.concat(passages.map(({x,y,vertical})=>({x,y,rooms:[sector(x-18,y-18),sector(x+18,y+18)]})),
  [{x:220,y:210,rooms:[16,17]},{x:3000,y:210,rooms:[16,18]},{x:220,y:2070,rooms:[15,17]},{x:3000,y:2070,rooms:[15,18]}]);
 let acousticLinks=fixedLinks;
@@ -6369,7 +6408,7 @@ function acousticField(origin){
  direct.path=(e,radius=0)=>{
   const duct=ductPath(origin,e),normal=direct(e);
   const via=duct&&duct.cost<normal?duct:null;
-  const penalty=(machineField(e).level*110+155*(e.earLoad||0))*(1-.85*ramp(radius,340,900));
+  const penalty=(listenerMask(e)*110+155*(e.earLoad||0))*(1-.85*ramp(radius,340,900));
   return {cost:(via?via.cost:normal)+penalty,at:via?via.outlet:origin,via,normal:normal+penalty}
  };
  return direct
@@ -10579,6 +10618,81 @@ function objectiveStrip(){
  }
 }
 
+// Ground effects stay below architecture. A leaking roof can only disturb
+// the existing indoor puddles. No random draws or physical splash events.
+function rainImpacts(){
+ const out=outside(p.x,p.y);
+ if(!out&&!squall)return;
+ c.save();
+ const clock=squall?time:weather*.001;
+ const count=squall&&!reduce?960:210;
+ for(let i=0;i<count;i++){
+  const x=40+(i*463.34)%(MW-80),y=40+(i*i*78.391)%(MH-80);
+  if(Math.abs(x-p.x)>1150||Math.abs(y-p.y)>1150||!outside(x,y))continue;
+  const power=rainAt(x);
+  if((!out&&!power)||(i>=210&&(i-210)/750>=power))continue;
+  const t=(clock*(i<210?1.3:2.8)+i*.763)%1;
+  c.globalAlpha=(1-t)*(.22+.2*power);
+  c.strokeStyle='#d9edff';c.lineWidth=.85;
+  c.beginPath();c.arc(x,y,t*(9+3*power),0,tau);c.stroke()
+ }
+ if(squall)for(const pool of pools){
+  const [x,y,w,h]=pool,power=rainAt(x);
+  if(!power||outside(x,y)||Math.abs(p.x-x)>850||Math.abs(p.y-y)>850)continue;
+  c.save();poolPath(pool);c.clip();
+  for(let i=0;i<7;i++){
+   const t=(time*1.7+i*.619)%1;
+   c.globalAlpha=power*(1-t)*.5;c.strokeStyle='#aedaff';c.lineWidth=1.1;
+   c.beginPath();c.arc(x+w*.73*sin(i*4),y+h*.7*cos(i*7),t*15,0,tau);c.stroke()
+  }
+  c.restore()
+ }
+ c.restore()
+}
+// Keep rain attached to the yard when turning or crossing a threshold.
+// Project height the same way as the other airborne effects.
+const yardDrops=[];
+for(let i=0;i<4900;i++){
+ const x=35+i*137.761%(MW-70),y=35+i*i*79.413%(MH-70);
+ if(outside(x,y))yardDrops.push({x,y,phase:i*.763%1,speed:3.5+i%5*.45,
+  size:10+i%13,threshold:i/4900})
+}
+function yardRain(){
+ const sx=sin(p.a)*Math.SQRT2,cy=cos(p.a)*Math.SQRT2;
+ const wind=squall.westbound?-1:1;
+ c.save();
+ c.beginPath();c.rect(-MW,-MH,MW*3,MH*3);c.rect(303,283,2594,1694);c.clip('evenodd');
+ for(const drop of yardDrops){
+  const {x,y,threshold}=drop;
+  if(Math.abs(x-p.x)>1200||Math.abs(y-p.y)>1200)continue;
+  const power=rainAt(x);
+  if(threshold>.3+power*(reduce?.14:.7))continue;
+  const height=135*(1-(time*drop.speed+drop.phase)%1);
+  const dx=sx-wind*(.09+power*.18),size=drop.size+(reduce?0:power*7);
+  const u=x+dx*height,v=y-cy*height;
+  line(u,v,u+dx*size,v-cy*size,drop.size%4?'#bcdeff23':'#c4dcff39',.95)
+ }
+ c.restore()
+}
+// A faint moving wash below walls and markers lets a muted player follow
+// the front indoors. Reconstruct it at the replay cursor, not live time.
+function rainMap(at){
+ if(!squall||at<squall.start||at>squall.start+squall.duration+MW/squall.speed)return;
+ const wash=c.createLinearGradient(0,0,MW,0);
+ for(let i=0;i<=24;i++){
+  const k=i/24;
+  wash.addColorStop(k,'rgba(80,155,217,'+.33*rainAt(k*MW,at)+')')
+ }
+ c.save();box(0,0,MW,MH,wash);
+ const dx=squall.westbound?-12:12;
+ for(let i=0;i<390;i++){
+  const x=20+(i*463.34)%(MW-40),power=rainAt(x,at);
+  if(!power)continue;
+  const y=20+(i*i*78.391+(reduce?0:at*52))%(MH-60);
+  c.globalAlpha=power*.48;line(x,y,x+dx,y+24,'#aad7f5',4)
+ }
+ c.restore()
+}
 function scene({distance:d,body,origin}){
  let eyePos=viewpoint(),casters=shadowActors();
  const probe=activeProbe();
@@ -10623,11 +10737,7 @@ function scene({distance:d,body,origin}){
  box(-2300,-2300,4600,4600,fog);c.restore();
  c.restore();
  if(lamp)lightFloor(origin,casters);
- if(outside(p.x,p.y))for(let i=0;i<210;i++){
-  let x=40+(i*463.34)%(MW-80),y=40+(i*i*78.391)%(MH-80),t=(weather*.0013+i*.763)%1;
-  if(!outside(x,y))continue;c.globalAlpha=(1-t)*.22;c.strokeStyle='#d9edff';c.lineWidth=.85;
-  c.beginPath();c.arc(x,y,t*9,0,tau);c.stroke();c.globalAlpha=1
- }
+ rainImpacts();
  drawClouds();
  if(primed)throwGuide();
  const scenery=drawArchitecture(origin);
@@ -11999,6 +12109,7 @@ function floorPlan(print=false,layout=null){
  for(let [i,[x,y,X,Y,title]] of rooms.entries()){
   box(x,y,X-x,Y-y,[5,9,12].includes(i)?'#2a494d':!layout&&i===sector(p.x,p.y)?'#295264':'#243746')
  }
+ if(!layout&&!print)rainMap(time);
  for(let a of props){
   if(!layout&&!print&&a.panel&&a.ruined)continue;
   let wall=a.type==='wall';
@@ -12507,8 +12618,10 @@ function frame(now){
  if(training){
   drawRange(aim);c.restore();rangeHUD();if(wheel)drawWheel();requestAnimationFrame(frame);return
  }
- scene(aim);c.restore();
- if(outside(p.x,p.y))for(let i=0;i<246;i++){
+ scene(aim);
+ if(squall)yardRain();
+ c.restore();
+ if(!squall&&outside(p.x,p.y))for(let i=0;i<246;i++){
  let x=(i*137.76+now*.052)%W,y=(i*i*79+now*.53)%H;line(x,y,x+1.5,y+8+i%13,i%4?'#bcdeff1f':'#c4dcff34')
  }
  let v=c.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,hypot(W,H)*.52);v.addColorStop(0,'transparent');v.addColorStop(1,hurt>0?'#bb220aa8':'#00050adc');box(0,0,W,H,v);
