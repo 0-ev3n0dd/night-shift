@@ -1677,11 +1677,20 @@ function feedDisplay(){
   });
   for(let j=37;j<230;j+=4)box(x+3,y+j,326,1,'#040d1833')
  }
- label('ACCESS CONTROL',180,42,20,white,'left','Arial');
- label('●  YOU',180,88,16,teal,'left');label('●  GUARD',306,88,16,'#ff7355','left');
+ const showOrder=manifest&&!manifest.moved,legendY=showOrder?58:88;
+ label('ACCESS CONTROL',180,showOrder?24:42,20,white,'left','Arial');
+ label('●  YOU',180,legendY,16,teal,'left');label('●  GUARD',306,legendY,16,'#ff7355','left');
+ if(showOrder){
+  const online=powered(7)&&!consoleDesk.ruined;
+  const order=manifest.copy;
+  box(180,85,332,74,'#161f31');box(180,85,3,74,orderInk);
+  label('TRANSFER   /   '+(!online?'OFFLINE':order?.status||'CONNECTING'),194,105,14,orderInk,'left');
+  if(online&&order)label(orderCaption(order,true),194,136,13,white,'left')
+ }
  if(using?.id!=='feeds'){
-  label(`${bindLabel('KeyF')}   SHUT DOWN CAMERAS`,180,150,15,gold,'left');
-  label('    AND RELEASE DOOR LOCKS',180,179,15,gold,'left')
+  const y=showOrder?190:150;
+  label(`${bindLabel('KeyF')}   SHUT DOWN CAMERAS`,180,y,15,gold,'left');
+  label('    AND RELEASE DOOR LOCKS',180,y+29,15,gold,'left')
  }
  label('The mission continues while you watch.',0,296,15,white);
  c.restore()
@@ -1727,11 +1736,101 @@ function scheduleManifest(){
  // Prefer a local transfer, without always using the nearest store.
  const stops=options.sort((a,b)=>dist(a,site)-dist(b,site)).slice(0,4);
  manifest={site,origin,stops:mix(stops),next:18+Math.floor(rand()*13),
-  guard:null,carrying:false,moved:false,fix:null}
+  guard:null,carrying:false,moved:false,fix:null,copy:null,refresh:0};
+ manifest.sheet=transferOrder(manifest,true)
 }
 function manifestRoute(from,to){
  const path=route(from,to,true),last=path.at(-1)||from;
  return dist(last,to)<16&&clearView(last,to)?path:null
+}
+// Both copies describe a plan. Only the original slip, desk proximity
+// after pickup, or seeing the case can establish a live tag fix.
+const transferDesk=props.find(r=>r.type==='desk'&&r.x===898&&r.y===379);
+const clipboard={x:transferDesk.x+20,y:transferDesk.y+30};
+const orderInk='#cfadff';
+function transferLeg(m,from){
+ for(const at of m.stops){
+  if(!powered(room(at)))continue;
+  const path=manifestRoute(from,at);
+  if(path)return {at,path}
+ }
+}
+function transferOrder(m,printed){
+ const leg=transferLeg(m,m.origin);
+ const status=printed?'PLANNED':
+  !leg||!powered(room(m.origin))||lockdown?'ON HOLD':
+  m.guard?'ASSIGNED':facilityBusy()||!onDesk()?'ON HOLD':'QUEUED';
+ // Copy coordinates, never a courier's mutable path or its current location.
+ const path=leg?[pos(m.origin),...leg.path.map(pos),pos(leg.at)]:[];
+ return {status,path,stamp:time,earliest:printed?m.next:m.guard?null:max(time,m.next),
+  destination:leg?rooms[room(leg.at)][4]:'NO ROUTE'}
+}
+function canReadOrder(){
+ return manifest&&!manifest.copy&&!manifest.fix&&!transferDesk.ruined&&
+  room(p)===1&&dist(p,clipboard)<73&&!obscured(viewpoint(),clipboard)
+}
+function readOrder(){
+ if(!canReadOrder())return;
+ manifest.copy=manifest.sheet;
+ logIntel('TRANSFER ORDER',clipboard);
+ notice='TRANSFER PLAN   /   '+bindLabel('Tab')+'  MAP';ttl=2;
+ play('cloth',.14,p)
+}
+function syncTransferOrder(m){
+ // Read only while actually viewing the powered console. Walking away,
+ // switching to the map or losing power leaves the previous snapshot.
+ if(!keys.KeyV||keys.Tab||!atConsole()||!powered(7)||consoleDesk.ruined){
+  m.refresh=0;return
+ }
+ if(time<m.refresh)return;
+ m.refresh=time+2;
+ if(!m.copy)logIntel('TRANSFER ORDER',security.desk);
+ m.copy=transferOrder(m,false)
+}
+function orderCaption(order,feed=false){
+ const schedule=order.status==='PLANNED'||order.status==='QUEUED';
+ const when=clockText(schedule?Math.ceil(order.earliest):Math.floor(order.stamp));
+ const prefix=schedule?'FROM ':feed?'AS OF ':'AT ';
+ return (feed?'':order.status+' ')+prefix+when+'   →   '+order.destination
+}
+function drawClipboard(){
+ local(clipboard.x,clipboard.y,-.13,()=>{
+  box(-13,-16,30,39,'#1117199e');box(-15,-18,30,39,'#1c2831');
+  box(-13,-16,26,35,'#8b7360');box(-12,-15,24,32,'#dedacc');
+  box(-12,-12,24,6,'#645186');box(-9,-10,10,1.5,'#e6def3');
+  box(-6,-19,12,6,'#323b43');box(-5,-18,10,2,'#a1afb6');
+  for(let i=0;i<3;i++){
+   box(-9,-3+i*4,3,2,'#655883');box(-4,-3+i*4,12-i*2,1,'#69747b')
+  }
+  for(let j=0;j<10;j++)box(-9+j*1.8,10,j%3?.8:1.4,4,'#25333a');
+  if(!manifest.copy&&!manifest.fix){
+   box(12,-9,7,12,orderInk);glow(15,-3,21,'#c9a2ff8c')
+  }
+ })
+}
+function orderMap(m,z){
+ if(!m.copy){
+  if(!transferDesk.ruined)local(clipboard.x,clipboard.y,0,()=>{
+   c.scale(1/z,1/z);
+   box(-8,-10,16,20,'#101827');box(-6,-8,12,16,orderInk);
+   box(-3,-9,6,4,'#302841');
+   for(let j=-2;j<6;j+=3)box(-4,j,8,1,'#302841')
+  });
+  return
+ }
+ const path=m.copy.path;
+ if(!path.length)return;
+ c.save();c.lineJoin='round';c.beginPath();c.moveTo(path[0].x,path[0].y);
+ for(const a of path)c.lineTo(a.x,a.y);
+ c.lineWidth=4/z;c.strokeStyle='#130d22c9';c.stroke();
+ c.setLineDash([6/z,4/z]);c.lineWidth=2/z;c.strokeStyle=orderInk;c.stroke();
+ c.restore();
+ const end=path.at(-1);
+ local(end.x,end.y,0,()=>{
+  c.scale(1/z,1/z);
+  oval(0,0,10,10,'#100f1e');
+  box(-4,-6,2,13,orderInk);box(-2,-6,8,7,orderInk)
+ })
 }
 function assignManifest(m){
  m.next=time+4;
@@ -1802,17 +1901,12 @@ function courierDuty(g,dt){
  }
  if(g.action.age<.72)return;
  if(m.carrying){finishManifest(m,true);return}
- for(const at of m.stops){
-  if(!powered(room(at)))continue;
-  const path=manifestRoute(g,at);
-  if(!path)continue;
-  m.to=at;m.carrying=m.moved=true;
-  g.goal=pos(at);g.path=path;g.until=time+16+.65*path.length;
-  g.roll.due=g.until+5;
-  play('latch',.26,g);logIntel('MANIFEST IN TRANSIT',g);
-  return
- }
- finishManifest(m)
+ const leg=transferLeg(m,g);
+ if(!leg){finishManifest(m);return}
+ m.to=leg.at;m.carrying=m.moved=true;
+ g.goal=pos(leg.at);g.path=leg.path;g.until=time+16+.65*leg.path.length;
+ g.roll.due=g.until+5;
+ play('latch',.26,g);logIntel('MANIFEST IN TRANSIT',g)
 }
 function manifestStep(){
  const m=manifest;
@@ -1825,7 +1919,7 @@ function manifestStep(){
   if(transferInterrupted(m))finishManifest(m);
   else if(m.carrying)Object.assign(m.site,pos(m.guard))
  }else if(!m.moved&&time>=m.next)assignManifest(m);
- if(!m.moved)return;
+ if(!m.moved){syncTransferOrder(m);return}
  // Sight is immediate. Reading the dispatch slip or the powered desk
  // pairs the same battery tag. Its last fix can be several seconds old.
  const o=viewpoint(),t=m.site,d=dist(o,t);
@@ -1834,6 +1928,7 @@ function manifestStep(){
  if(!m.fix&&!seen&&!(atConsole()&&powered(7))&&
     !(inRange(m.origin)&&!obscured(o,m.origin)))return;
  if(!m.fix){
+  m.copy=null;
   notice='MANIFEST TAG   /   LINKED';ttl=1.6;
   play('snap',.15,p)
  }
@@ -3092,6 +3187,7 @@ function interactionList(expanded=false){
    add('heal',p,bleedStatus(),'',wrapKit()?'Apply wrap':'Use medkit','KeyG');
   add('pressure',p,bleedStatus(),'','Apply pressure','KeyT')
  }
+ if(!keys.ShiftLeft&&canReadOrder())add('order',transferDesk,'Dispatch','Read transfer order');
  const cover=p.brace||findPlayerCover();
  if(vaultPlan(cover))add('vault',cover.r,'Cover','Vault');
  // Keep door, guard, objective and medical actions in their own contexts.
@@ -3148,7 +3244,7 @@ function contextOf(list){
   case 'probe':case 'door':case 'wedge':case 'kick':case 'sealed':return 'door';
   case 'body':case 'drag':case 'spare':case 'swap':case 'mag':return 'recovery';
   case 'cut':return 'console';
-  case 'task':case 'breaker':case 'vault':return list[0].id;
+  case 'order':case 'task':case 'breaker':case 'vault':return list[0].id;
   default:return 'kit'
  }
 }
@@ -3274,6 +3370,7 @@ const glyphPaths={
    mag:'M-8-10H6L9 9L-5 11ZM-7-5H6M-3-1L-2 6M2-1L3 6',
    swap:'M-10-5H10L5-10M10 5H-10L-5 10',
    feeds:'M-11-6H3V7H-11ZM3-2L11-6V7L3 3',
+   order:'M-4-8H-9V11H9V-8H4M-4-11H4V-5H-4ZM-5 0H5M-5 5H2',
    cut:'M0-11V0M-5-7A9 9 0 1 0 5-7',
    breaker:'M3-11L-8 2H-1L-3 11L9-3H2Z',
    cuff:'M-1 0a5 5 0 1 1-10 0a5 5 0 1 1 10 0M1 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M-2 0H2',
@@ -3420,6 +3517,7 @@ function useInteraction(a,toggle){
   case 'drag':handleBody();break;
   case 'feeds':focus=fire=false;break;
   case 'cut':cutSecurity();break;
+  case 'order':readOrder();break;
   case 'breaker':switchBreaker(d);break;
   case 'pressure':startDressing('KeyT');break;
   case 'vault':beginVault();break;
@@ -9081,6 +9179,7 @@ function structure(r,origin){
     for(const k of [1,w-3])box(x+k,y+i+5,2,2,'#929c9e')
    }
   }
+  if(manifest&&src===transferDesk&&!src.ruined)drawClipboard();
   if(!training&&!wall){
    const dim=visualDarkness(sector(x+w/2,y+h/2));
    if(dim)box(x,y,w,h,'rgba(2,10,20,'+dim*.52+')')
@@ -11804,8 +11903,10 @@ function floorPlan(print=false,layout=null){
  let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+(print?8:-8);
  if(layout){z=layout.z;x0=layout.x;y0=layout.y}
  let f=max(layout?8:10,min(20,z*42)),mint='#68ead3';
+ const dossier=!layout&&!print&&manifest&&!manifest.fix?manifest:null;
  if(!layout){
  label((print?'DOCK 09   /   FREIGHT TERMINAL':objective()),x0,y0-28,f*1.13,white,'left','Arial');
+ if(dossier?.copy)label(orderCaption(dossier.copy),W-x0-3.4*f,y0-28,f,orderInk,'right');
  label('N ↑',W-x0,y0-28,f*1.1,gold,'right')}
  c.save();c.translate(x0,y0);c.scale(z,z);
  box(0,0,MW,MH,'#14242f');
@@ -11835,10 +11936,11 @@ function floorPlan(print=false,layout=null){
    label(id,g.x,g.y,11/z,powered(room(g))?'#94efff':'#c5a586')
   }
  }
+ if(dossier)orderMap(dossier,z);
  for(let [x,y,X,Y,name] of rooms){
   let a=(x+X)/2,b=(y+Y)/2;
   const zone=sector(a,b);
-  if(!print&&((layout?targets:missionMarkers()).some(t=>room(t)===zone)||layoutPlan.holding===zone))b=Y-90;
+  if(!print&&((layout?targets:missionMarkers()).some(t=>room(t)===zone)||layoutPlan.holding===zone||dossier?.copy?.destination===name))b=Y-90;
   local(a,b,X-x===200?-PI/2:0,()=>{
    let scale=min(f/z,(max(Y-y,X-x)-46)/(.65*name.length));
    if(name==='SECURITY'||name==='LOCKERS')scale=min(scale,44);
@@ -12110,7 +12212,8 @@ function uiDraw(now){
   'DISARM   /   '+site+'      EXTRACT AT ENTRY','RELAY   /   '+site+'      EXTRACT AT ENTRY','CLEAR ALL SECTORS'][op],1,328,14);
  if(op===0){
   mono('H   OPTIONAL RESCUE   /   '+rooms[layoutPlan.holding][4],495,368,14,rescueColor);
-  mono(bindLabel('KeyF')+'  Cut ties, then lead the supervisor to X.',495,401,14,white)
+  mono(bindLabel('KeyF')+'  Cut ties, then lead the supervisor to X.',495,401,14,white);
+  mono('Transfer orders in Dispatch or Security feeds.',495,433,14,orderInk)
  }
  mono(`L   LOCKED    /    ${kit[6]===6?'PICK OR BREACH':'HOLD '+bindLabel('KeyF')+' TO BREACH'}       ×   BARRICADED`,495,464,13,gold);
  mono('SECURITY DESK    /    SOUTHWEST',495,514,14,white);
