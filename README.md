@@ -174,6 +174,25 @@ An isolated guard under close pressure may drop their weapon and raise both hand
 
 In **Last Watch**, surrendered guards count toward clearance. The map highlights the final two remaining threats. The debrief lists living surrenders, and the replay marks them with teal rings.
 
+### Rules of engagement
+
+**Hold fire when the reticle turns cyan.** Workers, the hostage and guards who surrender or are restrained are protected. Guards who panic, retreat or are briefly stunned can still return to combat. You can use cuffs to secure a stunned guard before they recover.
+
+Every mission starts with **100 conduct points**. The debrief shows the changes on success or failure. Conduct is separate from mission rank, Ghost and saved records.
+
+| Outcome | Points per person |
+| --- | ---: |
+| Guard surrendered and alive | +5 |
+| Guard secured alive with cuffs | +10 |
+| Worker evacuated | +5 |
+| Hostage rescued | +20 |
+| You wound a guard after surrender or restraint | −25 |
+| Your fire kills a protected person | −50 |
+
+Each person counts once. Securing a surrendered guard replaces the +5 with +10. Harming a protected guard forfeits their bonus. Multiple pellets or hits on the same person count as one violation. If the wound causes a fatal bleed, the penalty rises to −50 total. Points can rise above 100 or fall below zero.
+
+Watch what lies beyond your target. You are responsible for your rounds after a ricochet or penetration. Guard crossfire, shots you fired before surrender and bleeding from earlier combat wounds carry no penalty. Hits on protected people give no accuracy credit.
+
 ### Restraints
 
 Choose **Armory → Equipment → Cuffs ×3**. Each set weighs 90 g. Face a nearby surrendered guard or one who is still stunned for at least 0.9 seconds. A door breach can create a short opportunity. Walls and dense smoke block the interaction.
@@ -320,7 +339,7 @@ Get close, face the supervisor and tap **F** to **Cut ties**. If several actions
 
 The supervisor follows as soon as the ties come off. Tap **F** to have them wait somewhere safe while you get the case. If gunfire makes them stop or you lose contact, return and call **Follow**. Check **Tab** for their orange marker and status. Open doors for them and lead them into the active teal **X** after collecting the case. If they are waiting near the exit, face them and choose **Follow** from the interaction wheel.
 
-Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the four workers and guards. The rescue does not affect rank.
+Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the four workers and guards. A successful rescue earns 20 conduct points.
 
 ### Escorting workers
 
@@ -328,9 +347,9 @@ In **Paper Trail**, order a worker to **Stop**. Once their hands are up, hold **
 
 Open doors for the group and slow down at corners. Workers try to reach the last place they saw you. If they lose sight of you or cannot get through, they wait for another call. On **Tab**, a yellow-green chevron shows a follower’s heading and two bars mark a waiting worker. Nearby gunfire can send an unrestrained worker fleeing. Calm them with **Stop** once the panic passes. Restrained workers stay put under fire.
 
-After collecting the case, lead followers into the teal **X**. Stay inside until the **Civilians safe** count updates, then extract as usual. Workers left waiting or outside the zone do not count as safe. Rescue is optional and does not affect rank.
+After collecting the case, lead followers into the teal **X**. Stay inside until the **Civilians safe** count updates, then extract as usual. Workers left waiting or outside the zone do not count as safe. Each optional worker rescue earns 5 conduct points.
 
-Guards hold fire when a worker crosses their firing lane. Stray rounds from either side can still bring a worker down. The debrief lists civilian casualties separately. They give no hit or clearance credit and do not change rank in this version.
+Guards hold fire when a worker crosses their firing lane. Stray rounds from either side can still bring a worker down. The debrief lists civilian casualties separately. They give no hit or clearance credit. The conduct panel distinguishes your fire from guard fire.
 
 Hold Q or E to lean left or right. Ctrl toggles crouch. Hold F to choose a door action, including Kick. Hold F at objectives and extraction.
 
