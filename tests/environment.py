@@ -18,7 +18,8 @@ with sync_playwright() as runner:
       play=(name)=>sounds.push(name);
       check(circuits.length===15&&circuits.every(c=>c.panel&&c.lamps.length===2),'missing fixtures');
       const guard=enemies[0],far=enemies[1];
-      enemies=[guard,far];
+      // Keep randomized worker spawns out of the scripted firing lanes.
+      civilians=[];enemies=[guard,far];
       Object.assign(guard,{x:1590,y:1870,task:'guard',role:null});
       Object.assign(far,{x:470,y:380,task:'guard',role:null});
       const d=entries[2].d;
@@ -71,7 +72,7 @@ with sync_playwright() as runner:
       lamp=true;
       guardThink(observer,1/120);
       check(observer.alert,'flashlight reveals player');
-      reset();mode('live');enemies=[];focus=true;
+      reset();mode('live');enemies=[];civilians=[];focus=true;
       check(!d.shattered&&!d.ruined&&!crate.ruined&&powered(11)&&!casings.length,'reset');
       const cam=security.cameras[0];
       fireAt(cam.screen.x,1890,47,0,.01);

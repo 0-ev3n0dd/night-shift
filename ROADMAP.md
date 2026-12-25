@@ -6,14 +6,14 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 5B, Facility routines\
-**Next milestone** — Phase 5B, Step 57 — Facility lockdowns (proposed)
+**Active phase** — Phase 5C, Mission variability\
+**Next milestone** — Phase 5C, Step 58 — Moving objectives (proposed)
 
-**Last gameplay release** — [#73](https://github.com/0-ev3n0dd/night-shift/pull/73) includes Step 55 maintenance responses to outages. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51818786695) succeeded at `9a6111d`.
+**Last gameplay release** — [#74](https://github.com/0-ev3n0dd/night-shift/pull/74) includes Step 56 vehicle arrivals and departures. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51821033053) succeeded at `e8afba1`.
 
-**In development** — Step 56 vehicle arrivals and departures are on `feature/vehicles-step56` and await release.
+**In development** — Step 57 facility lockdowns are on `feature/lockdowns-step57` and await release.
 
-For Step 57, connect facility lockdowns to confirmed alerts and the existing security and door systems. Verify routes for guards, civilians and vehicles, and keep objectives and extraction reachable.
+For Step 58, start with a moving Paper Trail manifest. Give the player a way to discover where the case went and verify that interruptions, outages and lockdowns leave it recoverable through extraction.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Maintenance responses deployed, vehicle traffic on branch |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Vehicle traffic deployed, facility lockdowns on branch |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -130,8 +130,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 53. Phase 5B freight handling and worker routines (deployed).
 54. Phase 5B machinery operations and power dependencies (deployed).
 55. Phase 5B maintenance responses to outages (deployed).
-56. Phase 5B vehicle arrivals and departures (implemented on branch).
-57. Phase 5B facility lockdowns (proposed next).
+56. Phase 5B vehicle arrivals and departures (deployed).
+57. Phase 5B facility lockdowns (implemented on branch).
+58. Phase 5C moving objectives (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -236,8 +237,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Paper Trail workers carry freight, return empty totes and recover interrupted deliveries.
 - [x] Paper Trail cargo lifts pause and resume on local power, with worker safety checks, moving shutters and motor noise that masks footsteps.
 - [x] Local workers check stalled lifts and breakers, coordinate with patrols and resume freight after safe resets.
-- [x] Trucks alternate between two South Yard bays, yield to people and obstacles, provide temporary cover and depart (on branch).
-- [ ] Facility lockdowns.
+- [x] Trucks alternate between two South Yard bays, yield to people and obstacles, provide temporary cover and depart.
+- [x] Security initiates temporary lockdowns after confirmed reports. Powered locks, workforce routines, truck dispatch and the PA respond together (on branch).
 
 ### 5C. Mission variability
 
@@ -378,5 +379,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/maintenance-step55` | Phase 5B, Step 55 — Maintenance responses to outages | Paper Trail freight workers investigate local outages after guard priority. Tested eight lifts, interrupted visits, broken panels, obstructed routes, smoke, occupancy and replay. Three seeded missions restored all 12 interrupted circuits without duplicate visits. Passed 43 Chromium suites, four mission firefights and byte-identical repacking. Workers stay local and cannot repair damage. Awaiting release. Next, vehicle arrivals and departures. |
 | [#73](https://github.com/0-ev3n0dd/night-shift/pull/73) / `9a6111d` | Phase 5B, Step 55 released | GitHub Pages confirmed maintenance responses. The workspace proxy returned HTTP 403 for the public game URL and blocked the live browser check. |
 | `feature/vehicles-step56` | Phase 5B, Step 56 — Vehicle arrivals and departures | All four missions have scheduled truck visits, moving obstacles, temporary cover, spatial sound, map and replay tracking. Passed 50 Chromium suites. Verified both lanes at 30, 60 and 120 Hz, pedestrian and cargo stops, all nine entry and extraction zones, cover release, 80 randomized deployments, four seeded firefights and byte-identical repacking. One truck at a time follows a fixed lane and waits indefinitely for clearance. Cargo exchange is outside this step. Awaiting release. Next, facility lockdowns. |
+| [#74](https://github.com/0-ev3n0dd/night-shift/pull/74) / `e8afba1` | Phase 5B, Step 56 released | GitHub Pages confirmed scheduled truck arrivals and departures. The workspace proxy returned HTTP 403 for the public game URL. |
+| `feature/lockdowns-step57` | Phase 5B, Step 57 — Facility lockdowns | Staffed Security responds to confirmed contact with warnings, temporary powered locks, PA shelter and truck recall. Verified 36 lockdown layouts at 30, 60 and 120 Hz, all entrances, objective routes, civilian and guard access, manual override, interrupted warnings and replay. Passed 56 targeted Chromium suites after isolating a randomized worker collision in the environment test, plus four seeded firefights and byte-identical repacking. Up to two doors can lock across patrols and Security. Occupied or open thresholds are skipped. Awaiting release. Next proposed step is moving objectives. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

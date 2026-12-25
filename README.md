@@ -391,7 +391,15 @@ A nearby guard who notices the door moving can step in and brace it. When **BRAC
 
 Hold **H** near an unlocked door to move it slowly. Release at the angle you want. Hold H again to reverse, or tap F to finish opening a partially open door. Use Q or E to check the gap. A narrow opening can let a shot through before you can fit through it. Guards can see through the same gap and hear more as it widens.
 
-Patrols can turn back to close a door once the last guard is through. During an alert, guards can lock up to two interior doors. Look for **A** on the live map. You can take another route, hold **F** to breach, cut power to the affected room or disable locks at Security. Temporary locks release when the alert ends.
+Patrols can turn back to close a door once the last guard is through. Guards and Security share a limit of two powered locks on interior doors.
+
+### Facility lockdowns
+
+A confirmed sighting from a guard or camera can trigger a lockdown at a staffed Security desk. Watch for amber lights and **!** on the live map. You have three seconds before Security tries to lock those doors. An open door or someone crossing the threshold can prevent the lock from engaging. Entrances stay usable.
+
+Red beacons mean the lockdown is active. **A** marks a powered lock. Take another route, breach with **Shift + F** or cut power to either adjoining room. Interrupting the operator during the warning cancels it. Once the locks engage, cut power to Security or disable the console to end the lockdown early. Otherwise it lasts 24 seconds and fresh confirmed reports extend it.
+
+Workers who hear the PA shelter unless reacting to danger or following orders. You can still command and escort them. Expect trucks to leave early and new arrivals to wait outside. Have another cover position in mind if you use a parked truck.
 
 Hold Tab to check the map. Pick a yellow lock, breach it with Shift + F or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or choose Cut on the wheel to disable surveillance and release the locks.
 

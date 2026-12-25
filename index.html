@@ -579,7 +579,7 @@ function hearingStep(dt){
  const audible=report&&(repeaterOnline()||enemies.some(e=>e.role&&dist(e,p)<390));
  const traffic=audible?(contact||camera?1:.55):0;
  const call=powered(7)&&powered(room(p))&&!security.offline&&
-   (camera||report&&report.radio>0&&(contact||time<report.radio));
+   (lockdown||camera||report&&report.radio>0&&(contact||time<report.radio));
  radioActivity+=(traffic-radioActivity)*(1-Math.exp(-dt*(traffic>radioActivity?3:.8)));
  paActivity+=((call?1:0)-paActivity)*(1-Math.exp(-dt*(call?4:1.6)))
 }
@@ -1314,7 +1314,9 @@ function capture(force=false){
   time-security?.lastShift?.time<2.5?security.lastShift:null;
  const truck=traffic?.truck;
  const vehicle=truck&&{x:truck.x,y:truck.y,trip:truck.trip,phase:truck.phase,blocked:truck.blocked};
- track.push({time,vehicle,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const alarm=lockdown&&{active:lockdown.active,doors:lockdown.planned.filter(g=>
+  lockdown.active?g.d.secured===lockdown:lockWarning(g.d)).map(g=>[g.x,g.y])};
+ track.push({time,alarm,vehicle,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1338,6 +1340,11 @@ function replayFrame(dt){
  for(const plume of a.smoke){
   c.save();traceRim(plume,plume.rim);c.globalAlpha=plume.opacity;
   c.fillStyle='#a1c9db77';c.fill();c.lineWidth=6;c.strokeStyle='#cdf5ffbb';c.stroke();c.restore()
+ }
+ if(a.alarm){
+  const color=a.alarm.active?'#ff7157':gold;
+  label(lockdownLabel(a.alarm),MW/2,120,60,color);
+  for(const [x,y] of a.alarm.doors)oval(x,y,48,48,color)
  }
  for(let [j,d] of doors.entries())if(a.doors[j]!==null)local(d.hx,d.hy,a.doors[j],()=>box(0,-8,90,16,gold));
  for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
@@ -1546,7 +1553,7 @@ function atConsole(){
  return !training&&!security.offline&&room(p)===7&&touches(p.x,p.y,consoleDesk,45)
 }
 function cutSecurity(){
- security.offline=true;security.exposure=0;
+ security.offline=true;security.exposure=0;endLockdown();
  security.terminal={x:consoleDesk.x+consoleDesk.w/2,y:consoleDesk.y-2,z:44,kind:'console'};
  for(const d of doors)if(d.access==='lock')d.access=null;
  const g=security.operator;
@@ -1685,6 +1692,9 @@ function securityMap(plan,unit,live){
   const x=d.x+d.w/2,y=d.y+d.h/2;
   const col=access==='lock'?gold:'#ff6252';
   box(x-unit,y-unit,unit*2,unit*2,'#06111b');label(live&&d.secured?'A':access==='lock'?'L':'×',x,y,unit*1.8,col)
+ }
+ if(live&&lockdown&&!lockdown.active)for(const {x,y,d} of lockdown.planned)if(lockWarning(d)){
+  box(x-unit,y-unit,unit*2,unit*2,'#06111b');label('!',x,y,unit*1.8,gold)
  }
  if(live)for(const d of doors)if(d.wedge){
   box(d.cx-unit,d.cy-unit,unit*2,unit*2,'#06111b');label('W',d.cx,d.cy,unit*1.8,teal)
@@ -2498,6 +2508,7 @@ function drawFixture(f){
   const panel=f.kind==='breaker',w=panel?13:20,h=panel?23:8;
   box(-w-h*dx,-5-h*dy,2*w,5,'#52636b');
   box(-w-h*dx,-5-h*dy,2*w,1,'#88979d');
+  if(lockdown&&!panel&&!f.broken&&powered(f.zone))alarmBeacon(-h*dx,-3-h*dy);
   if(Math.abs(dx)>.0001){
    c.save();c.transform(0,1,dx,dy,dx>0?w:-w,0);
    box(-5,-h,5,2*h,'#16232b');box(-4,-h+1,3,2*h-2,'#344550');
@@ -2725,9 +2736,14 @@ function truckClearance(t,dir){
 function trafficStep(dt){
  if(!traffic||dt<=0)return;
  const t=traffic.truck;
- if(!t){if(time>=traffic.next)truckAtGate();return}
- if(t.phase==='dock'){
-  if(time<t.depart)return;
+ if(!t){
+  if(!lockdown&&time>=traffic.next)truckAtGate();
+  return
+ }
+ // Brake before reversing direction. Departures always yield normally.
+ const recalled=lockdown?.active&&t.phase==='reverse';
+ if(t.phase==='dock'||recalled&&!t.speed){
+  if(t.phase==='dock'&&!lockdown?.active&&time<t.depart)return;
   if(p.brace?.r===t||p.brace?.turn?.next.r===t)releaseCover();
   t.phase='depart';t.hold=time+.8
  }
@@ -2737,7 +2753,7 @@ function trafficStep(dt){
  const maxSpeed=backing?82:116,braking=145;
  if(gap<.1){t.blocked=true;t.hold=time+.6}
  else if(time>=t.hold)t.blocked=false;
- const target=time<t.hold?0:min(maxSpeed,Math.sqrt(2*braking*clear));
+ const target=recalled||time<t.hold?0:min(maxSpeed,Math.sqrt(2*braking*clear));
  t.brake=t.blocked||time<t.hold||target<t.speed;
  t.speed=min(max(0,clear/dt),max(t.speed-braking*dt,min(target,t.speed+74*dt)));
  const travel=min(clear,t.speed*dt);
@@ -2760,7 +2776,7 @@ function truckMap(t){
  if(y+140<MH)box(x+5,y+135,70,min(51,MH-y-135),gold)
 }
 function reset(destination='mission'){
- relief=shiftJob=null;
+ relief=shiftJob=lockdown=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
  ripples=[];standby=adaptation=beamExposure=0;
@@ -5779,24 +5795,89 @@ function closeBehind(e,dt){
  interact(d,false,e);
  return true
 }
+// Only completed contact reports can reach the desk. Keep the lockdown
+// independent of the squad's latest order, which can change every second.
+let lockdown=null;
+function facilityBusy(){return report||lockdown||security.alarm>time}
+function requestLockdown(order){
+ if(!traffic||!onDesk())return;
+ if(lockdown){
+  lockdown.until=max(lockdown.until,time+24);
+  return
+ }
+ const planned=[];
+ const closed=new Set(doors.filter(d=>d.access||d.wedge));
+ // Warn only at the selected thresholds. Never silently substitute a new
+ // door if someone starts crossing or a breaker trips during the warning.
+ const near=insideLinks.filter(g=>g.d).sort((a,b)=>dist(a,order.at)-dist(b,order.at));
+ for(const g of near){
+  if(planned.length===2)break;
+  if(!canSecure(g,null,closed))continue;
+  planned.push(g);closed.add(g.d)
+ }
+ lockdown={active:false,start:time+3,until:time+27,planned,order};
+ logIntel('LOCKDOWN WARNING',security.desk)
+}
+function endLockdown(){
+ if(!lockdown)return;
+ lockdown=null;
+ releaseLocks();
+ logIntel('LOCKDOWN LIFTED',security.desk)
+}
+function lockdownTick(){
+ const l=lockdown;
+ if(!l)return;
+ if(!repeaterOnline()||time>=l.until||(!l.active&&!onDesk())){endLockdown();return}
+ if(l.active||time<l.start)return;
+ l.active=true;
+ for(const g of l.planned){
+  if(g!==l.order.gate&&canSecure(g,null))latchPowered(g,l)
+ }
+ logIntel('FACILITY LOCKDOWN',security.desk)
+}
+function latchPowered(g,owner){
+ const d=g.d;
+ d.access='lock';d.secured=owner;d.lockGate=g;
+ play('latch',.42,g,{impact:true});
+ for(const b of enemies)if(b.path?.some(a=>overlap(a.x,a.y,d,17)))b.path=null
+}
+function lockWarning(d){
+ return lockdown&&!lockdown.active&&!d.access&&!d.breached&&!d.turn&&!d.wedge&&!d.ruined&&
+  lockdown.planned.some(g=>g.d===d&&lockPowered(g))
+}
+// Warning beacons sit on the fixture housing, visible from either side.
+function alarmBeacon(x,y){
+ const lit=reduce||sin((time-lockdown.start)*7)>-.1;
+ const color=lockdown.active?'#ff4933':'#ffc34c';
+ box(x-6,y-3,12,6,'#18232a');
+ box(x-4,y-2,8,4,lit?color:'#8b3927');
+ if(lit){
+  glow(x,y,29,color+'9c');
+  box(x-2,y-1,4,2,'#fff5d5')
+ }
+}
+function lockdownLabel(l){
+ return l.active?'LOCKDOWN':'LOCKDOWN PENDING'
+}
 function lockPowered(g){
  return !security.offline&&powered(7)&&g.rooms.every(powered)
 }
 function releaseLocks(){
- for(const d of doors)if(d.secured&&(!report||report!==d.secured||!lockPowered(d.lockGate))){
+ for(const d of doors)if(d.secured&&((d.secured!==lockdown&&d.secured!==report)||!lockPowered(d.lockGate))){
   if(d.access==='lock')d.access=null;
   d.secured=d.lockGate=null
  }
 }
-function canSecure(g,e){
+function canSecure(g,e,closed){
  const d=g.d;
- if(!d||!report||g===report.gate||!g.rooms.every(n=>n<rooms.length)||
+ if(!d||(e&&!report)||g===report?.gate||!g.rooms.every(n=>n<rooms.length)||
     !lockPowered(g)||d.wedge||d.access||d.turn||d.moving||d.ruined||d.breached||
-    trafficAt(g,e)||doors.filter(b=>b.secured).length>=2)return false;
+    trafficAt(g,e)||doorObstructed(d)||civilians.some(w=>w.hp&&overlap(w.x,w.y,d,30))||
+    enemies.some(b=>b!==e&&(b.action?.door===d||b.lockJob?.g===g))||
+    doors.filter(b=>b.secured).length>=2)return false;
  // Recheck at latch time. Another anchor may have locked a different door.
- const closed=new Set(doors.filter(b=>b.access||b.wedge));
- closed.add(d);
- return linkedInterior(closed)
+ closed??=new Set(doors.filter(b=>b.access||b.wedge));
+ return linkedInterior(new Set([...closed,d]))
 }
 function assignLock(e){
  if(!report||security.offline||e.lockReport===report||e.doorDuty||e.reload||e.stun>0)return;
@@ -5846,11 +5927,7 @@ function secureRoute(e,dt){
   e.action={door:d,locking:true,age:0,span:.48};
   job.started=time
  }else if(time-job.started>=.46){
-  if(canSecure(g,e)){
-   d.access='lock';d.secured=report;d.lockGate=g;
-   play('latch',.42,g,{impact:true});
-   for(const b of enemies)if(b.path?.some(a=>overlap(a.x,a.y,d,17)))b.path=null
-  }
+  if(canSecure(g,e))latchPowered(g,report);
   finishLockJob(e)
  }
  return true
@@ -6124,6 +6201,7 @@ function transmit(at,kind,actor,details,sent){
   transmissions.push({id,order,source,to:g,sent,local,from:actor.id,
    due:sent+(local?.095:.21)+min(range,3200)/7800})
  }
+ if(!evidence&&online)requestLockdown(order);
  if(!evidence&&online&&time>=security.nextBackup&&dispatchPost(order.at,'backup'))
   security.nextBackup=time+12
 }
@@ -6273,7 +6351,7 @@ function reliefOrder(g,goal=null,path=null){
 // remains available until the incoming patroller physically takes over.
 function offerShift(g){
  if(time<security.nextShift||shiftJob||relief||g===security.inspector||!fitForRelief(g)||
-    g.passage||report||security.alarm>time||transmissions.length||
+    g.passage||facilityBusy()||transmissions.length||
     enemies.some(b=>b.roll?.late&&!b.roll.sent))return false;
  const roster=security.rota;
  const out=roster.find(b=>enemies.includes(b)&&fitForRelief(b)&&
@@ -6323,7 +6401,7 @@ function shiftDuty(g,dt){
 function shiftTick(dt){
  if(!shiftJob)return;
  const job=shiftJob,{g,out,desk}=job;
- if(time>=g.until||!g.changing||!onDesk()||report||security.alarm>time||
+ if(time>=g.until||!g.changing||!onDesk()||facilityBusy()||
     !fitForRelief(g)||!fitForRelief(out)||(!desk&&!readyPost(out))||
     transmissions.some(m=>m.to===out||m.to===g)){
   cancelShift();return
@@ -6357,8 +6435,8 @@ function shiftTick(dt){
  play('snap',.16,g,{rate:1.08,wet:.2})
 }
 function offerBreak(g){
- if(shiftJob||relief||time<g.round.breakAt||time<security.nextBreak||report||!onDesk()||
-    time<security.alarm||transmissions.length||!fitForRelief(g)||g.passage)return;
+ if(shiftJob||relief||time<g.round.breakAt||time<security.nextBreak||facilityBusy()||!onDesk()||
+    transmissions.length||!fitForRelief(g)||g.passage)return;
  const posts=enemies.filter(b=>readyPost(b)&&fitForRelief(b));
  if(posts.length<2||enemies.some(b=>b.roll?.late&&!b.roll.sent))return;
  const stop=g.loop[g.index],zone=room(stop),pool=patrolPools[zone];
@@ -6406,7 +6484,7 @@ function finishBreak(completed){
 function reliefTick(dt){
  if(!relief)return;
  const job=relief,{g,cover,stage}=job;
- if(time>=job.deadline||!onDesk()||report||security.alarm>time||
+ if(time>=job.deadline||!onDesk()||facilityBusy()||
     !g.rotating||!cover.rotating||!fitForRelief(g)||!fitForRelief(cover)){
   finishBreak(false);return
  }
@@ -6477,7 +6555,7 @@ function inspectionLeg(g,posts){
 }
 function startTour(g){
  if(g!==security.inspector||g.rotating||time<g.nextTour||!fitForRelief(g)||
-    g.passage||report||security.alarm>time||!onDesk())return;
+    g.passage||facilityBusy()||!onDesk())return;
  g.nextTour=time+85;
  if(!inspectionLeg(g,true)&&!inspectionLeg(g,false))g.nextTour=time+15
 }
@@ -6576,7 +6654,7 @@ function rollCall(){
   if(g.excusedUntil&&atStation(g))g.excusedUntil=0;
   if(!r||g.rotating||g===shiftJob?.g)continue;
   if(g.audit){
-   if(!fitForRelief(g)||report||security.alarm>time){
+   if(!fitForRelief(g)||facilityBusy()){
     if(available(g))release(g);
     else{g.audit=null;r.due=time+20}
    }else continue
@@ -7991,6 +8069,14 @@ function workerStep(w,dt){
  if(w.command&&time>=w.command.until){
   w.command=null;w.path=[];w.nextPlan=time
  }
+ // A powered PA tells workers to shelter without giving away the player.
+ // Local threats, escorts and explicit commands retain priority.
+ if(lockdown?.active&&powered(room(w))&&!w.danger&&!w.command){
+  if(w.task!=='shelter'||w.maintenance){
+   leaveFreight(w);w.path=[];w.stuck=w.speed=0;w.nextPlan=time;w.task='shelter'
+  }
+  workerPose(w,dt,false,true);return
+ }
  if(w.freight&&!w.danger&&!w.command){
   if(w.maintenance)maintenanceStep(w,dt);
   else freightStep(w,dt);
@@ -8417,7 +8503,7 @@ function update(dt){
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
- powerStep(dt);liftStep(dt);lightingStep(dt);teamTick();releaseLocks();reliefTick(dt);rollCall();
+ powerStep(dt);liftStep(dt);lightingStep(dt);teamTick();releaseLocks();lockdownTick();reliefTick(dt);rollCall();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  for(const w of civilians)workerStep(w,dt);
@@ -8535,6 +8621,7 @@ function yardRoad(){
   }
   box(x-55,y-3,112,4,'#e5c7739e');
   label('BAY  '+(lane===loadingLanes[0]?'A':'B'),x,y+79,17,'#ddd3b581');
+  if(lockdown)for(const k of [-1,1])alarmBeacon(x+k*54,MH-35);
   for(let i=-60;i<56;i+=14)line(x+i,MH-30,x+i+8,MH-19,'#b77f32',6);
   const shade=c.createLinearGradient(0,MH-10,0,MH+170);
   shade.addColorStop(0,'#05091000');shade.addColorStop(1,'#080e14');
@@ -8810,6 +8897,11 @@ function structure(r,origin){
   lift(height);c.translate(hx,hy);c.rotate(r.angle);
   box(0,-8,90,16,'#271e18');box(1,-7,88,13,'#bc7533');box(1,-5,88,3,'#efa852');
   box(4,-3,82,8,'#63432b');oval(5,0,3,3,'#23292b');box(68,-5,12,9,'#292b29');box(71,-3,15,3,'#e7d9a5');
+  if(lockWarning(r)){
+   const lit=reduce||sin(time*9)>0;
+   box(26,-7,38,14,'#171819');box(29,-4,32,8,lit?gold:'#99531c');
+   if(lit)glow(45,0,34,'#ffb31b9f')
+  }
   if(r.access){
    const color=r.secured?'#fc7642':r.access==='lock'?gold:'#ff6147';
    box(1,-7,88,14,'#131c21');
@@ -11548,7 +11640,7 @@ function deployment(){
 
 function floorPlan(print=false,layout=null){
  c.save();if(!layout)box(0,0,W,H,print?'#09131b':'#040d15ef');
- let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+8;
+ let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+(print?8:-8);
  if(layout){z=layout.z;x0=layout.x;y0=layout.y}
  let f=max(layout?8:10,min(20,z*42)),mint='#68ead3';
  if(!layout){
@@ -11648,14 +11740,14 @@ function floorPlan(print=false,layout=null){
  });
  c.restore();
  if(!print){
-  const linked=repeaterOnline();
+  const linked=repeaterOnline(),statusSize=min(12,MW*z/60);
+  if(lockdown)label(lockdownLabel(lockdown),W/2,H-48,statusSize,lockdown.active?'#ff7157':gold);
   if(hostage){
    const status=hostage.safe?'SAFE':!hostage.hp?'DOWN':hostage.task==='captive'?
     rooms[hostage.zone][4]:hostage.escort?.moving?'FOLLOWING':'WAITING';
-   label('H  HOSTAGE  /  '+status,x0,H-48,min(12,W/52),hostage.safe?teal:rescueColor,'left')
+   label('H  HOSTAGE  /  '+status,x0,H-48,statusSize,hostage.safe?teal:rescueColor,'left')
   }
-  box(W-x0-176,H-60,176,24,'#04121af2');
-  label(linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE',W-x0-6,H-48,12,linked?gold:mint,'right')
+  label(linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE',W-x0,H-48,statusSize,linked?gold:mint,'right')
  }
  label('●  '+(print?'START':'YOU'),x0,H-24,f,mint,'left');
  label(print?'1–9  ENTRY POINTS':'L  LOCK   A  ALERT LOCK   ×  BLOCK   ●  CCTV   P  POST',W*.5,H-24,f,gold);
