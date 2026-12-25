@@ -343,7 +343,11 @@ Check the briefing before choosing an entrance. Paper Trail moves the case betwe
 
 In **Paper Trail**, look for four unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
 
-Watch the blue totes to anticipate foot traffic. One worker carries freight from Receiving to Sorting. Three shorter runs move supplies around Dispatch, the Staff Room and the Workshop. Workers lift cartons at gold floor markings, walk more slowly under load and return empty totes from pale markings. In replay, a gold center marks a loaded tote and a blue center marks an empty one.
+Watch the blue totes to anticipate foot traffic. One worker carries freight from Receiving to Sorting. Three shorter runs move supplies around Dispatch, the Staff Room and the Workshop. Workers collect full totes from gold-striped lifts, walk more slowly under load and return empties from pale-striped lifts. In replay, a gold center marks a loaded tote and a blue center marks an empty one.
+
+An amber light sweeps across a running lift. Teal means idle, orange means waiting and a dark strip means the room has lost power. The motor can cover quiet footsteps nearby. Stepping onto the center of the hatch stops the mechanism and takes away that sound cover.
+
+The two ends of the Receiving route use separate breakers. Cut power in Sorting and a worker can still bring a full tote from Receiving and put it down. The lift waits for local power, even under emergency lights. Restoring the circuit lets the lift finish where it stopped. A destroyed breaker keeps it offline for the rest of the mission.
 
 When workers spot danger or respond to a command, they put the tote down. You can move over it. Once the area quiets down, the worker can come back for it and finish the run. A closed door can delay that return.
 

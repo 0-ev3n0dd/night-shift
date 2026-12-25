@@ -34,9 +34,13 @@ with sync_playwright() as runner:
           check(doors.every(d=>hypot(d.hx-pad.x,d.hy-pad.y)>100),'door swing')
         }
         for(let i=0;i<hz*126;i++){
-          time+=1/hz;
+          const before=freightJobs.map(j=>j.deliveries);
+          time+=1/hz;liftStep(1/hz);
+          for(const [id,j] of freightJobs.entries()){
+            if(j.deliveries!==before[id])check(j.bin===j.store&&!j.carrying&&!j.loaded,'false delivery')
+          }
           for(const w of staff){
-            const j=w.freight,old=pos(w),has=j.carrying,n=j.deliveries;
+            const j=w.freight,old=pos(w),has=j.carrying;
             workerStep(w,1/hz);
             check(dist(old,w)<=(has?(j.loaded?35:46):52)/hz+.001,'wrong pace or teleport');
             if(i%10===0)check(!solid.some(r=>touches(w.x,w.y,r,14.99)),'wall clipping');
@@ -44,7 +48,6 @@ with sync_playwright() as runner:
               check(w.duck>.65&&dist(w,j.at.stand)<=3,'transfer away from pad');
               if(!has&&!j.loaded)returned=true
             }
-            if(j.deliveries!==n)check(j.bin===j.store&&!j.carrying&&!j.loaded,'false delivery');
             if(w===receiver&&room(w)===10&&j.loaded&&j.carrying)crossed=true
           }
           if(staff.every(w=>w.freight.deliveries>=2))break
@@ -53,7 +56,7 @@ with sync_playwright() as runner:
         check(solid.length===walls&&!detected&&!intel.contacts,'blocked floor or false alarm')
       }
       function tick(w,seconds){
-        for(let i=0;i<Math.round(seconds*60);i++){time+=1/60;workerStep(w,1/60)}
+        for(let i=0;i<Math.round(seconds*60);i++){time+=1/60;liftStep(1/60);workerStep(w,1/60)}
       }
       function carrier(){
         const w=setup(),j=w.freight;

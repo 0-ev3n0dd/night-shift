@@ -45,6 +45,9 @@ with sync_playwright() as runner:
       panel.broken=true;check(!powered(11),'destroyed panel');
       Object.assign(p,{x:panel.x,y:panel.y+25});
       check(!reachableBreaker(),'cannot reset shot breaker');
+      // Isolate the operator shadow before putting a worker in the beam.
+      // A random Receiving spawn can otherwise shade the edge sample.
+      const worker=civilians[2];civilians=[];
       const d={type:'door',hx:1555,hy:1630,base:0};
       solid=[d];Object.assign(p,{x:1600,y:1790});g.x=1600;g.a=PI;
       function sample(){
@@ -70,6 +73,9 @@ with sync_playwright() as runner:
         if(expected)check(!shadow&&edge,'operator shadow')
       }
       beam(0,false);beam(.35,false);beam(1.23,true);beam(PI/2,true);
+      civilians=[Object.assign(worker,{x:1626,y:1720})];
+      check(!sample()[2],'worker shadow');
+      civilians=[];
       d.shattered=true;beam(0,true);
       solid=[{type:'desk',x:1560,y:1630,w:80,h:34}];
       g.duck=1;tick(1);check(!beamExposure,'low beam blocked');

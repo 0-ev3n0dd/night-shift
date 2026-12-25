@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5B, Facility routines\
-**Next milestone** — Phase 5B, Step 54 — Machinery operations and power dependencies (proposed)
+**Next milestone** — Phase 5B, Step 55 — Maintenance responses to outages (proposed)
 
-**Last gameplay release** — [#70](https://github.com/0-ev3n0dd/night-shift/pull/70) includes Step 52 shift changes. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51810584847) succeeded at `7f5b0d3`.
+**Last gameplay release** — [#71](https://github.com/0-ev3n0dd/night-shift/pull/71) includes Step 53 freight handling and worker routines. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51812038135) succeeded at `ba4a62a`.
 
-**In development** — Step 53 freight handling and worker routines are on `feature/freight-step53` and await release.
+**In development** — Step 54 machinery operations and power dependencies are on `feature/machinery-step54` and await release.
 
-For Step 54, connect Paper Trail freight processing to powered machinery. Have workers wait safely during outages and resume after power returns. Verify that machine motion, noise and sound masking follow the actual operating state.
+For Step 55, have maintenance staff investigate stalled machinery and local outages. Coordinate with existing guard breaker checks. Verify physical access, interrupted visits, safe resets and responses to broken panels.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Shift changes deployed, freight handling on branch |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Freight handling deployed, powered machinery on branch |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -127,8 +127,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 50. Phase 5B scheduled breaks and relief coverage (deployed).
 51. Phase 5B supervisor inspections (deployed).
 52. Phase 5B shift changes (deployed).
-53. Phase 5B freight handling and worker routines (implemented on branch).
-54. Phase 5B machinery operations and power dependencies (proposed next).
+53. Phase 5B freight handling and worker routines (deployed).
+54. Phase 5B machinery operations and power dependencies (implemented on branch).
+55. Phase 5B maintenance responses to outages (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -230,8 +231,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Staggered patrol breaks with reserve coverage, physical handoffs, radio recall and replay markers.
 - [x] Supervisor tours of reserve posts and announced patrol checkpoints, local coverage checks, radio reports and replay findings.
 - [x] Staggered changes at Security and reserve posts with physical handovers, interrupted exchanges and patrol reassignment.
-- [x] Paper Trail workers carry freight, return empty totes and recover interrupted deliveries (on branch).
-- [ ] Machinery, maintenance responses, vehicle arrivals and departures, and facility lockdowns.
+- [x] Paper Trail workers carry freight, return empty totes and recover interrupted deliveries.
+- [x] Paper Trail cargo lifts pause and resume on local power, with worker safety checks, moving shutters and motor noise that masks footsteps (on branch).
+- [ ] Maintenance responses, vehicle arrivals and departures, and facility lockdowns.
 
 ### 5C. Mission variability
 
@@ -366,5 +368,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/shifts-step52` | Phase 5B, Step 52 — Shift changes | Staggered face-to-face transfers of Security and reserve duty, patrol deadlines based on the return walk, supervisor retargeting and recorded handovers. Passed 37 targeted Chromium suites, desk and reserve changes at 30, 60 and 120 Hz, four mission firefights and byte-identical repacking. All four outgoing operators reached their inherited routes. The supervisor remains on patrol. Alerts and blocked routes can postpone changes. Awaiting release. Next proposed step is freight handling and worker routines. |
 | [#70](https://github.com/0-ev3n0dd/night-shift/pull/70) / `7f5b0d3` | Phase 5B, Step 52 released | GitHub Pages confirmed shift changes. The workspace proxy returned HTTP 403 for the public game URL. |
 | `feature/freight-step53` | Phase 5B, Step 53 — Freight handling and worker routines | Four Paper Trail routes with loaded and empty totes, physical pickup, interruption recovery and replay markers. Passed 38 Chromium suites, freight cycles at 30, 60 and 120 Hz, four mission firefights and byte-identical repacking. Totes leave escape routes clear. A blocked route delays pickup. Awaiting release. Next, powered machinery. |
+| [#71](https://github.com/0-ev3n0dd/night-shift/pull/71) / `ba4a62a` | Phase 5B, Step 53 released | GitHub Pages confirmed freight handling and worker routines. The workspace proxy returned HTTP 403 for the public game URL. |
+| `feature/machinery-step54` | Phase 5B, Step 54 — Machinery operations and power dependencies | Eight Paper Trail cargo lifts respond to local breakers. Tested mid-cycle outages, standby, occupied decks, commands, single delivery credit, quiet footsteps and rendered stereo sound at the listener. Passed 42 Chromium suites, freight and lift checks at 30, 60 and 120 Hz, four mission firefights and byte-identical repacking. Existing pumps and fans retain their power rules. Awaiting release. Next, maintenance responses. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
