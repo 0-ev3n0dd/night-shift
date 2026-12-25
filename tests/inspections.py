@@ -127,7 +127,7 @@ with sync_playwright() as runner:
         check(rounds.length===35&&rounds.includes(g)&&enemies.length===38&&
               rounds.filter(e=>room(e)<terminalRooms).every(e=>e.traits.experience<=g.traits.experience),'senior terminal patrol');
         until(()=>g.audit,100,'scheduled tour '+i);
-        check(time>=31&&g.audit.posts&&!g.rotating&&onDesk(),'post first');
+        check(time>=schedules[layoutPlan.shift].tour&&g.audit.posts&&!g.rotating&&onDesk(),'post first');
         until(()=>g.finding&&!g.finding.posts,90,'checkpoint visit '+i);
         check(['STAFFED','EXCUSED','MOVED ON'].includes(g.finding.result)&&
               onDesk()&&!g.roll.sent&&!detected&&!report,'normal tour '+i);

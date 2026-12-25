@@ -1674,10 +1674,18 @@ function drawFX(){
 }
 
 
-const parSeconds=[270,360,330,1200];
+const parSeconds=[null,360,330,1200];
+// These are start offsets. Patrols, dispatch, locks and transfers still have
+// to meet their normal eligibility and travel checks in the live simulation.
+const schedules=[
+ {name:'Early shift',dispatch:18,spread:13,tour:31,relief:36,change:90},
+ {name:'Courier due',dispatch:1,spread:3,tour:12,relief:28,change:44},
+ {name:'Watch change',dispatch:9,spread:5,tour:4,relief:26,change:1},
+ {name:'Priority unload',dispatch:4,spread:4,tour:8,relief:15,change:34,unload:true}
+];
 const ops=[
  ['PAPER TRAIL','01  /  RECOVERY','The crew’s supervisor is captive. Recover the duplicate manifest.','If the case moves, read the dispatch slip at its original site.','The manifest lists two demolition charges. Both are live.'],
- ['SHORT FUSE','02  /  DISPOSAL','Two charges threaten the evidence at opposite ends of the site.','Disarm both in either order. You have 90s after the first. Then extract.','Charges safe. An encrypted relay is still transmitting at the port.'],
+ ['SHORT FUSE','02  /  DISPOSAL','Two charges threaten the evidence at opposite ends of the site.','Disarm both, then extract. The first starts a 90s fuse.','Charges safe. An encrypted relay is still transmitting at the port.'],
  ['OPEN CHANNEL','03  /  INTERCEPT','The relay can identify the crew behind the shipment.','Link the relay. Stay in range for 25 seconds, then extract.','Transfer complete. The buyers are on site for the handoff.'],
  ['LAST WATCH','04  /  CLEARANCE','The final crew has occupied the terminal. Take back Dock 09.','Clear all 38 hostiles. Surrenders count. Map shows the final two.','The port is secure. Day shift has the evidence. Stand down.']
 ];
@@ -1937,6 +1945,115 @@ function linkedInterior(closed){
  }
  return true
 }
+// A site assignment changes a mission mechanic. A second, independent
+// field objective is resolved by normal play, without another binding.
+const jobInk='#88d6ff',lastOrders=[];
+const siteOrders=[
+ [
+  ['sleeve','Take RFID sleeve','Silences the case tag','take',[26,68,63,59,32,97]],
+  ['trace','Trace dispatch','Track the courier live','link',[1,25,30,49,52,97]],
+  ['divert','Plant false cargo tag','Draw guards to the decoy','plant',[11,15,19,47,51,96]]
+ ],[
+  ['tools','Recover bomb tools','Disarm in half the time','take',[13,14,33,64,89]],
+  ['timer','Override timer','Add 30 seconds to the fuse','link',[4,18,35,81,90]],
+  ['isolate','Jam the detonator','Silence the first disarm alert','plant',[20,35,45,70,91]]
+ ],[
+  ['key','Seize relay cipher','Shorten the relay hold to 17s','take',[26,40,43,52,59]],
+  ['mirror','Mirror the signal','Route relay reports here','link',[1,30,32,63,81]],
+  ['jam','Plant a scrambler','Suppress relay reports','plant',[18,35,45,70,90]]
+ ],[
+  ['roster','Take duty roster','Map the last six threats','take',[0,25,32,54,63]],
+  ['blackout','Disable command net','Cut CCTV, repeater and locks','link',[1,22,45,81,91]],
+  ['lure','Plant radio decoy','Draw guards to the decoy','plant',[10,15,47,67,95]]
+ ]
+];
+const fieldOrders=[
+ [['intel','Read a transfer order'],['worker','Extract a freight worker'],['feeds','Destroy two camera lenses']],
+ [['second','Disarm B before A'],['quick','Disarm both within 45s of each other'],['desk','Cut Security before the first charge']],
+ [['steady','Complete the link without leaving range'],['feeds','Destroy two camera lenses'],['desk','Cut Security before linking']],
+ [['yield','Get two guards to surrender'],['arrest','Restrain a surrendered guard (bring cuffs)'],['feeds','Destroy two camera lenses']]
+];
+function rollOrders(index,plan){
+ const key='nightshift.orders.'+index;
+ let previous=lastOrders[index];
+ try{previous??=localStorage.getItem(key)}catch{}
+ const [a,b]=previous?.split('/')||[];
+ const choices=siteOrders[index].filter(([id])=>id!==a);
+ const fields=fieldOrders[index].filter(([id])=>id!==b);
+ const [id,title,effect,kind,roomsForJob]=choices[plan.roll%choices.length];
+ const [field,condition]=fields[Math.floor(plan.roll/7)%fields.length];
+ const stops=index===0?courierStops(point(...plan.sites[0]),plan.holding).map(room):[];
+ const pool=roomsForJob.filter(z=>!plan.zones.includes(z)&&z!==plan.holding&&!stops.includes(z));
+ // Keep the site available even if a new courier route uses every preferred room.
+ if(!pool.length)sitePool.forEach((xy,z)=>{
+  if(xy&&!plan.zones.includes(z)&&z!==plan.holding&&!stops.includes(z))pool.push(z)
+ });
+ const zone=pool[Math.floor(plan.roll/13)%pool.length];
+ return {key,id,title,effect,kind,zone,field,condition}
+}
+let job=null;
+function prepareOrders(){
+ const spec=layoutPlan.orders;
+ const [x,y]=sitePool[spec.zone];
+ job={...spec,x,y,action:spec.title.toUpperCase(),progress:0,started:false,done:false,fieldDone:false,missed:false}
+}
+function earned(id){return job?.done&&job.id===id}
+function fieldResult(ok){
+ if(job.fieldDone||job.missed)return;
+ job.fieldDone=ok;job.missed=!ok;
+ if(ok)logIntel('FIELD OBJECTIVE',p)
+}
+function fieldStep(){
+ if(!job||job.fieldDone||job.missed)return;
+ switch(job.field){
+  case 'quick':if(fuse&&time-job.first>45)fieldResult(false);break;
+  case 'feeds':if(security.cameras.filter(c=>c.broken).length>=2)fieldResult(true);break;
+  case 'worker':if(evacuated>0)fieldResult(true);break;
+  case 'yield':if(enemies.filter(surrendered).length>=2)fieldResult(true);break;
+  case 'arrest':if(enemies.some(e=>surrendered(e)&&e.crisis?.secured))fieldResult(true);break;
+  case 'desk':if(security.offline)fieldResult(true);break;
+  case 'intel':if(manifest?.copy)fieldResult(true);else if(manifest?.fix||exitZone)fieldResult(false);break
+ }
+}
+function jobStatus(){
+ if(job.done)return 'Done';
+ if(!job.started)return job.title;
+ if(job.kind==='plant')return 'Leave the marked circle';
+ return (inLinkRange()?'Copying':'Paused  /  Return to terminal')+'  '+Math.floor(job.progress/6*100)+'%'
+}
+function completeJob(){
+ job.done=true;
+ if(earned('sleeve'))tagAlarm=null;
+ if(earned('timer')&&fuse>0)fuse+=30;
+ if(earned('blackout')&&!security.offline)cutSecurity();
+ if(earned('divert')||earned('lure'))signal(job,'decoy',p);
+ notice=job.effect.toUpperCase();ttl=2.5;
+ logIntel(job.title.toUpperCase(),job);cue([660,880])
+}
+function inLinkRange(){return room(p)===job.zone&&dist(p,job)<=150&&clearView(p,job)}
+function jobStep(dt){
+ fieldStep();
+ if(!job||job.done||!job.started)return;
+ if(job.kind==='plant'){
+  if(dist(p,job)>=180)completeJob()
+ }else if(inLinkRange()){
+  job.progress+=dt;
+  if(job.progress>=6-1e-8)completeJob()
+ }
+}
+function relaySeconds(){return earned('key')?17:25}
+function fuseSeconds(){return earned('timer')?120:90}
+function parTime(plan=layoutPlan,rescue=false){
+ if(op!==0)return parSeconds[op];
+ const span=dist(point(...plan.sites[0]),entryPoint(plan.exit));
+ return 90+15*Math.ceil(span/1800)+(rescue?60:0)
+}
+function rankCriteria(){
+ const rescue=op===0&&hostage?.safe;
+ return {health:p.hp>=60,pace:time<parTime(layoutPlan,rescue),
+  distinction:!!(job?.done||job?.fieldDone||rescue||!detected)}
+}
+
 function rollLayout(index){
  const key='nightshift.route.'+index;
  let previous=lastSites[index];
@@ -1970,7 +2087,13 @@ function rollLayout(index){
  // Reserve a known clear station in a different room from the case.
  // Like the objective, the location stays fixed while comparing entries.
  const holding=index===0?mix([0,2,3,4,10,15,16,17,19,20,...newPatrols]).find(z=>!zones.includes(z)):null;
- return {sites,zones,access,exit,cams,key,holding}
+ // Derive work orders from the rolled layout without changing the guard RNG.
+ const roll=(zones[0]??0)*73+(holding??0)*17+(exit??0)*7+
+  cameraMounts.indexOf(cams[0])*41+doors.indexOf(access.keys().next().value);
+ const shift=index===0?roll%schedules.length:0;
+ const plan={sites,zones,access,exit,cams,key,holding,shift,roll};
+ plan.orders=rollOrders(index,plan);
+ return plan
 }
 function previewFor(i){return pending[i]??=rollLayout(i)}
 function siteNames(plan){return plan.zones.map(z=>rooms[z][4]).join(' + ')}
@@ -1978,13 +2101,15 @@ function planOps(){
  endFreightLock();squall=null;tagAlarm=null;
  manifest=null;report=null;transmissions=[];sequence=0;
  track=[];nextSample=0;intel={event:null,contacts:0,discoveries:0,interrupted:0,received:0,dropped:0};
- layoutPlan=previewFor(op);
+ layoutPlan=previewFor(op);prepareOrders();
  targets=layoutPlan.sites.map(([x,y],i)=>({x,y,action:['TAKE CASE','DISARM','LINK RELAY'][op],id:'AB'[i]}));
  held=linkTime=fuse=0;channel=exitZone=null;failure='';detected=extracted=false
 }
 function installLayout(consume){
  if(consume){
   pending[op]=null;
+  lastOrders[op]=job.id+'/'+job.field;
+  try{localStorage.setItem(job.key,lastOrders[op])}catch{}
   lastSites[op]=layoutPlan.zones.join();
   try{localStorage.setItem(layoutPlan.key,lastSites[op])}catch{}
  }
@@ -2142,6 +2267,11 @@ function feedDisplay(){
 const rescueColor='#ffaf70';
 function securityMap(plan,unit,live){
  const online=!live||staffed();
+ if(plan.orders&&(!live||!job?.done)){
+  const [x,y]=sitePool[plan.orders.zone];
+  oval(x,y,unit*2.35,unit*2.35,'#07151e');oval(x,y,unit*1.94,unit*1.94,jobInk);
+  label('+',x,y,unit*3.25,'#06181e')
+ }
  for(const [i,[x,y,base]] of plan.cams.entries())local(x,y,live?security.cameras[i].a:base,()=>{
   const liveFeed=online&&(!live||connected(security.cameras[i]));
   const col=liveFeed?'#ffcb6c':'#596971';
@@ -2181,12 +2311,15 @@ function securityMap(plan,unit,live){
 // The manifest has one physical target. The player map only knows the
 // briefing location until the operator identifies the case or its tag.
 let manifest=null;
+function courierStops(site,holding){
+ const options=sitePool.flatMap((xy,z)=>!xy||z===holding||z===room(site)?[]:[point(...xy)]);
+ return options.sort((a,b)=>dist(a,site)-dist(b,site)).slice(0,4)
+}
 function scheduleManifest(){
  const site=targets[0],origin={...pos(site),id:site.id};
- const options=sitePool.flatMap((xy,z)=>!xy||z===layoutPlan.holding||z===room(site)?[]:[point(...xy)]);
- // Prefer a local transfer, without always using the nearest store.
- const stops=options.sort((a,b)=>dist(a,site)-dist(b,site)).slice(0,4);
- manifest={site,origin,stops:mix(stops),next:18+Math.floor(rand()*13),
+ const stops=courierStops(site,layoutPlan.holding);
+ const schedule=schedules[layoutPlan.shift];
+ manifest={site,origin,stops:mix(stops),next:schedule.dispatch+Math.floor(rand()*schedule.spread),
   guard:null,carrying:false,moved:false,fix:null,copy:null,refresh:0};
  manifest.sheet=transferOrder(manifest,true)
 }
@@ -2376,14 +2509,14 @@ function manifestStep(){
  const o=viewpoint(),t=m.site,d=dist(o,t);
  const seen=d<400&&(d<85||(t.x-o.x)*sin(p.a)-(t.y-o.y)*cos(p.a)>.215*d)&&
    !obscured(o,t)&&(m.carrying?sightLine(p,m.guard):clearView(o,t));
- if(!m.fix&&!seen&&!(atConsole()&&powered(7))&&
+ if(!earned('trace')&&!m.fix&&!seen&&!(atConsole()&&powered(7))&&
     !(inRange(m.origin)&&!obscured(o,m.origin)))return;
  if(!m.fix){
   m.copy=null;
   notice='MANIFEST TAG   /   LINKED';ttl=1.6;
   play('snap',.15,p)
  }
- if(seen||!m.fix||time>=m.ping){
+ if(earned('trace')||seen||!m.fix||time>=m.ping){
   m.fix={...pos(t),moving:m.carrying,id:t.id};
   m.ping=time+5
  }
@@ -2403,18 +2536,22 @@ function dispatchSlip(){
 }
 function activeTargets(){return exitZone?[exitZone]:targets.filter(t=>!t.done)}
 function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
-function nearTask(){return manifest?.carrying?null:activeTargets().find(inRange)}
+function nearTask(){
+ const main=manifest?.carrying?null:activeTargets().find(inRange);
+ if(main)return main;
+ if(job&&!job.started&&!job.done&&inRange(job))return job
+}
 function objective(){
  const goal=missionGoal();
  if(!tagAlarm||extracted)return goal;
- const status=!powered(7)?'paused':exitZone?'chirp in '+Math.ceil(tagAlarm.remaining-1e-8)+'s':'armed';
+ const status=!powered(7)?'paused':exitZone?'chirp in '+Math.ceil(tagAlarm.remaining/tagRate()-1e-8)+'s':'armed';
  return goal+'  ·  Tag '+status
 }
 function missionGoal(){
  if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
  if(op===1)return 'Disarm charges  '+(fuse?'1/2   '+clockText(Math.ceil(fuse)):'0/2');
- if(linkTime)return (room(p)!==room(targets[0])||dist(p,targets[0])>205?'Return to relay':'Hold '+siteNames(layoutPlan))+'  '+Math.floor(linkTime*4)+'%';
+ if(linkTime)return (room(p)!==room(targets[0])||dist(p,targets[0])>205?'Return to relay':'Hold '+siteNames(layoutPlan))+'  '+Math.floor(100*linkTime/relaySeconds())+'%';
  if(manifest?.fix&&!targets[0].done){
   const a=manifest.fix;
   return (a.moving?'Case signal · ':'Recover case in ')+(rooms[room(a)]?.[4]||'YARD')
@@ -2433,19 +2570,25 @@ function cue(notes){
 // answers powered polls only once removed. Its sound is local, and the
 // desk never learns the carrier's position or the planned extraction.
 let tagAlarm=null;
+// The tamper sensor polls faster when the case is jolted. Base the
+// response on actual ground speed, so pushing against a wall stays quiet.
+function tagRate(){
+ return 1+ramp(hypot(p.vx||0,p.vy||0),115,235)
+}
 function tagStep(dt){
  if(!tagAlarm||!exitZone||extracted)return;
- if(!powered(7)){
-  // Give the carrier a warning if maintenance restores a tripped breaker.
-  tagAlarm.remaining=max(3,tagAlarm.remaining);
-  return
- }
- tagAlarm.remaining-=dt;
+ if(!powered(7)){tagAlarm.off=true;return}
+ // Allow three seconds to react after a restart, even when accelerating.
+ const rate=tagRate();
+ if(tagAlarm.off){tagAlarm.remaining=max(3*rate,tagAlarm.remaining);tagAlarm.off=false;tagAlarm.grace=3}
+ if(tagAlarm.grace)tagAlarm.grace=max(0,tagAlarm.grace-dt);
+ tagAlarm.remaining-=dt*rate;
+ if(tagAlarm.grace>1e-8)tagAlarm.remaining=max(tagAlarm.remaining,tagAlarm.grace*rate);
  if(tagAlarm.remaining>1e-8)return;
  tagAlarm.remaining+=8;
  const at=pos(p);
- play('caseTag',.14,at,{height:36,wet:.38});
- disturb(at,330);
+ play('caseTag',.14*rate,at,{height:36,wet:.38});
+ disturb(at,330+150*(rate-1));
  logIntel('CASE TAG',at)
 }
 function extract(){
@@ -2453,30 +2596,51 @@ function extract(){
  exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660])
 }
 function tickOps(dt){
- if(op===3)return enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1);
+ jobStep(dt);
+ if(op===3&&enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1))return true;
  if(fuse>0&&!exitZone){
- let prev=Math.ceil(fuse);fuse-=dt;
- if(fuse<=0){failure='Charge detonated';mode('lost');return true}
- if(fuse<15&&prev!==Math.ceil(fuse))cue([880])
+  const prev=Math.ceil(fuse);fuse-=dt;
+  if(fuse<=0){failure='Charge detonated';mode('lost');return true}
+  if(fuse<15&&prev!==Math.ceil(fuse))cue([880])
  }
  if(linkTime>0&&!exitZone){
- if(dist(p,targets[0])<=205&&room(p)===room(targets[0])){
- let before=Math.floor(linkTime/5);linkTime+=dt;
- if(linkTime>=25){linkTime=25;extract()}
- else if(Math.floor(linkTime/5)>before){signal(targets[0],'relay',p);cue([550])}
+  if(dist(p,targets[0])<=205&&room(p)===room(targets[0])){
+   const before=Math.floor(linkTime/5);linkTime+=dt;
+   if(linkTime>=relaySeconds()){
+    linkTime=relaySeconds();
+    if(job.field==='steady')fieldResult(true);
+    extract()
+   }else if(Math.floor(linkTime/5)>before){
+    if(!earned('jam'))signal(earned('mirror')?job:targets[0],'relay',p);
+    cue([550])
+   }
+  }else if(job.field==='steady')fieldResult(false)
  }
- return false
- }
- let t=nearTask();
+ const t=nearTask();
  if(t!==channel){held=0;channel=t}
  if(!t||!keys.KeyF||using&&using.target!==t||keys.Tab||reload||swap||fire||p.action||cool>0){held=0;return false}
- held+=dt/(t===exitZone?1.25:op===1?2.6:1.1);
- if(held<1)return false;
- held=0;t.done=true;play('snap',.23);
- if(t===exitZone){evacuateWorkers();extracted=true;return true}
- if(op===1&&activeTargets().length){fuse=90;cue([700,700]);notice='FUSE ARMED   /   90 SEC';ttl=2;signal(t,'decoy',p)}
- else if(op===2){linkTime=.01;signal(t,'relay',p);cue([330,495]);notice='TRANSMITTING   /   HOLD '+siteNames(layoutPlan);ttl=3}
- else{fuse=0;extract()}
+ held+=dt/(t===job?1.4:t===exitZone?1.25:op===1?(earned('tools')?1.3:2.6):1.1);
+ if(held<1-1e-8)return false;
+ held=0;play('snap',.23);
+ if(t===job){
+  job.started=true;
+  if(job.kind==='take')completeJob();
+  else{notice=job.kind==='plant'?'ARMED   /   MOVE CLEAR':'COPYING   /   STAY NEAR TERMINAL';ttl=2}
+  return false
+ }
+ t.done=true;
+ if(t===exitZone){evacuateWorkers();fieldStep();extracted=true;return true}
+ if(job.field==='desk')fieldResult(security.offline);
+ if(op===1&&activeTargets().length){
+  if(job.field==='second')fieldResult(t.id==='B');
+  job.first=time;fuse=fuseSeconds();cue([700,700]);notice='FUSE ARMED   /   '+fuse+' SEC';ttl=2;
+  if(!earned('isolate'))signal(t,'decoy',p)
+ }else if(op===2){
+  linkTime=.01;signal(t,'relay',p);cue([330,495]);notice='TRANSMITTING   /   HOLD '+siteNames(layoutPlan);ttl=3
+ }else{
+  if(job.field==='quick')fieldResult(time-job.first<=45);
+  fuse=0;extract()
+ }
  return false
 }
 // Score the people in this deployment, never trigger pulls or pellets.
@@ -2517,13 +2681,44 @@ function conductReport(){
 }
 function finish(won){capture(true);
  if(!won){cue([164,130,98]);return}
- let rank=1+(p.hp>=60?1:0)+(time<parSeconds[op]?1:0);
+ const {health,pace,distinction}=rankCriteria();
+ let rank=health&&pace&&distinction?3:health||pace?2:1;
  medal=['','B','A','S'][rank];
  let key=op+'-'+difficulty,old=records[key];
  records[key]={rank:max(rank,old?.rank||0),best:min(time,old?.best??Infinity),quiet:!detected||!!old?.quiet};
  persist();cue([220,330,440,554,660])
 }
+function drawAssignment(){
+ if(!job||job.done||dist(job,p)>1050)return;
+ local(job.x,job.y,-.16,()=>{
+  const lit=job.started?teal:jobInk;
+  oval(2,6,27,19,'#0007');
+  if(job.kind==='take'){
+   box(-10,-21,20,9,'#0d1921');box(-7,-19,14,6,'#506371');
+   box(-21,-15,42,33,'#0b161e');box(-19,-14,38,26,'#566573');
+   box(-17,-11,34,20,'#334553');
+   for(let x of [-14,10]){box(x,-14,4,29,'#182732');box(x,8,4,6,'#93a5aa')}
+   box(-8,-7,16,11,'#b7cccf');for(let i=0;i<6;i++)box(-6+i*2,-5,i%3?1:2,6,'#16252b')
+  }else if(job.kind==='link'){
+   box(-20,-18,40,36,'#09151b');box(-18,-16,36,18,'#405867');box(-15,-14,30,14,'#071922');
+   for(let i=0;i<3;i++)box(-12,-11+i*3,[16,22,8][i],1.5,lit);
+   box(-18,3,36,12,'#495969');
+   for(let j=0;j<3;j++)for(let i=0;i<8;i++)box(-15+i*4,5+j*3,3,2,'#101e27')
+  }else{
+   for(let i of [-1,1])line(i*6,-7,i*15,-28,'#0b151b',3);
+   box(-14,-13,28,29,'#0a161f');box(-12,-11,24,23,'#465542');
+   for(let j=0;j<4;j++)box(-8,-6+j*4,9,2,'#142023');
+   box(4,-6,5,12,'#162421');box(5,-4,3,5,lit)
+  }
+  glow(0,13,25,lit+'66');box(-6,11,12,3,lit)
+ });
+ if(job.started){
+  c.beginPath();c.arc(job.x,job.y,job.kind==='link'?150:180,0,tau);
+  c.strokeStyle=jobInk+'99';c.setLineDash([9,8]);c.lineWidth=3;c.stroke();c.setLineDash([])
+ }
+}
 function drawDevices(){
+ drawAssignment();
  if(manifest?.moved&&!exitZone){
   dispatchSlip();
   if(manifest.carrying||!manifest.fix)return
@@ -3438,16 +3633,19 @@ function strikeCover(b,hit){
 // refer to the rear bumper. The cab faces south, even while backing in.
 const loadingLanes=[{x:1776,stop:2060},{x:2208,stop:2266}];
 let traffic=null;
-function truckAtGate(){
+function truckAtGate(underway=false){
  const lane=loadingLanes[traffic.trip%loadingLanes.length];
  const t={type:'truck',x:lane.x-40,y:MH+86,w:80,h:192,lane,
   trip:traffic.trip++,phase:'reverse',speed:0,blocked:false,hold:0,brake:false};
+ // A delivery already inside the yard at deployment must have a clear
+ // swept lane from the south boundary. Never spawn on a person or prop.
+ if(underway)t.y-=min(t.y-lane.stop-420,truckClearance(t,-1));
  // Separate heights keep shots, occlusion and the drawn cab in agreement.
  t.parts=[{type:'truck',vehicle:t,x:t.x,y:t.y,w:80,h:132},
           {type:'truck',vehicle:t,cab:true,x:t.x,y:t.y+132,w:80,h:60}];
  solid.push(...t.parts);
  // Only some loads require a clear freight crossing.
- t.priority=op===0&&t.trip===0&&Math.random()<.5;
+ t.priority=op===0&&t.trip===0&&(underway||Math.random()<.5);
  traffic.truck=t
 }
 function truckBlocks(cell){
@@ -3490,7 +3688,7 @@ function truckClearance(t,dir){
 const freightInk='#71caff';
 function warnFreightLock(truck){
  if(op!==0||!truck.priority||facilityBusy()||!powered(11)||!repeaterOnline())return;
- const gates=insideLinks.filter(g=>g.d&&g.rooms.some(z=>[5,9,10,11,12,13,14].includes(z)));
+ const gates=buildingLinks.filter(g=>g.d&&g.rooms.some(z=>z>=terminalRooms||[5,9,10,11,12,13,14].includes(z)));
  gates.sort((a,b)=>dist(a,truck)-dist(b,truck));
  function crossing(path){
   return gates.find(g=>path.some(a=>overlap(a.x,a.y,g.d,16))&&canSecure(g,null))
@@ -3602,11 +3800,14 @@ function reset(destination='mission'){
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
  civilians=[];freightJobs=[];evacuated=0;hostage=null;
- if(training){if(security)security.inspector=null;setupRange();return}
+ if(training){job=null;if(security)security.inspector=null;setupRange();return}
  installLayout(destination!=='boot');installFixtures();
  enemies=rollSquad();
  prepareGuards();postOperator();staffPosts();
- if(op===0&&destination!=='boot'){staffFloor();scheduleManifest();scheduleRain()}
+ if(op===0&&destination!=='boot'){
+  staffFloor();scheduleManifest();scheduleRain();
+  if(schedules[layoutPlan.shift].unload)truckAtGate(true)
+ }
 }
 // The simulation uses the original action codes. Only the input boundary
 // translates physical buttons, keeping held-state checks and releases paired.
@@ -3698,7 +3899,7 @@ function interactionList(expanded=false){
   return list
  }
  const task=nearTask(),desk=atConsole(),d=near;
- if(task)add('task',task,'Objective','',task.action);
+ if(task)add('task',task,task===job?'Optional objective':'Objective','',task.action);
  if(canFree(hostage))add('freeHostage',hostage,'Hostage','Cut ties');
  if(desk){
   add('cut',consoleDesk,'Security','Cut CCTV, radio & locks');
@@ -4037,8 +4238,8 @@ function cycleInteraction(dir){
 }
 let atlas=null;
 function mapBox(layout){
- const z=layout?.z??min((W-32)/MW,(H-116)/MH);
- return {z,x:layout?.x??(W-MW*z)/2,y:layout?.y??(H-MH*z)/2-8,w:MW*z,h:MH*z}
+ const z=layout?.z??min((W-32)/MW,(H-152)/MH);
+ return {z,x:layout?.x??(W-MW*z)/2,y:layout?.y??(H-MH*z)/2+8,w:MW*z,h:MH*z}
 }
 function mapView(box){
  if(!atlas)return box;
@@ -6698,7 +6899,7 @@ let lockdown=null;
 function facilityBusy(){return report||lockdown||security.alarm>time}
 function requestLockdown(order){
  if(!traffic||!onDesk())return;
- if(op===0&&(order.kind==='sight'||order.kind==='camera'))tagAlarm??={remaining:5};
+ if(op===0&&!earned('sleeve')&&(order.kind==='sight'||order.kind==='camera'))tagAlarm??={remaining:5};
  endFreightLock();
  if(lockdown){
   lockdown.until=max(lockdown.until,time+24);
@@ -7193,7 +7394,8 @@ function staffPosts(){
  const first=roster.find(g=>room(g)===21)||roster.at(-1);
  const second=roster.find(g=>room(g)===23)||roster.find(g=>g!==first);
  security.nextBackup=security.nextBreak=0;
- security.rota=[security.operator,first,second];security.nextShift=90;
+ const schedule=schedules[layoutPlan.shift];
+ security.rota=[security.operator,first,second];security.nextShift=schedule.change;
  let slot=0;
  for(const g of roster){
   if(g===first||g===second){
@@ -7212,8 +7414,8 @@ function staffPosts(){
  const lead=rounds.filter(g=>room(g)<terminalRooms).sort((a,b)=>b.traits.experience-a.traits.experience)[0];
  // Start with a nearby handoff. Reserve travel counts against the window.
  const walking=g=>min(dist(g,first),dist(g,second));
- rounds.sort((a,b)=>walking(a)-walking(b)).forEach((g,i)=>g.round.breakAt=36+i*32);
- security.inspector=lead;lead.nextTour=31;lead.lastVisit={}
+ rounds.sort((a,b)=>walking(a)-walking(b)).forEach((g,i)=>g.round.breakAt=schedule.relief+i*32);
+ security.inspector=lead;lead.nextTour=schedule.tour;lead.lastVisit={}
 }
 function atCheckpoint(g){
  const stop=g.loop[g.index];
@@ -11196,8 +11398,9 @@ function objectiveStrip(){
  label(ops[op][0],64,37,18,white,'left','Arial');
  label(objective(),31,66,15,fuse?gold:white,'left','Arial');
  if(fuse||linkTime&&!exitZone){
-  box(32,81,212,3,'#63727a99');box(32,81,212*(fuse?fuse/90:linkTime/25),3,fuse?'#ff795a':teal)
+  box(32,81,212,3,'#63727a99');box(32,81,212*(fuse?fuse/fuseSeconds():linkTime/relaySeconds()),3,fuse?'#ff795a':teal)
  }
+ if(job?.started&&!job.done)label(jobStatus(),32,123,13,jobInk,'left');
  const grid=circuits[room(p)];
  if(grid&&!powered(grid.zone)){
   const status=emergencyLamp(grid)?'EMERGENCY LIGHTING':
@@ -12687,6 +12890,7 @@ function deployment(){
   }
   label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
   label('N ↑    SCROLL TO ZOOM',x,y-10*s,12*s,gold,'left');
+  label('+  '+job.title.toUpperCase()+'   /   '+rooms[job.zone][4],x+MW*z,y-10*s,12*s,jobInk,'right');
   label(`L  ${kit[6]===6?'Pick or breach':'Hold '+bindLabel('KeyF')+' to breach'}      ×  Barricade      ●  CCTV      ${op===0?'H  Hostage      ':''}X  Extraction      ESC  Briefing`,W/2,H-26*s,13*s,dim);
  }else{
   label('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,mint,'left');
@@ -12697,13 +12901,27 @@ function deployment(){
 function floorPlan(print=false,layout=null){
  c.save();if(!layout)box(0,0,W,H,print?'#09131b':'#040d15ef');
  let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+(print?8:-8);
- if(layout){z=layout.z;x0=layout.x;y0=layout.y}
+ if(!print){const base=mapBox(layout);z=base.z;x0=base.x;y0=base.y}
  let f=max(layout?8:10,min(20,z*42)),mint='#68ead3';
  const dossier=!layout&&!print&&manifest&&!manifest.fix?manifest:null;
  if(!layout){
- label((print?'DOCK 09   /   FREIGHT TERMINAL':objective()),x0,y0-28,f*1.13,white,'left','Arial');
- if(dossier?.copy)label(orderCaption(dossier.copy),W-x0-3.4*f,y0-28,f,orderInk,'right');
- label('N ↑',W-x0,y0-28,f*1.1,gold,'right')}
+  const width=W-2*x0,sz=min(14,width/54);
+  const top=print?y0-28:y0-64;
+  label(print?'DOCK 09   /   FREIGHT TERMINAL':objective(),x0,top,sz,white,'left','Arial');
+  if(dossier?.copy)label(orderCaption(dossier.copy),W-x0-3.4*f,top,min(f,width/98),orderInk,'right');
+  label('N ↑',W-x0,top,f*1.1,gold,'right');
+  if(!print&&job){
+   const note=job.done?'COMPLETE':job.started?jobStatus():rooms[job.zone][4];
+   label('+  '+job.title+'   /   '+note,x0,y0-41,sz,job.done?teal:jobInk,'left');
+   label((job.fieldDone?'DONE':job.missed?'MISSED':'FIELD')+'   /   '+job.condition,x0,y0-20,sz,
+    job.fieldDone?teal:job.missed?'#ff9676':'#bcd1db','left');
+   if(width>690){
+    label(job.effect,W-x0,y0-41,sz-1,jobInk,'right');
+    const qualifier=job.done||job.fieldDone||hostage?.safe?'COMPLETE':detected?'1 OPTIONAL':'GHOST';
+    label('S  /  '+clockText(parTime(layoutPlan,hostage?.safe))+'  ·  60 HP  ·  '+qualifier,W-x0,y0-20,sz-1,gold,'right')
+   }
+  }
+ }
  c.save();
  if(!print){
   const clip=mapBox(layout);
@@ -12814,7 +13032,7 @@ function floorPlan(print=false,layout=null){
   const {x,y}=e.home;
   oval(x,y,f/z,f/z,'#081418');label('P',x,y,1.3*f/z,mint)
  }
- if(!layout&&op===3&&enemies.filter(e=>!cleared(e)).length<=2)for(let e of enemies)if(!cleared(e))oval(e.x,e.y,f/z*.7,f/z*.7,'#ff6259')
+ if(!layout&&op===3&&enemies.filter(e=>!cleared(e)).length<=(earned('roster')?6:2))for(let e of enemies)if(!cleared(e))oval(e.x,e.y,f/z*.7,f/z*.7,'#ff6259')
  }
  if(layout){c.restore();c.restore();return}
  let r=f/z;
@@ -12838,7 +13056,7 @@ function floorPlan(print=false,layout=null){
   label(circuit,W-x0,H-48,statusSize,linked?gold:mint,'right')
  }
  label('●  '+(print?'START':'YOU'),x0,H-24,f,mint,'left');
- label(print?'1–9  ENTRY POINTS':'L  LOCK   A  ALERT LOCK   ×  BLOCK   ●  CCTV   P  POST   ϟ  POWER   SCROLL TO ZOOM',W*.5,H-24,f,gold);
+ label(print?'1–9  ENTRY POINTS':'L LOCK  A ALERT LOCK  × BLOCK  ● CCTV  P POST  ϟ POWER  SCROLL TO ZOOM',W*.5,H-24,min(f,(W-2*x0)/65),gold);
  label(print?'LEVEL 01':`${bindLabel('Tab')}   /   RELEASE`,W-x0,H-24,f,white,'right');
  c.restore()
 }
@@ -13032,21 +13250,32 @@ function uiDraw(now){
  if(selection<ops.length)missionPreview(end-426,176,selection)
  }else if(state==='brief'){
  let m=ops[op];mono('OPERATION  '+m[1],0,121,15,gold);big(m[0],180);
- txt(m[2],1,247,17);txt(m[3],1,281,17,teal);
+ txt(m[2],1,247,14);txt(m[3],1,281,14,teal);
  const site=siteNames(layoutPlan);
- mono(['CASE START   /   '+site+'      EXTRACT   /   '+entryNames[layoutPlan.exit]?.toUpperCase(),
-  'DISARM   /   '+site+'      EXTRACT AT ENTRY','RELAY   /   '+site+'      EXTRACT AT ENTRY','CLEAR ALL SECTORS'][op],1,328,14);
+ mono(['CASE   /   '+site,'DISARM   /   '+site,'RELAY   /   '+site,'CLEAR ALL SECTORS'][op],1,317,14);
+ if(op!==3)mono('EXTRACT   /   '+(op===0?entryNames[layoutPlan.exit].toUpperCase():'ENTRY POINT'),1,341,14);
+ const bx=520,bw=end-bx;
+ box(bx,202,bw,395,'#07151df5');box(bx,202,bw,2,jobInk);
+ mono('OPTIONAL OBJECTIVES',bx+22,230,14,jobInk);
+ mono('01    /    '+rooms[job.zone][4],bx+22,268,13,jobInk);
+ txt(job.title,bx+22,295,21);
+ txt(job.effect,bx+22,321,15,dim);
+ mono(job.kind==='link'?'Connect, then stay close for 6s':job.kind==='plant'?'Plant, then leave the marked circle':'Hold '+bindLabel('KeyF')+' at the blue + marker',bx+22,347,13,jobInk);
+ line(bx+22,367,bx+bw-22,367,'#324656');
+ mono('02    /    FIELD',bx+22,392,13,jobInk);
+ txt(job.condition,bx+22,420,17);
  if(op===0){
-  mono('H   OPTIONAL RESCUE   /   '+rooms[layoutPlan.holding][4],495,368,14,rescueColor);
-  mono(bindLabel('KeyF')+'  Cut ties, then lead the supervisor to X.',495,401,14,white);
-  mono('Transfer orders in Dispatch or Security feeds.',495,433,14,orderInk)
+  mono('H   OPTIONAL RESCUE   /   '+rooms[layoutPlan.holding][4],bx+22,460,13,rescueColor);
+  txt('Free the supervisor and escort them to X.',bx+22,486,15,white);
+  mono(schedules[layoutPlan.shift].name.toUpperCase()+'   /   DISPATCH FROM '+clockText(schedules[layoutPlan.shift].dispatch),bx+22,543,14,gold);
+  txt('Check Dispatch or Security for the current order.',bx+22,570,14,dim)
+ }else{
+  mono('SECURITY DESK   /   SOUTHWEST',bx+22,490,13,gold);
+  txt('Choose Cut to disable CCTV, radio and locks.',bx+22,518,15,teal);
+  txt('Hold '+bindLabel('KeyF')+' at the desk to select Feeds.',bx+22,548,14,dim)
  }
- mono(`L   LOCKED    /    ${kit[6]===6?'PICK OR BREACH':'HOLD '+bindLabel('KeyF')+' TO BREACH'}       ×   BARRICADED`,495,464,13,gold);
- mono('SECURITY DESK    /    SOUTHWEST',495,514,14,white);
- mono(`Hold ${bindLabel('KeyF')} and select Feeds.`,495,551,14,teal);
- mono('Choose Cut to disable CCTV, radio and locks.',495,582,14,teal);
- mono('S RANK    /    FINISH UNDER '+clockText(parSeconds[op])+' WITH 60+ HEALTH',1,374,13,gold);
- mono('CYAN RETICLE   /   HOLD FIRE ON PROTECTED PEOPLE',1,405,13,'#70dfff');
+ mono('S RANK    /    UNDER '+clockText(parTime())+'    ·    60+ HP',1,374,13,gold);
+ txt('Plus one optional objective'+(op===0?', a rescue (+60s)':'')+' or Ghost.',1,405,15,teal);
  option('PLAN ENTRY',443,()=>{mode('ready');openGear(false)},'',460);diff(497);option('ALL MISSIONS',551,back,'',460)
  }else if(state==='rangeDesk'){
  big('TRAINING',137,52);mono('SHOOTING RANGE    /    DOCK 09',0,194,15,teal);
@@ -13218,6 +13447,14 @@ function uiDraw(now){
  mono('SECURED '+secured+'   /   SURRENDERED '+yielded,hostage?298:0,267,14,teal);
  mono('REPORTS '+intel.contacts+'   /   DISCOVERIES '+intel.discoveries+'   /   INTERRUPTED '+intel.interrupted,0,426,12,gold);
  conductPanel(end-414);
+ if(job){
+  const rank=rankCriteria(),reason=!rank.health?'HEALTH':!rank.pace?'TIME':!rank.distinction?'OPTIONAL OR GHOST':null;
+  mono((job.done?'✓  ':'–  ')+job.title+'     '+(job.fieldDone?'✓  ':'–  ')+job.condition,0,626,13,jobInk);
+  if(won&&reason){
+   mono('S RANK MISSING',405,471,12,gold);
+   mono(reason,405,490,12,jobInk)
+  }
+ }
  if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
  option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('HUB',563,enterHub,'',160,220)

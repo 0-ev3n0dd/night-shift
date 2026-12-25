@@ -18,7 +18,7 @@ with sync_playwright() as runner:
       Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       function check(ok,message){if(!ok)throw Error(message)}
       function start(i){
-        op=i;reset();mode('live');muted=true;
+        op=i;previewFor(op).shift=0;reset();mode('live');muted=true;
         Object.assign(p,{x:1600,y:2300,a:0});
         enemies=[];civilians=[]
       }
@@ -98,7 +98,7 @@ with sync_playwright() as runner:
       capture(true);check(recorded.y===2060&&!track.at(-1).vehicle,'replay mutation');
       review();replayAt=t.depart-1;replayFrame(.02);
 
-      reset();mode('live');muted=true;
+      previewFor(op).shift=0;reset();mode('live');muted=true;
       Object.assign(p,{x:90,y:2480});
       for(let n=0;n<69*30;n++)update(1/30);
       check(traffic.truck?.phase==='dock','live update '+[time,traffic.truck?.phase,traffic.truck?.y,traffic.truck?.blocked]);

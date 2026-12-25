@@ -9,6 +9,7 @@
   do{random=++scenario}while(mix(siteChoices[0])[0][0]!==site);
   seed=random=scenario;
   localStorage.clear();pending.length=lastSites.length=0;
+  if(typeof lastOrders!=="undefined")lastOrders.length=0;
   op=0;difficulty=1;muted=true;
   const layout=previewFor(op),origin=point(...layout.sites[0]);
   const nearest=entries.map((_,i)=>i).sort((a,b)=>dist(entryPoint(a),origin)-dist(entryPoint(b),origin))[0];
@@ -33,6 +34,7 @@
   let chosen=null,since=0,blockedAt=0,followUntil=0,rerouteAt=0,nextTrace=0;
   const entering=plan==='late'?110:0;
   function goal(){
+    if(plan==='assignment'&&!job.done&&(!job.started||job.kind==='link'))return ['assignment',job];
     if(plan==='power'&&row.cut===null)return ['D1',d1];
     if(!exitZone)return ['case',missionMarkers()[0]];
     if(plan==='rescue'&&hostage.hp&&!hostage.safe){
@@ -106,10 +108,13 @@
     if(leg!==name){
       leg=name;path=[];target=null;progress=time;anchor=pos(p);best=Infinity;log(leg)
     }
+    if(leg==='assignment'&&(nearTask()===job||job.started&&inLinkRange())){
+      keys.KeyF=!job.started;return
+    }
     if(leg==='D1'&&reachableBreaker()===d1&&!reload){
       switchBreaker(d1);row.cut=stamp();log('power cut');return
     }
-    if(leg==='case'&&nearTask()||leg==='exit'&&inRange(exitZone)){
+    if(leg==='case'&&nearTask()===targets[0]||leg==='exit'&&inRange(exitZone)){
       if(exitZone&&hostage.escort?.moving&&dist(hostage,p)>85&&time<followUntil)return;
       keys.KeyF=true;return
     }

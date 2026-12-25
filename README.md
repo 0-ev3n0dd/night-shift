@@ -368,6 +368,21 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 Check the briefing before choosing an entrance. Paper Trail starts the case in one of 35 rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
 
+Every briefing offers two optional objectives. The blue **+** marks a task that changes the mission. Hold **F** there to take equipment, start a six-second link or plant a device. A link pauses if you leave the circle, lose sight of the terminal or change rooms. A planted device activates when you leave the circle. The second objective rewards a particular way of playing. **Tab** shows progress on both. Neither is required to finish.
+
+| Operation | Possible site assignments | Possible field objectives |
+| --- | --- | --- |
+| Paper Trail | Silence the case tag, track the courier live or plant a cargo decoy | Read a transfer order, extract a worker or break two cameras |
+| Short Fuse | Halve disarm time, extend the fuse by 30 seconds or suppress the first charge alarm | Start with B, finish within 45 seconds of the first disarm or cut Security first |
+| Open Channel | Shorten the hold to 17 seconds, redirect relay pulses or jam them | Stay in range throughout, break two cameras or cut Security first |
+| Last Watch | Reveal the last six threats, disable Security remotely or plant a radio decoy | Get two surrenders, restrain a guard with cuffs or break two cameras |
+
+**S rank** requires at least 60 HP, finishing under the briefing time and one of the following achievements. Complete either optional objective, rescue the supervisor or finish unseen (Ghost). A win with either the health or time requirement earns A. Other wins earn B. Conduct remains a separate score.
+
+### Paper Trail
+
+The briefing shows which shift is underway. Dispatch can start sooner, a shift handover can already be due or a priority truck can be reversing into the yard. The rank time accounts for the distance from the original case site to extraction. Getting the supervisor out adds a minute to that allowance.
+
 To plan an interception in **Paper Trail**, look for the purple clipboard on the **Tab** map. Use **F** at the Dispatch desk to read the original transfer order. You can also hold **F** at the powered Security desk and select **View feeds** to check for delays or a new destination before pickup.
 
 The dashed purple line shows the planned route. The time is the earliest dispatch can send a guard, measured from mission start. Once you leave Security, the plan can go stale. Both sources are optional and the case tag replaces the plan once linked.
@@ -378,7 +393,7 @@ The ring around **A** on the map marks a moving signal. Out of sight, the batter
 
 Watch for **Tag armed** on the objective line. A completed guard or CCTV sighting that reaches staffed Security arms the case alarm for the rest of the run, even after lockdown ends. Interrupting the radio call can keep it silent. You can still pick up the case and use the planned exit.
 
-Once you carry an armed case, you have five seconds before the first double chirp. It repeats every eight seconds. A nearby guard can investigate the sound. Move away between chirps, put a closed door between you and a patrol, or time a crossing with the rain.
+At a slow walk, the first double chirp comes five seconds after you start carrying an armed case and repeats every eight seconds. Sprinting makes it louder and can halve those intervals. The countdown updates as you change speed. A nearby guard can investigate the sound. Move away between chirps, put a closed door between you and a patrol, or time a crossing with the rain.
 
 Check **Tab** for the tag’s power circuit. Switching off **D1** in Dock Power pauses the alarm. If maintenance restores power, you get at least three seconds of warning. Choose **Cut** at the Security console to silence the tag for the rest of the mission.
 
