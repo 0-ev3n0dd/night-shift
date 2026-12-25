@@ -4,6 +4,8 @@
 
 The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
 
+[Paper Trail balance assessment](docs/step63/README.md) · [50-run log](docs/step63/runs.csv)
+
 ## Dock 09 port map
 
 The west terminal occupies the northwest corner of a continuous 12,000 × 6,800 site. Cross the freight yards to reach the bonded warehouse, labs, motor pool, cold chain, refinery, shipyard and export terminal. Three guard shacks cover the inner roads. The nine yellow deployment markers are starting positions. Other exterior doors also work.
