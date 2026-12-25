@@ -187,9 +187,13 @@ Run `python tests/exertion.py` to compare armor loads on the same Receiving shut
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
+Run `python tests/escorts.py` for Phase 5A, Step 46. Follow requires raised hands, a waiting escort or a restrained worker. Wait and Follow share the worker command hearing check. `escortStep` samples sight every 0.1 seconds within 360 world units and uses `workerPath` and `walkWorker` to approach the last visible position. A blocked route or lost sight for 2.5 seconds leaves the worker waiting. An immediate threat breaks an unrestrained escort or stops a restrained one.
+
+`evacuateWorkers` requires the operator and living followers inside the active exit with clear paths to its center. It removes safe workers from `civilians` and increments `evacuated`. Use shift IDs to match workers across replay snapshots as the active list shrinks. Keep the original shift size in the debrief denominator. Worker outcomes never count as guard clearance.
+
 Run `python tests/civilian_restraints.py` for Phase 5A, Step 45. The worker wheel offers `cuff` after hands are raised if the Stop order has enough time left. The equipment shortcut uses the same interaction list. `cuffTarget` still selects guards first. Keep `canCuff` tied to the original target throughout the action. Only completion spends a set.
 
-`workerPose` blends wrist placement and crouch through cancellations. A restrained worker keeps the `restrained` task, remains vulnerable to crossfire and yields space to passing actors. Keep that task out of guard surrender, weapon drops and hostile clearance. Replay records the task and the debrief counts only living restrained workers. Check both the existing guard and civilian suites when changing cuff behavior.
+`workerPose` blends wrist placement and crouch through cancellations. A restrained worker keeps the `restrained` task even when escorted, remains vulnerable to crossfire and yields space to passing actors. Keep that task out of guard surrender, weapon drops and hostile clearance. Replay records the task and the debrief counts only living restrained workers. Check both the existing guard and civilian suites when changing cuff behavior.
 
 Run `python tests/commands.py` for Phase 5A, Step 44. `commandTarget` checks facing, distance and sight. Keep the same worker throughout a press. `currentOptions` cancels if the worker becomes unavailable or another interaction takes priority. Save the selected verb under the worker context only.
 

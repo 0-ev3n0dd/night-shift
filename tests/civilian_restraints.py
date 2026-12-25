@@ -28,7 +28,7 @@ with sync_playwright() as runner:
     key.press("f")
     assert run("!interactionList().some(a=>a.id==='cuff')")
     run("tick(100)")
-    assert run("interactionList().map(a=>a.id).join()==='stopWorker,coverWorker,cuff'")
+    assert run("interactionList().map(a=>a.id).join()==='stopWorker,coverWorker,followWorker,cuff'")
     key.down("f")
     run("tick(38)")
     key.press("ArrowUp")
@@ -60,7 +60,7 @@ with sync_playwright() as runner:
         run("fps=>update(1/fps)", fps)
         assert run("""!p.action&&w.hp&&w.task==='restrained'&&!w.command&&!w.danger&&
           charges===2&&initialMass-loadDistribution().total===90&&!groundKits.length&&
-          !w.crisis&&!cleared(w)&&!stats.hits&&!commandTarget()""")
+          !w.crisis&&!cleared(w)&&!stats.hits&&commandTarget()===w&&interactionList().map(a=>a.id).join()==='followWorker'""")
         key.press("g")
         assert run("!p.action&&charges===2")
     run("""()=>{

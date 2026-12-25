@@ -182,7 +182,7 @@ Tap **F** when **Restrain** is shown, or hold **F** and select it from the wheel
 
 In **Paper Trail**, order a worker to **Stop** and wait for both hands to come up. Move within arm’s reach, hold **F** and choose **Restrain**, or press **G** with cuffs equipped. If the order is about to expire, repeat **Stop** first. Stay still for 0.9 seconds. If the worker panics or contact breaks, you keep the cuffs.
 
-Guards and workers share the same three sets. A restrained worker stays crouched with wrists together for the rest of the mission. They can still be hit by stray rounds. The debrief counts living restrained workers separately from civilian casualties and guard clearance.
+Guards and workers share the same three sets. A restrained worker crouches with their wrists together until told to follow. They can still be hit by stray rounds. The debrief counts living restrained workers separately from civilian casualties and guard clearance.
 
 A **RESTRAINED** guard drops their weapon once and stays out of combat. Existing wounds and bleeding continue. The debrief counts living secured guards separately from those who surrendered without restraints. Securing a guard is optional for Last Watch.
 
@@ -310,7 +310,15 @@ In **Paper Trail**, look for four unarmed workers in yellow hard hats and reflec
 
 Face a nearby worker with a clear line of sight. Tap **F** to ask them to **Stop** and raise their hands. Hold **F** to choose **Stop** or **Take cover** on the ring around the worker. Release to confirm. The next tap repeats your last choice for workers. Doors, guard interactions and other nearby tasks take priority.
 
-Machinery or temporary hearing loss can drown out the call. Nearby guards may still hear it and investigate. A panicked worker may ignore **Stop**. If they cannot reach cover, they crouch and try again. Orders last about ten seconds, and nearby gunfire can break compliance early.
+Machinery or temporary hearing loss can drown out the call. Nearby guards may still hear it and investigate. A panicked worker may ignore **Stop**. If they cannot reach cover, they crouch and try again. Stop and Take cover last about ten seconds, and nearby gunfire can break compliance early.
+
+### Escorting workers
+
+In **Paper Trail**, order a worker to **Stop**. Once their hands are up, hold **F** and choose **Follow**. Cuffs are optional. Give the order to each worker you want to lead. Choose **Wait** to leave someone in place and **Follow** to call them back. For a restrained worker, tap **F** to switch between those two orders.
+
+Open doors for the group and slow down at corners. Workers try to reach the last place they saw you. If they lose sight of you or cannot get through, they wait for another call. On **Tab**, a yellow-green chevron shows a follower’s heading and two bars mark a waiting worker. Nearby gunfire can send an unrestrained worker fleeing. Calm them with **Stop** once the panic passes. Restrained workers stay put under fire.
+
+After collecting the case, lead followers into the teal **X**. Stay inside until the **Civilians safe** count updates, then extract as usual. Workers left waiting or outside the zone do not count as safe. Rescue is optional and does not affect rank.
 
 Guards hold fire when a worker crosses their firing lane. Stray rounds from either side can still bring a worker down. The debrief lists civilian casualties separately. They give no hit or clearance credit and do not change rank in this version.
 
