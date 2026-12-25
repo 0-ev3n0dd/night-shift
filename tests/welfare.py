@@ -27,6 +27,7 @@ with sync_playwright() as runner:
         Object.assign(b,{x:2600,y:1650});
         a.station=a.home=pos(a);b.station=b.home=pos(b);
         Object.assign(g,{x:1600,y:1680,a:PI,until:100});
+        g.loop[0]=pos(g);
         r=g.roll;r.due=time;
         rollCall();
         check(dist(r.at,g)===0,'confirmed check-in');
@@ -45,7 +46,9 @@ with sync_playwright() as runner:
       check(transmissions[0]?.to===a&&transmissions[0].roll===r,'closest staffed post');
       circuits[7].panel.off=true;tick(900);
       check(!r.sent&&readyPost(a)&&!transmissions.length,'in-flight loss, desk offline');
-      circuits[7].panel.off=false;tick(980);
+      circuits[7].panel.off=false;tick(2400);
+      check(!r.sent&&readyPost(a),'allow a full leg after power returns');
+      tick(700);
       check(r.sent&&a.receipt.kind==='missing'&&dist(a.goal,r.at)===0&&
             dist(g,a.goal)>400&&dist(a,a.station)===0,'frozen location, no teleport');
       for(let i=0;i<500&&a.task!=='scan';i++)tick(1,[a]);
