@@ -1279,7 +1279,9 @@ function capture(force=false){
   from:pos(lead),at:visit?.arrived&&visit.at,calling:!!visit?.calling,
   finding:found&&time-found.time<2.5?found:null
  };
- track.push({time,smoke,posts,checks,rotation,inspection,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const shift=shiftJob?{from:pos(shiftJob.g),at:pos(shiftJob.out),arrived:shiftJob.arrived}:
+  time-security?.lastShift?.time<2.5?security.lastShift:null;
+ track.push({time,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1308,6 +1310,13 @@ function replayFrame(dt){
   const col=post.ready?teal:'#ff9464';
   c.strokeStyle=col;c.lineWidth=5;c.strokeRect(post.x-45,post.y-45,90,90);
   label(post.ready?'READY':'AWAY',post.x,post.y-65,26,col)
+ }
+ if(a.shift){
+  const {from,at,arrived,desk}=a.shift;
+  if(from){
+   label(arrived?'HANDOVER':'ONCOMING',from.x,from.y+75,27,white);
+   if(arrived)line(from.x,from.y,at.x,at.y,white,4)
+  }else label(desk?'DESK CHANGE':'POST CHANGE',at.x,at.y+75,27,teal)
  }
  if(a.rotation){
   const {guard,cover,stage}=a.rotation;
@@ -1421,7 +1430,7 @@ function mountCamera([pivotX,pivotY,base,side],i){
 }
 const consoleDesk=props.find(r=>r.type==='desk'&&r.x===412&&r.y===1750);
 const pending=[],lastSites=[];
-let layoutPlan,security,relief=null;
+let layoutPlan,security,relief=null,shiftJob=null;
 const breakDuration=12;
 function linkedInterior(closed){
  const reached=new Set([5]);
@@ -2621,7 +2630,7 @@ function strikeCover(b,hit){
  return true
 }
 function reset(destination='mission'){
- relief=null;
+ relief=shiftJob=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
  ripples=[];standby=adaptation=beamExposure=0;
@@ -5402,7 +5411,7 @@ function changeTask(e,task,goal,duration=0,lead=null){
   e.audit=null;
   e.roll.due=max(e.roll.due,time+20)
  }
- e.rotating=false;
+ e.rotating=e.changing=false;
  if(task!=='scan')e.scanSite=null;
  if(task!=='scan')e.lead=lead;
  if(e.service){
@@ -5620,7 +5629,7 @@ function secureRoute(e,dt){
 function walkRoute(e,dt,speed,aim){
  speed*=mobility(e)*(1-.18*(e.fatigue||0));
  let goal=e.goal;if(!goal)return true;
- if(dist(e,goal)<(e.task==='cover'||e.task==='peek'||e.task==='breaker'?3:16)&&clearView(e,goal))return true;
+ if(dist(e,goal)<(e.task==='cover'||e.task==='peek'||e.task==='breaker'||e.changing?3:16)&&clearView(e,goal))return true;
  if(!e.path&&e.task==='flank'&&e.order){
   const report=e.order;
   let plan=flankPlan(e,report.at,report.axis,report.gate);
@@ -5965,6 +5974,7 @@ function staffPosts(){
  const first=roster.at(-1);
  const second=roster.slice(0,-1).sort((a,b)=>dist(first,b)-dist(first,a))[0];
  security.nextBackup=security.nextBreak=0;
+ security.rota=[security.operator,first,second];security.nextShift=90;
  let slot=0;
  for(const g of roster){
   if(g===first||g===second){
@@ -6030,8 +6040,95 @@ function reliefOrder(g,goal=null,path=null){
  changeTask(g,goal?'patrol':'guard',goal);
  g.rotating=true;g.path=path
 }
+// The desk and two reserve posts change hands one at a time. The incumbent
+// remains available until the incoming patroller physically takes over.
+function offerShift(g){
+ if(time<security.nextShift||shiftJob||relief||g===security.inspector||!fitForRelief(g)||
+    g.passage||report||security.alarm>time||transmissions.length||
+    enemies.some(b=>b.roll?.late&&!b.roll.sent))return false;
+ const roster=security.rota;
+ const out=roster.find(b=>enemies.includes(b)&&fitForRelief(b)&&
+  (b===security.operator?onDesk():readyPost(b)));
+ if(!out)return false;
+ const desk=out===security.operator,post=desk?security.desk:out.station;
+ // Prefer a nearby caller while the slot is new. Approach from the free
+ // side of the post so the incumbent never has to vacate it to make room.
+ if(time<security.nextShift+10&&dist(g,post)>1050)return false;
+ const center=closestCell(post);
+ let meet,score=Infinity;
+ for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){
+  const a=cells[center.i+x+y*strideN];
+  if(!a?.free||dist(a,post)>(desk?55:45)||dist(a,out)<38||
+     dist(a,g)>=score||room(a)!==room(post)||!clearView(a,out)||blocked(a,g))continue;
+  if(enemies.some(b=>b!==g&&b.hp&&dist(a,b)<36))continue;
+  meet=a;score=dist(a,g)
+ }
+ if(!meet)return false;
+ const path=route(g,meet,true);
+ if(path.at(-1)!==meet&&dist(g,meet)>3)return false;
+ changeTask(g,'patrol',meet,11+path.length*.4);
+ g.changing=true;g.path=path;g.roll.due=g.until+4;
+ shiftJob={g,out,desk,held:0,arrived:false};
+ return true
+}
+function resumeRound(g){
+ // Plan around nearby bodies before taking the first step off the post.
+ g.detour=time+3;
+ release(g);
+ // The walk from the post can be longer than a normal patrol leg.
+ g.roll.due=max(g.until+4,time+20)
+}
+function cancelShift(){
+ const {g}=shiftJob;
+ shiftJob=null;security.nextShift=time+12;
+ // A new investigation, outage response or fight owns the guard now.
+ if(g.changing&&available(g))resumeRound(g);
+ else g.roll.due=time+20;
+ g.changing=false
+}
+function shiftDuty(g,dt){
+ if(shiftJob.arrived||!walkRoute(g,dt,78,false))return;
+ if(dist(g,g.goal)>3||!clearView(g,g.goal)){cancelShift();return}
+ shiftJob.arrived=true
+}
+function shiftTick(dt){
+ if(!shiftJob)return;
+ const job=shiftJob,{g,out,desk}=job;
+ if(time>=g.until||!g.changing||!onDesk()||report||security.alarm>time||
+    !fitForRelief(g)||!fitForRelief(out)||(!desk&&!readyPost(out))||
+    transmissions.some(m=>m.to===out||m.to===g)){
+  cancelShift();return
+ }
+ if(!job.arrived)return;
+ const post=desk?security.desk:out.station;
+ const gap=dist(g,out);
+ if(dist(g,post)>=(desk?58:48)||gap>100||!clearView(g,out)||
+    visualClarity(g,out,gap,headHeight(g),headHeight(out))<=.62){
+  job.held=0;return
+ }
+ const facing=facePoint(g,out,dt,4),faced=facePoint(out,g,dt,4);
+ if(!facing||!faced){job.held=0;return}
+ job.held+=dt;
+ if(job.held<1.2)return;
+ // Swap assignments together. Weapons, injuries, memories and individual
+ // traits stay with the people. Discovered map positions stay with the job.
+ for(const key of ['station','home','postKnown','loop','index','round','roll']){
+  const old=out[key];out[key]=g[key];g[key]=old
+ }
+ if(desk)security.operator=g;
+ changeTask(g,desk?'monitor':'guard',null,Infinity);
+ const audit=security.inspector?.audit;
+ if(audit?.b===out)audit.b=g;
+ else if(audit?.b===g)audit.b=out;
+ security.rota=security.rota.filter(b=>b!==out).concat(g);
+ security.nextShift=time+48;
+ shiftJob=null;
+ checkIn(out);resumeRound(out);
+ security.lastShift={time,at:pos(post),desk};
+ play('snap',.16,g,{rate:1.08,wet:.2})
+}
 function offerBreak(g){
- if(relief||time<g.round.breakAt||time<security.nextBreak||report||!onDesk()||
+ if(shiftJob||relief||time<g.round.breakAt||time<security.nextBreak||report||!onDesk()||
     time<security.alarm||transmissions.length||!fitForRelief(g)||g.passage)return;
  const posts=enemies.filter(b=>readyPost(b)&&fitForRelief(b));
  if(posts.length<2||enemies.some(b=>b.roll?.late&&!b.roll.sent))return;
@@ -6182,14 +6279,14 @@ function inspectDuty(g,dt){
  }
  // Require a sustained look. Seeing an empty floor through a gap doesn't
  // establish absence when the person standing there is obscured.
- const present=available(b)&&b.stun<=0&&dist(b,at)<36;
+ const present=available(b)&&b.stun<=0&&(dist(b,at)<36||posts&&atStation(b));
  if(present&&!visible(b)){job.seen=job.clear=job.calling=0;return}
  job.seen=present?job.seen+dt:0;
  job.clear=present?0:job.clear+dt;
  if(job.seen>=.6){endVisit(g,'STAFFED');return}
  if(job.clear<1.6){job.calling=0;return}
  if(!onDesk()){endVisit(g,'NO LINK');return}
- if(b.rotating||time<b.excusedUntil){endVisit(g,'EXCUSED');return}
+ if(b.rotating||b.changing||time<b.excusedUntil){endVisit(g,'EXCUSED');return}
  const r=b.roll;
  if(r){
   // Patrol checkpoints are only staffed briefly. The desk can confirm
@@ -6212,7 +6309,7 @@ function inspectDuty(g,dt){
  changeTask(g,'investigate',g.memory,18)
 }
 function atStation(g){
- return g.station&&!g.rotating&&g.task==='guard'&&dist(g,g.station)<25
+ return g.station&&!g.rotating&&g.task==='guard'&&dist(g,g.station)<48&&clearView(g,g.station)
 }
 function readyPost(g){
  return atStation(g)&&available(g)&&g.hp>=2&&g.stun<=0&&!g.role&&!g.call&&
@@ -6248,7 +6345,7 @@ function rollCall(){
  for(const g of enemies){
   const r=g.roll;
   if(g.excusedUntil&&atStation(g))g.excusedUntil=0;
-  if(!r||g.rotating)continue;
+  if(!r||g.rotating||g===shiftJob?.g)continue;
   if(g.audit){
    if(!fitForRelief(g)||report||security.alarm>time){
     if(available(g))release(g);
@@ -6261,7 +6358,9 @@ function rollCall(){
   if(g.task==='guard'&&time>=g.round.check&&available(g)&&
      g.stun<=0&&!g.call&&!g.alert&&!g.glimpse&&!g.aid&&!g.doorDuty&&!g.action&&
      !g.reload&&atCheckpoint(g)){
-   checkIn(g,true);offerBreak(g);startTour(g);continue
+   checkIn(g,true);
+   if(!offerShift(g)){offerBreak(g);startTour(g)}
+   continue
   }
   if(time<r.due||r.sent)continue;
   if(!r.late){r.late=time+5;continue}
@@ -7056,12 +7155,17 @@ function guardThink(e,dt){
   inspectScene(e);tryAid(e)
  }
  if(e.aid&&safeForAid(e))return;
- if(e.task==='monitor')return;
+ // During the exchange shiftTick turns both guards toward each other.
+ if(shiftJob?.arrived&&shiftJob.out===e&&(e.task==='guard'||e.task==='monitor'))return;
+ if(e.task==='monitor'){
+  facePoint(e,point(security.desk.x,consoleDesk.y+20),dt,3.2);return
+ }
  if(e.lockJob&&e.task!=='anchor')finishLockJob(e);
  if(e.passage&&closeBehind(e,dt))return;
  if(e.lockJob&&secureRoute(e,dt))return;
  if(e.action?.door&&!e.alert&&!e.action.door.open)return;
  if(e.listenUntil>time){facePoint(e,e.memory,dt);return}
+ if(e.changing){shiftDuty(e,dt);return}
  if(e.rotating){reliefDuty(e,dt);return}
  if(e.audit){inspectDuty(e,dt);return}
  if(e.task==='anchor'||e.task==='flank'){watchPost(e,dt);return}
@@ -7885,7 +7989,7 @@ function update(dt){
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  for(const w of civilians)workerStep(w,dt);
  if(civilians.length)evacuateWorkers();
- aidStep(dt);radioTick();
+ aidStep(dt);radioTick();shiftTick(dt);
 }
 // Orthographic projection. Height travels opposite the camera's ground vector.
 readProfile();

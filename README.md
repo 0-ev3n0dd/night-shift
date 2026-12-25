@@ -311,7 +311,13 @@ Look for two pale chevrons on a guard’s helmet. The most experienced patroller
 
 An unexplained vacancy gives you a short window to interrupt the radio call. With a working link, Security can send a reserve to the empty post or to a missing patroller’s last confirmed location. If no one is free, the supervisor searches in person. A coverage gap alone preserves Ghost.
 
-In the replay, **CHECK-IN** and **OVERDUE** mark the last location Security heard from. **READY** and **AWAY** show reserve availability. **INBOUND**, **RELIEF** and **BREAK** identify a handoff in progress. **SUP** marks the supervisor. A line shows what they are inspecting and a brief label records the outcome. A sighting or CCTV contact can also draw backup. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
+After 90 seconds, watch for a change of guard at Security or a reserve post. One patroller walks over from a checkpoint. The two face each other for a brief handover, then the outgoing guard takes over the patrol route. The incoming guard stays at the post. The same ten people keep their gear, injuries and memories. The supervisor stays on patrol duty.
+
+Shift changes are staggered at least 48 seconds apart. Smoke can interrupt the exchange, and an alarm, a call for backup or a cut to Security power can delay the change. The guard already at the desk keeps responsibility until the replacement takes over.
+
+In the replay, **CHECK-IN** and **OVERDUE** mark the last location Security heard from. **READY** and **AWAY** show reserve availability. **INBOUND**, **RELIEF** and **BREAK** identify a handoff in progress. **SUP** marks the supervisor. A line shows what they are inspecting and a brief label records the outcome. **ONCOMING** marks the incoming guard and **HANDOVER** marks the exchange. **DESK CHANGE** or **POST CHANGE** confirms the transfer.
+
+A sighting or CCTV contact can also draw backup. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
 
 A guard who finds a wounded teammate can crouch beside them and provide first aid. The bar above the helper shows progress. Gunfire that suppresses either guard, smoke between them or a new threat can interrupt treatment. Each helper carries one use and each patient can receive aid once.
 
