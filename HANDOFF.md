@@ -187,6 +187,10 @@ Run `python tests/exertion.py` to compare armor loads on the same Receiving shut
 
 Run `python tests/handling.py` for weighted turns, ready positions, muzzle clearance and delayed fire. `turnOperator` rotates the view immediately. `bearing` includes the lag shared by the weapon, laser and shots. `handlingStep` moves the muzzle between sprint, level and wall postures. Keep the queued shot separate from sustained automatic fire.
 
+Run `python tests/civilian_restraints.py` for Phase 5A, Step 45. The worker wheel offers `cuff` after hands are raised if the Stop order has enough time left. The equipment shortcut uses the same interaction list. `cuffTarget` still selects guards first. Keep `canCuff` tied to the original target throughout the action. Only completion spends a set.
+
+`workerPose` blends wrist placement and crouch through cancellations. A restrained worker keeps the `restrained` task, remains vulnerable to crossfire and yields space to passing actors. Keep that task out of guard surrender, weapon drops and hostile clearance. Replay records the task and the debrief counts only living restrained workers. Check both the existing guard and civilian suites when changing cuff behavior.
+
 Run `python tests/commands.py` for Phase 5A, Step 44. `commandTarget` checks facing, distance and sight. Keep the same worker throughout a press. `currentOptions` cancels if the worker becomes unavailable or another interaction takes priority. Save the selected verb under the worker context only.
 
 `commandWorker` shares one acoustic field between the worker and nearby guards. The command is simulated through hearing, the interaction prompt and poses, with no new voice recording. `workerStep` handles reaction time, braking, hands up and the ten-second timer. Take cover uses a snapshot of the threat or caller, checks solid cover at crouch height and retries when trapped. `alarmWorker` can interrupt an order before or after compliance. Keep civilian commands separate from guard surrender and restraint state.
