@@ -377,6 +377,10 @@ Every briefing offers two optional objectives. The blue **+** marks a task that 
 | Open Channel | Shorten the hold to 17 seconds, redirect relay pulses or jam them | Stay in range throughout, break two cameras or cut Security first |
 | Last Watch | Reveal the last six threats, disable Security remotely or plant a radio decoy | Get two surrenders, restrain a guard with cuffs or break two cameras |
 
+The briefing and **Tab** map show deadlines. Finish the dispatch trace before picking up the case, jam the detonator before the first disarm and prepare relay equipment before linking. A missed site assignment disappears from the map and can no longer earn rank credit. A new restraint challenge requires cuffs in the selected kit. The zoomed map points toward your position and known objectives beyond the edge of the view.
+
+If a door says **Step clear of swing**, back up until the leaf passes. **Reverse** changes direction. A **Blocked door** can also be obstructed on the other side.
+
 **S rank** requires at least 60 HP, finishing under the briefing time and one of the following achievements. Complete either optional objective, rescue the supervisor or finish unseen (Ghost). A win with either the health or time requirement earns A. Other wins earn B. Conduct remains a separate score.
 
 ### Paper Trail
@@ -462,6 +466,10 @@ Red beacons mean the lockdown is active. **A** marks a powered lock. Take anothe
 Workers who hear the PA shelter unless reacting to danger or following orders. You can still command and escort them. Expect trucks to leave early and new arrivals to wait outside. Have another cover position in mind if you use a parked truck.
 
 Hold Tab to check the map. Pick a yellow lock, breach it with Shift + F or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or choose Cut on the wheel to disable surveillance and release the locks.
+
+## Optional playtest
+
+Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally. [Session guide and automated results](docs/step65.md).
 
 ## Continue development
 

@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Next milestone** — Phase 5C, Step 65 — Human playtests and objective balance (proposed)
+**Current milestone** — Phase 5C, Step 65 — Human playtesting, objective balance and navigation refinement
 
-**Deployed** — [Step 63, PR #82](https://github.com/0-ev3n0dd/night-shift/pull/82) shipped the [50-run assessment](docs/step63/README.md) and interactive comparisons. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51863004710) succeeded at `2172d63`. Gameplay remains on Step 62.
+**Deployed** — [Step 64, PR #83](https://github.com/0-ev3n0dd/night-shift/pull/83) shipped rotating objectives, mission timing, extraction pressure and rank calibration. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51865698470) succeeded at `713b369`.
 
-**In review** — `feature/mission-step64` adds rotating secondary assignments to all four operations. Paper Trail also varies shift timing, speeds up the case alarm during sprints and sets a distance-based rank target. See the [matched timing study](docs/step64.md).
+**In review** — `feature/playtests-step65` contains the [local two-run playtest](playtest.html), task deadlines, map bearings, door prompts and [13 scripted runs](docs/step65.md). The human portion remains open.
 
-For Step 65, test full runs with and without optional tasks on each operation. Record task acceptance, time spent, health, extraction and rank. Compare Paper Trail returns with the alarm active and silenced. Check the Vault, Clearance, Permits and Security stalls from Step 63 and the new Inspectors detour in human play before changing collisions. Review S-rank targets with players, including those using slower approaches.
+**Resume here** — Collect voluntary comparisons across the four operations, including slower approaches and a Paper Trail return with an audible tag. Review the five previously stalled doors in human play. Use the [protocol](docs/step65.md) to separate navigation, timing and equipment problems. Review rank targets only after those sessions. The next proposed milestone is Step 66, a cross-system regression and performance review.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -258,6 +258,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] [50 automated Paper Trail deployments](docs/step63/README.md) across 25 paired starts. Recorded routes, outcomes, timing, alarms, rescues, transfers, maintenance, deliveries, inspections, shifts, rain and worker proximity. Human decisions and controller feel remain untested.
 - [x] [Compare staggered starts with Step 63](docs/step64.md), adjust extraction pressure with movement and distinguish S-rank clears by objectives, rescue or stealth.
 - [x] Offer a rotating site assignment and field objective on every mission. Keep plans stable through entry selection. Show outcomes on the map and in the debrief.
+- [x] Recheck the five stalled approaches, distinguish a blocked door from standing in its swing and mark off-screen objectives on the zoomed map.
+- [x] Close obsolete assignments, check cuff availability on issue and provide an opt-in local comparison of two runs.
 - [ ] Validate rank, navigation, optional task pacing and extraction pressure in human playtests.
 
 ## Work across every phase
@@ -411,5 +413,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#82](https://github.com/0-ev3n0dd/night-shift/pull/82) / `dc94517` | Phase 5C, Step 63 — Replayability and balance | 50 automated runs at 30 Hz across nine entries, 25 starts and 18 buildings. 43 S-rank extractions, three deaths and four driver stalls. Checked the campus, matched fingerprints, viewer and eight diagnostic tag replays. Direct runs saw no case transfer or completed shift change. Rescues changed return routes most. The automated driver has map knowledge and strong aim. No gameplay tuning. Assessment in review on `test/replayability-step63`. Next proposed step is timing and rank calibration. |
 | [#82](https://github.com/0-ev3n0dd/night-shift/pull/82) / `2172d63` | Phase 5C, Step 63 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51863004710) succeeded. The committed trials matched the local baseline byte for byte. The workspace proxy returned 403 on the public URL. |
 | `feature/mission-step64` | Phase 5C, Step 64 — Mission timing, extraction pressure, rank calibration and secondary objectives | Tested briefing stability, objective interactions and deadlines, schedule offsets, speed-sensitive chirps, power restoration, rank boundaries, saved records and training resets. [25 direct replays and six assignment attempts](docs/step64.md) use the Step 63 driver. Twenty-one Chromium suites passed. Human balance and navigation stalls, including Inspectors on the new detour, remain open. Awaiting review and deployment. Next proposed step is human playtesting across operations. |
+| [#83](https://github.com/0-ev3n0dd/night-shift/pull/83) / `713b369` | Phase 5C, Step 64 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51865698470) succeeded. GitHub’s copy of index.html matched the tested build byte for byte. The public URL returned 403 from this workspace. |
+| `feature/playtests-step65` | Phase 5C, Step 65 — Objective balance and navigation, human sessions pending | [Five door rechecks and four matched pairs](docs/step65.md) in Chromium. All five stalled routes extracted. Four required backing out of the door swing. Checked task expiry, equipment eligibility, map markers, local reports and comparison. Collision and rank targets unchanged. Awaiting review. Next collect paired human runs and investigate remaining friction. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

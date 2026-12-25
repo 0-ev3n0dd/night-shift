@@ -18,6 +18,9 @@ with sync_playwright() as runner:
       Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       function check(ok,message){if(!ok)throw Error(message)}
       const shifts=new Set();
+      kit[6]=0;
+      for(let i=0;i<30;i++)check(rollLayout(3).orders.field!=='arrest','no cuffs available');
+      kit[6]=cuffKit;
       for(let i=0;i<4;i++){
         const pairs=new Set();
         for(let k=0;k<55;k++){

@@ -8,10 +8,41 @@
 body.ready main{inset:0;bottom:auto;height:100%;pointer-events:none}
 body.ready p{display:none}
 body.ready button{position:absolute;min-width:0;padding:0;left:var(--deployX);top:var(--deployY);width:var(--deployW);height:var(--deployH);font-size:clamp(12px,1.2vw,17px)}
-body:not(.ready) main{display:none}</style>
+body:not(.ready) main{display:none}
+#trial{box-sizing:border-box;width:min(630px,94vw);max-height:94vh;padding:26px;color:#ecf6fa;background:#091620;border:1px solid #375365;border-top:3px solid #70ebd1;letter-spacing:0;font:15px/1.4 Arial,sans-serif}
+#trial::backdrop{background:#01080dd9}
+#trial .eyebrow,#trialStats{font:bold 13px/1.6 Consolas,monospace;color:#70ebd1;letter-spacing:1px}
+#trial h2{font:bold 28px Arial;margin:7px 0}
+#trialStats{color:#ffbf4b;white-space:pre-line;letter-spacing:0}
+#trial .choices,#trial .actions{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
+#trial label{display:block;flex:1 0 140px;font-weight:bold}
+#trial :is(textarea,select){display:block;box-sizing:border-box;width:100%;padding:10px;background:#122636;color:white;font:14px Arial;border:1px solid #35556a;margin-top:6px;user-select:text}
+#trial small{display:block;margin-top:12px;color:#aec3ce}
+#trial .actions{margin-bottom:0}
+#trial button{padding:12px 16px;min-width:auto;letter-spacing:0;font:bold 14px Arial}
+#trial button:not(:first-child){background:#1a3546;color:#fff}
+#trial :focus-visible{outline:2px solid #70ebd1;outline-offset:3px}
+</style>
 <body class="home"><canvas id="view" aria-label="Night Shift tactical shooter"></canvas>
 <main><h1></h1><button>DEPLOY</button>
 <p><b>WASD</b> Move &nbsp; <b>MOUSE</b> Turn &nbsp; <b>LMB</b> Fire &nbsp; <b>RMB</b> Focus &nbsp; <b>F</b> Use / Hold for options &nbsp; <b>Q/E</b> Lean &nbsp; <b>Ctrl</b> Crouch &nbsp; <b>R</b> Reload &nbsp; <b>L</b> Light &nbsp; <b>M</b> Mute &nbsp; <b>[ ]</b> Volume &nbsp; <b>TAB</b> Map &nbsp; <b>X</b> Swap &nbsp; <b>G</b> Gear</p></main>
+<dialog id="trial" aria-labelledby="trialTitle">
+ <form method="dialog">
+  <div class="eyebrow">DOCK 09 &nbsp; / &nbsp; LOCAL PLAYTEST</div>
+  <h2 id="trialTitle"></h2>
+  <div id="trialStats"></div>
+  <div class="choices">
+   <label>Mission pace<select name="pace"><option value="">Unrated</option><option>Too slow</option><option>About right</option><option>Rushed</option></select></label>
+   <label>Site assignment<select name="choice"><option value="">Unrated</option><option>Worth the detour</option><option>Too far</option><option>Unclear</option><option>Skipped by choice</option></select></label>
+   <label>Finding the route<select name="routes"><option value="">Unrated</option><option>Clear</option><option>Got lost</option><option>Door blocked</option><option>Map unclear</option></select></label>
+  </div>
+  <label>Where did you get stuck or feel rushed?
+   <textarea name="notes" maxlength="900" rows="3" placeholder="Room, door, objective or sound cue…"></textarea>
+  </label>
+  <small>The report contains mission stats, blocked doors and your answers. It stays on this device. Download before leaving to keep a copy.</small>
+  <div class="actions"><button type="button" id="saveTrial">Download JSON</button><button type="button" id="samePlan">Repeat plan</button><button>Back</button></div>
+ </form>
+</dialog>
 <script>
 'use strict';
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),button=document.querySelector('button');
@@ -1959,8 +1990,8 @@ const siteOrders=[
   ['isolate','Jam the detonator','Silence the first disarm alert','plant',[20,35,45,70,91]]
  ],[
   ['key','Seize relay cipher','Shorten the relay hold to 17s','take',[26,40,43,52,59]],
-  ['mirror','Mirror the signal','Route relay reports here','link',[1,30,32,63,81]],
-  ['jam','Plant a scrambler','Suppress relay reports','plant',[18,35,45,70,90]]
+  ['mirror','Mirror the signal','Redirect repeat alerts here','link',[1,30,32,63,81]],
+  ['jam','Plant a scrambler','Suppress repeat relay alerts','plant',[18,35,45,70,90]]
  ],[
   ['roster','Take duty roster','Map the last six threats','take',[0,25,32,54,63]],
   ['blackout','Disable command net','Cut CCTV, repeater and locks','link',[1,22,45,81,91]],
@@ -1979,7 +2010,9 @@ function rollOrders(index,plan){
  try{previous??=localStorage.getItem(key)}catch{}
  const [a,b]=previous?.split('/')||[];
  const choices=siteOrders[index].filter(([id])=>id!==a);
- const fields=fieldOrders[index].filter(([id])=>id!==b);
+ // Check equipment when issuing the briefing. Comparing entries or changing
+ // kit afterwards must not silently exchange an accepted assignment.
+ const fields=fieldOrders[index].filter(([id])=>id!==b&&(id!=='arrest'||kit[6]===cuffKit));
  const [id,title,effect,kind,roomsForJob]=choices[plan.roll%choices.length];
  const [field,condition]=fields[Math.floor(plan.roll/7)%fields.length];
  const stops=index===0?courierStops(point(...plan.sites[0]),plan.holding).map(room):[];
@@ -2000,8 +2033,36 @@ function prepareOrders(){
 function earned(id){return job?.done&&job.id===id}
 function fieldResult(ok){
  if(job.fieldDone||job.missed)return;
+ if(trial&&ok)trial.fieldAt=time;
  job.fieldDone=ok;job.missed=!ok;
  if(ok)logIntel('FIELD OBJECTIVE',p)
+}
+// Complete timed site work before the event it can change. A late visit
+// cannot retroactively suppress an alert or count toward the medal.
+function siteDeadline(id){
+ switch(id){
+  case 'trace':return 'Before taking the case';
+  case 'isolate':return 'Before first disarm';
+  case 'timer':case 'tools':return 'Before final disarm';
+  case 'key':case 'mirror':case 'jam':return 'Before linking'
+ }
+ return ''
+}
+function expireSite(){
+ if(!job||job.done||job.expired)return;
+ if((job.id==='trace'&&exitZone)||(job.id==='isolate'&&fuse)||
+    (op===1&&exitZone)||(op===2&&linkTime)||
+    (security.offline&&(job.id==='blackout'||job.id==='sleeve'))){
+  job.expired=true
+ }
+}
+function fieldLabel(){
+ if(!job.fieldDone&&!job.missed){
+  if(job.field==='quick'&&fuse)return 'Finish within '+clockText(Math.ceil(max(0,45-time+job.first)));
+  if(job.field==='feeds')return 'Destroy camera lenses  '+security.cameras.filter(c=>c.broken).length+'/2';
+  if(job.field==='yield')return 'Guard surrenders  '+enemies.filter(surrendered).length+'/2'
+ }
+ return job.condition
 }
 function fieldStep(){
  if(!job||job.fieldDone||job.missed)return;
@@ -2022,7 +2083,7 @@ function jobStatus(){
  return (inLinkRange()?'Copying':'Paused  /  Return to terminal')+'  '+Math.floor(job.progress/6*100)+'%'
 }
 function completeJob(){
- job.done=true;
+ job.done=true;if(trial)trial.completed=time;
  if(earned('sleeve'))tagAlarm=null;
  if(earned('timer')&&fuse>0)fuse+=30;
  if(earned('blackout')&&!security.offline)cutSecurity();
@@ -2032,8 +2093,8 @@ function completeJob(){
 }
 function inLinkRange(){return room(p)===job.zone&&dist(p,job)<=150&&clearView(p,job)}
 function jobStep(dt){
- fieldStep();
- if(!job||job.done||!job.started)return;
+ fieldStep();expireSite();
+ if(!job||job.done||job.expired||!job.started)return;
  if(job.kind==='plant'){
   if(dist(p,job)>=180)completeJob()
  }else if(inLinkRange()){
@@ -2267,7 +2328,7 @@ function feedDisplay(){
 const rescueColor='#ffaf70';
 function securityMap(plan,unit,live){
  const online=!live||staffed();
- if(plan.orders&&(!live||!job?.done)){
+ if(plan.orders&&(!live||!job?.done&&!job?.expired)){
   const [x,y]=sitePool[plan.orders.zone];
   oval(x,y,unit*2.35,unit*2.35,'#07151e');oval(x,y,unit*1.94,unit*1.94,jobInk);
   label('+',x,y,unit*3.25,'#06181e')
@@ -2539,7 +2600,7 @@ function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
 function nearTask(){
  const main=manifest?.carrying?null:activeTargets().find(inRange);
  if(main)return main;
- if(job&&!job.started&&!job.done&&inRange(job))return job
+ if(job&&!job.started&&!job.done&&!job.expired&&inRange(job))return job
 }
 function objective(){
  const goal=missionGoal();
@@ -2585,13 +2646,14 @@ function tagStep(dt){
  tagAlarm.remaining-=dt*rate;
  if(tagAlarm.grace>1e-8)tagAlarm.remaining=max(tagAlarm.remaining,tagAlarm.grace*rate);
  if(tagAlarm.remaining>1e-8)return;
- tagAlarm.remaining+=8;
+ tagAlarm.remaining+=8;if(trial)trial.pulses++;
  const at=pos(p);
  play('caseTag',.14*rate,at,{height:36,wet:.38});
  disturb(at,330+150*(rate-1));
  logIntel('CASE TAG',at)
 }
 function extract(){
+ if(trial)trial.extractionStart=time;
  const exit=layoutPlan.exit??entryIndex;
  exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660])
 }
@@ -2623,7 +2685,7 @@ function tickOps(dt){
  if(held<1-1e-8)return false;
  held=0;play('snap',.23);
  if(t===job){
-  job.started=true;
+  job.started=true;if(trial)trial.started=time;
   if(job.kind==='take')completeJob();
   else{notice=job.kind==='plant'?'ARMED   /   MOVE CLEAR':'COPYING   /   STAY NEAR TERMINAL';ttl=2}
   return false
@@ -2641,6 +2703,7 @@ function tickOps(dt){
   if(job.field==='quick')fieldResult(time-job.first<=45);
   fuse=0;extract()
  }
+ expireSite();fieldStep();
  return false
 }
 // Score the people in this deployment, never trigger pulls or pellets.
@@ -2679,6 +2742,62 @@ function conductReport(){
   r.wounded*pts.wounded+(r.killed+r.workersKilled+r.hostageKilled)*pts.killed;
  return r
 }
+// Only the explicit playtest URL collects a local, in-memory run summary.
+// Normal saves, replay frames and input bindings never contain survey data.
+const playtesting=typeof location!=='undefined'&&new URLSearchParams(location.search).get('playtest')==='1';
+let trial=null;
+function startTrial(){
+ trial={operation:ops[op][0],difficulty:difficulties[difficulty],entry:entryNames[entryIndex],
+  sites:layoutPlan.zones.map(z=>rooms[z][4]),exit:op===3?null:entryNames[layoutPlan.exit??entryIndex],
+  shift:op===0?schedules[layoutPlan.shift].name:null,task:job.id,room:rooms[job.zone][4],field:job.field,
+  started:null,completed:null,fieldAt:null,extractionStart:null,pulses:0,tagArmed:null,
+  secondsMoving:0,secondsSprinting:0,blocks:[],mapSeconds:0}
+}
+function trialTick(dt,travel){
+ if(keys.Tab)trial.mapSeconds+=dt;
+ if(travel>dt*10)trial.secondsMoving+=dt;
+ if(travel>dt*190)trial.secondsSprinting+=dt;
+ if(tagAlarm)trial.tagArmed??=time;
+ if(!near?.blocked)return;
+ const id=doors.indexOf(near),last=trial.blocks.at(-1);
+ if(last&&last.door===id&&time-last.end<.35){
+  last.end=time;last.seconds+=dt
+ }else if(trial.blocks.length<40)trial.blocks.push({door:id,room:rooms[room(p)]?.[4]||'YARD',
+  x:Math.round(p.x),y:Math.round(p.y),start:time,end:time,seconds:dt,operator:!!near.playerBlocks})
+}
+function trialReport(form){
+ const won=state==='won';
+ return {...trial,version:65,elapsed:time,health:p.hp,detected,extracted,
+  siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
+  outcome:won?'won':state==='paused'?'in progress':failure||'down',
+  rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
+  feedback:Object.fromEntries(new FormData(form))}
+}
+function showTrial(){
+ const dialog=document.getElementById('trial'),form=dialog.querySelector('form');
+ const report=trialReport(form);
+ document.getElementById('trialTitle').textContent=report.operation+'  /  '+report.outcome.toUpperCase();
+ const status=job.done?'DONE':job.expired?'EXPIRED':job.started?'STARTED':state==='paused'?'OPEN':'SKIPPED';
+ document.getElementById('trialStats').textContent=
+  clockText(time)+'  ·  '+Math.ceil(p.hp)+' HP  ·  '+(report.rank?'RANK '+medal:'TARGET '+clockText(report.limit))+
+  '  ·  '+trial.blocks.length+' DOOR STOPS\n'+job.title.toUpperCase()+'  /  '+status+'     FIELD  /  '+(job.fieldDone?'DONE':job.missed?'MISSED':'OPEN');
+ document.getElementById('saveTrial').onclick=()=>{
+  const data=JSON.stringify(trialReport(form),(key,v)=>typeof v==='number'?+v.toFixed(2):v,2);
+  const a=document.createElement('a');
+  a.download='night-shift-'+(op+1)+'-'+Date.now()+'.json';
+  a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ };
+ const again=document.getElementById('samePlan');
+ again.hidden=state==='paused';
+ again.onclick=()=>{
+  dialog.close();
+  // Keep the sites, restrictions and entry. NPCs still roll normally.
+  pending[op]=layoutPlan;reset();start()
+ };
+ dialog.showModal()
+}
+
 function finish(won){capture(true);
  if(!won){cue([164,130,98]);return}
  const {health,pace,distinction}=rankCriteria();
@@ -2689,7 +2808,7 @@ function finish(won){capture(true);
  persist();cue([220,330,440,554,660])
 }
 function drawAssignment(){
- if(!job||job.done||dist(job,p)>1050)return;
+ if(!job||job.done||job.expired||dist(job,p)>1050)return;
  local(job.x,job.y,-.16,()=>{
   const lit=job.started?teal:jobInk;
   oval(2,6,27,19,'#0007');
@@ -3779,6 +3898,7 @@ function truckMap(t){
  if(y+140<MH)box(x+5,y+135,70,min(51,MH-y-135),gold)
 }
 function reset(destination='mission'){
+ trial=null;
  relief=shiftJob=lockdown=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
@@ -3795,13 +3915,16 @@ function reset(destination='mission'){
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.earLoad=0;p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
-  Object.assign(d,{open:false,wedge:null,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,secured:null,lockGate:null,breached:false,hingeReady:0,easeClose:false,crossing:null,blocked:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
+  Object.assign(d,{open:false,wedge:null,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,secured:null,lockGate:null,breached:false,hingeReady:0,easeClose:false,crossing:null,blocked:false,playerBlocks:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
  civilians=[];freightJobs=[];evacuated=0;hostage=null;
  if(training){job=null;if(security)security.inspector=null;setupRange();return}
  installLayout(destination!=='boot');installFixtures();
+ if(playtesting&&destination==='mission'){
+  document.querySelector('#trial form').reset();startTrial()
+ }
  enemies=rollSquad();
  prepareGuards();postOperator();staffPosts();
  if(op===0&&destination!=='boot'){
@@ -3906,7 +4029,7 @@ function interactionList(expanded=false){
   add('feeds',consoleDesk,'Security','','View feeds','KeyV')
  }
  if(d&&!task&&!desk&&!d.ruined){
-  if(d.blocked)add('door',d,'Blocked door','Reverse');
+  if(d.blocked)add('door',d,d.playerBlocks?'Step clear of swing':'Blocked door','Reverse');
   else if(!d.moving){
    const braced=doorHeld(d)&&d.defender.doorDuty.felt;
    if(d.access==='sealed')add('sealed',d,'Barricade','Check route');
@@ -4453,6 +4576,7 @@ function doorInput(released=false){
 }
 onkeyup=e=>releaseInput(e.code);
 onkeydown=e=>{
+ if(playtesting&&document.getElementById('trial').open)return;
  if(capturing){
   e.preventDefault();if(!e.repeat)captureBinding(e.code);return
  }
@@ -5007,7 +5131,9 @@ function animateDoors(dt){
   let f=d.kick?1-(1-t)**3+.05*sin(PI*2*t)*sin(PI*t):t*t*(3-2*t);
   let old=d.turn;
   orient(d,d.from+(d.to-d.from)*f);
+  d.playerBlocks=false;
   if(doorObstructed(d)){
+   d.playerBlocks=touches(p.x,p.y,d,14.99);
    orient(d,old);
    if(!d.open){
     d.open=true;d.from=old;d.to=d.sign*PI/2;d.clock=0;d.delay=0;d.duration=.35
@@ -9645,6 +9771,7 @@ function update(dt){
  weaponMotion(dt,vaulting?0:p.x-oldX,vaulting?0:p.y-oldY);
  if((outside(oldX,oldY))!==(outside(p.x,p.y)))ambience();
  near=training?null:doors.find(d=>!d.ruined&&(overlap(p.x,p.y,d,53)||touches(p.x,p.y,d,46)));
+ if(trial)trialTick(dt,hypot(p.x-oldX,p.y-oldY));
  tickFX(dt);advanceRounds(dt);traumaStep(dt);
  if(!p.hp){mode("lost");return}
  handlingStep(dt);
@@ -11400,7 +11527,7 @@ function objectiveStrip(){
  if(fuse||linkTime&&!exitZone){
   box(32,81,212,3,'#63727a99');box(32,81,212*(fuse?fuse/fuseSeconds():linkTime/relaySeconds()),3,fuse?'#ff795a':teal)
  }
- if(job?.started&&!job.done)label(jobStatus(),32,123,13,jobInk,'left');
+ if(job?.started&&!job.done&&!job.expired)label(jobStatus(),32,123,13,jobInk,'left');
  const grid=circuits[room(p)];
  if(grid&&!powered(grid.zone)){
   const status=emergencyLamp(grid)?'EMERGENCY LIGHTING':
@@ -12898,6 +13025,31 @@ function deployment(){
  }
 }
 
+// Point at known markers outside the zoomed map. Use the recorded fix,
+// never the courier's actual position. Pack nearby labels along each side.
+function mapBearings(markers){
+ const box=mapBox(null),view=mapView(box);
+ const x=box.x+box.w/2,y=box.y+box.h/2,w=box.w/2-15,h=box.h/2-15;
+ const badges=[];
+ function pin(t,id,color){
+  const dx=view.x+t.x*view.z-x,dy=view.y+t.y*view.z-y;
+  if(Math.abs(dx)<=box.w/2&&Math.abs(dy)<=box.h/2)return;
+  const scale=min(w/Math.abs(dx),h/Math.abs(dy)),vertical=Math.abs(dx)*h>Math.abs(dy)*w;
+  let a=x+dx*scale,b=y+dy*scale;
+  for(const offset of [0,26,-26,52,-52,78,-78,104,-104]){
+   const u=a+(vertical?0:offset),v=b+(vertical?offset:0);
+   if(Math.abs(u-x)>w+.01||Math.abs(v-y)>h+.01||badges.some(p=>hypot(p.x-u,p.y-v)<25))continue;
+   badges.push({x:u,y:v});oval(u,v,11,11,'#04111bf5');
+   local(u,v,atan2(dy,dx),()=>{
+    line(8,-6,12,0,color,2);line(8,6,12,0,color,2)
+   });
+   label(id,u,v,12,color);break
+  }
+ }
+ pin(p,'●',teal);
+ for(const t of markers)pin(t,t.id,t===exitZone?teal:'#ff9563');
+ if(job&&!job.done&&!job.expired)pin(job,'+',jobInk)
+}
 function floorPlan(print=false,layout=null){
  c.save();if(!layout)box(0,0,W,H,print?'#09131b':'#040d15ef');
  let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+(print?8:-8);
@@ -12911,12 +13063,12 @@ function floorPlan(print=false,layout=null){
   if(dossier?.copy)label(orderCaption(dossier.copy),W-x0-3.4*f,top,min(f,width/98),orderInk,'right');
   label('N ↑',W-x0,top,f*1.1,gold,'right');
   if(!print&&job){
-   const note=job.done?'COMPLETE':job.started?jobStatus():rooms[job.zone][4];
-   label('+  '+job.title+'   /   '+note,x0,y0-41,sz,job.done?teal:jobInk,'left');
-   label((job.fieldDone?'DONE':job.missed?'MISSED':'FIELD')+'   /   '+job.condition,x0,y0-20,sz,
+   const note=job.done?'COMPLETE':job.expired?'EXPIRED':job.started?jobStatus():rooms[job.zone][4];
+   label('+  '+job.title+'   /   '+note,x0,y0-41,sz,job.done?teal:job.expired?'#ff9676':jobInk,'left');
+   label((job.fieldDone?'DONE':job.missed?'MISSED':'FIELD')+'   /   '+fieldLabel(),x0,y0-20,sz,
     job.fieldDone?teal:job.missed?'#ff9676':'#bcd1db','left');
    if(width>690){
-    label(job.effect,W-x0,y0-41,sz-1,jobInk,'right');
+    label(job.done?job.effect:job.expired?'Opportunity closed':siteDeadline(job.id)||job.effect,W-x0,y0-41,sz-1,jobInk,'right');
     const qualifier=job.done||job.fieldDone||hostage?.safe?'COMPLETE':detected?'1 OPTIONAL':'GHOST';
     label('S  /  '+clockText(parTime(layoutPlan,hostage?.safe))+'  ·  60 HP  ·  '+qualifier,W-x0,y0-20,sz-1,gold,'right')
    }
@@ -12967,7 +13119,7 @@ function floorPlan(print=false,layout=null){
  for(let [x,y,X,Y,name] of rooms){
   let a=(x+X)/2,b=(y+Y)/2;
   const zone=sector(a,b);
-  if(!print&&(markersOnMap.some(t=>room(t)===zone)||layoutPlan.holding===zone||dossier?.copy?.destination===name))b=Y-90;
+  if(!print&&(markersOnMap.some(t=>room(t)===zone)||job?.zone===zone&&!job.done&&!job.expired||layoutPlan.holding===zone||dossier?.copy?.destination===name))b=Y-90;
   local(a,b,X-x===200?-PI/2:0,()=>{
    let scale=min(f/z,(max(Y-y,X-x)-46)/(.65*name.length));
    const bank=banks.find(([house])=>house===zone);
@@ -13042,6 +13194,7 @@ function floorPlan(print=false,layout=null){
  });
  c.restore();
  if(!print){
+  if(atlas)mapBearings(markersOnMap);
   const box=mapBox(null);x0=box.x;z=box.z;f=max(10,min(15,z*55));
   const linked=repeaterOnline(),statusSize=min(12,MW*z/60);
   if(lockdown)label(lockdownLabel(lockdown),W/2,H-48,statusSize,lockdown.active?'#ff7157':gold);
@@ -13254,10 +13407,12 @@ function uiDraw(now){
  const site=siteNames(layoutPlan);
  mono(['CASE   /   '+site,'DISARM   /   '+site,'RELAY   /   '+site,'CLEAR ALL SECTORS'][op],1,317,14);
  if(op!==3)mono('EXTRACT   /   '+(op===0?entryNames[layoutPlan.exit].toUpperCase():'ENTRY POINT'),1,341,14);
+ if(playtesting)mono('LOCAL PLAYTEST    /    REPORT IN PAUSE OR DEBRIEF',1,431,12,jobInk);
  const bx=520,bw=end-bx;
  box(bx,202,bw,395,'#07151df5');box(bx,202,bw,2,jobInk);
  mono('OPTIONAL OBJECTIVES',bx+22,230,14,jobInk);
  mono('01    /    '+rooms[job.zone][4],bx+22,268,13,jobInk);
+ txt(siteDeadline(job.id),end-22,268,14,gold,'Arial','right');
  txt(job.title,bx+22,295,21);
  txt(job.effect,bx+22,321,15,dim);
  mono(job.kind==='link'?'Connect, then stay close for 6s':job.kind==='plant'?'Plant, then leave the marked circle':'Hold '+bindLabel('KeyF')+' at the blue + marker',bx+22,347,13,jobInk);
@@ -13353,7 +13508,9 @@ function uiDraw(now){
  big('RANGE PAUSED',143);option('RESUME',257,start);option(course?'RESTART RUN':'RESET TARGETS',311,()=>startRange(course));option('RANGE MENU',365,trainingMenu);option('RETURN TO HUB',419,()=>enterHub(true));option('SETTINGS',473,configure)
  }else if(state==='paused'){
  big('PAUSED',143);mono(ops[op][0]+'    /    '+objective(),0,206,16,gold);
- option('RESUME',257,start);option('REPLAN MISSION',311,()=>brief(op));option('FIELD MANUAL',365,manual);option('SETTINGS',419,configure);option('RETURN TO HUB',473,enterHub);option('MAIN MENU',527,()=>mode('home'))
+ if(trial)mono('LOCAL PLAYTEST',440,262,13,teal);
+ option('RESUME',257,start);option('REPLAN MISSION',311,()=>brief(op));option('FIELD MANUAL',365,manual);option('SETTINGS',419,configure);option('RETURN TO HUB',473,enterHub);option('MAIN MENU',527,()=>mode('home'));
+ if(trial)option('PLAYTEST REPORT',284,showTrial,'',230,440)
  }else if(state==='settings'){
  big('SETTINGS',134);
  let b=182;
@@ -13449,7 +13606,7 @@ function uiDraw(now){
  conductPanel(end-414);
  if(job){
   const rank=rankCriteria(),reason=!rank.health?'HEALTH':!rank.pace?'TIME':!rank.distinction?'OPTIONAL OR GHOST':null;
-  mono((job.done?'✓  ':'–  ')+job.title+'     '+(job.fieldDone?'✓  ':'–  ')+job.condition,0,626,13,jobInk);
+  mono((job.done?'✓  ':job.expired?'EXPIRED  ':'–  ')+job.title+'     '+(job.fieldDone?'✓  ':'–  ')+job.condition,0,626,13,jobInk);
   if(won&&reason){
    mono('S RANK MISSING',405,471,12,gold);
    mono(reason,405,490,12,jobInk)
@@ -13457,7 +13614,8 @@ function uiDraw(now){
  }
  if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
- option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('HUB',563,enterHub,'',160,220)
+ option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('HUB',563,enterHub,'',160,220);
+ if(trial)option('PLAYTEST',509,showTrial,'',158,405)
  }
  if(state!=='bindings')mono('↑ ↓   NAVIGATE      ENTER   SELECT'+(home?'':'      ESC   BACK'),0,662,12);
  c.restore()

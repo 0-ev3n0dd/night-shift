@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Shift · Dock 09 playtest</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#72ecd2;--gold:#ffc354;--line:#294151}
+body{margin:0;background:#07111a;color:#ebf2f5;font:16px/1.55 Arial,sans-serif}
+main{max-width:1024px;margin:auto;padding:clamp(20px,5vw,60px)}
+header,section{border-top:1px solid var(--line);padding:24px 0}
+header,.actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+header{border:none;padding-top:0}
+header,small,th{font:700 13px/1.5 Consolas,monospace;letter-spacing:1px;color:var(--mint)}
+strong,b{color:#fff}
+strong{border-left:5px solid var(--gold);padding-left:10px}
+h1,h2{line-height:1.1;margin:8px 0 16px}
+h1{font-size:clamp(35px,6vw,60px);letter-spacing:-1px}
+p{color:#bfd0da;max-width:720px;margin:10px 0}
+a{color:var(--mint)}
+.launch{display:inline-block;text-decoration:none;font:bold 15px Arial;letter-spacing:1px;color:#08131a;background:var(--gold);padding:16px 22px;margin-top:12px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.launch:hover,.launch:focus{background:#ffde94}
+input{max-width:100%}
+input::file-selector-button{background:#1b3444;color:white;border:1px solid #486676;padding:10px 14px;cursor:pointer;margin-right:12px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+td:first-child{width:27%;color:#94b3c4}
+td{width:36.5%;white-space:pre-wrap}
+#status{color:var(--gold)}
+</style>
+<main>
+<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 65</header>
+<section>
+<small>01 &nbsp; / &nbsp; TWO RUNS</small>
+<h1>Is the detour worth it?</h1>
+<p>Choose a mission. On your first run, go straight for the main objective. Afterward, open <b>Playtest</b> on the debrief, rate the run and <b>Download JSON</b>.</p>
+<p>Choose <b>Repeat plan</b> and take the blue <b>+</b> assignment this time. Keep the same kit and pace. The map, objectives and entry stay fixed. Guards and events can change.</p>
+<p>If you get stuck, pause and open <b>Playtest report</b>. Note the room and what you tried. Save a second report when you finish.</p>
+<div class="actions"><a class="launch" href="index.html?playtest=1" target="_blank" rel="noopener">START PLAYTEST &nbsp; ↗</a><a href="index.html">Play without reports</a></div>
+</section>
+<section>
+<small>02 &nbsp; / &nbsp; AFTER ACTION</small>
+<h2>Compare two runs</h2>
+<p>Choose two downloaded reports. Your notes and results stay on this device. Nothing is uploaded.</p>
+<input type="file" accept=".json,application/json" multiple aria-label="Choose two playtest reports">
+<p role="status" id="status"></p>
+<table hidden>
+<thead><tr><th>MEASURE</th><th>RUN 1</th><th>RUN 2</th></tr></thead>
+<tbody></tbody>
+</table>
+</section>
+</main>
+<script>
+const table=document.querySelector('table'),message=document.getElementById('status');
+const seconds=n=>n==null?'—':n+' s';
+const fields=[
+ ['Mission',r=>r.operation+' · '+r.difficulty],
+ ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
+ ['Outcome',r=>r.outcome+' · '+r.health+' HP'+(r.rank?' · '+r.rank:'')],
+ ['Mission time',r=>seconds(r.elapsed)],
+ ['Site',r=>r.task+' · '+r.room],
+ ['Site completed at',r=>r.siteExpired?'Expired':seconds(r.completed)],
+ ['Field',r=>r.field+' · '+(r.fieldMissed?'Missed':seconds(r.fieldAt))],
+ ['Return time',r=>r.extracted?seconds(+(r.elapsed-r.extractionStart).toFixed(2)):'—'],
+ ['Case alarm',r=>r.shift?r.pulses+' chirps'+(r.tagSilenced?' · silenced':''):'—'],
+ ['Map open',r=>seconds(r.mapSeconds)],
+ ['Door stops',r=>r.blocks.map(d=>d.room+' · '+seconds(d.seconds)+(d.operator?' · in swing':'')).join('\n')||'None'],
+ ['Pace',r=>r.feedback.pace],['Detour',r=>r.feedback.choice],['Navigation',r=>r.feedback.routes],['Notes',r=>r.feedback.notes]
+];
+document.querySelector('input').onchange=async e=>{
+ const files=Array.from(e.target.files);
+ table.hidden=true;table.tBodies[0].replaceChildren();
+ if(files.length!==2){message.textContent='Choose two files together.';return}
+ try{
+  const reports=await Promise.all(files.map(async file=>{
+   if(file.size>100000)throw Error();
+   const r=JSON.parse(await file.text());
+   if(r.version!==65||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
+   return r
+  }));
+  const [a,b]=reports;
+  const same=['operation','difficulty','sites','entry','exit','room','task','field','shift'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+  message.textContent=!same?'The mission plans differ. Compare individual events.':
+   !reports.every(r=>r.outcome==='won')?'At least one run is incomplete. Compare progress and door stops.':
+   'Run 2 took '+Math.abs(b.elapsed-a.elapsed).toFixed(2)+' seconds '+(b.elapsed>=a.elapsed?'longer':'less')+' than run 1.';
+  for(const [name,read] of fields){
+   const row=table.tBodies[0].insertRow();
+   for(const v of [name,...reports.map(read)])row.insertCell().textContent=v||'—'
+  }
+  table.hidden=false
+ }catch{message.textContent='Choose two valid Night Shift playtest reports.'}
+};
+</script>
+</html>

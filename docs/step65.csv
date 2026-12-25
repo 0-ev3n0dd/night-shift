@@ -1,0 +1,14 @@
+run,operation,scenario,plan,entry,outcome,time,hp,rank,task,room,started,completed,field,fieldAt,limit,tagAt,pings,transfer,fingerprint,backsteps
+0assignment,PAPER TRAIL,63027,assignment,Bonded west,won,130.87,100,S,sleeve,DOCUMENTS,36.03,36.03,feeds,,165,,0,True,2981971596,[]
+0direct,PAPER TRAIL,63027,direct,Bonded west,won,51.73,100,A,sleeve,DOCUMENTS,,,feeds,,165,32.27,4,False,2981971596,[]
+1assignment,SHORT FUSE,65001,assignment,Refinery,won,85.57,100,S,timer,EAST POWER,22.8,28.8,quick,58.87,360,,0,False,736233722,[]
+1direct,SHORT FUSE,65001,direct,Refinery,won,46.43,100,S,timer,EAST POWER,,,quick,29.2,360,,0,False,736233722,[]
+2assignment,OPEN CHANNEL,65002,assignment,Receiving,won,90.47,99,S,mirror,RAIL OFFICE,23.97,29.97,desk,,330,,0,False,3018734967,[]
+2direct,OPEN CHANNEL,65002,direct,Receiving,won,37.83,94,A,mirror,RAIL OFFICE,,,desk,,330,,0,False,3018734967,[]
+3assignment,LAST WATCH,65003,assignment,Receiving,won,327.27,94,S,blackout,GATE 02,10.63,16.63,feeds,,1200,,0,False,2562819652,[]
+3direct,LAST WATCH,65003,direct,Receiving,lost,180.77,0,,blackout,GATE 02,,,feeds,,1200,,0,False,2562819652,[]
+stall02,PAPER TRAIL,63002,direct,Warehouse B,won,74.8,100,A,trace,BOND OFFICE,,,worker,,165,38.2,8,False,2894963752,"[[14.33, ""VAULT"", 38]]"
+stall04,PAPER TRAIL,63009,assignment,Refinery,won,128.93,100,S,divert,OUTBOUND,48.27,49.43,feeds,,165,31.43,9,True,4279288703,"[[64.57, ""INSPECTORS"", 125]]"
+stall13,PAPER TRAIL,63005,direct,Distribution,won,66.73,100,A,trace,DISPATCH B,,,intel,,180,44.47,5,False,1449272701,"[[41.93, ""CLEARANCE"", 39]]"
+stall16,PAPER TRAIL,63043,walk,West Transfer,won,89.17,92,A,divert,CONSOLIDATION,,,feeds,,195,,0,True,167347401,[]
+stall19,PAPER TRAIL,63013,direct,Export east,won,90.47,39,A,divert,RAIL DEPOT,,,intel,,195,9.4,16,False,351974659,"[[40.1, ""PERMITS"", 116]]"

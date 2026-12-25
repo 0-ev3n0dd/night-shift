@@ -1,24 +1,25 @@
-// Headless Paper Trail player. No position writes, simulated hits, time skips or NPC overrides.
-({site,plan,hz,debug})=>{
-  if(!siteChoices[0].some(([id])=>site===id))throw Error('Unknown site');
+// Headless mission player. No position writes, simulated hits, time skips or NPC overrides.
+({site,plan,hz,debug,operation=0,recover=false})=>{
+  if(!operation&&!siteChoices[0].some(([id])=>site===id))throw Error('Unknown site');
   let random;
   const draw=()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296);
   Math.random=draw;
   // Sample by origin only. Never reject a roster, restriction, exit or outcome.
   let scenario=63000;
-  do{random=++scenario}while(mix(siteChoices[0])[0][0]!==site);
+  if(operation)scenario=65000+operation;
+  else do{random=++scenario}while(mix(siteChoices[0])[0][0]!==site);
   seed=random=scenario;
   localStorage.clear();pending.length=lastSites.length=0;
   if(typeof lastOrders!=="undefined")lastOrders.length=0;
-  op=0;difficulty=1;muted=true;
-  const layout=previewFor(op),origin=point(...layout.sites[0]);
+  op=operation;difficulty=1;muted=true;
+  const layout=previewFor(op),origin=point(...(layout.sites[0]||sitePool[11]));
   const nearest=entries.map((_,i)=>i).sort((a,b)=>dist(entryPoint(a),origin)-dist(entryPoint(b),origin))[0];
   entryIndex=plan==='west'?7:nearest;
   reset();mode('live');
   const dt=1/hz,zone=o=>rooms[room(o)]?.[4]||'YARD',stamp=()=>+time.toFixed(2);
   const d1=circuits[7].panel;
   const row={scenario,site,plan,hz,entry:entryNames[entryIndex],origin:zone(origin),
-    exit:entryNames[layoutPlan.exit],holding:zone(hostage),rainFrom:squall.westbound?'E':'W',
+    exit:op===3?null:entryNames[layoutPlan.exit??entryIndex],holding:hostage?zone(hostage):null,rainFrom:!squall?null:squall.westbound?'E':'W',
     route:[],distance:0,yard:0,rain:0,opens:0,kicks:0,detours:0,waits:0,protected:0,
     pickup:null,tagAt:null,pings:0,heard:0,contact:null,cut:null,restored:null,released:null,
     dock:false,freightLock:false,transfer:false,inspection:false,shift:false,rotation:false,lock:false,
@@ -27,15 +28,27 @@
   // Check matching starting conditions across both members of the pair.
   const initial=JSON.stringify([layoutPlan.sites,layoutPlan.exit,layoutPlan.holding,
     doors.map(d=>d.access),layoutPlan.cams,enemies.map(g=>[g.x,g.y,g.a,g.loadout.gun.name,g.traits]),
-    civilians.map(pos),manifest.stops,manifest.next,squall,random,seed]);
+    civilians.map(pos),manifest?.stops,manifest?.next,squall,random,seed]);
   row.fingerprint=[...initial].reduce((s,c)=>Math.imul(s^c.charCodeAt(0),16777619)>>>0,2166136261);
   const log=msg=>{row.events.push([stamp(),msg,zone(p)]);if(debug)console.log(time.toFixed(1),msg,Math.round(p.x),Math.round(p.y))};
   let leg='',path=[],target=null,best=Infinity,progress=0,anchor=pos(p),checkAt=0;
   let chosen=null,since=0,blockedAt=0,followUntil=0,rerouteAt=0,nextTrace=0;
+  let retreat=null;
+  if(recover)Object.assign(row,{operation:ops[op][0],task:job.id,room:zone(job),limit:parTime(),
+    started:null,completed:null,field:job.field,backsteps:[],fieldAt:null});
   const entering=plan==='late'?110:0;
   function goal(){
     if(plan==='assignment'&&!job.done&&(!job.started||job.kind==='link'))return ['assignment',job];
     if(plan==='power'&&row.cut===null)return ['D1',d1];
+    if(op===3){
+      const nearest=enemies.filter(e=>!cleared(e)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
+      return ['clear',nearest||p]
+    }
+    if(op===2&&linkTime&&!exitZone)return ['link',targets[0]];
+    if(op===1&&!exitZone){
+      const charge=activeTargets()[0];
+      return [charge.id,charge]
+    }
     if(!exitZone)return ['case',missionMarkers()[0]];
     if(plan==='rescue'&&hostage.hp&&!hostage.safe){
       if(hostage.task==='captive')return ['rescue',hostage];
@@ -59,6 +72,21 @@
     return true
   }
   function steer(g){
+    // A leaf swinging toward the player cannot finish until we back out
+    // of its arc. Use ordinary movement and rebuild the route once clear.
+    if(recover&&near?.moving&&near.blocked&&!retreat&&touches(p.x,p.y,near,35)){
+      const center={x:near.x+near.w/2,y:near.y+near.h/2};
+      retreat={center,until:time+.58};
+      row.backsteps.push([stamp(),zone(p),doors.indexOf(near)])
+    }
+    if(retreat){
+      if(time<retreat.until){
+        if(p.brace)toggleCover();
+        if(turn(retreat.center)<.6)keys.KeyS=true;
+        return
+      }
+      path=[];target=null;retreat=null
+    }
     if(!target||dist(target,g)>55||!path.length&&dist(p,g)>50||
         time>=rerouteAt&&path.slice(0,10).some(a=>blocked(a,p))){
       if(target&&dist(target,g)<55&&path.length){row.detours++;log('blocked route')}
@@ -79,10 +107,11 @@
     const delta=turn(to);
     if(delta>.34)return;
     keys.KeyW=true;
-    keys.ShiftLeft=dist(p,to)>46&&!(hostage.escort?.moving||plan==='walk'&&room(p)<yard)
+    keys.ShiftLeft=dist(p,to)>46&&!(hostage?.escort?.moving||plan==='walk'&&room(p)<yard)
   }
   function act(){
     keys.KeyW=keys.ShiftLeft=keys.KeyF=fire=focus=false;
+    if(recover)keys.KeyS=false;
     if(p.action)return;
     if(time>=checkAt){
       checkAt=time+.10;
@@ -108,6 +137,8 @@
     if(leg!==name){
       leg=name;path=[];target=null;progress=time;anchor=pos(p);best=Infinity;log(leg)
     }
+    if(leg==='link'&&dist(p,g)<160&&room(p)===room(g))return;
+    if(op&&nearTask()===g&&g!==job){keys.KeyF=true;return}
     if(leg==='assignment'&&(nearTask()===job||job.started&&inLinkRange())){
       keys.KeyF=!job.started;return
     }
@@ -115,7 +146,7 @@
       switchBreaker(d1);row.cut=stamp();log('power cut');return
     }
     if(leg==='case'&&nearTask()===targets[0]||leg==='exit'&&inRange(exitZone)){
-      if(exitZone&&hostage.escort?.moving&&dist(hostage,p)>85&&time<followUntil)return;
+      if(exitZone&&hostage?.escort?.moving&&dist(hostage,p)>85&&time<followUntil)return;
       keys.KeyF=true;return
     }
     if(leg==='rescue'&&dist(p,g)<45&&clearView(p,g)){
@@ -124,7 +155,7 @@
     if(leg==='recall'&&dist(p,g)<160&&sightLine(p,g)){
       turn(g);if(commandTarget()===g)commandWorker(g,'followWorker');return
     }
-    if(leg==='exit'&&hostage.escort?.moving&&dist(hostage,p)>147&&time<followUntil){row.escortWait+=dt;return}
+    if(leg==='exit'&&hostage?.escort?.moving&&dist(hostage,p)>147&&time<followUntil){row.escortWait+=dt;return}
     if(dist(p,g)<best-30){best=dist(p,g);progress=time}
     if(dist(anchor,p)>45){anchor=pos(p);progress=time}
     if(time-progress>1.4){
@@ -132,10 +163,15 @@
     }
     steer(g)
   }
-  while(state==='live'&&time<270&&row.waits<6){
+  while(state==='live'&&time<(operation?max(parTime(),300):270)&&row.waits<6){
     act();
     const old=pos(p),previous=tagAlarm?.remaining;
     update(dt);
+    if(recover){
+      if(job.started)row.started??=stamp();
+      if(job.done)row.completed??=stamp();
+      if(job.fieldDone)row.fieldAt??=stamp()
+    }
     const travel=dist(p,old);
     row.distance+=travel;
     if(room(p)>=yard)row.yard+=travel;
@@ -154,7 +190,7 @@
       row.pings++;
       if(enemies.some(e=>e.lastHeard===time&&e.task==='investigate'))row.heard++;
     }
-    if(hostage.escort&&row.released===null){row.released=stamp();followUntil=time+125;log('freed')}
+    if(hostage?.escort&&row.released===null){row.released=stamp();followUntil=time+125;log('freed')}
     if(row.cut!==null&&powered(7)&&row.restored===null){row.restored=stamp();log('restored')}
     for(const [k,v] of Object.entries({truck:traffic.truck,dock:traffic.truck?.phase==='dock',freightLock:traffic.diversion?.active,
       inspection:security.inspector?.audit?.arrived,shift:security.lastShift,rotation:relief,
@@ -168,9 +204,9 @@
   row.rainTravel=Math.round(row.rainTravel);
   row.escortWait=+row.escortWait.toFixed(1);
   row.guardChecks=+(row.guardChecks/hz).toFixed(1);
-  const result=conductReport();
+  const result=conductReport(),success=state==='won';
   return {...row,distance:Math.round(row.distance),yard:Math.round(row.yard),rain:+row.rain.toFixed(1),
-    outcome:extracted?'won':!p.hp?'lost':row.waits>=6?'stalled':'cap',time:stamp(),leg,hp:p.hp,
+    outcome:success?'won':!p.hp?'lost':row.waits>=6?'stalled':'cap',time:stamp(),leg,hp:p.hp,
     shots:stats.fired,hits:stats.hits,guards:enemies.filter(g=>!g.hp).length,violations:result.violations,
-    rescued:result.hostage,workers:result.worker,score:result.score,ghost:extracted&&!detected,rank:extracted?medal:null}
+    rescued:result.hostage,workers:result.worker,score:result.score,ghost:success&&!detected,rank:success?medal:null}
 }
