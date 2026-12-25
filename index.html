@@ -1350,6 +1350,7 @@ function replayFrame(dt){
    if(supervisor)local(0,0,-PI/4,()=>label('H',0,0,29,'#081722'));
    if(task==='work')box(-11,-11,22,22,'#081722');
    if(cargo)box(-9,-7,18,14,cargo===2?'#edbd73':'#65899c');
+   if(task==='liftCheck'||task==='panelCheck')local(0,0,-PI/4,()=>label('M',0,0,29,'#081722'));
    if(task==='restrained'){oval(0,0,14,14,'#081722');oval(0,0,8,8,teal)}
   })
  }
@@ -2234,9 +2235,10 @@ function powerStep(dt){
   if(grid.zone!==generatorZone)demand=true;
   const job=grid.outage??={age:0,next:1.25};
   job.age+=dt;
-  if(job.age>=job.next&&!job.assigned){
+  if(job.age>=job.next&&!job.technician&&!job.inspected){
    job.next=job.age+.5;
-   dispatchOutage(grid,job)
+   if(!job.guard)dispatchOutage(grid,job);
+   if(civilians.length)offerMaintenance(grid,job)
   }
  }
  if(!demand||!powered(generatorZone)){standby=0;return}
@@ -2261,7 +2263,7 @@ function dispatchOutage(grid,job){
  if(!best)return;
  const point=closestCell(f);
  if(!point||room(point)!==grid.zone||!clearView(point,f))return;
- job.assigned=true;
+ job.guard=best;
  best.memory=pos(f);best.search=2;best.listenUntil=0;
  changeTask(best,'breaker',point,14);
  best.service={grid,job,held:0}
@@ -2278,10 +2280,11 @@ function checkBreaker(e,dt){
  }
  if(!facePoint(e,f,dt)||e.flinch||e.reload||e.stun>0){service.held=0;return}
  if(f.broken){
+  job.inspected=true;
   // Physical damage remains evidence for the ordinary visual/radio checks.
   e.sweep=e.a;changeTask(e,'scan',null,1.65);return
  }
- if(obscured(e,f)){service.held=0;return}
+ if(!serviceVisible(e,f)||unsafeRestart(grid)){service.held=0;return}
  service.held+=dt;
  if(service.held>=1&&!e.action)e.action={palm:f,service:true,age:0,span:.9};
  if(service.held>=1.3&&e.action?.service){
@@ -2291,6 +2294,8 @@ function checkBreaker(e,dt){
  }
 }
 function switchBreaker(f,actor=p){
+ const worker=circuits[f.zone].outage?.technician;
+ if(worker)endMaintenance(worker);
  f.off=!f.off;circuits[f.zone].outage=null;
  for(const cam of security.cameras)if(!connected(cam))cam.tracking=false;
  if(!security.cameras.some(connected))security.exposure=0;
@@ -7407,6 +7412,18 @@ function liftRunning(job){
  const lift=job.lift;
  return lift&&lift.age>0&&!lift.blocked&&powered(job.bin.zone)
 }
+function deckOccupied(pad){
+ const across=o=>o.hp&&dist(o,pad)<12;
+ return across(p)||enemies.some(across)||civilians.some(across)
+}
+// Reading controls at arm's length needs more contrast than spotting a
+// silhouette. Dense smoke can interrupt the check even at close range.
+function serviceVisible(o,target){
+ return visualClarity(o,target,dist(o,target),gunHeight(o),target.z??9)>.82
+}
+function unsafeRestart(grid){
+ return freightJobs.some(job=>job.lift&&job.bin.zone===grid.zone&&deckOccupied(job.bin))
+}
 function liftStep(dt){
  for(const job of freightJobs){
   const lift=job.lift;
@@ -7415,8 +7432,7 @@ function liftStep(dt){
   if(!powered(pad.zone))continue;
   // Keep the deck passable. Pause for boots over the hatch, including
   // someone crossing during an evacuation. The operator stands 17 away.
-  const across=o=>o.hp&&dist(o,pad)<12;
-  lift.blocked=across(p)||enemies.some(across)||civilians.some(across);
+  lift.blocked=deckOccupied(pad);
   if(lift.blocked)continue;
   const before=lift.age;
   lift.age+=dt;
@@ -7429,6 +7445,74 @@ function liftStep(dt){
   play('floor',.28,pad,{rate:.67,height:3})
  }
 }
+// A local guard gets first refusal. A floor worker can take over a
+// persistent outage once the guard has actually abandoned the visit.
+function offerMaintenance(grid,job){
+ if(job.age<6.5||(job.guard?.hp&&job.guard.service?.job===job))return;
+ let best,score=Infinity;
+ for(const w of civilians){
+  const run=w.freight;
+  if(!run||run.carrying||run.handling||w.maintenance||w.danger||w.command||
+     !w.hp||w.task!=='work'||w.escort||room(w)!==grid.zone)continue;
+  const distance=dist(w,grid.panel);
+  if(distance<score){score=distance;best=w}
+ }
+ if(!best)return;
+ const bin=best.freight.bin;
+ const lift=bin.zone===grid.zone?bin:null;
+ job.technician=best;
+ best.maintenance={grid,job,lift,held:0,until:time+22};
+ best.task=lift?'liftCheck':'panelCheck';
+ best.path=[];best.nextPlan=time;best.stuck=0
+}
+function endMaintenance(w){
+ const visit=w.maintenance;
+ if(!visit)return;
+ const job=visit.job;
+ if(job.technician===w){
+  job.technician=null;
+  job.next=job.age+3
+ }
+ w.maintenance=null;
+ w.task='work';w.path=[];w.speed=w.stuck=0;w.nextPlan=time
+}
+function maintenanceStep(w,dt){
+ const visit=w.maintenance,{grid,job,lift}=visit;
+ if(grid.outage!==job||powered(grid.zone)||time>=visit.until||
+    room(w)!==grid.zone||job.technician!==w){
+  endMaintenance(w);return
+ }
+ const target=lift||grid.panel;
+ const onSite=lift?dist(w,lift.stand)<3:dist(w,target)<=32;
+ if(!onSite||!clearView(w,target)){
+  visit.held=0;
+  if(!w.path.length&&time>=w.nextPlan){
+   const goal=lift?lift.stand:closestCell(target);
+   w.path=goal?workerPath(w,null,null,goal):[];
+   w.nextPlan=time+1;w.stuck=0;
+   if(!w.path.length){endMaintenance(w);return}
+  }
+  walkWorker(w,dt,66,false,null);
+  return
+ }
+ w.path=[];w.speed=0;
+ if(!facePoint(w,target,dt)||!serviceVisible(w,target)||(!lift&&!target.broken&&unsafeRestart(grid))){
+  visit.held=0;return
+ }
+ visit.held+=dt;
+ if(lift){
+  if(visit.held>=1.5){
+   visit.lift=null;visit.held=0;w.nextPlan=time;
+   w.task='panelCheck'
+  }
+  return
+ }
+ if(visit.held<1.8)return;
+ if(target.broken){
+  // Leave permanent damage for the usual guard evidence checks.
+  job.inspected=true;endMaintenance(w)
+ }else switchBreaker(target,w)
+}
 function assignFreight(w){
  const [load,store]=freightRuns[w.id].map(freightPad);
  const job={load,store,bin:load,loaded:false,carrying:false,lift:{age:-.32*w.id},
@@ -7437,6 +7521,7 @@ function assignFreight(w){
  w.freight=job
 }
 function leaveFreight(w){
+ endMaintenance(w);
  const job=w.freight;
  if(!job)return;
  job.handling=0;
@@ -7543,6 +7628,7 @@ function workerStatus(w){
   if(w.task==='pinned')return 'No safe route';
   return 'Moving to cover'
  }
+ if(w.maintenance)return w.maintenance.lift?'Checking lift':'Checking breaker';
  return time<w.panicUntil?'Panicked':'Worker'
 }
 function commandWorker(w,id){
@@ -7663,7 +7749,8 @@ function workerPath(w,coverFrom=null,leader=null,freight=null){
    }
   }else if(goal&&dist(cell,goal)<dist(best,goal))best=cell;
   for(const next of cell.links){
-   if(parent.has(next)||workerBlocked(next)||(freight?outside(next.x,next.y):!leader&&!danger&&room(next)!==zone)||
+   if(parent.has(next)||workerBlocked(next)||(w.maintenance&&room(next)!==zone)||
+      (freight?outside(next.x,next.y):!leader&&!danger&&room(next)!==zone)||
       (danger&&dist(next,danger)<min(away-12,125))||
       people.some(o=>dist(o,next)<33))continue;
    parent.set(next,cell);queue.push(next)
@@ -7775,7 +7862,9 @@ function workerStep(w,dt){
   w.command=null;w.path=[];w.nextPlan=time
  }
  if(w.freight&&!w.danger&&!w.command){
-  freightStep(w,dt);workerPose(w,dt,false,false);return
+  if(w.maintenance)maintenanceStep(w,dt);
+  else freightStep(w,dt);
+  workerPose(w,dt,false,false);return
  }
  const order=w.command,following=order&&time>=order.respond;
  const stopped=following&&order.id==='stopWorker';
@@ -7832,7 +7921,8 @@ function workerPose(w,dt,stopped,hiding,frozen=false){
  const joined=w.task==='restrained'||w.task==='captive'?1:binding;
  w.wrists+=(joined-w.wrists)*(1-Math.exp(-dt*19));
  w.hands+=(Number(!!stopped)-w.hands)*(1-Math.exp(-dt*10));
- const crouch=w.escort?(w.escort.moving?0:.78):hiding&&!frozen?1:max(.78*w.wrists,.96*sin(PI*(w.freight?.handling||0)));
+ const bend=w.maintenance?.lift?sin(PI*w.maintenance.held/1.5):sin(PI*(w.freight?.handling||0));
+ const crouch=w.escort?(w.escort.moving?0:.78):hiding&&!frozen?1:max(.78*w.wrists,.96*bend);
  w.duck+=(crouch-w.duck)*(1-Math.exp(-dt*7));
  w.shield+=(Number(!!hiding)-w.shield)*(1-Math.exp(-dt*12));
  yieldWorker(w,p,dt);
@@ -8955,6 +9045,14 @@ function operator(o,origin){
     if(hold){
      elbow=blend(elbow,joint(shift+k*17,lean+4,eye-14),hold);
      palm=blend(palm,crate(k*12,9),hold)
+    }else if(k===1&&o.maintenance?.held){
+     const {lift,grid,held}=o.maintenance,at=lift||grid.panel;
+     const t=lift?held/1.5:held/1.8;
+     const reach=ramp(t,.16,.55)*(1-ramp(t,.85,1));
+     const h=lift?9:at.z-4-(at.broken?0:5*ramp(t,.65,.83));
+     const d=dist(o,at);
+     elbow=blend(elbow,joint(shift+15,d*.38,lift?26:34),reach);
+     palm=blend(palm,joint(shift+3,d,h,'contact'),reach)
     }
     limb(top,elbow,8,jacket,trim);limb(elbow,palm,7,jacket,trim);
     span(blend(top,elbow,.3),blend(top,elbow,.45),7,tape);
