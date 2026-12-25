@@ -1672,6 +1672,42 @@ function tickOps(dt){
  else{fuse=0;extract()}
  return false
 }
+// Score the people in this deployment, never trigger pulls or pellets.
+// Saved rank, fastest time and Ghost keep their original meanings.
+const conductPoints={base:100,yielded:5,secured:10,worker:5,hostage:20,wounded:-25,killed:-50};
+function protectedPerson(o){return o&&(o.civilian||surrendered(o))}
+function impactSource(o,b){
+ if(!b.own)return 'crossfire';
+ if(o.civilian)return 'operator';
+ // A guard may yield while a round is in flight. Guard IDs are stable
+ // for the ten-person roster, including after their weapon is dropped.
+ return ((b.yieldedMask??-1)&(1<<o.id))?'operator':'prior'
+}
+function recordHarm(o,source){
+ const harm=o.harm??={};
+ harm[source]=o.hp?'wounded':'killed'
+}
+function conductReport(){
+ const pts=conductPoints;
+ const r={score:pts.base,violations:0,secured:0,yielded:0,worker:evacuated,hostage:Number(!!hostage?.safe),
+  workersKilled:0,hostageKilled:0,wounded:0,killed:0,
+  crossfire:{worker:0,hostage:0,guard:0},prior:0};
+ for(const actor of [...enemies,...civilians]){
+  const harm=actor.harm,role=actor.hostage?'hostage':actor.civilian?'worker':'guard';
+  if(harm?.crossfire)r.crossfire[role]++;
+  if(harm?.prior)r.prior++;
+  if(harm?.operator){
+   r.violations++;
+   if(actor.civilian)r[actor.hostage?'hostageKilled':'workersKilled']++;
+   else r[harm.operator]++;
+  }else if(actor.hp&&surrendered(actor)){
+   r[actor.crisis?.secured?'secured':'yielded']++
+  }
+ }
+ r.score+=r.secured*pts.secured+r.yielded*pts.yielded+r.worker*pts.worker+r.hostage*pts.hostage+
+  r.wounded*pts.wounded+(r.killed+r.workersKilled+r.hostageKilled)*pts.killed;
+ return r
+}
 function finish(won){capture(true);
  if(!won){cue([164,130,98]);return}
  let rank=1+(p.hp>=60?1:0)+(time<[120,200,165,300][op]?1:0);
@@ -4830,7 +4866,10 @@ function contact(o,x,y,limit,own,slope=o.slope||0,hit=null){
   distance=t;
   if(hit)hit.fixture=f
  }
+ // Guards check the firing lane first, but stray rounds can still
+ // strike a surrendered teammate. Active guards keep their usual immunity.
  const actors=own?enemies:[p];
+ if(!own&&!training)for(const g of enemies)if(surrendered(g))actors.push(g);
  for(let b of civilians.length?actors.concat(civilians):actors){
   if(!b.hp)continue;
   let center=b===p||b.peek?viewpoint(b):b;
@@ -4863,7 +4902,8 @@ function launch(o,a,own,group=null,extra=false,spreadZ=0){
  const tracer=!!gunUsed.tracerEvery&&ordinal%gunUsed.tracerEvery===0;
  const frangible=gunUsed.ammunition===2;
  const energy=penetration[gunUsed.name]*(frangible?.24:gunUsed.ammunition===1?1.65:1);
- shots.push({x,y,z,slope,dx,dy,tracer,energy,frangible,force:gunUsed.damage*(frangible?1.6:1),speed:gunUsed.speed,pellet:!!gunUsed.pellets,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
+ const yieldedMask=own&&!training?enemies.reduce((mask,g)=>surrendered(g)?mask|(1<<g.id):mask,0):0;
+ shots.push({x,y,z,slope,dx,dy,tracer,energy,frangible,yieldedMask,force:gunUsed.damage*(frangible?1.6:1),speed:gunUsed.speed,pellet:!!gunUsed.pellets,own,travel:0,damage:own?weapon.damage:Math.round([12,20,32][difficulty]*profile.power),group});
  if(extra)return;
  effects.push({x,y,z,a,life:own&&weapon.quiet?.012:.056,duration:.056,flash:true});
  if(goggles&&!reduce){
@@ -4946,7 +4986,7 @@ function openWound(o,zone,loss){
  burst.loss=0
 }
 function stabilize(o){
- o.bleed=o.bloodDebt=0;
+ o.bleed=o.bloodDebt=0;o.bleedSource=null;
  o.burstWound=null
 }
 function bloodStep(o,dt){
@@ -4959,6 +4999,7 @@ function bloodStep(o,dt){
  o.hp=remaining<1e-8?0:remaining;
  if(!o.hp){
   if(o===p)failure='Blood loss';
+  else if(surrendered(o))recordHarm(o,o.bleedSource||'prior');
   if(o.aid)endAid(o.aid);
   stabilize(o)
  }
@@ -5052,7 +5093,11 @@ function wound(o,b,loss){
  if(loss<=0||!o.hp||training)return;
  const zone=impactZone(o,b);
  const injuries=o.injuries??={arm:0,leg:0,torso:0};
+ const before=o.bleed||0;
  injuries[zone]+=loss;openWound(o,zone,loss);
+ // Attribute later blood loss to the last hit that increased bleeding.
+ // Surrender alone must never turn an existing wound into a violation.
+ if(o!==p&&o.bleed>before)o.bleedSource=surrendered(o)?impactSource(o,b):'prior';
  o.lastWound={zone,time}
 }
 function severity(o,zone){
@@ -5141,15 +5186,24 @@ function advanceRounds(dt){
    }else if(body?.civilian){
     if(p.action?.cuff===body)p.action=null;
     body.hp=0;body.task='down';body.path=[];body.command=body.escort=null;body.reaction=1;
+    recordHarm(body,impactSource(body,b));
     play('body',.39,body,{wet:.23})
    }else if(body){
-    if(!body.safe&&!b.group?.hit){stats.hits++;if(b.group)b.group.hit=true}
+    const protectedHit=!training&&surrendered(body);
+    if(b.own&&!protectedHit&&!body.safe&&!b.group?.hit){stats.hits++;if(b.group)b.group.hit=true}
     if(training){
      rangeImpact(body,b)
     }else{
-     body.hp=max(0,body.hp-b.damage);wound(body,b,b.damage);body.reaction=1;
-     if(body.hp)pressureGuard(body,1);
-     hit=.14;body.stun=max(body.stun,.23);play('body',.39,body,{wet:.23})
+     // Guard fire uses player-scale damage against the operator. For a
+     // teammate use the weapon's remaining force in guard HP units.
+     const damage=b.own?b.damage:(b.force??b.damage);
+     body.hp=max(0,body.hp-damage);wound(body,b,damage);body.reaction=1;
+     if(protectedHit)recordHarm(body,impactSource(body,b));
+     else{
+      if(body.hp)pressureGuard(body,1);
+      hit=.14
+     }
+     body.stun=max(body.stun,.23);play('body',.39,body,{wet:.23})
     }
    }
    if(!body||training){
@@ -9156,7 +9210,7 @@ function scene({distance:d,body,origin}){
   }
  }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
  }
- drawPlayerAndFire(d,origin,body?.civilian)
+ drawPlayerAndFire(d,origin,protectedPerson(body))
 }
 // A short dark interval separates ignition from the muzzle flash.
 // The visible streak spans a fixed exposure time, never untraveled space.
@@ -9209,7 +9263,7 @@ function drawTracer(b,fade){
  if(start!==null)streak(start,span);
  c.restore()
 }
-function drawPlayerAndFire(d,origin,worker=false){
+function drawPlayerAndFire(d,origin,holdFire=false){
  operator(p,origin);drawFX();renderGear();
  c.save();
  for(const b of shots)if(b.tracer)drawTracer(b,1);
@@ -9254,7 +9308,7 @@ function drawPlayerAndFire(d,origin,worker=false){
   oval(0,0,2.2,2.2,'#ffe6da');
   let gap=(weapon.pellets?16:8)-3*gun.steady+gun.heat*4+gun.pace*2+gun.kick*.42;
   for(let i=0;i<4;i++)local(0,0,i*PI/2+(hit>0?PI/4:0),()=>{
-   box(-2,gap-1,4,10,'#080c10ac');box(-1,gap,2,8,worker?'#70dfff':hit>0?'#ff6541':white)
+   box(-2,gap-1,4,10,'#080c10ac');box(-1,gap,2,8,holdFire?'#70dfff':hit>0?'#ff6541':white)
   })
  });
  c.restore()
@@ -10695,6 +10749,55 @@ function uiKey(e){
  e.preventDefault();selection=(selection+buttons.length+(k==='ArrowUp'||e.shiftKey?-1:1))%buttons.length
  }else if(['settings','brief'].includes(state)&&['ArrowLeft','ArrowRight'].includes(k)&&buttons[selection]?.value)buttons[selection].fn(k==='ArrowLeft'?-1:1)
 }
+function conductPanel(x){
+ const r=conductReport(),pts=conductPoints,red='#ff9279',muted='#9eb2c1';
+ const accent=r.violations?red:teal;
+ local(x,104,0,()=>{
+  const w=414,right=w-22,other=r.crossfire;
+  const crossfire=other.worker+other.hostage+other.guard;
+  const penalties=[r.workersKilled,r.hostageKilled,r.wounded,r.killed].filter(Boolean).length;
+  const bottom=193+(op===0?58:0)+(penalties?42+29*penalties:0);
+  const footer=crossfire||r.prior?45+(crossfire?24:0)+(r.prior?24:0):0;
+  box(0,0,w,bottom+footer,'#06121cf5');box(0,0,w,3,accent);
+  label('CONDUCT',22,35,18,white,'left','Arial');
+  label(r.violations?r.violations+(r.violations===1?' VIOLATION':' VIOLATIONS'):'NO VIOLATIONS',22,60,13,accent,'left');
+  label(r.score+' PTS',right,46,28,accent,'right');
+  line(22,85,right,85,'#324656');
+  let y=110;
+  function row(name,count,unit){
+   const value=count*unit;
+   label(name,22,y,15,count?white:muted,'left','Arial');
+   label(count+' × '+Math.abs(unit),right-78,y,13,muted,'right');
+   label((value>0?'+':'')+value,right,y,15,value>0?teal:value<0?red:muted,'right');
+   y+=29
+  }
+  label('STARTING POINTS',22,y,13,muted,'left');
+  label(pts.base,right,y,15,white,'right');y+=31;
+  row('Surrender bonus',r.yielded,pts.yielded);
+  row('Restraint bonus',r.secured,pts.secured);
+  if(op===0){
+   row('Workers evacuated',r.worker,pts.worker);
+   row('Hostage rescued',r.hostage,pts.hostage)
+  }
+  if(penalties){
+   line(22,y-7,right,y-7,'#324656');y+=15;
+   label('YOUR FIRE',22,y,13,red,'left');y+=27
+  }
+  if(r.workersKilled)row('Workers killed',r.workersKilled,pts.killed);
+  if(r.hostageKilled)row('Hostage killed',r.hostageKilled,pts.killed);
+  if(r.wounded)row('Yielded guards wounded',r.wounded,pts.wounded);
+  if(r.killed)row('Yielded guards killed',r.killed,pts.killed);
+  if(!footer)return;
+  box(0,bottom,w,footer,'#12222d');
+  label('NO PENALTY',22,bottom+21,13,muted,'left');
+  const groups=[];
+  if(other.worker)groups.push(other.worker+' worker'+(other.worker===1?'':'s'));
+  if(other.hostage)groups.push('hostage');
+  if(other.guard)groups.push(other.guard+' guard'+(other.guard===1?'':'s'));
+  if(crossfire)label('Hit by guards    /    '+groups.join(', '),22,bottom+46,14,white,'left','Arial');
+  if(r.prior)label('Guards hit by pre-surrender fire    /    '+r.prior,22,bottom+footer-23,14,white,'left','Arial')
+ })
+}
 function uiDraw(now){
  let scale=min(W/1120,H/700),w=W/scale,h=H/scale,x=Math.max(54,(w-1300)*.5),y=(h-700)*.5;
  let home=state==='home',dim='#a9bcc5',font='Arial',dark='#07151d',rec=i=>records[i+'-'+difficulty],done=i=>difficulties.some((_,j)=>records[i+'-'+j]),next=ops.findIndex((_,i)=>!done(i)),count=ops.filter((_,i)=>done(i)).length;
@@ -10751,6 +10854,7 @@ function uiDraw(now){
  mono(`Hold ${bindLabel('KeyF')} and select Feeds.`,495,551,14,teal);
  mono('Choose Cut to disable CCTV, radio and locks.',495,582,14,teal);
  mono('S RANK    /    FINISH UNDER '+clockText([120,200,165,300][op])+' WITH 60+ HEALTH',1,374,13,gold);
+ mono('CYAN RETICLE   /   HOLD FIRE ON PROTECTED PEOPLE',1,405,13,'#70dfff');
  option('PLAN ENTRY',443,()=>{mode('ready');openGear(false)},'',460);diff(497);option('ALL MISSIONS',551,back,'',460)
  }else if(state==='rangeDesk'){
  big('TRAINING',137,52);mono('SHOOTING RANGE    /    DOCK 09',0,194,15,teal);
@@ -10894,19 +10998,21 @@ function uiDraw(now){
   [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
  ];
  rows.forEach(([a,b],i)=>{mono(a,0,184+i*22,min(15,495/a.length),gold);txt(b,324,184+i*22,16)});
- mono('GHOST    /    COMPLETE AN OPERATION WITHOUT BEING SEEN',0,557,13,teal);option('BACK',590,back)
+ mono('CYAN RETICLE    /    PROTECT CIVILIANS, HOSTAGES AND GUARDS WHO HAVE SURRENDERED.',0,562,13,'#70dfff');
+ mono('CONDUCT    /    RESCUE PEOPLE AND SECURE GUARDS ALIVE. GHOST REQUIRES GOING UNSEEN.',0,585,13,teal);
+ option('BACK',607,back)
  }else{
  let won=state==='won',totalCleared=enemies.filter(cleared).length;
  mono(ops[op][0]+'     /     '+difficulties[difficulty].toUpperCase(),0,117,15,gold);
  big(won?'MISSION COMPLETE':failure?'MISSION FAILED':'OPERATOR DOWN',177,45);
- txt(won?ops[op][4]:failure||'Try a different approach or adjust your kit.',0,234,17);
+ txt(won?ops[op][4]:failure||'Try a different approach or adjust your kit.',0,234,16);
  for(let [i,[a,b]] of [['TIME',clockText(time)],['CLEARED',totalCleared+'/'+enemies.length],['ACCURACY',Math.round(stats.hits*100/max(1,stats.fired))+'%'],['HEALTH',p.hp],['RANK',won?medal:'—']].entries()){
  mono(a,i*113,301);txt(b,i*113,341,28,i===4?gold:white)
  }
  mono(won?'PERSONAL BEST   '+clockText(rec(op).best)+(detected?'':'     /     GHOST'):'LAST OBJECTIVE   /   '+objective(),0,399,15,teal);
  if(hostage){
   const outcome=hostage.safe?'RESCUED':!hostage.hp?'KILLED':hostage.task==='captive'?'STILL CAPTIVE':'LEFT BEHIND';
-  mono('HOSTAGE   /   '+outcome,620,341,16,hostage.safe?teal:hostage.hp?rescueColor:'#ff9575')
+  mono('HOSTAGE   /   '+outcome,0,267,14,hostage.safe?teal:hostage.hp?rescueColor:'#ff9575')
  }
  const workers=civilians.filter(w=>!w.hostage);
  if(workers.length||evacuated){
@@ -10916,7 +11022,10 @@ function uiDraw(now){
   mono(totals+(held?'     RESTRAINED   '+held:'')+(evacuated?'     SAFE   '+evacuated:''),0,374,12,down?'#ff9575':'#c6db52')
  }
  const secured=enemies.filter(e=>e.hp&&e.crisis?.secured).length;
- mono((secured?'SECURED '+secured+' / YIELDED ':'SURRENDERED  ')+enemies.filter(e=>e.hp&&surrendered(e)&&!e.crisis.secured).length+'    /    REPORTS  '+intel.contacts+'    /    DISCOVERIES  '+intel.discoveries+'    /    INTERRUPTED  '+intel.interrupted,0,426,12,gold);
+ const yielded=enemies.filter(e=>e.hp&&surrendered(e)&&!e.crisis.secured).length;
+ mono('SECURED '+secured+'   /   SURRENDERED '+yielded,hostage?298:0,267,14,teal);
+ mono('REPORTS '+intel.contacts+'   /   DISCOVERIES '+intel.discoveries+'   /   INTERRUPTED '+intel.interrupted,0,426,12,gold);
+ conductPanel(end-414);
  if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
  option('REVIEW REPLAY',509,review);option('REPLAN MISSION',563,()=>brief(op),'',212);option('HUB',563,enterHub,'',160,220)
