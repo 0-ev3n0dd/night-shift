@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5B, Facility routines\
-**Next milestone** — Phase 5B, Step 50 — Scheduled breaks and relief coverage (proposed)
+**Next milestone** — Phase 5B, Step 51 — Supervisor inspections (proposed)
 
-**Last gameplay release** — [#66](https://github.com/0-ev3n0dd/night-shift/pull/66) includes Step 48 rules of engagement and conduct scoring. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51760831078) succeeded at `9c0e1fa`.
+**Last gameplay release** — [#67](https://github.com/0-ev3n0dd/night-shift/pull/67) includes Step 49 scheduled guard rounds and check-ins. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51767203104) succeeded at `b0c5425`.
 
-**In development** — Step 49 scheduled guard rounds and check-ins are on `feature/guard-rounds-step49` and await release.
+**In development** — Step 50 scheduled breaks and relief coverage are on `feature/relief-step50` and await release.
 
-For Step 50, stagger breaks and assign relief from the existing roster. Verify that guards walk to handoffs, postpone breaks during alerts and resume rounds without leaving Security unattended or triggering false overdue checks.
+For Step 51, schedule supervisor inspections of staffed posts and patrol checkpoints. Verify that inspectors walk their routes, recognize gaps in coverage locally and report findings through working communications. Keep planned breaks distinct from missing guards.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Conduct scoring deployed, scheduled rounds on branch |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Scheduled rounds deployed, breaks and relief on branch |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -123,8 +123,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 46. Phase 5A civilian escorting (deployed).
 47. Phase 5A hostage rescue (deployed).
 48. Phase 5A rules of engagement and conduct scoring (deployed).
-49. Phase 5B scheduled guard rounds and check-ins (implemented on branch).
-50. Phase 5B scheduled breaks and relief coverage (proposed next).
+49. Phase 5B scheduled guard rounds and check-ins (deployed).
+50. Phase 5B scheduled breaks and relief coverage (implemented on branch).
+51. Phase 5B supervisor inspections (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -222,8 +223,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 ### 5B. Facility routines
 
-- [x] Staggered guard rounds, physical checkpoint reports, interruption recovery, overdue checks and replay markers across all four missions (on branch).
-- [ ] Scheduled breaks, relief coverage, inspections and shift changes.
+- [x] Staggered guard rounds, physical checkpoint reports, interruption recovery, overdue checks and replay markers across all four missions.
+- [x] Staggered patrol breaks with reserve coverage, physical handoffs, radio recall and replay markers (on branch).
+- [ ] Supervisor inspections and shift changes.
 - [ ] Freight workers, machinery, maintenance responses, vehicle arrivals and departures, and facility lockdowns.
 
 ### 5C. Mission variability
@@ -351,5 +353,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/conduct-step48` | Phase 5A, Step 48 — Rules of engagement and conduct scoring | Cyan reticle for protected people, separate conduct points, living surrender and rescue bonuses, per-person penalties and attribution for crossfire, shots in flight and blood loss. Passed 30 targeted Chromium suites, four mission simulations, debrief checks at four viewport sizes and byte-identical repacking. Conduct is per run. Rank, Ghost and saved records are unchanged. Unpublished. Step 49 proposes scheduled guard rounds. |
 | [#66](https://github.com/0-ev3n0dd/night-shift/pull/66) / `9c0e1fa` | Phase 5A, Step 48 released | GitHub Pages confirmed rules of engagement and conduct scoring. The workspace proxy returned HTTP 403 for the public game URL. |
 | `feature/guard-rounds-step49` | Phase 5B, Step 49 — Scheduled guard rounds and check-ins | Seven staggered patrols scan and report at physical stops. Interrupted rounds rejoin reachable stops. Security dispatches to the last confirmed point. Replay shows check-ins and overdue patrols. Passed 34 targeted Chromium suites, timing checks at 30, 60 and 120 Hz, four mission firefights and byte-identical repacking. Travel times are estimates and delays can trigger welfare checks. Awaiting release. Next proposed step is scheduled breaks and relief coverage. |
+| [#67](https://github.com/0-ev3n0dd/night-shift/pull/67) / `b0c5425` | Phase 5B, Step 49 released | GitHub Pages confirmed scheduled guard rounds and check-ins. The workspace proxy returned HTTP 403 for the public game URL. |
+| `feature/relief-step50` | Phase 5B, Step 50 — Scheduled breaks and relief coverage | One reserve walks to a checkpoint for two physical handoffs. The patroller rests nearby for 12 seconds and resumes the route. Tested timing at 30, 60 and 120 Hz, recall, lost coverage, casualties, blocked travel, replay and reset. Passed 35 Chromium suites, four mission firefights and byte-identical repacking. Only patrols take breaks. Alerts and unavailable reserves can defer them. Awaiting release. Next proposed step is supervisor inspections. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

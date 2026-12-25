@@ -301,9 +301,13 @@ Headphones help locate the speaker. Walls muffle calls, and machinery can mask t
 
 Dock 09 has ten guards. Seven walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
 
+Patrol breaks start becoming available 36 seconds into a mission. Watch for a reserve walking up to a checkpoint. The two guards face each other before the patroller steps away for a 12-second break nearby. The reserve watches the next leg until the patroller walks back and takes over. Both can still spot you and hear disturbances.
+
+Only one patrol can take a break at a time. Both reserves must be ready when a break is approved, leaving one free for dispatch. Alerts, radio outages and blocked approaches can delay or interrupt the exchange. Security excuses the break and expects a fresh report when the guard returns.
+
 If a patrol misses a report by five seconds, Security can send the nearest available reserve to the last confirmed location. A completed contact or evidence call also updates the caller’s position. An overdue patrol alone preserves Ghost. The operator and repeater must be available for dispatch. During a blackout, rounds continue and nearby guards can still react to sounds.
 
-In the replay, **CHECK-IN** and **OVERDUE** mark the last location Security heard from. **READY** and **AWAY** show reserve availability. A sighting or CCTV contact can also draw backup. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
+In the replay, **CHECK-IN** and **OVERDUE** mark the last location Security heard from. **READY** and **AWAY** show reserve availability. **INBOUND**, **RELIEF** and **BREAK** identify a handoff in progress. A sighting or CCTV contact can also draw backup. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
 
 A guard who finds a wounded teammate can crouch beside them and provide first aid. The bar above the helper shows progress. Gunfire that suppresses either guard, smoke between them or a new threat can interrupt treatment. Each helper carries one use and each patient can receive aid once.
 
