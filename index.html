@@ -5303,6 +5303,9 @@ function machineField(at){
   for(const m of machines)if(m.zone===zone&&powered(zone)){
    add(m,zone===generatorZone?.62+.58*standby/startupSeconds:.96,410)
   }
+  for(const job of freightJobs)if(job.bin.zone===zone&&liftRunning(job)){
+   add(job.bin,.78+.12*cos(4*PI*job.lift.age/liftSeconds),260)
+  }
   if(powered(zone))for(const {inlet,outlet} of ducts){
    if(room(inlet)===zone)add(inlet,.29,172);
    if(room(outlet)===zone)add(outlet,.29,172)
@@ -5310,21 +5313,55 @@ function machineField(at){
  }
  return {level:min(1,level),pan:.85*side/max(.12,level)}
 }
+// The doors slide over the lowered platform. Stroke comes from simulation
+// time so an isolated breaker freezes the whole mechanism, including cargo.
+function liftPose(job){
+ const t=max(0,job.lift.age/liftSeconds);
+ return {depth:ramp(t,0,.29)-ramp(t,.71,1),
+  shut:ramp(t,.24,.46)-ramp(t,.54,.76),returning:t>=.5}
+}
 function drawFreightPads(){
  for(const job of freightJobs)for(const pad of [job.load,job.store]){
+  if(dist(pad,p)>1050)continue;
+  const ink=pad===job.load?'#d8a44c':'#afbfc3';
+  const active=job.lift&&job.bin===pad,pose=active&&liftPose(job);
+  const motor=active&&liftRunning(job);
   local(pad.x,pad.y,pad.a,()=>{
-   for(const k of [-1,1])for(const j of [-1,1]){
-    const ink=pad===job.load?'#eac06b99':'#c5d7d99c';
-    box(k*16-1,j*13-1,2,-j*7,ink);
-    box(k*16-1,j*13-1,-k*8,2,ink)
+   box(-22,-16,44,32,'#0b1015');box(-21,-15,42,30,'#47535b');
+   box(-20,-14,40,28,'#222e36');box(-15,-12,30,24,'#0a141a');
+   if(!pose||pose.depth<1){
+    box(-14,-11,28,22,'#424f57');
+    for(let y=-10;y<11;y+=4){
+     box(-14,y,28,2,'#222c34');box(-14,y,28,.7,'#73828a')
+    }
+   }
+   for(const k of [-1,1]){
+    c.save();c.scale(k,1);
+    if(pose?.shut){
+     const x=15*(1-pose.shut);
+     box(x,-12,15-x,24,'#333d43');
+     box(x,-12,1,24,'#85939a');
+     for(let y=-10;y<12;y+=4)box(x,y,15-x,1,'#18242c')
+    }
+    box(15,-14,4,28,'#121d25');box(16,-10,2,20,ink);
+    for(let y=-9;y<=9;y+=5)line(15,y,19,y+2,'#182029',2);
+    for(const y of [-12,12])oval(17,y,1,1,'#87939a');
+    c.restore()
+   }
+   box(-10,-16,20,4,'#0c1419');
+   const lamp=!powered(pad.zone)?'#2e3539':motor?'#ffad32':active?'#d76236':teal;
+   box(-8,-15,16,2,lamp);
+   if(motor){
+    const x=7*sin(4*PI*job.lift.age/liftSeconds);
+    glow(x,-14,9,'#ffae3b99');box(x-1,-15,2,2,white)
    }
   })
  }
 }
 // Project both the floor and carried tote in the operator's camera plane.
-function drawTote([u,v],angle,loaded){
+function drawTote([u,v],angle,loaded,sink=0){
  const co=cos(angle),si=sin(angle);
- const at=(x,y,h)=>[u+x*co+y*si,v+(x*si-y*co)*pitch()-h*Math.sqrt(2/3)];
+ const at=(x,y,h)=>[u+x*co+y*si,v+(x*si-y*co)*pitch()-max(0,h-sink)*Math.sqrt(2/3)];
  function face(color,...points){
   c.fillStyle=color;c.beginPath();
   for(const q of points)c.lineTo(...at(...q));
@@ -5347,14 +5384,21 @@ function drawTote([u,v],angle,loaded){
   lid(10,7,15,'#a57246');lid(10,6,16,'#c69056');lid(2,6,16,'#f3d28c');
   line(...at(-10,0,16),...at(10,0,16),'#553723',.8)
  }
+ // Shade the lid as it descends below the rim. Keep the crate opaque.
+ if(sink){
+  c.save();c.globalAlpha*=ramp(sink,3,16);
+  lid(13,10,14,'#0a141a');c.restore()
+ }
 }
 function floorTotes(scenery){
  for(const job of freightJobs){
   const b=job.bin;
   if(job.carrying||dist(b,p)>1000||!sightLine(p,b,12))continue;
   drawOccluded(b,scenery,()=>local(b.x,b.y,p.a,()=>{
+   const pose=job.lift&&liftPose(job);
+   if(pose?.depth===1)return;
    c.scale(1,1/pitch());oval(1,2,18,8,'#05090db5');
-   drawTote([0,0],b.a-p.a,job.loaded)
+   drawTote([0,0],b.a-p.a,pose?.returning?b===job.load:job.loaded,pose?16*pose.depth:0)
   }))
  }
 }
@@ -7354,11 +7398,40 @@ const freightRuns=[
 ];
 function freightPad([x,y,turn]){
  const a=turn*PI/2;
- return {stand:closestCell({x,y}),x:x+17*sin(a),y:y-17*cos(a),a}
+ return {stand:closestCell({x,y}),zone:sector(x,y),x:x+17*sin(a),y:y-17*cos(a),a}
+}
+// Recessed lifts run independently once a tote has been put down. A power
+// loss stops the motor at its current stroke. Standby only feeds lamps.
+const liftSeconds=2.8;
+function liftRunning(job){
+ const lift=job.lift;
+ return lift&&lift.age>0&&!lift.blocked&&powered(job.bin.zone)
+}
+function liftStep(dt){
+ for(const job of freightJobs){
+  const lift=job.lift;
+  if(!lift)continue;
+  const pad=job.bin;
+  if(!powered(pad.zone))continue;
+  // Keep the deck passable. Pause for boots over the hatch, including
+  // someone crossing during an evacuation. The operator stands 17 away.
+  const across=o=>o.hp&&dist(o,pad)<12;
+  lift.blocked=across(p)||enemies.some(across)||civilians.some(across);
+  if(lift.blocked)continue;
+  const before=lift.age;
+  lift.age+=dt;
+  if(before<=0&&lift.age>0)play('latch',.22,pad,{rate:.71,height:3});
+  if(lift.age+1e-8<liftSeconds)continue;
+  // Contents and delivery credit change only once the deck is back up.
+  job.loaded=pad===job.load;
+  if(!job.loaded)job.deliveries++;
+  job.lift=null;
+  play('floor',.28,pad,{rate:.67,height:3})
+ }
 }
 function assignFreight(w){
  const [load,store]=freightRuns[w.id].map(freightPad);
- const job={load,store,bin:load,loaded:true,carrying:false,
+ const job={load,store,bin:load,loaded:false,carrying:false,lift:{age:-.32*w.id},
   handling:0,deliveries:0,ready:w.nextPlan};
  freightJobs.push(job);
  w.freight=job
@@ -7400,6 +7473,11 @@ function freightStep(w,dt){
  }
  w.path=[];w.speed=0;
  if(!facePoint(w,pad,dt)||!clearView(w,pad))return;
+ // An unpowered deck accepts a manual set-down but cannot release a tote.
+ // After the midpoint the hands already own the load, so finish the lift.
+ if(!job.carrying&&job.handling<.5&&(job.lift||pad.zone!=null&&!powered(pad.zone))){
+  job.handling=0;return
+ }
  const before=job.handling;
  job.at=pad;
  job.handling=min(1,before+dt/1.2);
@@ -7408,15 +7486,11 @@ function freightStep(w,dt){
   if(job.carrying)play('cloth',.22,w,{rate:.88});
   else{
    job.bin=pad;
-   if(job.loaded)job.deliveries++;
-   play('floor',job.loaded?.26:.16,w,{height:3,rate:job.loaded?.75:1.08});
-   job.loaded=!job.loaded
+   job.lift={age:-.65};
+   play('floor',job.loaded?.26:.16,w,{height:3,rate:job.loaded?.75:1.08})
   }
  }
- if(job.handling>=1){
-  job.handling=0;w.nextPlan=time;
-  if(!job.carrying)job.ready=time+2+w.id*.42
- }
+ if(job.handling>=1){job.handling=0;w.nextPlan=time}
 }
 
 function shiftCivilian(at,id,zone,seed){
@@ -8123,7 +8197,7 @@ function update(dt){
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
- powerStep(dt);lightingStep(dt);teamTick();releaseLocks();reliefTick(dt);rollCall();
+ powerStep(dt);liftStep(dt);lightingStep(dt);teamTick();releaseLocks();reliefTick(dt);rollCall();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  for(const w of civilians)workerStep(w,dt);
