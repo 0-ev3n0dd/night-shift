@@ -37,7 +37,7 @@ with sync_playwright() as runner:
         start(i);
         const count=solid.length,events=[];
         let last;
-        for(let frame=0;frame<80*hz;frame++){
+        for(let frame=0;frame<255*hz;frame++){
           advance(1/hz,hz);
           const t=traffic.truck;
           if(t?.phase!==last){
@@ -61,7 +61,7 @@ with sync_playwright() as runner:
 
       start(0);
       Object.assign(p,{x:1776,y:2410});
-      advance(14);
+      advance(64);
       const t=traffic.truck;
       function stopped(y){
         check(t.blocked&&!t.speed&&Math.abs(t.y-y)<.01,'unsafe stop '+t.y+' expected '+y);
@@ -93,14 +93,15 @@ with sync_playwright() as runner:
       check(!p.brace&&t.phase==='depart'&&!t.speed,'cover release');
       Object.assign(p,{x:1776,y:2430});advance(5);
       stopped(2430-37-t.h);
-      p.x=1600;advance(9);
+      p.x=1600;advance(46);
       check(!traffic.truck&&!blocked(cell)&&!workerBlocked(cell),'exit cleanup');
       capture(true);check(recorded.y===2060&&!track.at(-1).vehicle,'replay mutation');
       review();replayAt=t.depart-1;replayFrame(.02);
 
       reset();mode('live');muted=true;
-      for(let n=0;n<510;n++)update(1/30);
-      check(traffic.truck?.phase==='dock','live update');
+      Object.assign(p,{x:90,y:2480});
+      for(let n=0;n<69*30;n++)update(1/30);
+      check(traffic.truck?.phase==='dock','live update '+[time,traffic.truck?.phase,traffic.truck?.y,traffic.truck?.blocked]);
       for(const place of ['hub','range']){
         reset(place);advance(20);
         check(!traffic&&!solid.some(r=>r.vehicle),'truck in '+place)

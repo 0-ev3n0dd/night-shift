@@ -20,13 +20,13 @@ with sync_playwright() as runner:
       function away(){Object.assign(p,{x:90,y:2480})}
       function setup(){
         op=0;pending[0]=null;entryIndex=2;reset();mode('live');muted=true;away();
-        check(freightJobs.length===4&&!hostage.freight,'staffing');
+        check(freightJobs.length===17&&!hostage.freight,'staffing');
         enemies=[];
         return civilians[2]
       }
       // Exercise complete loaded and empty legs with a real shift layout.
       for(const hz of [30,60,120]){
-        const receiver=setup(),staff=civilians.slice(0,4);
+        const receiver=setup(),staff=civilians.filter(w=>w.freight);
         const walls=solid.length;
         let crossed=false,returned=false;
         for(const j of freightJobs)for(const pad of [j.load,j.store]){
@@ -52,7 +52,8 @@ with sync_playwright() as runner:
           }
           if(staff.every(w=>w.freight.deliveries>=2))break
         }
-        check(crossed&&returned&&staff.every(w=>w.freight.deliveries>=2),'incomplete routes '+hz);
+        const unfinished=staff.filter(w=>w.freight.deliveries<2);
+        check(crossed&&returned&&!unfinished.length,'incomplete routes '+hz+' Hz '+unfinished.map(w=>w.id));
         check(solid.length===walls&&!detected&&!intel.contacts,'blocked floor or false alarm')
       }
       function tick(w,seconds){

@@ -11,7 +11,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Last gameplay release** — [#78](https://github.com/0-ev3n0dd/night-shift/pull/78) includes Step 60 mission complications. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51848836621) succeeded at `fafe713`.
 
-**In development** — Step 61 changing conditions are on `feature/conditions-step61` and await release.
+**In development** — [Step 61](https://github.com/0-ev3n0dd/night-shift/pull/79) awaits release. The requested Dock 09 expansion on `feature/dock09-expansion` builds on Step 61. Review and release in that order. Step 62 remains next.
 
 For Step 62, carry a consequence of the player's earlier choices in Paper Trail through the return to extraction. Verify that it survives case pickup, respects what guards actually know, leaves the exit reachable and clears on retry.
 
@@ -251,6 +251,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Optional transfer orders in Dispatch and Security show a planned route and timing on the map. The case tag supersedes the plan.
 - [x] A priority delivery can temporarily lock one interior freight door in Paper Trail. Blue lights, two warning tones and the live map give players time to intervene or detour.
 - [x] A passing downpour in Paper Trail masks quiet sounds according to listener location, roof and door state. Players can follow it on the map and in replay (on branch).
+- [x] Expand Dock 09 to 19 buildings with multi-room facilities, a shared yard and six electrical rooms serving 98 rooms (on branch).
 - [ ] Consequences lasting through extraction.
 - [ ] Playtest repeated Paper Trail deployments across routine shifts, maintenance outages, deliveries, supervisor movements and civilian occupancy. Track repeated solutions and which decisions changed across 50 runs.
 
@@ -397,5 +398,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/complications-step60` | Phase 5C, Step 60 — Mission complications | Verified freight lock timing at 30, 60 and 120 Hz, all ten case starts, safe cancellation, power cuts, lockdown priority, replay and extraction with and without intel. Of 54 seeded deployments, 24 locked a crossing and 16 changed the planned transfer path. Only the first truck can trigger a lock in Paper Trail. Awaiting release. Next proposed step is changing conditions. |
 | [#78](https://github.com/0-ev3n0dd/night-shift/pull/78) / `fafe713` | Phase 5C, Step 60 released | GitHub Pages confirmed mission complications. The workspace proxy returned HTTP 403 for the public game URL. |
 | `feature/conditions-step61` | Phase 5C, Step 61 — Changing conditions | Verified directional rain, quiet and loud footsteps, open and destroyed entrances, power loss during transfer at 30, 60 and 120 Hz, recovery, replay and rendered audio. Visual review led to clipping rain streaks to the yard. One downpour per Paper Trail deployment. Sight lines stay unchanged. Human headphone tuning remains open. Awaiting release. Next proposed step is consequences lasting through extraction. |
+| `feature/dock09-expansion` | Requested Dock 09 expansion after Step 61 | Expanded to 98 rooms across 19 buildings, 30 grouped breakers in six service rooms, a zoomable map, new objective sites, staff and freight. Checked all insertions, indoor and yard connectivity, power isolation, physical service visits, standby, camera feeds and map selection in Chromium. Tested 80 deployments, all 35 case starts and freight cycles at 30, 60 and 120 Hz. Larger rosters and travel times need balance testing on desktop hardware. Awaiting release. Continue with Step 62. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

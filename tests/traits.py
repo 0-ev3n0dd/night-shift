@@ -20,7 +20,7 @@ with sync_playwright() as runner:
       reset();
       for(const key of ['confidence','aggression','experience']){
         const values=enemies.map(e=>e.traits[key]);
-        check(new Set(values).size===10&&min(...values)<.1&&max(...values)>.9,key)
+        check(new Set(values).size===38&&min(...values)<.1&&max(...values)>.9,key)
       }
       function setup(confidence=.5,aggression=.5,experience=.5){
         Math.random=random;seed=26;

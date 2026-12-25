@@ -26,7 +26,7 @@ with sync_playwright() as runner:
         return lines.join('|')
       };
       const roomsSeen=new Set();
-      for(let i=0;i<36;i++){
+      for(let i=0;i<240&&roomsSeen.size<28;i++){
         const plan=previewFor(0),zone=plan.holding;
         entryIndex=i%9;
         brief(0);
@@ -37,7 +37,7 @@ with sync_playwright() as runner:
         }
         reset();mode('live');
         check(hostage.task==='captive'&&room(hostage)===zone&&hostage.wrists===1,'holding room');
-        check(enemies.some(e=>room(e)===zone)&&enemies.length===10&&staffed(),'patrol');
+        check(enemies.some(e=>room(e)===zone)&&enemies.length===38&&staffed(),'patrol');
         roomsSeen.add(zone);
         let approach=false;
         for(let j=0;j<8;j++){
@@ -48,7 +48,7 @@ with sync_playwright() as runner:
         }
         check(approach,'no accessible side in '+zone)
       }
-      check(roomsSeen.size===5,'variety');
+      check(roomsSeen.size===28,'variety');
       window.setup=()=>{
         op=0;kit[6]=9;reset();mode('live');enemies=[];
         Object.assign(p,{x:1600,y:1770,a:0});
@@ -135,4 +135,4 @@ with sync_playwright() as runner:
     }""")
     assert not errors, errors
     browser.close()
-    print("Five holding rooms, release, interruption, escort, outcomes, replay and resets passed.")
+    print("28 holding rooms, release, interruption, escort, outcomes, replay and resets passed.")

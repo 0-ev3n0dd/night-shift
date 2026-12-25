@@ -24,6 +24,13 @@ with sync_playwright() as runner:
         check(!manifest.copy&&!manifest.fix&&!canReadOrder(),'inherited intel');
         return manifest
       }
+      function suitablePlan(accept){
+        for(let i=0;i<50;i++){
+          const m=deploy();
+          if(accept(m))return m
+        }
+        throw Error('No independent circuit for this scenario')
+      }
       const key=(code,on)=>window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code}));
       const name=a=>rooms[room(a)][4];
       function checkPlan(order,m){
@@ -34,7 +41,7 @@ with sync_playwright() as runner:
         check(order.earliest===m.next&&orderCaption(order).includes(clockText(m.next)),'dispatch time')
       }
       const starts=new Set();
-      for(let i=0;i<80&&starts.size<10;i++){
+      for(let i=0;i<350&&starts.size<siteChoices[0].length;i++){
         const m=deploy();starts.add(room(m.site));
         check(m.sheet.status==='PLANNED','printed status');
         checkPlan(m.sheet,m);
@@ -43,7 +50,7 @@ with sync_playwright() as runner:
         Object.assign(p,desk);readOrder();floorPlan();
         check(m.copy===m.sheet&&!m.guard&&!m.moved,'reading affected dispatch')
       }
-      check(starts.size===10,'missing starting rooms');
+      check(starts.size===siteChoices[0].length,'missing starting rooms');
 
       // Context changes during a hold must not cause a vault or reveal an order.
       {
@@ -66,7 +73,8 @@ with sync_playwright() as runner:
 
       // A feed snapshot requires actual viewing and does not follow the player.
       {
-        const m=deploy(),first=circuits[room(m.stops[0])].panel;
+        const m=suitablePlan(plan=>plan.stops.every(t=>circuits[room(t)].panel!==circuits[7].panel));
+        const first=circuits[room(m.stops[0])].panel;
         Object.assign(p,pos(security.desk));manifestStep();check(!m.copy,'proximity');
         keys.KeyV=true;keys.Tab=true;manifestStep();check(!m.copy,'map over feed');
         keys.Tab=false;circuits[7].panel.off=true;manifestStep();feedDisplay();
@@ -78,7 +86,7 @@ with sync_playwright() as runner:
         const snap=m.copy;
         first.off=true;time+=1;manifestStep();check(m.copy===snap,'early refresh');
         time+=1.1;manifestStep();feedDisplay();
-        check(m.copy.destination===name(m.stops[1])&&m.sheet.destination===snap.destination,'reroute');
+        check(m.copy.destination===name(m.stops.find(at=>powered(room(at))))&&m.sheet.destination===snap.destination,'reroute');
         const revised=m.copy;first.off=false;
         Object.assign(p,far);time+=3;manifestStep();floorPlan();
         check(m.copy===revised&&!m.fix,'remote refresh');
@@ -108,7 +116,8 @@ with sync_playwright() as runner:
       // A printed order remains a forecast through an unseen reroute and drop.
       // The Step 58 slip still supersedes it even if both intel sources are lost.
       for(const read of [true,false]){
-        const m=deploy(),exit=layoutPlan.exit;
+        const m=suitablePlan(plan=>circuits[room(plan.site)].panel!==circuits[room(plan.stops[0])].panel);
+        const exit=layoutPlan.exit;
         if(read){Object.assign(p,desk);readOrder();Object.assign(p,far)}
         transferDesk.ruined=true;
         circuits[room(m.stops[0])].panel.off=true;
@@ -116,7 +125,7 @@ with sync_playwright() as runner:
         time=m.next;Object.assign(g,pos(m.site),{a:0});g.roll.confirmed=time;
         manifestStep();check(m.guard===g,'assignment');
         for(let i=0;i<60&&!m.carrying;i++){time+=1/60;guardThink(g,1/60);manifestStep()}
-        check(m.carrying&&m.to===m.stops[1],'actual reroute');
+        check(m.carrying&&m.to===m.stops.find(at=>powered(room(at))),'actual reroute');
         Object.assign(g,pos(m.to));manifestStep();g.stun=1;manifestStep();
         check(!m.carrying&&!m.fix&&!dist(missionMarkers()[0],m.origin),'position leaked');
         check(read?m.copy===m.sheet&&m.copy.destination!==name(m.to):!m.copy,'knowledge changed');

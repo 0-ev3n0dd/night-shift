@@ -42,20 +42,20 @@ with sync_playwright() as runner:
       check(!standby&&circuits.every(c=>powered(c.zone)&&!c.outage),'mission reset');
       for(const grid of circuits){
         const a=closestCell(grid.panel);
-        check(room(a)===grid.zone&&dist(a,grid.panel)<40&&clearView(a,grid.panel),'service access')
+        check(room(a)===grid.panel.house&&dist(a,grid.panel)<40&&clearView(a,grid.panel),'service access')
       }
       const [g,far,second]=enemies.filter(e=>e!==security.operator);
       enemies=[g,far,second];
       const f=circuits[11].panel;
       Object.assign(p,{x:450,y:2320});
-      for(const [e,x,y] of [[g,1610,1770],[far,1590,1320],[second,1600,1870]]){
+      for(const [e,x,y] of [[g,1650,1850],[far,1590,1320],[second,1540,1680]]){
         Object.assign(e,{x,y,a:0});changeTask(e,'guard',null,20)
       }
       switchBreaker(f);step(100);check(!g.service,'reaction delay');
       step(75);check(g.service&&!second.service&&!far.service&&!report&&!detected,'one local witness');
       check(dist(g.memory,f)<1&&dist(g.memory,p)>500,'panel location only');
       let reached=false;
-      for(let i=0;i<1100&&!powered(11);i++){
+      for(let i=0;i<4800&&!powered(11);i++){
         update(1/120);
         if(g.action?.service&&!reached){
           reached=true;check(dist(g,f)<=40&&!powered(11),'physical inspection');

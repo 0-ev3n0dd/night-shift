@@ -35,9 +35,9 @@ with sync_playwright() as runner:
       function reachable(){
         const seen=new Set([closestCell(security.desk)]);
         for(const a of seen)for(const b of a.links)
-          if(!seen.has(b)&&!blocked(b)&&!outside(b.x,b.y))seen.add(b);
+          if(!seen.has(b)&&!blocked(b))seen.add(b);
         for(const g of entries){
-          const pt=point(g.x+(g.x===320?42:g.x===2880?-42:0),g.y+(g.y===300?42:g.y===1960?-42:0));
+          const pt=entryInside(g);
           check(seen.has(closestCell(pt)),'isolated entry or exit')
         }
         for(const t of targets)check(seen.has(closestCell(t)),'isolated objective')

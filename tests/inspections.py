@@ -124,8 +124,8 @@ with sync_playwright() as runner:
       for(let i=0;i<4;i++){
         deploy(i);
         const rounds=enemies.filter(e=>e.round);
-        check(rounds.length===7&&rounds.includes(g)&&enemies.length===10&&
-              rounds.every(e=>e.traits.experience<=g.traits.experience),'existing senior guard');
+        check(rounds.length===35&&rounds.includes(g)&&enemies.length===38&&
+              rounds.filter(e=>room(e)<terminalRooms).every(e=>e.traits.experience<=g.traits.experience),'senior terminal patrol');
         until(()=>g.audit,100,'scheduled tour '+i);
         check(time>=31&&g.audit.posts&&!g.rotating&&onDesk(),'post first');
         until(()=>g.finding&&!g.finding.posts,90,'checkpoint visit '+i);

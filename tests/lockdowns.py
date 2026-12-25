@@ -35,9 +35,9 @@ with sync_playwright() as runner:
       function routes(){
         const seen=new Set([closestCell(security.desk)]);
         for(const a of seen)for(const b of a.links)
-          if(!seen.has(b)&&!blocked(b)&&!outside(b.x,b.y))seen.add(b);
+          if(!seen.has(b)&&!blocked(b))seen.add(b);
         for(const g of entries){
-          const pt=point(g.x+(g.x===320?42:g.x===2880?-42:0),g.y+(g.y===300?42:g.y===1960?-42:0));
+          const pt=entryInside(g);
           check(!g.d.access&&seen.has(closestCell(pt)),'isolated entry')
         }
         for(const t of [...targets,...enemies,...civilians])
@@ -127,15 +127,15 @@ with sync_playwright() as runner:
       setup();tick(8.8);contact();
       const t=traffic.truck;
       tick(3.8);check(t.phase==='depart'&&!t.speed&&t.y>t.lane.stop,'recall '+[t.phase,t.speed,t.y]);
-      Object.assign(p,{x:t.lane.x,y:2510});tick(5);
+      Object.assign(p,{x:t.lane.x,y:t.y+t.h+120});tick(5);
       check(t.blocked&&t.y+t.h<p.y-15,'unsafe recall');
       p.x=1600;tick(9);check(!traffic.truck,'exit');
       // Late recall can finish braking right at the bay. Skip the usual dwell.
-      setup();tick(11);contact();
+      setup();tick(62);contact();
       const late=traffic.truck;tick(3.8);
       check(late.phase==='depart'&&late.y>=late.lane.stop,'late recall');
 
-      setup();tick(17);contact();capture(true);
+      setup();tick(68);contact();capture(true);
       const warning=track.at(-1).alarm;
       const parked=traffic.truck;
       Object.assign(p,{x:parked.x-17,y:parked.y+65,a:PI/2});
@@ -155,7 +155,7 @@ with sync_playwright() as runner:
       check(w.task==='work'&&job.bin===bin,'freight recovery');
       capture(true);
       check(!warning.active&&active.active&&active.doors.length&&!track.at(-1).alarm,'replay mutation');
-      review();replayAt=17;replayFrame(0);
+      review();replayAt=68;replayFrame(0);
       for(const dest of ['hub','range']){
         setup();contact();reset(dest);check(!lockdown&&!locked().length,'training leak')
       }

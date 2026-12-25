@@ -113,11 +113,11 @@ with sync_playwright() as runner:
       for(let i=0;i<4;i++){
         deploy(i);
         const roster=enemies.filter(b=>b.round);
-        check(roster.length===7&&new Set(roster.map(b=>b.round.breakAt)).size===7,'stagger');
+        check(roster.length===35&&new Set(roster.map(b=>b.round.breakAt)).size===35,'stagger');
         let job,rested=false,returned=false;
         for(let j=0;j<30*110;j++){
           update(1/30);
-          check(onDesk()&&enemies.length===10,'staffing');
+          check(onDesk()&&enemies.length===38,'staffing');
           if(relief){
             job??=relief;
             check(time>=36&&job===relief&&readyPost(enemies.find(b=>b.station&&b!==job.cover)),
@@ -129,7 +129,7 @@ with sync_playwright() as runner:
             break
           }
         }
-        check(rested&&returned&&!detected,'full rotation on operation '+i)
+        check(rested&&returned&&!detected,'full rotation on operation '+[i,time,job?.stage,rested,returned,detected,job?.cover.x,job?.cover.y])
       }
     }""")
     browser.close()

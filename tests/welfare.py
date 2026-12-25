@@ -20,7 +20,7 @@ with sync_playwright() as runner:
         desk=security.operator;
         [a,b]=enemies.filter(readyPost);
         g=enemies.find(q=>q.roll);
-        check(a&&b&&enemies.length===10&&enemies.filter(q=>q.roll).length===7,'finite roster');
+        check(a&&b&&enemies.length===38&&enemies.filter(q=>q.roll).length===35,'finite roster');
         enemies=[a,b,g,desk];
         Object.assign(p,{x:400,y:380});
         Object.assign(a,{x:1600,y:1510,a:PI});

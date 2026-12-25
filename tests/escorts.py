@@ -118,6 +118,7 @@ with sync_playwright() as runner:
       for(const [count,hz] of groups)for(const [i,g] of entries.entries()){
         const dt=1/hz,mixed=count===5;
         reset();mode('live');enemies=[];layoutPlan.exit=i;extract();
+        civilians=[...civilians.slice(0,4),hostage];
         if(mixed){
           Object.assign(hostage,{x:p.x+40,y:p.y});p.a=PI/2;startRelease(hostage);animateDoors(1.2);
           if(!hostage.escort?.moving)throw Error('hostage release '+i)

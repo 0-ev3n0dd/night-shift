@@ -46,7 +46,7 @@ def check_weapons(page):
       reset();
       return guardKits.map(kit=>enemies.filter(e=>e.loadout===kit).length)
     }""")
-    assert counts == [4, 2, 2, 2], counts
+    assert counts == [14, 8, 8, 8], counts
     for index, burst, projectiles in [(0, 2, 2), (1, 3, 3), (2, 1, 8), (3, 1, 1)]:
         result = page.evaluate("""([index,burst])=>{
           reset();

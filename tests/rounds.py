@@ -40,7 +40,7 @@ with sync_playwright() as runner:
         seed=491;
         reset();mode('live');muted=true;Object.assign(p,far);
         const roster=enemies.filter(e=>e.round);
-        check(roster.length===7&&new Set(roster.map(e=>e.until)).size===7,'staggered roster');
+        check(roster.length===35&&new Set(roster.map(e=>e.until)).size===35,'staggered roster');
         check(enemies.filter(readyPost).length===2&&onDesk(),'staffing');
         const visited=new Set();
         for(let i=0;i<30*30;i++){
@@ -53,7 +53,7 @@ with sync_playwright() as runner:
             }
           }
         }
-        check(visited.size===7&&onDesk()&&enemies.filter(readyPost).length===2,
+        check(visited.size===35&&onDesk()&&enemies.filter(readyPost).length===2,
               'first round and staffing '+[op,...visited]);
         check(!report&&!detected&&!intel.contacts,'routine checks preserve Ghost')
       }
@@ -93,9 +93,9 @@ with sync_playwright() as runner:
       start();until(()=>g.y>1550,4,'approach');
       circuits[11].panel.off=true;
       until(()=>g.task==='breaker',2,'outage overrides round');
-      until(()=>powered(11)&&g.task==='patrol',18,'repair and resume');
+      until(()=>powered(11)&&g.task==='patrol',52,'repair and resume');
       check(g.index===1&&!dist(g.goal,target)&&!detected,'outage keeps route');
-      until(()=>dist(r.at,target)<16,14,'physical return after outage');
+      until(()=>dist(r.at,target)<16,60,'physical return after outage');
 
       start();until(()=>g.y>1550,4,'approach');
       // Block all entrances to Admin and force a partial path on rejoining.
@@ -137,7 +137,7 @@ with sync_playwright() as runner:
       check(!onDesk()&&!desk.round,'operator must return physically');
       until(onDesk,6,'resume Security');
       reset('hub');check(!enemies.some(e=>e.round||e.roll||e.station),'no hub patrols');
-      reset();check(enemies.filter(e=>e.round&&!e.roll.confirmed).length===7,'new shift')
+      reset();check(enemies.filter(e=>e.round&&!e.roll.confirmed).length===35,'new shift')
     }""")
     browser.close()
     print("Scheduled rounds, reports, interruptions, alternate stops, replay and reset passed.")

@@ -32,7 +32,7 @@ with sync_playwright() as runner:
         switchBreaker(f)
       }
       function tick(){
-        time+=dt;powerStep(dt);liftStep(dt);workerStep(w,dt);
+        time+=dt;animateDoors(dt);powerStep(dt);liftStep(dt);workerStep(w,dt);
         check(!solid.some(r=>touches(w.x,w.y,r,14.99)),'entered solid')
       }
       function run(seconds){for(let i=0;i<Math.round(seconds/dt);i++)tick()}
@@ -42,7 +42,7 @@ with sync_playwright() as runner:
         check(test(),why+' '+[time,w.id,w.task,w.x,w.y,grid.zone,w.maintenance?.held])
       }
       function atPanel(){
-        until(()=>w.task==='panelCheck'&&w.maintenance.held>.7,22,'no panel inspection')
+        until(()=>w.task==='panelCheck'&&w.maintenance.held>.7,160,'no panel inspection')
       }
       // All eight endpoints, both sides of the Receiving circuit boundary.
       for(let id=0;id<4;id++)for(const store of [false,true]){
@@ -52,7 +52,7 @@ with sync_playwright() as runner:
         check(w.task==='liftCheck'&&w.duck>.7&&dist(w,pad.stand)<3&&grid.outage.technician===w,'remote lift check');
         capture(true);operator(w);
         atPanel();
-        check(dist(w,f)<=32&&clearView(w,f)&&room(w)===grid.zone&&!powered(grid.zone),'remote reset');
+        check(dist(w,f)<=32&&clearView(w,f)&&room(w)===f.house&&!powered(grid.zone),'remote reset');
         check(j.lift.age===.7&&!j.carrying&&!j.deliveries,'transfer during visit');
         check(workerStatus(w)==='Checking breaker','status');
         capture(true);operator(w);
@@ -100,13 +100,13 @@ with sync_playwright() as runner:
       Object.assign(w,{x:1590,y:1650,nextPlan:Infinity});
       switchBreaker(f);run(7);
       check(w.task==='panelCheck'&&!w.maintenance.lift,'unrelated lift inspection');
-      until(()=>powered(11),16,'local lighting response');
+      until(()=>powered(11),76,'local lighting response');
 
       start();atPanel();const visit=w.maintenance;
       alarmWorker(w,point(w.x,w.y+120),'shot');
       check(!w.maintenance&&!grid.outage.technician&&w.danger,'panic retained assignment');
       run(4);check(!powered(grid.zone)&&w.task!=='work','remote panic reset');
-      until(()=>powered(grid.zone),32,'no retry after danger');
+      until(()=>powered(grid.zone),130,'no retry after danger');
       check(visit.held<1.8,'stale inspection continued');
 
       start();atPanel();
@@ -133,7 +133,7 @@ with sync_playwright() as runner:
       for(const [q] of inbound)q.links=q.links.filter(n=>n!==cell);
       run(10);check(!powered(grid.zone)&&!grid.outage.technician,'unreachable panel');
       for(const [q,edges] of inbound)q.links=edges;
-      until(()=>powered(grid.zone),16,'retry after access restored');
+      until(()=>powered(grid.zone),85,'retry after access restored');
 
       start();atPanel();reset();
       check(civilians.every(o=>!o.maintenance)&&circuits.every(c=>!c.outage),'mission cleanup');
