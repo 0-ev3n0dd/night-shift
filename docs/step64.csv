@@ -1,0 +1,26 @@
+pair,scenario,origin,entry,exit,profile,outcome,time,rank,pickup,tagAt,pings,heard,transfer,shiftStarted,shift,dock,freightLock,diverted,overlap,old_outcome,old_time,old_rank,old_pickup,old_pings,old_heard,old_transfer,old_shift,old_freightLock
+1,63019,ADMIN,West Transfer,Distribution,Courier due,won,70.37,A,9.47,13,13,0,False,False,False,False,False,False,100.0,won,68.3,S,9.5,7,0,False,False,False
+2,63002,CUSTOMS,Warehouse B,Export east,Courier due,stalled,22.53,,,,0,0,False,False,False,False,False,False,,stalled,22.53,,,0,0,False,False,False
+3,63010,OUTBOUND,Distribution,West Transfer,Watch change,won,78.5,A,9.43,7.57,15,2,False,True,False,False,False,False,100.0,won,77.53,S,9.47,8,0,False,False,False
+4,63009,BLENDING,Refinery,Distribution,Early shift,won,61.3,A,14.8,13.17,10,0,False,False,False,False,False,False,100.0,won,61.3,S,14.83,6,0,False,False,False
+5,63018,CONSOLIDATION,Export east,Security,Courier due,won,71.33,A,10.2,4.17,14,0,False,False,False,False,False,False,100.0,won,70.7,S,10.23,7,0,False,False,False
+6,63151,LOCKERS,Security,Distribution,Watch change,won,71.47,A,6.47,,0,0,False,False,False,True,False,False,90.2,won,73.03,S,6.5,0,0,False,False,False
+7,63031,PARTS STORE,Receiving,Distribution,Courier due,won,58,A,8.2,6.47,11,0,False,False,False,False,False,False,100.0,won,58.23,S,8.17,6,0,False,False,False
+8,63030,EAST POWER,Warehouse B,Distribution,Courier due,won,44.1,A,8.53,,0,0,False,False,False,False,False,False,100.0,won,44.17,S,8.57,0,0,False,False,False
+9,63003,FABRICATION,Receiving,West Transfer,Priority unload,won,40.67,A,12.97,21.37,4,0,False,False,False,True,False,False,40.2,won,39.53,S,12.97,1,0,False,False,False
+10,63038,INTAKE,Security,Export east,Early shift,won,82.9,A,16.47,,0,0,False,False,False,True,False,False,100.0,won,82.9,S,16.5,0,0,False,False,False
+11,63011,SORTING,Receiving,Export east,Watch change,won,70.27,A,6.63,10.1,13,0,False,True,False,False,False,False,100.0,won,70.43,S,6.67,7,0,False,False,False
+12,63044,WAREHOUSE B,Warehouse B,West Transfer,Courier due,won,44.17,A,6.17,30.93,2,0,False,False,False,False,False,False,100.0,won,44.7,S,6.2,1,0,False,False,False
+13,63005,WEIGH IN,Distribution,Security,Early shift,stalled,50.4,,12,,0,0,False,False,False,False,False,False,,stalled,50.57,,12.03,0,0,False,False,False
+14,63025,COLD DESK,Refinery,Distribution,Courier due,won,63.93,A,13.9,,0,0,False,True,False,False,False,False,100.0,won,64.1,S,13.93,0,0,False,False,False
+15,63016,CHECKPOINT,Export east,Security,Watch change,won,64.57,S,9.67,,0,0,False,True,True,False,False,False,100.0,won,65.33,S,9.7,1,0,False,False,False
+16,63043,STAFF ROOM,West Transfer,Export east,Priority unload,won,80.2,A,12.07,,0,0,True,False,False,True,False,False,100.0,won,80.77,S,12.4,0,0,False,False,False
+17,63023,BONDED,Bonded west,Export east,Priority unload,won,58.6,A,4.97,,0,0,False,True,False,True,False,False,100.0,won,58.47,S,5,0,0,False,False,False
+18,63022,QUARANTINE,Distribution,Cold dock,Courier due,won,74.7,A,21.93,52,4,0,False,True,False,False,False,False,100.0,won,73.67,S,21.97,3,0,False,False,False
+19,63013,TOOL CAGE,Export east,West Transfer,Early shift,stalled,48.47,,11.6,9.4,7,1,False,False,False,False,False,False,,stalled,47.73,,11.63,4,1,False,False,False
+20,63051,CABLES,Export east,Security,Watch change,won,73.93,A,23.07,27.07,10,0,False,True,True,False,False,False,100.0,won,73.73,S,23.1,6,0,False,False,False
+21,63027,GATE 02,Bonded west,Distribution,Courier due,won,51.73,A,7.27,32.27,4,0,False,False,False,False,False,False,100.0,won,51.9,S,7.3,2,0,False,False,False
+22,63014,RAIL DEPOT,Warehouse B,Export east,Courier due,won,48.37,S,11.2,,0,0,False,False,False,False,False,False,100.0,won,48.47,S,11.23,0,0,False,False,False
+23,63103,DIRECTOR,Warehouse B,Security,Priority unload,won,69.03,A,18.2,52.37,4,0,False,False,False,True,True,False,100.0,won,69.93,S,18.23,3,0,False,False,False
+24,63033,EVIDENCE,Cold dock,Warehouse B,Early shift,won,57.23,S,13.73,,0,0,False,False,False,False,False,False,100.0,won,57.23,S,13.77,0,0,False,False,False
+25,63001,COLD DOCK,Cold dock,Distribution,Courier due,won,71.17,A,6.6,5.97,14,1,False,False,False,False,False,False,100.0,won,71.3,S,6.63,8,0,False,False,False

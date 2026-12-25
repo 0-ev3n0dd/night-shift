@@ -14,7 +14,8 @@ PROBE = """()=>{
   const original=disturb;
   window.samples=[];
   disturb=function(at,radius,field){
-    if(radius!==330)return original(at,radius,field);
+    const rate=typeof tagRate==="function"?tagRate():1;
+    if(!tagAlarm||!exitZone||radius!==330+150*(rate-1))return original(at,radius,field);
     const hear=field||acousticField(at);
     const live=enemies.filter(available);
     const reached=live.filter(g=>hear.path(g,radius).cost<=radius);

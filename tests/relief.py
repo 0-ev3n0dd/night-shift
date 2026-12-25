@@ -120,7 +120,7 @@ with sync_playwright() as runner:
           check(onDesk()&&enemies.length===38,'staffing');
           if(relief){
             job??=relief;
-            check(time>=36&&job===relief&&readyPost(enemies.find(b=>b.station&&b!==job.cover)),
+            check(time>=schedules[layoutPlan.shift].relief&&job===relief&&readyPost(enemies.find(b=>b.station&&b!==job.cover)),
                   'one rotation at a time');
             check(!job.g.roll.late&&!job.g.roll.sent,'no false welfare check');
             if(job.stage==='rest')rested=true

@@ -18,7 +18,7 @@ with sync_playwright() as runner:
       Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       function check(ok,msg){if(!ok)throw Error(msg)}
       function setup(i=0){
-        op=i%4;entryIndex=i%9;reset();mode('live');muted=true;
+        op=i%4;entryIndex=i%9;previewFor(op).shift=0;reset();mode('live');muted=true;
         Object.assign(p,{x:100,y:2420});
         check(onDesk()&&!lockdown,'reset')
       }

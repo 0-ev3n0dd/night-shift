@@ -107,7 +107,7 @@ with sync_playwright() as runner:
         for(let j=0;j<30*200&&first===security.operator;j++){
           update(1/30);
           check(onDesk()&&staffed()&&!(shiftJob&&relief),'coverage and no double booking');
-          if(shiftJob)check(time>=90&&shiftJob.g!==lead&&!shiftJob.g.roll.late,'scheduled arrival')
+          if(shiftJob)check(time>=schedules[layoutPlan.shift].change&&shiftJob.g!==lead&&!shiftJob.g.roll.late,'scheduled arrival')
         }
         check(security.operator!==first&&first.roll&&!first.roll.late&&!detected&&
           enemies.length===38&&enemies.filter(e=>e.station).length===2&&

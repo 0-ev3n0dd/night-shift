@@ -22,7 +22,9 @@ with sync_playwright() as runner:
         op=0;entryIndex=2;pending[0]=null;reset();mode('live');muted=true;
         Object.assign(p,far);
         check(manifest.site===targets[0]&&dist(manifest.origin,manifest.site)===0,'initial case');
-        check(!manifest.moved&&!manifest.guard&&!manifest.fix&&manifest.next>=18,'stale duty');
+        const {dispatch,spread}=schedules[layoutPlan.shift];
+        check(!manifest.moved&&!manifest.guard&&!manifest.fix&&
+          manifest.next>=dispatch&&manifest.next<dispatch+spread,'stale duty');
         return manifest
       }
       function fixture(){
