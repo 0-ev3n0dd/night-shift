@@ -1268,7 +1268,7 @@ function drawFX(){
 
 
 const ops=[
- ['PAPER TRAIL','01  /  RECOVERY','The crew’s supervisor is captive. Recover the duplicate manifest.','Collect the case and reach the marked extraction point.','The manifest lists two demolition charges. Both are live.'],
+ ['PAPER TRAIL','01  /  RECOVERY','The crew’s supervisor is captive. Recover the duplicate manifest.','If the case moves, read the dispatch slip at its original site.','The manifest lists two demolition charges. Both are live.'],
  ['SHORT FUSE','02  /  DISPOSAL','Two charges threaten the evidence at opposite ends of the site.','Disarm both in either order. You have 90s after the first. Then extract.','Charges safe. An encrypted relay is still transmitting in Sorting.'],
  ['OPEN CHANNEL','03  /  INTERCEPT','The relay can identify the crew behind the shipment.','Link the relay. Stay in range for 25 seconds, then extract.','Transfer complete. The buyers are on site for the handoff.'],
  ['LAST WATCH','04  /  CLEARANCE','The final crew has occupied the terminal. Take back Dock 09.','Clear ten hostiles. Surrenders count. Map shows the final two.','The port is secure. Day shift has the evidence. Stand down.']
@@ -1316,7 +1316,8 @@ function capture(force=false){
  const vehicle=truck&&{x:truck.x,y:truck.y,trip:truck.trip,phase:truck.phase,blocked:truck.blocked};
  const alarm=lockdown&&{active:lockdown.active,doors:lockdown.planned.filter(g=>
   lockdown.active?g.d.secured===lockdown:lockWarning(g.d)).map(g=>[g.x,g.y])};
- track.push({time,alarm,vehicle,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const parcel=manifest&&!manifest.site.done&&{...pos(manifest.site),moving:manifest.carrying};
+ track.push({time,parcel,alarm,vehicle,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1407,6 +1408,14 @@ function replayFrame(dt){
  c.beginPath();c.moveTo(0,0);c.arc(0,0,170,-2.08,-1.06);c.fillStyle=col+'40';c.fill();
  oval(0,0,35,35,'#03141c');oval(0,0,26,26,col);line(0,-8,0,-56,col,10)
  })
+ }
+ if(a.parcel){
+  const t=a.parcel,u=b.parcel||t;
+  local(t.x+(u.x-t.x)*f,t.y+(u.y-t.y)*f,0,()=>{
+   box(-37,-27,74,54,'#071116');box(-31,-21,62,42,gold);
+   label('A',0,1,34,'#101922');
+   if(t.moving)line(-28,31,28,31,gold,6)
+  })
  }
  const event=a.event&&replayAt-a.event.time<2.5?a.event:null;
  if(event){
@@ -1523,7 +1532,7 @@ function rollLayout(index){
 function previewFor(i){return pending[i]??=rollLayout(i)}
 function siteNames(plan){return plan.zones.map(z=>rooms[z][4]).join(' + ')}
 function planOps(){
- report=null;transmissions=[];sequence=0;
+ manifest=null;report=null;transmissions=[];sequence=0;
  track=[];nextSample=0;intel={event:null,contacts:0,discoveries:0,interrupted:0,received:0,dropped:0};
  layoutPlan=previewFor(op);
  targets=layoutPlan.sites.map(([x,y],i)=>({x,y,action:['TAKE CASE','DISARM','LINK RELAY'][op],id:'AB'[i]}));
@@ -1709,14 +1718,155 @@ function securityMap(plan,unit,live){
   oval(at.x,at.y,unit*1.25,unit*1.25,teal);label('X',at.x,at.y,unit*1.8,'#06111b')
  }
 }
+// The manifest has one physical target. The player map only knows the
+// briefing location until the operator identifies the case or its tag.
+let manifest=null;
+function scheduleManifest(){
+ const site=targets[0],origin={...pos(site),id:site.id};
+ const options=sitePool.flatMap((xy,z)=>!xy||z===layoutPlan.holding||z===room(site)?[]:[point(...xy)]);
+ // Prefer a local transfer, without always using the nearest store.
+ const stops=options.sort((a,b)=>dist(a,site)-dist(b,site)).slice(0,4);
+ manifest={site,origin,stops:mix(stops),next:18+Math.floor(rand()*13),
+  guard:null,carrying:false,moved:false,fix:null}
+}
+function manifestRoute(from,to){
+ const path=route(from,to,true),last=path.at(-1)||from;
+ return dist(last,to)<16&&clearView(last,to)?path:null
+}
+function assignManifest(m){
+ m.next=time+4;
+ if(facilityBusy()||!onDesk()||!powered(room(m.site))||inRange(m.site))return;
+ // Leave the next minute of scheduled relief intact.
+ const candidates=enemies.filter(g=>g.round&&g.round.breakAt>time+60&&g.roll.confirmed&&!g.roll.late&&
+  !g.rotating&&!g.changing&&!g.audit&&!g.passage&&!g.action&&g!==security.inspector&&
+  (g.task==='guard'||g.task==='patrol')&&fitForRelief(g));
+ candidates.sort((a,b)=>dist(a,m.site)-dist(b,m.site));
+ for(const g of candidates){
+  const path=manifestRoute(g,m.site);
+  if(!path)continue;
+  m.guard=g;
+  changeTask(g,'courier',m.site,14+.52*path.length);
+  g.path=path;g.roll.due=g.until+5;
+  return
+ }
+}
+// A case left in a doorway must remain accessible when the leaf closes.
+function dropManifest(g){
+ const free=a=>!solid.some(r=>touches(a.x,a.y,r,15))&&
+  !doors.some(d=>!d.ruined&&overlap(a.x,a.y,d,19));
+ if(free(g))return pos(g);
+ const start=closestCell(g);
+ if(start){
+  const nearby=new Set([start]);
+  for(const cell of nearby){
+   if(free(cell)&&clearView(g,cell))return pos(cell);
+   for(const b of cell.links)if(dist(g,b)<58)nearby.add(b)
+  }
+ }
+ return pos(g)
+}
+function finishManifest(m,delivered=false){
+ const g=m.guard;
+ if(m.carrying){
+  Object.assign(m.site,delivered?m.to:dropManifest(g));
+  logIntel(delivered?'CASE DELIVERED':'CASE DROPPED',m.site);
+  play('floor',.23,m.site,{height:4})
+ }
+ m.guard=null;m.carrying=false;m.next=time+7;
+ if(g.action?.manifest)g.action=null;
+ // Never discard combat, surrender, aid or a new assignment.
+ if(g.task==='courier'&&available(g)&&enemies.includes(g))resumeRound(g)
+}
+function transferInterrupted(m){
+ const g=m.guard;
+ return !available(g)||g.task!=='courier'||!enemies.includes(g)||g.alert||g.role||
+  g.stun>0||g.flinch||g.call||g.aid||g.doorDuty||g.reload||g.hp<2||time>g.until||
+  lockdown||!repeaterOnline()||!powered(room(g))||
+  !powered(room(m.carrying?m.to:m.site))||(!m.carrying&&channel===m.site&&held>0)
+}
+function courierDuty(g,dt){
+ const m=manifest;
+ if(m?.guard!==g){resumeRound(g);return}
+ if(transferInterrupted(m)){finishManifest(m);return}
+ const stop=m.carrying?m.to:m.site;
+ if(dist(g,stop)>=18||!clearView(g,stop)){
+  if(g.action?.manifest)g.action=null;
+  if(walkRoute(g,dt,m.carrying?61:72,false)&&(dist(g,stop)>=18||!clearView(g,stop)))finishManifest(m);
+  return
+ }
+ if(g.action&&!g.action.manifest)return;
+ if(!facePoint(g,stop,dt,6))return;
+ if(!g.action){
+  g.action={manifest:true,pickup:true,palm:pos(stop),age:0,span:1.1};
+  return
+ }
+ if(g.action.age<.72)return;
+ if(m.carrying){finishManifest(m,true);return}
+ for(const at of m.stops){
+  if(!powered(room(at)))continue;
+  const path=manifestRoute(g,at);
+  if(!path)continue;
+  m.to=at;m.carrying=m.moved=true;
+  g.goal=pos(at);g.path=path;g.until=time+16+.65*path.length;
+  g.roll.due=g.until+5;
+  play('latch',.26,g);logIntel('MANIFEST IN TRANSIT',g);
+  return
+ }
+ finishManifest(m)
+}
+function manifestStep(){
+ const m=manifest;
+ if(!m)return;
+ if(m.site.done){
+  if(m.guard)finishManifest(m);
+  manifest=null;return
+ }
+ if(m.guard){
+  if(transferInterrupted(m))finishManifest(m);
+  else if(m.carrying)Object.assign(m.site,pos(m.guard))
+ }else if(!m.moved&&time>=m.next)assignManifest(m);
+ if(!m.moved)return;
+ // Sight is immediate. Reading the dispatch slip or the powered desk
+ // pairs the same battery tag. Its last fix can be several seconds old.
+ const o=viewpoint(),t=m.site,d=dist(o,t);
+ const seen=d<400&&(d<85||(t.x-o.x)*sin(p.a)-(t.y-o.y)*cos(p.a)>.215*d)&&
+   !obscured(o,t)&&(m.carrying?sightLine(p,m.guard):clearView(o,t));
+ if(!m.fix&&!seen&&!(atConsole()&&powered(7))&&
+    !(inRange(m.origin)&&!obscured(o,m.origin)))return;
+ if(!m.fix){
+  notice='MANIFEST TAG   /   LINKED';ttl=1.6;
+  play('snap',.15,p)
+ }
+ if(seen||!m.fix||time>=m.ping){
+  m.fix={...pos(t),moving:m.carrying,id:t.id};
+  m.ping=time+5
+ }
+}
+function missionMarkers(){
+ if(!exitZone&&manifest?.moved)return [manifest.fix||manifest.origin];
+ return linkTime&&!exitZone?targets:activeTargets()
+}
+function dispatchSlip(){
+ local(manifest.origin.x,manifest.origin.y,-.18,()=>{
+  box(-13,-10,29,23,'#0008');box(-14,-12,28,22,'#544236');
+  box(-12,-10,24,19,'#d7cfb7');box(-12,-10,24,4,gold);
+  for(let i=0;i<8;i++)box(-9+i*1.4,-3,i%3?.7:1.2,7,'#233036');
+  line(4,1,9,1,'#343c3c',1.5);line(7,-2,10,1,'#343c3c',1.5);line(7,4,10,1,'#343c3c',1.5);
+  box(-4,-13,8,4,'#718089')
+ })
+}
 function activeTargets(){return exitZone?[exitZone]:targets.filter(t=>!t.done)}
 function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
-function nearTask(){return activeTargets().find(inRange)}
+function nearTask(){return manifest?.carrying?null:activeTargets().find(inRange)}
 function objective(){
  if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
  if(op===1)return 'Disarm charges  '+(fuse?'1/2   '+clockText(Math.ceil(fuse)):'0/2');
  if(linkTime)return (room(p)!==room(targets[0])||dist(p,targets[0])>205?'Return to relay':'Hold '+siteNames(layoutPlan))+'  '+Math.floor(linkTime*4)+'%';
+ if(manifest?.fix&&!targets[0].done){
+  const a=manifest.fix;
+  return (a.moving?'Case signal · ':'Recover case in ')+(rooms[room(a)]?.[4]||'YARD')
+ }
  return (op===0?'Recover case in ':'Link relay in ')+siteNames(layoutPlan)
 }
 function cue(notes){
@@ -1803,6 +1953,10 @@ function finish(won){capture(true);
  persist();cue([220,330,440,554,660])
 }
 function drawDevices(){
+ if(manifest?.moved&&!exitZone){
+  dispatchSlip();
+  if(manifest.carrying||!manifest.fix)return
+ }
  for(let t of exitZone?[exitZone]:targets)local(t.x,t.y,0,()=>{
  let color=t.done||t===exitZone?teal:op===1?'#ff7157':gold;
  if(t===exitZone||linkTime){
@@ -1817,7 +1971,7 @@ function drawDevices(){
  })
 }
 function markers(){
- let list=linkTime&&!exitZone?targets:activeTargets();
+ let list=missionMarkers();
  for(let t of list){
  let dx=t.x-p.x,dy=t.y-p.y,x=(cos(p.a)*dx+sin(p.a)*dy)*scaleView(),y=(cos(p.a)*dy-sin(p.a)*dx)*scaleView()*pitch();
  x+=panX;y+=panY;
@@ -2801,7 +2955,7 @@ function reset(destination='mission'){
  installLayout(destination!=='boot');installFixtures();
  enemies=rollSquad();
  prepareGuards();postOperator();staffPosts();
- if(op===0&&destination!=='boot')staffFloor()
+ if(op===0&&destination!=='boot'){staffFloor();scheduleManifest()}
 }
 // The simulation uses the original action codes. Only the input boundary
 // translates physical buttons, keeping held-state checks and releases paired.
@@ -5621,7 +5775,7 @@ function closestCell(pt){
  }
  return best
 }
-function route(e,goal,interior=e.task==="patrol"){
+function route(e,goal,interior=e.task==="patrol"||e.task==="courier"){
  let start=closestCell(e),end=closestCell(goal);
  if(!start||!end)return [];
  let parent=new Int16Array(cells.length),queue=[start],best=start,score=Infinity;
@@ -6849,7 +7003,7 @@ function hideGuard(e){
 }
 function guardPosture(e,dt){
  const c=e.cover,exposed=e.task==='peek'||e.task==='fight';
- const duckAway=!!e.aid||time<e.waitAid&&!e.alert||!c&&e.task==='fight'&&(e.pressure>.45&&e.flinch>0||time<e.hesitateUntil);
+ const duckAway=!!e.action?.manifest||!!e.aid||time<e.waitAid&&!e.alert||!c&&e.task==='fight'&&(e.pressure>.45&&e.flinch>0||time<e.hesitateUntil);
  if(!c&&!duckAway&&!e.duck&&!e.peek)return;
  const crouch=duckAway||c?.low&&!exposed&&dist(e,c.hide)<32;
  let lean=0;
@@ -7472,6 +7626,7 @@ function guardThink(e,dt){
  if(e.lockJob&&secureRoute(e,dt))return;
  if(e.action?.door&&!e.alert&&!e.action.door.open)return;
  if(e.listenUntil>time){facePoint(e,e.memory,dt);return}
+ if(e.task==='courier'){courierDuty(e,dt);return}
  if(e.changing){shiftDuty(e,dt);return}
  if(e.rotating){reliefDuty(e,dt);return}
  if(e.audit){inspectDuty(e,dt);return}
@@ -8508,7 +8663,7 @@ function update(dt){
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  for(const w of civilians)workerStep(w,dt);
  if(civilians.length)evacuateWorkers();
- aidStep(dt);radioTick();shiftTick(dt);trafficStep(dt);
+ aidStep(dt);radioTick();shiftTick(dt);manifestStep();trafficStep(dt);
 }
 // Orthographic projection. Height travels opposite the camera's ground vector.
 readProfile();
@@ -9613,7 +9768,13 @@ function operator(o,origin){
      box(12,-7,4,12,'#15191c');box(13,-16,1,13,'#15191c');box(13,-6,2,2,gold);
     }
    });
-   if(own)drawRig()
+   if(own)drawRig();
+   if(manifest?.carrying&&manifest.guard===o)local(...vestCenter,vestAngle,()=>{
+    box(-13,-4,26,21,'#090f14');box(-11,-3,22,17,'#586468');
+    box(-10,-2,20,14,'#1f3036');box(-10,-1,20,3,gold);
+    for(const x of [-9,7]){box(x,-3,2,17,'#11191d');box(x,8,2,3,'#a3aca2')}
+    box(-5,3,10,7,'#d8cdb2');label('A',0,7,6,'#171d24')
+   })
   }
   // Swing the yoke out from under the barrel. Both the cylinder and
   // support hand use the same pivot, including when the gun is tucked.
@@ -10801,7 +10962,7 @@ function missionPreview(x,y,index){
   label('AB'[i],u,v,108,'#172128')
  }
  c.restore();
- label(index===3?'CLEAR ALL SECTORS':'TARGET   /   '+siteNames(plan),16,394,13,gold,'left');
+ label(index===3?'CLEAR ALL SECTORS':(index===0?'CASE START':'TARGET')+'   /   '+siteNames(plan),16,394,13,gold,'left');
  label(index===0?'H  HOSTAGE':'09 ENTRIES',408,394,13,index===0?rescueColor:teal,'right');
  c.restore()
 }
@@ -11677,7 +11838,7 @@ function floorPlan(print=false,layout=null){
  for(let [x,y,X,Y,name] of rooms){
   let a=(x+X)/2,b=(y+Y)/2;
   const zone=sector(a,b);
-  if(!print&&(targets.some(t=>room(t)===zone)||layoutPlan.holding===zone))b=Y-90;
+  if(!print&&((layout?targets:missionMarkers()).some(t=>room(t)===zone)||layoutPlan.holding===zone))b=Y-90;
   local(a,b,X-x===200?-PI/2:0,()=>{
    let scale=min(f/z,(max(Y-y,X-x)-46)/(.65*name.length));
    if(name==='SECURITY'||name==='LOCKERS')scale=min(scale,44);
@@ -11709,9 +11870,13 @@ function floorPlan(print=false,layout=null){
  }
  if(!print){
  securityMap(layoutPlan,40,!layout);
- let list=linkTime&&!exitZone?targets:activeTargets();
+ let list=missionMarkers();
  for(let t of list)local(t.x,t.y,0,()=>{
  let a=f/z,color=t===exitZone||t.done?mint:'#ff9563';
+ if(t.moving){
+  c.beginPath();c.arc(0,0,a*(reduce?2:1.8+.35*sin(time*4)),0,tau);
+  c.strokeStyle=gold;c.lineWidth=1.5/z;c.stroke()
+ }
  local(0,0,PI/4,()=>{box(-a,-a,2*a,2*a,'#051622');box(-a*.82,-a*.82,a*1.64,a*1.64,color)});
  label(t.id,0,0,a*1.15,'#09161e')
  });
@@ -11941,7 +12106,7 @@ function uiDraw(now){
  let m=ops[op];mono('OPERATION  '+m[1],0,121,15,gold);big(m[0],180);
  txt(m[2],1,247,17);txt(m[3],1,281,17,teal);
  const site=siteNames(layoutPlan);
- mono(['CASE   /   '+site+'      EXTRACT   /   '+entryNames[layoutPlan.exit]?.toUpperCase(),
+ mono(['CASE START   /   '+site+'      EXTRACT   /   '+entryNames[layoutPlan.exit]?.toUpperCase(),
   'DISARM   /   '+site+'      EXTRACT AT ENTRY','RELAY   /   '+site+'      EXTRACT AT ENTRY','CLEAR ALL SECTORS'][op],1,328,14);
  if(op===0){
   mono('H   OPTIONAL RESCUE   /   '+rooms[layoutPlan.holding][4],495,368,14,rescueColor);

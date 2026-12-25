@@ -75,7 +75,7 @@ A briefing leads to entry selection and deployment. Pause supports resume, repla
 
 | Operation | Objective and completion | S-rank time limit |
 | --- | --- | --- |
-| 01 Paper Trail | Hold F to take the case in one of ten rooms. Hold F again at the marked exit, chosen from the three entrances farthest from the case. | Under 2:00 |
+| 01 Paper Trail | Hold F to take the case before or after its transfer. Hold F again at the marked exit, chosen from the three entrances farthest from the starting room. | Under 2:00 |
 | 02 Short Fuse | Disarm one of six possible pairs of charges in either order. Completing the first starts a 90-second fuse. Finish the second before detonation, then extract. | Under 3:20 |
 | 03 Open Channel | Link the relay in one of five rooms. Accumulate 25 seconds in that room within 205 world units of the relay. Leaving pauses progress. The relay alerts guards. Extract after completion. | Under 2:45 |
 | 04 Last Watch | Clear ten guards by defeat or surrender. The final two active threats appear on the tactical map. Completion waits for falls and raised hands. No extraction required. | Under 5:00 |
@@ -258,6 +258,12 @@ Mission pressure reuses the range drill binding. `dressingStep` commits supplies
 Run `python tests/injuries.py` and `python tests/welfare.py` for Step 24. `advanceRounds` applies the existing damage and armor calculation before calling `wound`. `impactZone` uses the projectile height at cylinder entry, vault lift, crouch and perpendicular distance from the leaning center. Below 57% of shoulder height counts as legs. Above that, offsets of at least 9 units up to shoulder height plus 4 count as arms. Other hits use torso effects, including high hits. Training targets keep their ring scoring.
 
 `severity` caps effects at 40 player damage or 1.5 guard damage per region. `restoreHealth` reduces all regions proportionally only on completed healing. `mobility` scales player movement and guard routes. `guardBreathing` uses actual travel before motion deltas clear. `guardFire` adds vertical dispersion and checks for low cover before lowering aim. Arm effects feed player sway and recoil and guard spread and recoil. Injuries last until healed or reset. See Step 25 for bleeding and armor disorientation.
+
+Run `python tests/moving_objectives.py` for Phase 5C, Step 58. Only a live Paper Trail deployment schedules a manifest. `layoutPlan` retains the briefing site and extraction choice. `manifest.site` is the original `targets[0]` object throughout the mission. The player can hold F to take it whenever it is on the ground. The map and objective guide use `missionMarkers`, while replay records the actual position in each frame.
+
+Dispatch begins checking after 18–30 seconds. A staffed desk can assign a checked-in patrol with more than a minute before its break. The inspector, relief team and reserves stay on duty. The guard uses the normal door and navigation code, reaches the original site and chooses a reachable powered destination from four nearby rooms excluding the captive’s. If interrupted before pickup, dispatch can retry. After pickup, combat, stun, surrender, a new task, route failure, a lockdown or loss of power at Security, the courier or the destination ends the transfer with one recoverable case. No further transfer follows a delivery or drop.
+
+A player who missed pickup can approach the original slip or the online Security console to link the battery tag. Direct observation updates the position immediately. Away from view the last fix holds for five seconds. Replanning, deployment and the training areas clear the transfer.
 
 Run `python tests/lockdowns.py` for Phase 5B, Step 57. A completed sighting or camera report calls `requestLockdown` through the powered repeater. The operator must remain on duty through a three-second warning. Later contacts extend the 24-second hold without changing the doors. The lockdown stores the triggering order separately so unrelated reports cannot clear the locks or redirect them to new thresholds.
 

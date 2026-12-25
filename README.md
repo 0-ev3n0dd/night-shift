@@ -339,7 +339,11 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 ## Planning a mission
 
-Check the briefing before choosing an entrance. Paper Trail moves the case between ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
+Check the briefing before choosing an entrance. Paper Trail starts the case in one of ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
+
+In **Paper Trail**, a guard can move the manifest once during the mission. You can beat the guard to the case or follow the yellow **A** on their vest. If they’ve already left, walk up to the barcode slip at the original **A**. The operator reads it automatically. Spotting the moving case or visiting the powered Security desk after pickup also links the tag.
+
+The ring around **A** on the map marks a moving signal. Out of sight, the battery tag updates every five seconds, even during a blackout. Interrupt the courier with a stun, a distraction that draws them away, or a lockdown and look for the case where they stopped. Hold **F** to take it once it’s on the ground. The original extraction point stays the same.
 
 In the South Yard, listen for the reversing alarm and watch the marked bays. A truck backs in, parks for 16 seconds and pulls out. The next truck uses the other bay. Both drivers wait for people or obstructions to clear.
 
