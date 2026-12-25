@@ -374,6 +374,12 @@ In **Paper Trail**, a guard can move the manifest once during the mission. You c
 
 The ring around **A** on the map marks a moving signal. Out of sight, the battery tag updates every five seconds, even during a blackout. Interrupt the courier with a stun, a distraction that draws them away, or a lockdown and look for the case where they stopped. Hold **F** to take it once it’s on the ground. The original extraction point stays the same.
 
+Watch for **Tag armed** on the objective line. A completed guard or CCTV sighting that reaches staffed Security arms the case alarm for the rest of the run, even after lockdown ends. Interrupting the radio call can keep it silent. You can still pick up the case and use the planned exit.
+
+Once you carry an armed case, you have five seconds before the first double chirp. It repeats every eight seconds. A nearby guard can investigate the sound. Move away between chirps, put a closed door between you and a patrol, or time a crossing with the rain.
+
+Check **Tab** for the tag’s power circuit. Switching off **D1** in Dock Power pauses the alarm. If maintenance restores power, you get at least three seconds of warning. Choose **Cut** at the Security console to silence the tag for the rest of the mission.
+
 In **Paper Trail**, blue chevrons on the first truck mark a priority delivery. When it docks, two tones and flashing blue lights can warn that a freight door will lock in five seconds. Check **Tab** for a blue **!** at the crossing. Opening the door during the warning cancels the lock.
 
 Blue stripes on the door and **II** on the map indicate a locked crossing. Follow another route or check the map for the release countdown. You can also breach with **Shift + F**, disable the Security console or cut power to Receiving, Security or either side of the door. The courier may detour, so a printed transfer order can be out of date. Extraction stays at the original **X**.

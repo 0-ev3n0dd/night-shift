@@ -995,7 +995,7 @@ function play(name,level,o=null,options={}){
  try{playVoice(name,level,o,options)}catch(error){audioUnavailable(error)}
 }
 function playVoice(name,level,o,options){
- const foley=name==='splash'||name==='rattle'||name==='breath'||name==='smokeVent'||name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
+ const foley=name==='caseTag'||name==='splash'||name==='rattle'||name==='breath'||name==='smokeVent'||name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
  if(!master||muted||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
  const source=o&&o!==p?pos(o):null;
  const spot=source?spatial(source,options.impact,options.height):null;
@@ -1312,6 +1312,17 @@ function caseSample(name,index){
  const key=name+index;
  if(audioCache.has(key))return audioCache.get(key);
  const hz=24000,step=name==='caseStep',roll=name==='caseRoll';
+ if(name==='caseTag'){
+  // A pair of short piezo chirps, routed through the hearing and room mix.
+  const buf=ac.createBuffer(1,hz*.24,hz),data=buf.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+   const t=(i/hz)%.12;
+   if(t>=.07)continue;
+   const phase=tau*(1690+index*5+1300*t)*t;
+   data[i]=min(1,t*350,(.07-t)*85)*(.59*sin(phase)+.13*sin(phase*2))
+  }
+  audioCache.set(key,buf);return buf
+ }
  if(name==='splash'||name==='rattle'){
   // Four reproducible takes. Keep synthesis off the gameplay random stream.
   const water=name==='splash',buf=ac.createBuffer(1,hz*(water?.37:.23),hz);
@@ -1964,7 +1975,7 @@ function rollLayout(index){
 function previewFor(i){return pending[i]??=rollLayout(i)}
 function siteNames(plan){return plan.zones.map(z=>rooms[z][4]).join(' + ')}
 function planOps(){
- endFreightLock();squall=null;
+ endFreightLock();squall=null;tagAlarm=null;
  manifest=null;report=null;transmissions=[];sequence=0;
  track=[];nextSample=0;intel={event:null,contacts:0,discoveries:0,interrupted:0,received:0,dropped:0};
  layoutPlan=previewFor(op);
@@ -1995,7 +2006,7 @@ function atConsole(){
  return !training&&!security.offline&&room(p)===7&&touches(p.x,p.y,consoleDesk,45)
 }
 function cutSecurity(){
- security.offline=true;security.exposure=0;endFreightLock();endLockdown();
+ security.offline=true;security.exposure=0;tagAlarm=null;endFreightLock();endLockdown();
  security.terminal={x:consoleDesk.x+consoleDesk.w/2,y:consoleDesk.y-2,z:44,kind:'console'};
  for(const d of doors)if(d.access==='lock')d.access=null;
  const g=security.operator;
@@ -2394,6 +2405,12 @@ function activeTargets(){return exitZone?[exitZone]:targets.filter(t=>!t.done)}
 function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
 function nearTask(){return manifest?.carrying?null:activeTargets().find(inRange)}
 function objective(){
+ const goal=missionGoal();
+ if(!tagAlarm||extracted)return goal;
+ const status=!powered(7)?'paused':exitZone?'chirp in '+Math.ceil(tagAlarm.remaining-1e-8)+'s':'armed';
+ return goal+'  ·  Tag '+status
+}
+function missionGoal(){
  if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
  if(op===1)return 'Disarm charges  '+(fuse?'1/2   '+clockText(Math.ceil(fuse)):'0/2');
@@ -2411,6 +2428,25 @@ function cue(notes){
  o.frequency.value=f;o.connect(g);g.connect(master);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.048,t+.013);g.gain.exponentialRampToValueAtTime(.0001,t+.8);o.start(t);o.stop(t+.84)
  })}catch{}
+}
+// The desk latches the manifest alarm on a confirmed contact. The tag
+// answers powered polls only once removed. Its sound is local, and the
+// desk never learns the carrier's position or the planned extraction.
+let tagAlarm=null;
+function tagStep(dt){
+ if(!tagAlarm||!exitZone||extracted)return;
+ if(!powered(7)){
+  // Give the carrier a warning if maintenance restores a tripped breaker.
+  tagAlarm.remaining=max(3,tagAlarm.remaining);
+  return
+ }
+ tagAlarm.remaining-=dt;
+ if(tagAlarm.remaining>1e-8)return;
+ tagAlarm.remaining+=8;
+ const at=pos(p);
+ play('caseTag',.14,at,{height:36,wet:.38});
+ disturb(at,330);
+ logIntel('CASE TAG',at)
 }
 function extract(){
  const exit=layoutPlan.exit??entryIndex;
@@ -2493,7 +2529,7 @@ function drawDevices(){
   if(manifest.carrying||!manifest.fix)return
  }
  for(let t of exitZone?[exitZone]:targets)local(t.x,t.y,0,()=>{
- let color=t.done||t===exitZone?teal:op===1?'#ff7157':gold;
+ let color=t.done||t===exitZone?teal:op===1||tagAlarm&&powered(7)?'#ff7157':gold;
  if(t===exitZone||linkTime){
  c.beginPath();c.arc(0,0,t===exitZone?85:205,0,tau);c.strokeStyle='#67ead597';c.setLineDash([13,9]);c.lineWidth=4;c.stroke();c.setLineDash([]);
  if(t===exitZone){for(let i of [-1,1]){glow(i*63,0,55,'#39ffc4');oval(i*63,0,5,5,white)}return}
@@ -6662,6 +6698,7 @@ let lockdown=null;
 function facilityBusy(){return report||lockdown||security.alarm>time}
 function requestLockdown(order){
  if(!traffic||!onDesk())return;
+ if(op===0&&(order.kind==='sight'||order.kind==='camera'))tagAlarm??={remaining:5};
  endFreightLock();
  if(lockdown){
   lockdown.until=max(lockdown.until,time+24);
@@ -9417,6 +9454,7 @@ function update(dt){
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
+ tagStep(dt);
  powerStep(dt);liftStep(dt);lightingStep(dt);teamTick();releaseLocks();lockdownTick();reliefTick(dt);rollCall();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
@@ -12795,7 +12833,9 @@ function floorPlan(print=false,layout=null){
     rooms[hostage.zone][4]:hostage.escort?.moving?'FOLLOWING':'WAITING';
    label('H  HOSTAGE  /  '+status,x0,H-48,statusSize,hostage.safe?teal:rescueColor,'left')
   }
-  label(linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE',W-x0,H-48,statusSize,linked?gold:mint,'right')
+  const radio=linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE';
+  const circuit=tagAlarm?circuits[7].panel.code+'   /   TAG + REPEATER '+(linked?'ON':'OFF'):radio;
+  label(circuit,W-x0,H-48,statusSize,linked?gold:mint,'right')
  }
  label('●  '+(print?'START':'YOU'),x0,H-24,f,mint,'left');
  label(print?'1–9  ENTRY POINTS':'L  LOCK   A  ALERT LOCK   ×  BLOCK   ●  CCTV   P  POST   ϟ  POWER   SCROLL TO ZOOM',W*.5,H-24,f,gold);
