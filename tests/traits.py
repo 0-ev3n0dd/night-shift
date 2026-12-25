@@ -76,6 +76,8 @@ with sync_playwright() as runner:
       }
       const confident=burst(.95),g=burst(.05);
       check(g.stress>confident.stress&&!confident.hesitateUntil&&g.hesitateUntil>time,'confidence');
+      // Isolate hesitation from the separate panic response covered in morale.py.
+      g.rallyUntil=time+3;
       const end=g.hesitateUntil;
       pressureGuard(g,.6);
       check(g.stress<=1&&g.hesitateUntil===end,'bounded hesitation');
@@ -85,7 +87,11 @@ with sync_playwright() as runner:
       while(time+dt<end)step(g);
       check(!shots.length&&g.duck>.85,'breaks aim and ducks');
       for(let i=0;i<180&&!shots.length;i++)step(g);
-      check(shots.length&&report,'recovers and completes call');
+      check(shots.length,'recovers and fires');
+      // Hesitation can end before the contact call finishes.
+      const deadline=g.call?g.call.start+g.call.duration+dt:time;
+      while(!report&&time<deadline)step(g);
+      check(report&&intel.contacts===1,'completes contact call');
       const spotter={x:g.x+30,y:g.y};
       check(hasSupport(spotter,p),'active guard covers a teammate');
       time=g.nextHesitation;

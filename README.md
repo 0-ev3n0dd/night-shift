@@ -299,9 +299,11 @@ Headphones help locate the speaker. Walls muffle calls, and machinery can mask t
 
 ## Patrol checks and reinforcements
 
-Dock 09 has ten guards. Seven patrol, two hold reserve posts and one staffs Security. A missed check-in gives a patrol five seconds to reply. Security can send the nearest available reserve to the last confirmed location. A sighting or CCTV contact can also draw backup. The operator and repeater must be available for dispatch. Cutting communications leaves nearby guards able to respond to local sounds.
+Dock 09 has ten guards. Seven walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
 
-Watch **READY** and **AWAY** on the replay map. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
+If a patrol misses a report by five seconds, Security can send the nearest available reserve to the last confirmed location. A completed contact or evidence call also updates the caller’s position. An overdue patrol alone preserves Ghost. The operator and repeater must be available for dispatch. During a blackout, rounds continue and nearby guards can still react to sounds.
+
+In the replay, **CHECK-IN** and **OVERDUE** mark the last location Security heard from. **READY** and **AWAY** show reserve availability. A sighting or CCTV contact can also draw backup. A dispatched guard has to walk there and back. If both posts are empty, no fresh guards appear.
 
 A guard who finds a wounded teammate can crouch beside them and provide first aid. The bar above the helper shows progress. Gunfire that suppresses either guard, smoke between them or a new threat can interrupt treatment. Each helper carries one use and each patient can receive aid once.
 

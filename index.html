@@ -1268,7 +1268,11 @@ function capture(force=false){
  // Replays use recorded endpoints, even if a responder has since moved.
  const links=enemies.map(e=>e.receipt).filter(r=>r&&time-r.received<.8);
  const posts=enemies.filter(g=>g.station).map(g=>({...g.station,ready:!!readyPost(g)}));
- track.push({time,smoke,posts,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const checks=[];
+ for(const {roll} of enemies){
+  if(roll&&(roll.late||time-roll.confirmed<1))checks.push({...roll.at,late:!!roll.late})
+ }
+ track.push({time,smoke,posts,checks,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1297,6 +1301,11 @@ function replayFrame(dt){
   const col=post.ready?teal:'#ff9464';
   c.strokeStyle=col;c.lineWidth=5;c.strokeRect(post.x-45,post.y-45,90,90);
   label(post.ready?'READY':'AWAY',post.x,post.y-65,26,col)
+ }
+ for(const fix of a.checks){
+  const col=fix.late?'#ff9464':teal;
+  c.beginPath();c.arc(fix.x,fix.y,43,0,tau);c.lineWidth=5;c.strokeStyle=col;c.stroke();
+  label(fix.late?'OVERDUE':'CHECK-IN',fix.x,fix.y-64,27,col)
  }
  for(const link of a.links){
   const {source,to,received,local}=link;
@@ -5708,8 +5717,9 @@ function engaged(e){return ['fight','cover','hold','peek'].includes(e.task)}
 function release(e){
  e.order=null;
  e.role=null;e.post=null;e.watch=null;e.lane=null;e.cover=null;
- e.memory=null;e.threat=false;e.index=0;e.listenUntil=0;
- changeTask(e,'patrol',e.home,20)
+ e.memory=null;e.threat=false;e.listenUntil=0;
+ if(e.round)patrolLeg(e,e.index);
+ else changeTask(e,'patrol',e.station||e.home,20)
 }
 function sentryPost(e,at){
  let choices=portals.filter(g=>!g.d.access&&g.rooms.includes(room(e)));
@@ -5930,11 +5940,56 @@ function staffPosts(){
  const first=roster.at(-1);
  const second=roster.slice(0,-1).sort((a,b)=>dist(first,b)-dist(first,a))[0];
  security.nextBackup=0;
+ let slot=0;
  for(const g of roster){
   if(g===first||g===second){
    g.station=pos(g);g.until=Infinity
-  }else g.roll={at:pos(g),due:15+g.id*1.3}
+  }else{
+   // Stagger departures on mission time. Home is the last known muster point.
+   const depart=time+1.8+slot++*1.1;
+   g.round={depart,pace:53+g.id%5*2,check:depart-.7};
+   g.until=depart;
+   g.roll={at:pos(g),due:depart+1,late:0,sent:false}
+  }
  }
+}
+function atCheckpoint(g){
+ const stop=g.loop[g.index];
+ return dist(g,stop)<16&&clearView(g,stop)
+}
+function legTime(g,index){
+ const a=g.loop[index],b=g.loop[(index+1)%g.loop.length];
+ return dist(a,b)/g.round.pace*1.16+(room(a)===room(b)?0:2)
+}
+function patrolLeg(g,index){
+ const r=g.round;
+ // A partial path ends at the nearest accessible cell. Never count that
+ // as a visit. Try the other stops in order, including the last safe one.
+ changeTask(g,'patrol',null);
+ for(let i=0;i<g.loop.length;i++){
+  const next=(index+i)%g.loop.length,stop=g.loop[next],path=route(g,stop);
+  const end=path.at(-1)||g;
+  if(dist(end,stop)>=16||!clearView(end,stop))continue;
+  if(i||next===g.index){
+   // Rejoining a disrupted round starts a fresh leg, even if the only
+   // accessible stop is the one the guard just left.
+   r.expected=time+dist(g,stop)/r.pace
+  }else r.expected=r.depart+legTime(g,g.index);
+  g.index=next;g.goal=pos(stop);g.path=path;
+  g.until=time+max(17,path.length*28/r.pace+6);
+  return
+ }
+ // All stops isolated. Retry without flooding the pathfinder or radio.
+ changeTask(g,'guard',null,3);
+ r.check=Infinity
+}
+function checkpointStop(g){
+ const r=g.round;
+ const dwell=2.2+(g.id+g.index)%4*.55;
+ // Keep the timetable through short delays, but always stop and survey.
+ r.depart=max(time+1.8,r.expected+dwell);
+ r.check=time+.7;
+ changeTask(g,'guard',null,r.depart-time)
 }
 function atStation(g){
  return g.station&&g.task==='guard'&&dist(g,g.station)<25
@@ -5958,21 +6013,29 @@ function dispatchPost(at,kind,roll=null){
   sent:time,local:false,from:desk.id,due:time+.65,dispatch:true,roll});
  return true
 }
-function checkIn(g){
- Object.assign(g.roll,{at:pos(g),due:time+20,late:0,sent:false})
+function checkIn(g,checkpoint=false){
+ const r=g.round;
+ const due=checkpoint?max(time,r.depart)+legTime(g,g.index)+4:time+20;
+ Object.assign(g.roll,{at:pos(g),due,late:0,sent:false,confirmed:time});
+ if(checkpoint){
+  r.check=due;
+  play('snap',.13,g,{rate:1.16,wet:.16})
+ }
 }
 function rollCall(){
  const online=onDesk();
  for(const g of enemies){
   const r=g.roll;
-  if(!r||time<r.due)continue;
-  // A failed network can't distinguish individual absences. Give the
-  // shift a fresh response window once the desk comes back online.
-  if(!online){r.late=0;r.due=time+2;continue}
-  if(available(g)&&g.stun<=0&&!g.call&&!g.alert&&!surrendered(g)){
-   checkIn(g);continue
+  if(!r)continue;
+  // The desk cannot distinguish absences from missed packets during an
+  // outage. Allow a full leg to report after communications return.
+  if(!online){r.late=0;r.due=max(r.due,time+20);continue}
+  if(g.task==='guard'&&time>=g.round.check&&available(g)&&
+     g.stun<=0&&!g.call&&!g.alert&&!g.glimpse&&!g.aid&&!g.doorDuty&&!g.action&&
+     !g.reload&&atCheckpoint(g)){
+   checkIn(g,true);continue
   }
-  if(r.sent){r.due=time+2;continue}
+  if(time<r.due||r.sent)continue;
   if(!r.late){r.late=time+5;continue}
   if(time<r.late)continue;
   if(transmissions.some(m=>m.roll===r))continue;
@@ -6864,17 +6927,33 @@ function guardThink(e,dt){
     }else release(e)
    }
   }
+ }else if(e.task==='guard'&&e.round){
+  // Sweep from the current facing, including after a distraction.
+  e.a+=cos((time-e.until)*1.55)*dt*1.12;
+  if(time>=e.until)patrolLeg(e,(e.index+1)%e.loop.length)
+ }else if(e.task==='patrol'&&e.round){
+  if(walkRoute(e,dt,e.round.pace,false)||time>=e.until){
+   if(atCheckpoint(e))checkpointStop(e);
+   else patrolLeg(e,(e.index+1)%e.loop.length)
+  }
  }else if(e.task==='guard'){
   e.a+=sin(time*1.7+e.id)*dt*.38;
   if(e.station){
    if(!atStation(e)&&time>=e.until)changeTask(e,'patrol',e.station,30);
    return
   }
+  if(e===security.operator&&!security.offline){
+   if(time>=e.until)changeTask(e,'patrol',e.home,20);
+   return
+  }
   if(time>=e.until){
    e.index=(e.index+1)%e.loop.length;changeTask(e,'patrol',e.loop[e.index],17)
   }
  }else if(e.task==='patrol'){
-  if(walkRoute(e,dt,57,false)||time>e.until)changeTask(e,'guard',null,1.6+e.id*.25)
+  if(walkRoute(e,dt,57,false)||time>e.until){
+   if(e===security.operator&&!security.offline&&dist(e,security.desk)<58)changeTask(e,'monitor',null);
+   else changeTask(e,'guard',null,1.6+e.id*.25)
+  }
  }
 }
 // Paper Trail workers have local memories. They never join the radio,
