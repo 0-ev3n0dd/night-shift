@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Next milestone** — Phase 5C, Step 59 — Optional intelligence (proposed)
+**Next milestone** — Phase 5C, Step 60 — Mission complications (proposed)
 
-**Last gameplay release** — [#75](https://github.com/0-ev3n0dd/night-shift/pull/75) includes Step 57 facility lockdowns. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51829664802) succeeded at `0bd04cf`.
+**Last gameplay release** — [#76](https://github.com/0-ev3n0dd/night-shift/pull/76) includes Step 58 moving objectives. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51832686094) succeeded at `7b9b80b`.
 
-**In development** — Step 58 moving objectives are on `feature/manifest-step58` and await release.
+**In development** — Step 59 optional intelligence is on `feature/intel-step59` and awaits release.
 
-For Step 59, add optional intelligence that helps the player anticipate a Paper Trail transfer or choose another approach. Verify that skipping it leaves the mission completable through the existing case, dispatch slip and extraction interactions.
+For Step 60, introduce a mission complication that can change the player's route during Paper Trail. Give the player a visible or audible warning. Verify that the case and extraction remain reachable with or without transfer intelligence.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Facility lockdowns deployed, moving manifest on branch |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Moving manifest deployed, optional intelligence on branch |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -132,8 +132,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 55. Phase 5B maintenance responses to outages (deployed).
 56. Phase 5B vehicle arrivals and departures (deployed).
 57. Phase 5B facility lockdowns (deployed).
-58. Phase 5C moving objectives (implemented on branch).
-59. Phase 5C optional intelligence (proposed next).
+58. Phase 5C moving objectives (deployed).
+59. Phase 5C optional intelligence (implemented on branch).
+60. Phase 5C mission complications (proposed next).
 
 ## Phase 2 — Sensory simulation
 
@@ -244,8 +245,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 ### 5C. Mission variability
 
 - [x] Variable objective sites, randomized access restrictions, patrols and extraction choices on Dock 09.
-- [x] A patrol guard can move the Paper Trail case once. A dispatch slip, sightings and the Security desk help track the case. Interrupted transfers leave it recoverable (on branch).
-- [ ] Optional intelligence, complications, changing conditions and consequences lasting through extraction.
+- [x] A patrol guard can move the Paper Trail case once. A dispatch slip, sightings and the Security desk help track the case. Interrupted transfers leave it recoverable.
+- [x] Optional transfer orders in Dispatch and Security show a planned route and timing on the map. The case tag supersedes the plan (on branch).
+- [ ] Mission complications, changing conditions and consequences lasting through extraction.
 - [ ] Playtest repeated Paper Trail deployments across routine shifts, maintenance outages, deliveries, supervisor movements and civilian occupancy. Track repeated solutions and which decisions changed across 50 runs.
 
 ## Work across every phase
@@ -385,5 +387,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/lockdowns-step57` | Phase 5B, Step 57 — Facility lockdowns | Staffed Security responds to confirmed contact with warnings, temporary powered locks, PA shelter and truck recall. Verified 36 lockdown layouts at 30, 60 and 120 Hz, all entrances, objective routes, civilian and guard access, manual override, interrupted warnings and replay. Passed 56 targeted Chromium suites after isolating a randomized worker collision in the environment test, plus four seeded firefights and byte-identical repacking. Up to two doors can lock across patrols and Security. Occupied or open thresholds are skipped. Awaiting release. Next proposed step is moving objectives. |
 | [#75](https://github.com/0-ev3n0dd/night-shift/pull/75) / `0bd04cf` | Phase 5B, Step 57 released | GitHub Pages confirmed facility lockdowns. The workspace proxy returned HTTP 403 for the public game URL. |
 | `feature/manifest-step58` | Phase 5C, Step 58 — Moving objectives | Paper Trail dispatches an existing patrol to carry the case. Verified ten quiet transfers, early pickup, delayed tracking at 30, 60 and 120 Hz, interruptions, power loss, lockdown, replay and extraction. A break conflict in testing led to reserving guards due for relief within a minute. Passed 57 targeted Chromium suites, 80 deployment checks, four seeded firefights and byte-identical repacking. One transfer per mission, with the original exit retained. Awaiting release. Next proposed step is optional intelligence. |
+| [#76](https://github.com/0-ev3n0dd/night-shift/pull/76) / `7b9b80b` | Phase 5C, Step 58 released | GitHub Pages confirmed moving objectives. The workspace proxy returned HTTP 403 for the public game URL. |
+| `feature/intel-step59` | Phase 5C, Step 59 — Optional intelligence | Verified access to the Dispatch order from all ten case starts, Security feed updates, power cuts, a destroyed desk, stale plans, and slip recovery through extraction with and without intel. Testing revealed a reach gap at the desk, now fixed. Paper Trail only. The plan can become outdated after leaving Security. Awaiting release. Next proposed step is mission complications. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

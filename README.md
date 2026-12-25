@@ -341,6 +341,10 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 Check the briefing before choosing an entrance. Paper Trail starts the case in one of ten rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
 
+To plan an interception in **Paper Trail**, look for the purple clipboard on the **Tab** map. Use **F** at the Dispatch desk to read the original transfer order. You can also hold **F** at the powered Security desk and select **View feeds** to check for delays or a new destination before pickup.
+
+The dashed purple line shows the planned route. The time is the earliest dispatch can send a guard, measured from mission start. Once you leave Security, the plan can go stale. Both sources are optional and the case tag replaces the plan once linked.
+
 In **Paper Trail**, a guard can move the manifest once during the mission. You can beat the guard to the case or follow the yellow **A** on their vest. If they’ve already left, walk up to the barcode slip at the original **A**. The operator reads it automatically. Spotting the moving case or visiting the powered Security desk after pickup also links the tag.
 
 The ring around **A** on the map marks a moving signal. Out of sight, the battery tag updates every five seconds, even during a blackout. Interrupt the courier with a stun, a distraction that draws them away, or a lockdown and look for the case where they stopped. Hold **F** to take it once it’s on the ground. The original extraction point stays the same.
