@@ -1272,7 +1272,8 @@ function capture(force=false){
  for(const {roll} of enemies){
   if(roll&&(roll.late||time-roll.confirmed<1))checks.push({...roll.at,late:!!roll.late})
  }
- track.push({time,smoke,posts,checks,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const rotation=relief&&{stage:relief.stage,guard:pos(relief.g),cover:pos(relief.cover)};
+ track.push({time,smoke,posts,checks,rotation,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
@@ -1301,6 +1302,11 @@ function replayFrame(dt){
   const col=post.ready?teal:'#ff9464';
   c.strokeStyle=col;c.lineWidth=5;c.strokeRect(post.x-45,post.y-45,90,90);
   label(post.ready?'READY':'AWAY',post.x,post.y-65,26,col)
+ }
+ if(a.rotation){
+  const {guard,cover,stage}=a.rotation;
+  label(stage==='meet'?'INBOUND':'RELIEF',cover.x,cover.y+67,27,teal);
+  if(stage==='rest')label('BREAK',guard.x,guard.y+67,27,gold)
  }
  for(const fix of a.checks){
   const col=fix.late?'#ff9464':teal;
@@ -1403,7 +1409,8 @@ function mountCamera([pivotX,pivotY,base,side],i){
 }
 const consoleDesk=props.find(r=>r.type==='desk'&&r.x===412&&r.y===1750);
 const pending=[],lastSites=[];
-let layoutPlan,security;
+let layoutPlan,security,relief=null;
+const breakDuration=12;
 function linkedInterior(closed){
  const reached=new Set([5]);
  for(const zone of reached)for(const g of insideLinks){
@@ -2602,6 +2609,7 @@ function strikeCover(b,hit){
  return true
 }
 function reset(destination='mission'){
+ relief=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
  ripples=[];standby=adaptation=beamExposure=0;
@@ -5347,7 +5355,7 @@ function closestCell(pt){
  }
  return best
 }
-function route(e,goal){
+function route(e,goal,interior=e.task==="patrol"){
  let start=closestCell(e),end=closestCell(goal);
  if(!start||!end)return [];
  let parent=new Int16Array(cells.length),queue=[start],best=start,score=Infinity;
@@ -5359,7 +5367,7 @@ function route(e,goal){
   if(cost<score){best=a;score=cost}
   if(!cost)break;
   for(let b of a.links){
-   if(parent[b.i]||blocked(b,e)||(e.task==="patrol"&&room(e)<15&&room(b)>=15)||avoid.some(o=>dist(b,o)<35))continue;
+   if(parent[b.i]||blocked(b,e)||(interior&&room(e)<15&&room(b)>=15)||avoid.some(o=>dist(b,o)<35))continue;
    parent[b.i]=a.i;queue.push(b)
   }
  }
@@ -5378,6 +5386,7 @@ function facePoint(e,target,dt,speed=5){
  return cos(delta)>.999
 }
 function changeTask(e,task,goal,duration=0,lead=null){
+ e.rotating=false;
  if(task!=='scan')e.scanSite=null;
  if(task!=='scan')e.lead=lead;
  if(e.service){
@@ -5939,15 +5948,16 @@ function staffPosts(){
  const roster=enemies.filter(g=>g!==security.operator);
  const first=roster.at(-1);
  const second=roster.slice(0,-1).sort((a,b)=>dist(first,b)-dist(first,a))[0];
- security.nextBackup=0;
+ security.nextBackup=security.nextBreak=0;
  let slot=0;
  for(const g of roster){
   if(g===first||g===second){
    g.station=pos(g);g.until=Infinity
   }else{
    // Stagger departures on mission time. Home is the last known muster point.
-   const depart=time+1.8+slot++*1.1;
-   g.round={depart,pace:53+g.id%5*2,check:depart-.7};
+   const depart=time+1.8+slot*1.1;
+   g.round={depart,breakAt:36+slot*32,pace:53+g.id%5*2,check:depart-.7};
+   slot++;
    g.until=depart;
    g.roll={at:pos(g),due:depart+1,late:0,sent:false}
   }
@@ -5991,8 +6001,109 @@ function checkpointStop(g){
  r.check=time+.7;
  changeTask(g,'guard',null,r.depart-time)
 }
+// One reserve covers a checkpoint. The second stays available for dispatch.
+// These orders only exist while both participants are on routine duty.
+function fitForRelief(g){
+ return available(g)&&g.hp>=2&&!g.bleed&&g.stun<=0&&!g.flinch&&!g.alert&&
+  !g.glimpse&&!g.threat&&!g.role&&!g.call&&!g.aid&&!g.doorDuty&&!g.reload&&
+  !g.lockJob&&!g.handoff&&(!g.action||g.action.door)
+}
+function reliefOrder(g,goal=null,path=null){
+ changeTask(g,goal?'patrol':'guard',goal);
+ g.rotating=true;g.path=path
+}
+function offerBreak(g){
+ if(relief||time<g.round.breakAt||time<security.nextBreak||report||!onDesk()||
+    time<security.alarm||transmissions.length||!fitForRelief(g)||g.passage)return;
+ const posts=enemies.filter(b=>readyPost(b)&&fitForRelief(b));
+ if(posts.length<2||enemies.some(b=>b.roll?.late&&!b.roll.sent))return;
+ const stop=g.loop[g.index],zone=room(stop),pool=patrolPools[zone];
+ // Stand alongside the checkpoint, leaving a clear approach for the return.
+ const free=a=>enemies.every(b=>!b.hp||dist(a,b)>42);
+ const beside=pool.filter(a=>dist(stop,a)>=52&&dist(stop,a)<72&&free(a)&&clearView(g,a));
+ if(!beside.length)return;
+ const [x,y,X,Y]=rooms[zone];
+ let rest,edge=Infinity;
+ for(const a of pool){
+  const d=min(a.x-x,X-a.x,a.y-y,Y-a.y);
+  if(d>=edge||dist(stop,a)<125||dist(stop,a)>235||!free(a)||!clearView(g,a))continue;
+  edge=d;rest=a
+ }
+ if(!rest)return;
+ for(const cover of posts.sort((a,b)=>dist(a,g)-dist(b,g))){
+  // Approach from the post side, away from the route to the rest point.
+  const cost=a=>dist(a,cover)-dist(a,rest)*.65;
+  const meet=beside.sort((a,b)=>cost(a)-cost(b))[0];
+  const path=route(cover,meet,true);
+  if(path.at(-1)!==meet||path.length>105)continue;
+  relief={g,cover,stop,meet,rest,stage:'meet',held:0,deadline:time+min(42,10+path.length*.36)};
+  reliefOrder(g);reliefOrder(cover,meet,path);
+  return
+ }
+}
+function finishBreak(completed){
+ const {g,cover}=relief;
+ relief=null;
+ security.nextBreak=time+8;
+ g.round.breakAt=time+(completed?240:24);
+ // Preserve the last confirmed point. A return still needs a physical
+ // check-in, even when an alert or a blocked path interrupted the break.
+ g.roll.due=max(g.roll.due,time+20);
+ if(g.rotating&&available(g)){
+  if(completed){
+   g.round.expected=time;checkpointStop(g)
+  }else release(g)
+ }
+ if(cover.rotating&&available(cover))release(cover);
+ // Downed guards stop thinking but must still be counted at roll call.
+ g.rotating=cover.rotating=false
+}
+function reliefTick(dt){
+ if(!relief)return;
+ const job=relief,{g,cover,stage}=job;
+ if(time>=job.deadline||!onDesk()||report||security.alarm>time||
+    !g.rotating||!cover.rotating||!fitForRelief(g)||!fitForRelief(cover)){
+  finishBreak(false);return
+ }
+ if(stage==='rest'){
+  if(time>=job.until){
+   job.stage='back';job.deadline=time+12;reliefOrder(g,job.stop)
+  }
+  return
+ }
+ if(g.goal||cover.goal||stage==='out')return;
+ // Two face-to-face handoffs. A wall or smoke interrupts the exchange.
+ if(!atCheckpoint(g)||dist(cover,job.meet)>=16||dist(g,cover)>100||
+    !clearView(g,cover)||obscured(g,cover)){job.held=0;return}
+ const facing=facePoint(g,cover,dt,4),faced=facePoint(cover,g,dt,4);
+ if(!facing||!faced){job.held=0;return}
+ job.held+=dt;
+ if(job.held<.8)return;
+ play('snap',.14,cover,{rate:.92,wet:.16});
+ if(stage==='back'){finishBreak(true);return}
+ job.stage='out';job.held=0;job.deadline=time+12;
+ reliefOrder(g,job.rest)
+}
+function reliefDuty(e,dt){
+ const job=relief;
+ if(e.goal){
+  if(!walkRoute(e,dt,e===job.cover?81:61,false))return;
+  if(dist(e,e.goal)>=16||!clearView(e,e.goal)){finishBreak(false);return}
+  reliefOrder(e);
+  if(job.stage==='out'){
+   job.stage='rest';job.until=time+breakDuration;job.deadline=job.until+1
+  }
+ }else if(job.stage==='rest'&&e===job.g){
+  e.a+=sin(time*1.1)*dt*.22
+ }else if(job.g.goal||job.cover.goal||job.stage==='rest'){
+  // Keep watch along the next patrol leg while covering the stop.
+  const {g}=job,next=g.loop[(g.index+1)%g.loop.length];
+  const a=atan2(next.x-e.x,e.y-next.y)+.82*sin(time*1.25);
+  facePoint(e,point(e.x+sin(a)*90,e.y-cos(a)*90),dt,1.7)
+ }
+}
 function atStation(g){
- return g.station&&g.task==='guard'&&dist(g,g.station)<25
+ return g.station&&!g.rotating&&g.task==='guard'&&dist(g,g.station)<25
 }
 function readyPost(g){
  return atStation(g)&&available(g)&&g.hp>=2&&g.stun<=0&&!g.role&&!g.call&&
@@ -6026,14 +6137,14 @@ function rollCall(){
  const online=onDesk();
  for(const g of enemies){
   const r=g.roll;
-  if(!r)continue;
+  if(!r||g.rotating)continue;
   // The desk cannot distinguish absences from missed packets during an
   // outage. Allow a full leg to report after communications return.
   if(!online){r.late=0;r.due=max(r.due,time+20);continue}
   if(g.task==='guard'&&time>=g.round.check&&available(g)&&
      g.stun<=0&&!g.call&&!g.alert&&!g.glimpse&&!g.aid&&!g.doorDuty&&!g.action&&
      !g.reload&&atCheckpoint(g)){
-   checkIn(g,true);continue
+   checkIn(g,true);offerBreak(g);continue
   }
   if(time<r.due||r.sent)continue;
   if(!r.late){r.late=time+5;continue}
@@ -6833,6 +6944,7 @@ function guardThink(e,dt){
  if(e.lockJob&&secureRoute(e,dt))return;
  if(e.action?.door&&!e.alert&&!e.action.door.open)return;
  if(e.listenUntil>time){facePoint(e,e.memory,dt);return}
+ if(e.rotating){reliefDuty(e,dt);return}
  if(e.task==='anchor'||e.task==='flank'){watchPost(e,dt);return}
  if(e.task==='watch'){
   let at=e.watch||e.memory;
@@ -7649,7 +7761,7 @@ function update(dt){
  if(training){if(course&&run.stage===4&&p.y<=finishY)finishRun();return}
  doorInput();tickSecurity(dt);
  if(tickOps(dt)){if(state==='live')mode('won');return}
- powerStep(dt);lightingStep(dt);teamTick();releaseLocks();rollCall();
+ powerStep(dt);lightingStep(dt);teamTick();releaseLocks();reliefTick(dt);rollCall();
  for(let guy of enemies)motion(guy,dt);
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  for(const w of civilians)workerStep(w,dt);
@@ -8260,7 +8372,9 @@ function operator(o,origin){
  const tuck=own?origin.tuck:0;
  const clearance=own?origin.clearance:!arm?0:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
  const close=own?0:max(0,(reachLen-clearance)/(reachLen-12));
- const drop=max(extend*(action?.aid?1.48:.94),close*.98)+fall*.88;
+ const resting=relief?.g===o&&relief.stage==='rest'&&o.rotating?
+  ramp(relief.until-time,0,.5)*ramp(time-relief.until+breakDuration,0,.5):0;
+ const drop=max(extend*(action?.aid?1.48:.94),close*.98,resting*.88)+fall*.88;
  const ready=own?gun.ready:0;
  const highReady=max(0,ready);
  const run=ready<0&&!swap&&!reload&&!action&&!medical&&!primed?sprintAmount():0;
@@ -8311,7 +8425,10 @@ function operator(o,origin){
    h+=(along-9)*.79*highReady;
    x+=highReady*4*stock
   }
-  if(!own)d*=min(1,max(11,clearance-2)/arm.len);
+  if(!own){
+   d*=min(1,max(11,clearance-2)/arm.len);
+   h-=d*resting*.32
+  }
   if(handsUp){
    const t=ramp(handsUp,0,.65);
    return blend(joint(sin(gunAngle)*d+cos(gunAngle)*x,cos(gunAngle)*d-sin(gunAngle)*x,shoulder+h,'gun'),
