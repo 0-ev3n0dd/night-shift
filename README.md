@@ -227,6 +227,10 @@ Listen for short bursts of radio static when guards share a report. A confirmed 
 
 Hold Tab during a mission to find paired ventilation grilles V1–V6. Listen near a grille for muffled footsteps from the room at the other end. A guard who hears your footsteps through a duct may check the opening on their side.
 
+In **Paper Trail**, a downpour crosses Dock 09 from the east or west. Hold **Tab** to see the moving blue rain band. Listen for rain building on the metal roofs over Transfer Hall, Sorting, Receiving, Workshop and Parts Store.
+
+Time a crossing for when the rain reaches the guard. Rain masks footsteps most effectively in the yard. An open or broken exterior door lets rain noise into the adjoining room, even during a blackout. Guards can still hear a sprint up close, and you may miss their footsteps too. Sight lines stay the same.
+
 Powered fans and machinery can hide quiet movement. Try walking between the pumps, then repeat with the Pump Room breaker off. Darkness makes you harder to see, but the silence makes you easier to hear. Standby lights leave the pumps off. The Generator room gets louder as backup power starts.
 
 Holding the right mouse button while walking slows you down and softens each footfall. Crouching reduces the impact further. Sprinting with Shift makes your steps faster and louder. Metal grating carries more sound than carpet, and heavier armor adds gear noise. A nearby guard can turn or investigate without the whole squad learning your position.
