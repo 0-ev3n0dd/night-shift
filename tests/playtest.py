@@ -1,0 +1,108 @@
+"""Step 65 door recovery, task windows, map navigation and local survey."""
+import json
+from pathlib import Path
+from shutil import which
+
+from playwright.sync_api import sync_playwright
+
+game = Path(__file__).resolve().parents[1] / 'index.html'
+with sync_playwright() as runner:
+    browser = runner.chromium.launch(executable_path=which('chromium'))
+    page = browser.new_page(viewport={'width': 1000, 'height': 600})
+    errors = []
+    requests = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('request', lambda req: requests.append(req.url))
+    page.add_init_script('window.requestAnimationFrame=()=>0')
+    page.route('http://localhost/**', lambda route: route.fulfill(path=game))
+    page.goto('http://localhost/?playtest=1', timeout=120000)
+    run = page.evaluate
+    run("""()=>{
+      muted=true;
+      window.check=(ok,msg)=>{if(!ok)throw Error(msg)};
+      window.deployTest=i=>{op=i;reset();mode('live')};
+      // Positions at which the old driver waited for the incoming leaf.
+      for(const [x,y] of [[4608.21,694.81],[4758.15,1248.42],[7515.72,3020.39],[8753.98,2969.95]]){
+        deployTest(0);enemies=[];civilians=[];
+        const d=doors.find(o=>hypot(o.cx-x,o.cy-y)<115);
+        check(d,'door '+x);
+        Object.assign(p,{x,y,a:atan2(d.cx-x,y-d.cy)});
+        d.access=null;
+        interact(d,false,{x:2*d.cx-x,y:2*d.cy-y});
+        for(let i=0;i<35;i++)update(1/30);
+        check(d.blocked&&d.playerBlocks&&trial.blocks[0]?.operator,'self obstruction '+x);
+        check(interactionList().some(a=>a.title==='Step clear of swing'),'prompt '+x);
+        keys.KeyS=true;
+        for(let i=0;i<18;i++)update(1/30);
+        keys.KeyS=false;
+        for(let i=0;i<30;i++)update(1/30);
+        check(!d.moving&&d.open&&!d.blocked&&!touches(p.x,p.y,d,15),'backstep '+x)
+      }
+      for(const [i,id] of [[0,'trace'],[1,'tools'],[1,'timer'],[1,'isolate'],[2,'key'],[2,'mirror'],[2,'jam']]){
+        deployTest(i);job.id=id;
+        const take=t=>{Object.assign(p,pos(t));keys.KeyF=true;tickOps(2.7);keys.KeyF=false};
+        take(targets[0]);
+        if(i===1&&id!=='isolate'){
+          check(!job.expired,'premature expiry');take(targets[1])
+        }
+        Object.assign(p,pos(job));job.started=true;job.progress=5.9;jobStep(.2);
+        check(job.expired&&!job.done&&!nearTask(),'late credit '+id);
+        frame(last)
+      }
+      deployTest(0);
+      window.oldPlan=layoutPlan;
+      window.oldEntry=entryIndex;
+      const badges=[],save=label;
+      label=(s,...args)=>{badges.push(s);save(s,...args)};
+      atlas={u:1,v:1,scale:4};keys.Tab=true;
+      mapBearings([{x:600,y:600,id:'A'}]);label=save;
+      check(badges.includes('A')&&badges.includes('●'),'bearings');
+      frame(last);trialTick(1,0);mode('paused');frame(last)
+    }""")
+    page.keyboard.press('ArrowUp')
+    page.keyboard.press('Enter')
+    assert page.locator('#trial').is_visible()
+    page.locator('textarea').fill('Room test')
+    page.keyboard.press('Space')
+    assert run("state==='paused'&&trial.mapSeconds===1")
+    page.keyboard.press('Escape')
+    assert run("state==='paused'")
+    run("""()=>{
+      mode('live');Object.assign(p,pos(job));keys.KeyF=true;tickOps(1.41);
+      if(job.kind==='plant')p.x+=190;
+      jobStep(6);check(trial.completed!==null,'task time');
+      extract();extracted=true;mode('won');frame(last);showTrial()
+    }""")
+    page.locator('[name=pace]').select_option(label='About right')
+    with page.expect_download() as result:
+        page.locator('#saveTrial').click()
+    report = json.loads(result.value.path().read_text())
+    assert report['rank'] == 'S' and report['extracted']
+    assert report['feedback']['notes'].strip() == 'Room test'
+    assert report['feedback']['pace'] == 'About right'
+    assert report['mapSeconds'] == 1 and report['completed'] is not None
+    assert requests == ['http://localhost/?playtest=1'], requests
+    page.locator('#samePlan').click()
+    assert run("layoutPlan===oldPlan&&oldEntry===entryIndex&&!job.started&&!trial.blocks.length")
+    assert not page.locator('textarea').input_value()
+    page.goto('http://localhost/', timeout=120000)
+    assert run("()=>{reset();mode('paused');frame(last);return !playtesting&&!trial}")
+    assert not errors, errors
+    # Serve the local comparison file through the same test origin. Keep report text inert.
+    page.route('http://localhost/playtest.html', lambda r: r.fulfill(path=game.with_name('playtest.html')))
+    page.goto('http://localhost/playtest.html')
+    assert page.locator('.launch').get_attribute('href') == 'index.html?playtest=1'
+    def file(name):
+        return dict(name=name, mimeType='application/json', buffer=json.dumps(report).encode())
+    one = file('one.json')
+    report['feedback']['notes'] = '<img src=x>'
+    report['elapsed'] += 8
+    page.locator('input').set_input_files([one, file('two.json')])
+    page.locator('table').wait_for()
+    assert '8.00 seconds longer' in page.locator('#status').inner_text()
+    assert not page.locator('img').count()
+    page.locator('input').set_input_files([one])
+    assert not page.locator('table').is_visible()
+    assert not errors, errors
+    browser.close()
+    print('Door recovery, time windows, map bearings and opt-in download passed.')
