@@ -28,9 +28,12 @@ with sync_playwright() as runner:
         window.plan=pending[op];frame(last+16);
         button.click()
     }""")
-    # Compare every preallocated list with the original ordered append traversal.
+    # Compare every neighbor list with the original ordered append traversal.
     page.evaluate("""()=>{
+        if(!Object.isFrozen(noLinks)||!cells.some(a=>!a.free))
+            throw Error('Expected blocked cells with immutable links');
         for(const a of cells){
+            if(!a.free&&a.links!==noLinks)throw Error('Separate list for blocked cell');
             const links=[];
             if(a.free)for(const dir of dirs){
                 const b=cells[a.i+dir];

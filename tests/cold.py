@@ -36,15 +36,34 @@ MENU = """()=>{
    boot.work+=duration
   },ms)
  };
+ // Measure the first request for the full facility surface and the first
+ // opaque draw separately. Neither timer forces a graphics synchronization.
+ const context=HTMLCanvasElement.prototype.getContext;
+ HTMLCanvasElement.prototype.getContext=function(kind,...args){
+  if(kind!=='2d'||this.width!==12000||this.height!==6800||boot.contextAt!==undefined)
+   return context.call(this,kind,...args);
+  boot.contextAt=performance.now();
+  const g=context.call(this,kind,...args),fill=g.fillRect;
+  boot.context=performance.now()-boot.contextAt;
+  g.fillRect=function(x,y,w,h){
+   delete g.fillRect;
+   if(x||y||w!==12000||h!==6800)throw Error('Unexpected first map draw');
+   const start=performance.now();
+   fill.call(this,x,y,w,h);
+   boot.fill=performance.now()-start
+  };
+  return g
+ };
  let previous;
  window.requestAnimationFrame=fn=>{
    if(fn.name!=='frame')return paint(fn);
    if(boot.ready)return 0;
    return paint(now=>{
     if(boot.ready)return;
+    const start=performance.now();
     fn(now);
     const end=performance.now();
-    if(!boot.menu)boot.menu=end;
+    if(!boot.menu){boot.menu=end;boot.menuDraw=end-start}
     if(previous)boot.longest=Math.max(boot.longest,end-previous);
     previous=end;boot.frames++;
     if(typeof groundJob==='undefined'||!groundJob)boot.ready=end
@@ -65,6 +84,7 @@ def measure(runner, args, url, index):
         page.bring_to_front()
         page.wait_for_function('boot.ready', polling=50, timeout=60000)
         startup = page.evaluate('boot')
+        assert 'fill' in startup and startup['batches'], startup
         page.evaluate('last=weather=0')
         page.evaluate(PROFILE)
         page.evaluate(INIT, False)
@@ -112,7 +132,8 @@ def run(args):
                 assert states[0] == states[1], ('deployment diverged', index)
                 args.output.write_text(json.dumps(report, indent=2))
         server.shutdown()
-    for key in ('menu', 'ready', 'longest', 'firstBatch', 'laterBatch', 'setup', 'simulation', 'frame', 'wait', 'total'):
+    for key in ('menu', 'menuDraw', 'ready', 'longest', 'context', 'fill',
+                'firstBatch', 'laterBatch', 'setup', 'simulation', 'frame', 'wait', 'total'):
         print(key, [round(median(row[key] for row in rows if row['build'] == b), 2) for b in (0, 1)])
 
 
