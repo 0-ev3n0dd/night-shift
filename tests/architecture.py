@@ -54,7 +54,12 @@ CHECK = """()=>{
 # Count drawing submissions separately from timings. Unchanged random
 # state keeps the camera shake, actors and shots aligned between builds.
 COUNT = """()=>{
- const paint=structure,fill=box,image=c.drawImage;
+ const paint=structure,fill=box,image=c.drawImage,gradient=c.createLinearGradient;
+ let gradients=0;
+ c.createLinearGradient=function(...args){
+  if(painting)gradients++;
+  return gradient.call(this,...args)
+ };
  let painting=false,boxes=0,tops=0,wear=0;
  structure=(...args)=>{
   painting=true;
@@ -73,7 +78,7 @@ COUNT = """()=>{
   if(i===24)focus=false;
   renderStep(i)
  }
- return {boxes,tops,wear,state:sceneState()}
+ return {boxes,tops,wear,gradients,state:sceneState()}
 }"""
 
 
@@ -88,7 +93,11 @@ def counts(browser, path):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--compare', type=Path)
+    parser.add_argument('--allocations', action='store_true',
+                        help='Require fewer gradients with identical drawing counts')
     args = parser.parse_args()
+    if args.allocations and not args.compare:
+        parser.error('--allocations requires --compare')
     with sync_playwright() as runner:
         browser = runner.chromium.launch(executable_path=which('chromium'))
         page = open_build(browser, GAME)
@@ -100,5 +109,9 @@ if __name__ == '__main__':
             assert old.pop('state') == new.pop('state')
             print('Structure drawing calls', old, new)
             assert all(new[k] <= old[k] for k in old)
-            assert new['boxes'] < old['boxes']
+            if args.allocations:
+                assert new.pop('gradients') < old.pop('gradients')
+                assert new == old
+            else:
+                assert new['boxes'] < old['boxes']
         browser.close()

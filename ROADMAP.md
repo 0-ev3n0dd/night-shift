@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 74 — Architecture rendering and startup hitches
+**Current milestone** — Phase 5C, Step 75 — First map allocation and rendering delays
 
-**Deployed** — [Step 73, PR #92](https://github.com/0-ev3n0dd/night-shift/pull/92) shipped menu access during facility preparation and narrower lighting queries. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51924120781) succeeded at `f490d9f`.
+**Deployed** — [Step 74, PR #93](https://github.com/0-ev3n0dd/night-shift/pull/93) shipped projected face and roof checks and incremental full-site blends. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51981429807) succeeded at `eaf08bc`.
 
-**In review** — `feature/architecture-step74` checks roofs and faces separately and splits large floor blends into bands. [Step 74 measurements](docs/step74.md) show median architecture time dropping from 53.3 to 42.6 ms on software, shorter menu interruptions and slower median full-map readiness. Hardware and VRAM checks remain open.
+**In review** — `feature/allocation-step75` reduces startup allocations, combines floor blends and reuses material gradients. [Step 75 measurements](docs/step75.md) show earlier median map readiness and lower pooled combat p95 on software. The first map draw still stalls. Physical GPU and VRAM checks remain open.
 
-**Resume here** — Proposed Step 75 · First map allocation and rendering delays. Profile the initial floor allocation separately from menu initialization. Reduce the wait for full map readiness while keeping menu gaps short. Trace deferred canvas work during the same seeded firefight, verify exact pixels and repeat on accelerated hardware where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
+**Resume here** — Proposed Step 76 · First-draw hitch reduction and accelerated rendering validation. Prototype smaller independent floor surfaces and compare all 81.6 million pixels before changing the rendering path. Check seams while turning and zooming, deployment during preparation, peak memory, replay, security feeds and map readiness. Repeat on an accelerated desktop where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -148,8 +148,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 71. Phase 5C hardware performance validation, renderer memory investigation and combat and hub transition stutter reduction (deployed, physical GPU testing open).
 72. Phase 5C mission-loading stalls, sustained combat performance and hardware validation (deployed, physical GPU testing open).
 73. Phase 5C cold starts, first-frame stalls and sustained combat rendering (deployed, physical GPU testing open).
-74. Phase 5C architecture rendering and startup hitches (in review, physical GPU testing open).
-75. Phase 5C first map allocation and rendering delays (proposed).
+74. Phase 5C architecture rendering and startup hitches (deployed, physical GPU testing open).
+75. Phase 5C first map allocation and rendering delays (in review, physical GPU testing open).
+76. Phase 5C first-draw hitch reduction and accelerated rendering validation (proposed).
 
 ## Phase 2 — Sensory simulation
 
@@ -450,5 +451,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/rendering-step73` / `be7a243` | Phase 5C, Step 73 — Cold starts, first-frame stalls and sustained combat rendering | [Eight fresh launches and two combat pairs](docs/step73.md) measured median menu completion of 4.46 → 1.32 s, prepared deployment of 280 → 179 ms and pooled combat p95 of 314 → 258 ms on software. Short Fuse regressed and startup hitches remain. Full floor, 42 frame comparisons, navigation, early entry, transitions, lighting, recovery and the offline report passed. In review. Next isolate architecture and startup stalls, then repeat on hardware. |
 | [#92](https://github.com/0-ev3n0dd/night-shift/pull/92) / `f490d9f` | Phase 5C, Step 73 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51924120781) succeeded. Both HTML files fetched at the deployed commit matched the release. This environment received HTTP 403 when contacting the public URL. |
 | `feature/architecture-step74` / `df6b9df` | Phase 5C, Step 74 — Architecture rendering and startup hitches | [Eight launches and two combat pairs](docs/step74.md) measured median longest menu gap of 743 → 615 ms, full-map readiness of 4.52 → 5.02 s and pooled combat p95 of 374 → 304 ms on software. Early entry, the full floor, 42 frames, 840 edge comparisons and the offline report passed. Physical GPU validation remains open. In review. Next isolate first allocation and deferred drawing. |
+| [#93](https://github.com/0-ev3n0dd/night-shift/pull/93) / `eaf08bc` | Phase 5C, Step 74 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51981429807) succeeded. Both HTML files fetched at the deployed commit matched the release. The public URL returned HTTP 403 from this environment. |
+| `feature/allocation-step75` / `c2257b9` | Phase 5C, Step 75 — First map allocation and rendering delays | [Sixteen launches and two combat pairs](docs/step75.md) measured median readiness of 4.07 → 3.64 s and pooled combat p95 of 244 → 198 ms on software. Longest menu gaps varied. The full floor, 42 frames, 840 edge checks, ordered navigation lists, early deployment and regression tests passed. In review. Next reduce first-draw stalls and validate on accelerated hardware. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
