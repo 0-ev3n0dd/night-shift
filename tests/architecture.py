@@ -1,0 +1,104 @@
+"""Compare projected faces and roofs with unfiltered painting at viewport edges."""
+import argparse
+from pathlib import Path
+from shutil import which
+
+from playwright.sync_api import sync_playwright
+
+from rendering import GAME, SETUP, open_build
+
+CHECK = """()=>{
+ lamp=false;
+ const samples=[];
+ for(const type of ['wall','crate','rack','cargo','desk','plant','locker']){
+  const row=blocks.find(r=>r.type===type&&!r.panel&&r.x>100&&r.y>100);
+  if(!row)throw Error('No '+type+' in facility');
+  samples.push(row)
+ }
+ samples.push(blocks.find(r=>r.panel),blocks.find(r=>r.type==='wall'&&r.y+r.h===1977),doors[0]);
+ const view=document.createElement('canvas'),w=view.width=128,h=view.height=96;
+ c=view.getContext('2d',{willReadFrequently:true});
+ const original=box;
+ let calls=0,full=0,trimmed=0,checked=0;
+ box=(...args)=>{calls++;original(...args)};
+ for(const r of samples){
+  const cx=r.cx??r.x+r.w/2,cy=r.cy??r.y+r.h/2;
+  for(let turn=0;turn<12;turn++){
+   p.a=turn*tau/12;
+   const scale=turn%2?1.6:.83;
+   const lift=coverHeight(r)*Math.SQRT2*pitch()*scale;
+   for(const [x,y] of [[-42,70],[w+42,70],[65,-18],[65,h+17],[65,h+lift-7],
+                        [65,h+lift+35],[44,56]]){
+    const paint=bounded=>{
+     c.resetTransform();c.clearRect(0,0,w,h);
+     c.translate(x+.25,y+.75);c.scale(scale,scale*pitch());c.rotate(-p.a);
+     c.translate(-cx,-cy);
+     calls=0;
+     const part={...r,depth:350,opacity:.84,drawTime:weather};
+     structure(part,null,bounded?screenBounds():null);
+     if(bounded)trimmed+=calls;else full+=calls;
+     return c.getImageData(0,0,w,h).data
+    };
+    const a=paint(false),b=paint(true);
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])
+     throw Error([r.type,turn,x,y,'pixel',i>>2]);
+    checked++
+   }
+  }
+ }
+ box=original;c=ctx;
+ if(!trimmed||trimmed>=full)throw Error('No drawing work saved');
+ return {checked,full,trimmed}
+}"""
+
+# Count drawing submissions separately from timings. Unchanged random
+# state keeps the camera shake, actors and shots aligned between builds.
+COUNT = """()=>{
+ const paint=structure,fill=box,image=c.drawImage;
+ let painting=false,boxes=0,tops=0,wear=0;
+ structure=(...args)=>{
+  painting=true;
+  try{paint(...args)}finally{painting=false}
+ };
+ box=(...args)=>{if(painting)boxes++;fill(...args)};
+ c.drawImage=function(src,...args){
+  if(painting){
+   if(src===map)tops++;
+   if(src===grit)wear++
+  }
+  image.call(this,src,...args)
+ };
+ for(let i=0;i<36;i++){
+  if(i===8)focus=true;
+  if(i===24)focus=false;
+  renderStep(i)
+ }
+ return {boxes,tops,wear,state:sceneState()}
+}"""
+
+
+def counts(browser, path):
+    page = open_build(browser, path)
+    page.evaluate(SETUP, 'firefight')
+    result = page.evaluate(COUNT)
+    page.close()
+    return result
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--compare', type=Path)
+    args = parser.parse_args()
+    with sync_playwright() as runner:
+        browser = runner.chromium.launch(executable_path=which('chromium'))
+        page = open_build(browser, GAME)
+        page.evaluate(SETUP, 'yard')
+        print(page.evaluate(CHECK))
+        page.close()
+        if args.compare:
+            old, new = (counts(browser, path) for path in (args.compare, GAME))
+            assert old.pop('state') == new.pop('state')
+            print('Structure drawing calls', old, new)
+            assert all(new[k] <= old[k] for k in old)
+            assert new['boxes'] < old['boxes']
+        browser.close()
