@@ -2492,9 +2492,10 @@ function tickSecurity(dt){
   signal(eye,'camera',security.operator);cue([740,590,740])
  }
 }
-function renderSecurity(){
+function renderSecurity(onScreen){
  if(!staffed())return;
- for(const cam of security.cameras)if(connected(cam)&&dist(cam,p)<1150)
+ for(const cam of security.cameras)if(connected(cam)&&dist(cam,p)<1150&&
+    (!onScreen||onScreen(cam.x,cam.y,cameraRange+10)))
   cameraFan(cam,gunHeight(p),cam.tracking?'#ff6252':'#ffbf51')
 }
 // Project the fixed wall plate, arm and tilting housing into the same
@@ -3905,9 +3906,10 @@ function drawLighting(casters=shadowActors(),onScreen=screenBounds()){
  }
 }
 // A threshold glow is a visual clue only. A closed leaf still blocks sight.
-function thresholdLights(){
+function thresholdLights(onScreen){
  for(const {x,y,d,rooms:[a,b]} of portals){
   if(d.ruined||d.access==='sealed'||Math.abs(d.turn)>.1||Math.abs(x-p.x)>950||Math.abs(y-p.y)>950)continue;
+  if(onScreen&&!onScreen(x,y,66))continue;
   const delta=darkness(b)-darkness(a);
   if(!delta)continue;
   const vertical=d.w===16;
@@ -7059,9 +7061,9 @@ function liftPose(job){
  return {depth:ramp(t,0,.29)-ramp(t,.71,1),
   shut:ramp(t,.24,.46)-ramp(t,.54,.76),returning:t>=.5}
 }
-function drawFreightPads(){
+function drawFreightPads(onScreen){
  for(const job of freightJobs)for(const pad of [job.load,job.store]){
-  if(dist(pad,p)>1050)continue;
+  if(dist(pad,p)>1050||onScreen&&!onScreen(pad.x,pad.y,32))continue;
   const ink=pad===job.load?'#d8a44c':'#afbfc3';
   const active=job.lift&&job.bin===pad,pose=active&&liftPose(job);
   const motor=active&&liftRunning(job);
@@ -7129,10 +7131,10 @@ function drawTote([u,v],angle,loaded,sink=0){
   lid(13,10,14,'#0a141a');c.restore()
  }
 }
-function floorTotes(scenery){
+function floorTotes(scenery,onScreen){
  for(const job of freightJobs){
   const b=job.bin;
-  if(job.carrying||dist(b,p)>1000||!sightLine(p,b,12))continue;
+  if(job.carrying||dist(b,p)>1000||onScreen&&!onScreen(b.x,b.y,44)||!sightLine(p,b,12))continue;
   drawOccluded(b,scenery,()=>local(b.x,b.y,p.a,()=>{
    const pose=job.lift&&liftPose(job);
    if(pose?.depth===1)return;
@@ -7141,9 +7143,9 @@ function floorTotes(scenery){
   }))
  }
 }
-function drawGrilles(){
+function drawGrilles(onScreen){
  for(const {inlet,outlet,id} of ducts)for(const g of [inlet,outlet]){
-  if(dist(g,p)>1000)continue;
+  if(dist(g,p)>1000||onScreen&&!onScreen(g.x,g.y,28,20))continue;
   local(g.x,g.y,0,()=>{
    box(-23,-16,46,32,'#111a20');box(-21,-14,42,28,'#526571');
    box(-18,-11,36,22,'#0b151a');
@@ -10401,19 +10403,27 @@ function timberFace(len,height){
 }
 // The road extends into a dark freight tunnel. The striped threshold is
 // still the pedestrian map limit, even when a truck occupies the lane.
+// Keep the bay markings separate from the vehicle. A truck can still
+// enter the view while its stop label and the yard edge are off screen.
 function yardRoad(onScreen){
  for(const lane of loadingLanes){
   const x=lane.x,y=lane.stop;
-  box(x-64,MH-30,128,315,'#121b22');
+  const end=!onScreen||onScreen(x,MH+120,96,196);
+  const stop=!onScreen||onScreen(x,y+46,100,58);
+  if(!end&&!stop&&onScreen&&!onScreen(x,(y+MH)/2,60,(MH-y)/2+8))continue;
+  if(end)box(x-64,MH-30,128,315,'#121b22');
   for(const k of [-1,1]){
    box(x+54*k,y,3,MH-y-30,'#ded5a87d');
    for(let i=y;i<MH-42;i+=29)if(!onScreen||onScreen(x+49*k+1,i+8,1,8))
     box(x+49*k,i,2,16,'#e5d2917a');
-   for(let i=0;i<4;i++)line(x+k*51,y+5+i*11,x+k*40,y+11+i*11,'#e2ac4a9e',4);
-   box(x+k*57,MH-31,5,189,'#3c4547')
+   if(stop)for(let i=0;i<4;i++)line(x+k*51,y+5+i*11,x+k*40,y+11+i*11,'#e2ac4a9e',4);
+   if(end)box(x+k*57,MH-31,5,189,'#3c4547')
   }
-  box(x-55,y-3,112,4,'#e5c7739e');
-  label('BAY  '+(lane===loadingLanes[0]?'A':'B'),x,y+79,17,'#ddd3b581');
+  if(stop){
+   box(x-55,y-3,112,4,'#e5c7739e');
+   label('BAY  '+(lane===loadingLanes[0]?'A':'B'),x,y+79,17,'#ddd3b581')
+  }
+  if(!end)continue;
   if(lockdown)for(const k of [-1,1])alarmBeacon(x+k*54,MH-35);
   for(let i=-60;i<56;i+=14)line(x+i,MH-30,x+i+8,MH-19,'#b77f32',6);
   const shade=c.createLinearGradient(0,MH-10,0,MH+170);
@@ -10423,6 +10433,7 @@ function yardRoad(onScreen){
  const t=traffic?.truck;
  if(!t)return;
  const x=t.lane.x,y=t.y;
+ if(onScreen&&!onScreen(x,y+t.h/2,130,t.h/2+130))return;
  c.save();c.globalAlpha*=truckFade(t);
  box(x-43,y-3,89,t.h+10,'#02050870');box(x-39,y,78,t.h+5,'#020508be');
  c.globalCompositeOperation='lighter';
@@ -10562,23 +10573,25 @@ function structure(r,origin,onScreen){
  r.drawTime=weather;
  // Keep opacity history even for structures just outside the viewport.
  // Allow for mounted lights and for doors swinging around a hinge.
- if(onScreen&&!r.vehicle){
+ if(onScreen){
   // Include glow outside the footprint of mounted lights and the
   // mission table. Plain surfaces only need bevels, decals and wear.
   const rise=height*Math.SQRT2/2;
-  const pad=door?107:training?r.detail==='plan'?160:112:wall&&(y===1977||y+h===1977)?112:32;
+  const pad=training?r.detail==='plan'?160:112:wall&&(y===1977||y+h===1977)?112:32;
   if(!onScreen((door?r.cx:x+w/2)+sx*rise,(door?r.cy:y+h/2)-cy*rise,
-    w/2+pad,h/2+pad,sx*rise,-cy*rise))return
+    door?90:w/2+pad,door?90:h/2+pad,sx*rise,-cy*rise))return
  }
  c.save();c.globalAlpha=r.opacity*(r.vehicle?truckFade(r.vehicle):1);
  // A roof can cross the screen edge before its faces and vice versa.
  // Keep extended artwork (signs, emitters and training props) on the
  // original path. Opacity and the actor clipping list still update in full.
- const trim=onScreen&&!training&&!door&&!r.vehicle&&!(wall&&(y===1977||y+h===1977));
+ const trim=onScreen&&!training&&!r.vehicle;
  const up=height*Math.SQRT2/2,ux=sx*up,uy=-cy*up;
  function face(X,Y,dx,dy,len,shade){
-  if(trim&&!onScreen(X+dx*len/2+ux,Y+dy*len/2+uy,
-    dx*len/2+16,dy*len/2+16,ux,uy))return;
+  // The dock lamps extend well beyond their wall faces. Door axes
+  // rotate about the hinge, so both projected half-extents are unsigned.
+  if(trim&&!(wall&&Y===1977&&dy===0)&&!onScreen(X+dx*len/2+ux,Y+dy*len/2+uy,
+    Math.abs(dx)*len/2+16,Math.abs(dy)*len/2+16,ux,uy))return;
   c.save();c.transform(dx,dy,sx*Math.SQRT2,-cy*Math.SQRT2,X,Y);
   if(door&&r.shattered&&len>50){
    c.beginPath();c.rect(0,0,len,height);c.rect(19,40,52,22);c.clip('evenodd')
@@ -10724,6 +10737,8 @@ function structure(r,origin,onScreen){
   if(Math.abs(normal)>.0001)face(hx-v*k,hy+u*k,u,v,90,false);
   let end=along>0?90:0;
   if(Math.abs(along)>.0001)face(hx+u*end+8*v,hy+v*end-8*u,-v,u,16,true);
+  // The access beacon can extend 34 units from the leaf centre.
+  if(trim&&!onScreen(r.cx+2*ux,r.cy+2*uy,54)){c.restore();return}
   lift(height);c.translate(hx,hy);c.rotate(r.angle);
   box(0,-8,90,16,'#271e18');box(1,-7,88,13,'#bc7533');box(1,-5,88,3,'#efa852');
   box(4,-3,82,8,'#63432b');oval(5,0,3,3,'#23292b');box(68,-5,12,9,'#292b29');box(71,-3,15,3,'#e7d9a5');
@@ -12087,7 +12102,7 @@ function lightFace(X,Y,dx,dy,len,height,origin){
  }
  c.restore()
 }
-function stageLights(){
+function stageLights(onScreen){
  if(!op)return;
  c.save();
  // Each emergency fixture is clipped to the room it serves.
@@ -12098,6 +12113,7 @@ function stageLights(){
  let intensity=reduce?.65:.48+.42*(.5+.5*sin(time*(fuse?4:2.1)));
  for(let [zone,[x,y,X,Y]] of rooms.entries()){
  if(!powered(zone)||p.x<x-1100||p.x>X+1100||p.y<y-1100||p.y>Y+1100)continue;
+ if(onScreen&&!onScreen((x+X)/2,(y+Y)/2,(X-x)/2,(Y-y)/2))continue;
  c.save();c.beginPath();c.rect(x+12,y+12,X-x-24,Y-y-24);c.clip();c.globalCompositeOperation='lighter';
  let count=Math.ceil((X-x)/850);
  for(let j=0;j<count;j++){
@@ -12110,7 +12126,8 @@ function stageLights(){
  }
  if(op===3){
  for(let i=0;i<entries.length;i++){
- let a=entryPoint(i);c.globalAlpha=reduce?.45:.48+.25*sin(time*2+i);
+ let a=entryPoint(i);if(onScreen&&!onScreen(a.x,a.y,180))continue;
+ c.globalAlpha=reduce?.45:.48+.25*sin(time*2+i);
  glow(a.x,a.y,180,i%2?'#ffc48585':'#7295ff88')
  }
  }
@@ -12260,7 +12277,7 @@ function scene({distance:d,body,origin},onScreen=screenBounds()){
  const left=max(0,Math.floor(p.x-radius)),top=max(0,Math.floor(p.y-radius));
  const wide=min(MW-left,2*radius),high=min(MH-top,2*radius);
  c.drawImage(map,left,top,wide,high,left,top,wide,high);
- yardRoad(onScreen);drawFreightPads();drawGrilles();drawRipples();stageLights();drawLighting(casters,onScreen);thresholdLights();renderSecurity();drawDevices();
+ yardRoad(onScreen);drawFreightPads(onScreen);drawGrilles(onScreen);drawRipples();stageLights(onScreen);drawLighting(casters,onScreen);thresholdLights(onScreen);renderSecurity(onScreen);drawDevices();
  for(let m of marks)if(onScreen(m.x,m.y,5))local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
@@ -12313,12 +12330,18 @@ function scene({distance:d,body,origin},onScreen=screenBounds()){
  drawClouds();
  if(primed)throwGuide();
  const scenery=drawArchitecture(origin,null,onScreen);
- floorTotes(scenery);
+ floorTotes(scenery,onScreen);
  // Only the inspected leaf fades out of the foreground clipping mask.
  const beyond=probe&&scenery.filter(r=>r!==probe.door);
- for(const f of fixtures)if(!f.exterior&&(f.kind==='light'||f.kind==='breaker')&&dist(f,p)<1150&&!obscured(eyePos,f))
+ // Fixtures are lifted off the floor. Project their anchors before
+ // testing the housing and glow, then build the costly occlusion mask
+ // only for mounts that can actually contribute to this frame.
+ const liftX=sin(p.a)*Math.SQRT2,liftY=-cos(p.a)*Math.SQRT2;
+ for(const f of fixtures)if(!f.exterior&&(f.kind==='light'||f.kind==='breaker')&&dist(f,p)<1150&&
+    onScreen(f.x+liftX*f.z,f.y+liftY*f.z,f.kind==='breaker'?60:152)&&!obscured(eyePos,f))
   drawOccluded(f,scenery,drawFixture);
- for(const cam of security.cameras)if(dist(cam,p)<1150&&!obscured(eyePos,cam))
+ for(const cam of security.cameras)if(dist(cam,p)<1150&&
+    onScreen(cam.pivotX+liftX*82,cam.pivotY+liftY*82,68)&&!obscured(eyePos,cam))
   drawOccluded(cam,scenery,drawCamera);
  for(let e of actors)if(e.hp||!(e.fall>=1)){
  let center=viewpoint(e),x=center.x-eyePos.x,y=center.y-eyePos.y,d=hypot(x,y);

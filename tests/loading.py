@@ -33,6 +33,30 @@ PROFILE = """()=>{
  staffFloor=wrap('workers',staffFloor);
  route=wrap('navigation',route);
  update=wrap('simulation',update);
+ // Time non-overlapping groups in the first live frame only. A canvas
+ // call can flush earlier work, so these measure submission, not GPU cost.
+ // Remove the hook on the first map blit. Roof draws that also use
+ // the map belong to architecture, and combat runs need no hook.
+ const image=ctx.drawImage;
+ function firstFloor(source){
+  if(source!==map)return image.apply(this,arguments);
+  delete ctx.drawImage;
+  const t=now();image.apply(this,arguments);times.floor=now()-t
+ }
+ drawArchitecture=wrap('architecture',drawArchitecture);
+ yardRoad=wrap('surfaces',yardRoad);
+ drawFreightPads=wrap('surfaces',drawFreightPads);
+ drawGrilles=wrap('surfaces',drawGrilles);
+ stageLights=wrap('lighting',stageLights);
+ drawLighting=wrap('lighting',drawLighting);
+ thresholdLights=wrap('lighting',thresholdLights);
+ patrolLights=wrap('lighting',patrolLights);
+ lightFloor=wrap('lighting',lightFloor);
+ rainImpacts=wrap('effects',rainImpacts);
+ yardRain=wrap('effects',yardRain);
+ drawClouds=wrap('effects',drawClouds);
+ intensify=wrap('effects',intensify);
+ updateAudio=wrap('audio',updateAudio);
  window.launchTrial=async (index,turn)=>{
   let rng=67+turn;
   Math.random=()=>((rng=Math.imul(rng,1664525)+1013904223>>>0)/4294967296);
@@ -44,17 +68,22 @@ PROFILE = """()=>{
   mode('ready');openGear(false);frame(last+16);
   await refresh();
   const row={mission:ops[op][0],previewMs,orders:0,layout:0,fixtures:0,
-             squad:0,workers:0,navigation:0,simulation:0};
+             squad:0,workers:0,navigation:0,simulation:0,
+             floor:0,architecture:0,surfaces:0,lighting:0,effects:0,audio:0};
   times=row;
   const before=await refresh();
   start();
   const ready=now();
+  ctx.drawImage=firstFloor;
   frame(last+50);
   const submitted=now();
+  if(ctx.drawImage===firstFloor)throw Error('Missing floor draw');
   times=null;
   const done=await refresh();
   Object.assign(row,{setup:ready-before,frame:submitted-ready,
     wait:done-submitted,total:done-before});
+  row.other=row.frame-row.simulation-row.floor-row.architecture-row.surfaces-
+            row.lighting-row.effects-row.audio;
   if(document.hidden||!document.hasFocus()||state!=='live'||ac.state!=='running')
    throw Error('Inactive deployment');
   if(fixtures.some(f=>f.broken||f.off)||circuits.some(c=>c.lamps.some(f=>!fixtures.includes(f))))
@@ -102,7 +131,8 @@ def run(args):
                 assert states[0] == states[1], (index, turn, 'deployment diverged')
             args.output.write_text(json.dumps(report, indent=2))
             print('Matched', len(missions), 'mission(s) in pair', turn+1, flush=True)
-        for field in ('fixtures', 'workers', 'navigation', 'setup', 'frame', 'wait', 'total'):
+        for field in ('setup', 'simulation', 'floor', 'architecture', 'surfaces', 'lighting',
+                      'effects', 'audio', 'other', 'frame', 'wait', 'total'):
             print(field, [round(median(r[field] for r in rows if r['build'] == i), 2) for i in (0, 1)])
         browser.close()
 

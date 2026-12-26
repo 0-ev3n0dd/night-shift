@@ -16,6 +16,19 @@ CHECK = """()=>{
   samples.push(row)
  }
  samples.push(blocks.find(r=>r.panel),blocks.find(r=>r.type==='wall'&&r.y+r.h===1977),doors[0]);
+ // Offscreen doors and trucks still cast light or leave marks at the edge.
+ for(const turn of [-1.04,.62,1.52]){
+  const door={...doors[0],shattered:turn<0,access:'lock',wedge:{side:-1}};
+  orient(door,turn);samples.push(door)
+ }
+ if(!traffic.truck)truckAtGate();
+ const truck=traffic.truck;
+ truck.brake=truck.priority=true;
+ truck.y=truck.lane.stop;
+ for(const part of truck.parts){
+  part.y=truck.y+(part.cab?132:0);
+  samples.push(part)
+ }
  const view=document.createElement('canvas'),w=view.width=128,h=view.height=96;
  c=view.getContext('2d',{willReadFrequently:true});
  const original=box;
@@ -28,7 +41,7 @@ CHECK = """()=>{
    const scale=turn%2?1.6:.83;
    const lift=coverHeight(r)*Math.SQRT2*pitch()*scale;
    for(const [x,y] of [[-42,70],[w+42,70],[65,-18],[65,h+17],[65,h+lift-7],
-                        [65,h+lift+35],[44,56]]){
+                        [65,h+lift+35],[-120,70],[w+120,70],[44,56]]){
     const paint=bounded=>{
      c.resetTransform();c.clearRect(0,0,w,h);
      c.translate(x+.25,y+.75);c.scale(scale,scale*pitch());c.rotate(-p.a);

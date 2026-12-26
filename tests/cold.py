@@ -165,7 +165,8 @@ def run(args):
                 args.output.write_text(json.dumps(report, indent=2))
         server.shutdown()
     for key in ('menu', 'menuDraw', 'ready', 'longest', 'context', 'fill',
-                'firstBatch', 'laterBatch', 'transfer', 'setup', 'simulation', 'frame', 'wait', 'total',
+                'firstBatch', 'laterBatch', 'transfer', 'setup', 'simulation', 'floor', 'surfaces',
+                'architecture', 'lighting', 'effects', 'audio', 'other', 'frame', 'wait', 'total',
                 'peakReadyMiB', 'peakReturnMiB'):
         medians = []
         for b in (0, 1):
