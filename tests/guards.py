@@ -85,6 +85,14 @@ def check_crouch(page):
         enemies=[g];
         Object.assign(p,{x:1100,y:py,a:0});
         Object.assign(g,{x:1110,y,a:PI,duck:1});
+        // A randomized Dispatch worker can be closer than the guard.
+        // Check that interception explicitly, then isolate the desk.
+        if(py===735&&y===455){
+          const worker={x:1110,y:690,hp:100,civilian:true,duck:0};
+          civilians=[worker];
+          if(frameAim(0).body!==worker)throw Error('Laser skipped a closer worker')
+        }
+        civilians=[];
         const aim=frameAim(.01);
         const visible=guardVisible(g,10,y-py,dist(p,g));
         shoot();
