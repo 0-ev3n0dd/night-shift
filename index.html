@@ -418,6 +418,14 @@ function* paintGround(){
 let artSeed=78;
 const rand=()=>(artSeed=artSeed*16807%2147483647)/2147483647;
 
+// Keep the first opaque fill whole so the browser can discard the
+// previous contents. Split later blends without shifting pattern origin.
+function* bands(ink){
+ for(let y=0;y<MH;y+=128){
+  box(0,y,MW,min(128,MH-y),ink);
+  yield (y/128)%16===15
+ }
+}
 box(0,0,MW,MH,'#38464e');
 for(let [x,y,X,Y,title,col] of rooms)box(x,y,X-x,Y-y,col);
 yield;
@@ -453,7 +461,8 @@ for(const [x,y,length,a] of [[3170,180,3660,0],[3310,1790,3580,-PI/2],
  [805,3790,1710,-PI/2],[6980,180,1940,0],[9480,180,6390,0],[11840,180,6390,0],
  [3180,3970,8590,-PI/2],[7090,2090,4640,-PI/2],[4700,4180,2390,0],[7090,4200,2350,0],
  [280,6630,11400,-PI/2]]){
- yield;local(x,y,a,()=>{
+ yield;
+ local(x,y,a,()=>{
  box(-101,0,202,length,'#0b151d34');
  for(const side of [-1,1]){
   box(side*94,0,3,length,laneInk);
@@ -646,23 +655,26 @@ yield;
 const grain=document.createElement('canvas');grain.width=grain.height=512;
 const texture=grain.getContext('2d'),specks=texture.createImageData(512,512);
 for(let i=0;i<specks.data.length;i+=4){
+ if(!(i%131072))yield;
  const v=rand()<.5?0:255;
  specks.data[i]=specks.data[i+1]=specks.data[i+2]=v;specks.data[i+3]=rand()*33
 }
 texture.putImageData(specks,0,0);
-box(0,0,MW,MH,c.createPattern(grain,'repeat'));
+yield* bands(c.createPattern(grain,'repeat'));
 grain.width=0;
 }
 yield;
-box(0,0,MW,MH,'#07111c60');
+yield* bands('#07111c60');
 c.globalCompositeOperation='lighter';
 for(let [x,y] of [[400,1980],[2700,1980],[1100,1980],[2100,1980],[320,831],[2880,831],[990,280],[2500,280],[105,190],[3110,2400],
  [3486,820],[4210,1596],[4948,1596],[6040,323],[6260,1596],[6880,1140],[6500,2282],[5900,3616],
  [4320,3310],[3780,2704],[952,3276],[1360,2840],[3620,1924],[4550,3250],[4850,3576],[2870,3336],[5020,2696],
  ...districts.flatMap(({bounds:[x,y,X,Y]})=>[[x+92,y-16],[X-92,Y+16]])]){
+ yield;
  glow(x,y+35,202,'#ff921e58');glow(x,y,68,'#ff7912a0');glow(x,y,22,'#ffad44');box(x-15,y-2,30,5,'#fff4cc')
 }
 for(let [x,y] of [[1285,2320],[1975,2210],[150,870],[3060,840],[1570,170],[1600,2400],...rooms.map(([x,y,X,Y])=>[(x+X)/2,(y+Y)/2]),[740,914],[2430,914],[1600,1800],[1100,1820],[2100,1820]]){
+ yield;
  glow(x,y,290,'#489fff46');glow(x,y,110,'#68c7ff26')
 }
 }
@@ -673,7 +685,10 @@ function prepareGround(budget=Infinity){
  c=map.getContext('2d');
  try{
   do{
-   if(groundJob.next().done){groundJob=null;break}
+   const step=groundJob.next();
+   if(step.done){groundJob=null;break}
+   // Deferred canvas work may cost far more than command submission.
+   if(step.value&&budget!==Infinity)break
   }while(performance.now()<stop)
  }finally{c=previous}
 }
@@ -10442,10 +10457,17 @@ function structure(r,origin,onScreen){
   const rise=height*Math.SQRT2/2;
   const pad=door?107:training?r.detail==='plan'?160:112:wall&&(y===1977||y+h===1977)?112:32;
   if(!onScreen((door?r.cx:x+w/2)+sx*rise,(door?r.cy:y+h/2)-cy*rise,
-    w/2+Math.abs(sx)*rise+pad,h/2+Math.abs(cy)*rise+pad))return
+    w/2+pad,h/2+pad,sx*rise,-cy*rise))return
  }
  c.save();c.globalAlpha=r.opacity*(r.vehicle?truckFade(r.vehicle):1);
+ // A roof can cross the screen edge before its faces and vice versa.
+ // Keep extended artwork (signs, emitters and training props) on the
+ // original path. Opacity and the actor clipping list still update in full.
+ const trim=onScreen&&!training&&!door&&!r.vehicle&&!(wall&&(y===1977||y+h===1977));
+ const up=height*Math.SQRT2/2,ux=sx*up,uy=-cy*up;
  function face(X,Y,dx,dy,len,shade){
+  if(trim&&!onScreen(X+dx*len/2+ux,Y+dy*len/2+uy,
+    dx*len/2+16,dy*len/2+16,ux,uy))return;
   c.save();c.transform(dx,dy,sx*Math.SQRT2,-cy*Math.SQRT2,X,Y);
   if(door&&r.shattered&&len>50){
    c.beginPath();c.rect(0,0,len,height);c.rect(19,40,52,22);c.clip('evenodd')
@@ -10618,6 +10640,7 @@ function structure(r,origin,onScreen){
  let src=r.source||r;
  if(Math.abs(cy)>.0001&&(cy>0?y+h===src.y+src.h:y===src.y))face(x,cy>0?y+h:y,1,0,w,false);
  if(Math.abs(sx)>.0001&&(sx>0?x===src.x:x+w===src.x+src.w))face(sx>0?x:x+w,y,0,1,h,true);
+ if(trim&&!onScreen(x+w/2+2*ux,y+h/2+2*uy,w/2+12,h/2+12)){c.restore();return}
  c.save();lift(height);
  if(door){box(x,y,w,h,'#442f20');box(x+2,y+2,w-4,h-4,'#eda940')}
  else {
@@ -12009,9 +12032,12 @@ function objectiveStrip(){
 function screenBounds(){
  const {a,b,c:u,d,e,f}=c.getTransform(),w=c.canvas.width,h=c.canvas.height;
  const ax=Math.abs(a),ay=Math.abs(b),bx=Math.abs(u),by=Math.abs(d);
- return (x,y,rx,ry=rx)=>{
+ return (x,y,rx,ry=rx,upX=0,upY=0)=>{
+  // Project the lift vector as a single segment. Its horizontal component
+  // cancels when the camera and the architecture share the same heading.
   const X=a*x+u*y+e,Y=b*x+d*y+f;
-  const dx=ax*rx+bx*ry+3,dy=ay*rx+by*ry+3;
+  const dx=ax*rx+bx*ry+Math.abs(a*upX+u*upY)+3;
+  const dy=ay*rx+by*ry+Math.abs(b*upX+d*upY)+3;
   return X>=-dx&&X<=w+dx&&Y>=-dy&&Y<=h+dy
  }
 }

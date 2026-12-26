@@ -20,6 +20,22 @@ MENU = """()=>{
  window.nextPaint=paint;
  Math.random=()=>.42;
  window.boot={menu:0,ready:0,longest:0,frames:0};
+ // Observe timer callbacks without forcing a pixel readback or changing
+ // when the next batch is scheduled. Chromium can rasterize after return.
+ const timer=window.setTimeout.bind(window);
+ Object.assign(boot,{batches:0,firstBatch:0,longestBatch:0,laterBatch:0,work:0});
+ window.setTimeout=(fn,ms,...args)=>{
+  if(fn.name!=='scheduleGround')return timer(fn,ms,...args);
+  return timer(()=>{
+   const start=performance.now();
+   fn(...args);
+   const duration=performance.now()-start;
+   if(!boot.batches++)boot.firstBatch=duration;
+   else boot.laterBatch=Math.max(boot.laterBatch,duration);
+   boot.longestBatch=Math.max(boot.longestBatch,duration);
+   boot.work+=duration
+  },ms)
+ };
  let previous;
  window.requestAnimationFrame=fn=>{
    if(fn.name!=='frame')return paint(fn);
@@ -96,7 +112,7 @@ def run(args):
                 assert states[0] == states[1], ('deployment diverged', index)
                 args.output.write_text(json.dumps(report, indent=2))
         server.shutdown()
-    for key in ('menu', 'ready', 'setup', 'simulation', 'frame', 'wait', 'total'):
+    for key in ('menu', 'ready', 'longest', 'firstBatch', 'laterBatch', 'setup', 'simulation', 'frame', 'wait', 'total'):
         print(key, [round(median(row[key] for row in rows if row['build'] == b), 2) for b in (0, 1)])
 
 

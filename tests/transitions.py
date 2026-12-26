@@ -26,14 +26,35 @@ STAGES = """()=>{
  update=timed('simulation',update);
  updateAudio=timed('audio',updateAudio);
  scene=timed('scene',scene);
- drawArchitecture=timed('architecture',drawArchitecture);
+ // Restrict object and mask timers to the architecture pass. Guards
+ // and devices use the same clipper later in the scene.
+ let inside=false;
+ const architecture=drawArchitecture;
+ drawArchitecture=timed('architecture',(...args)=>{
+  inside=true;
+  try{return architecture(...args)}finally{inside=false}
+ });
+ const within=(name,raw)=>{
+  const measure=timed(name,raw);
+  return (...args)=>inside?measure(...args):raw(...args)
+ };
+ structure=within('structures',structure);
+ const clip=drawOccluded;
+ drawOccluded=(...args)=>{
+  if(!inside)return clip(...args);
+  const start=clock(),rendered=row.objects;
+  clip(...args);
+  row.clipping+=clock()-start-(row.objects-rendered)
+ };
+ drawCase=within('objects',drawCase);
+ drawMag=within('objects',drawMag);
  patrolLights=timed('patrol',patrolLights);
  yardRain=timed('rain',yardRain);
  intensify=timed('optics',intensify);
  window.stages=[];
  frame=now=>{
   const start=clock();
-  row={simulation:0,audio:0,scene:0,architecture:0,patrol:0,rain:0,optics:0};
+  row={simulation:0,audio:0,scene:0,architecture:0,structures:0,clipping:0,objects:0,patrol:0,rain:0,optics:0};
   frameRaw(now);
   row.callback=clock()-start;
   row.draw=row.callback-row.simulation-row.audio;
