@@ -1482,8 +1482,9 @@ function caseSolid(b,r,previous){
  if(previous>=top-.001&&Math.abs(x)<=w&&Math.abs(y)<=h)return r;
  if(b.h>=top||previous>=top-.001)return;
  const side=ex<ey,sign=(side?x:y)<0?-1:1;
- // Only a face moving toward this case transfers door momentum.
- const speed=door&&!side?min(148,(r.angularSpeed||0)*sign*(x+45)):0;
+ // Only a face moving toward this case transfers momentum.
+ const speed=side?0:door?min(148,(r.angularSpeed||0)*sign*(x+45)):
+  r.vehicle?sign*r.vehicle.speed*(r.vehicle.phase==='reverse'?-1:1):0;
  deflectCase(b,sign*(side?u:-v),sign*(side?v:u),min(ex,ey),surfaceKind(r),max(0,speed))
 }
 function casePair(a,b){
@@ -1542,6 +1543,8 @@ const caseCells=new Map(),emptyCell=[];
 function indexCaseWorld(){
  caseWorld=solid;caseCells.clear();
  for(const r of solid){
+  // Trucks arrive after this index is built and cross many cells.
+  if(r.vehicle)continue;
   const door=r.type==='door';
   // Allow for the case radius and small pushes from neighbouring faces.
   const x=door?r.hx-91:r.x,y=door?r.hy-91:r.y;
@@ -1552,6 +1555,26 @@ function indexCaseWorld(){
     if(!caseCells.has(key))caseCells.set(key,[]);
     caseCells.get(key).push(r)
    }
+ }
+}
+// Flat bounds avoid fetching a heterogeneous case or fragment for each
+// distant pair. Refresh moved centres immediately to preserve chain reactions.
+const caseX=new Float64Array(caseLimit),caseY=new Float64Array(caseLimit);
+function collideCases(){
+ const n=casings.length;
+ let radius=0;
+ for(let i=0;i<n;i++){
+  const b=casings[i];caseX[i]=b.x;caseY[i]=b.y;radius=max(radius,b.r)
+ }
+ for(let i=0;i<n;i++){
+  const a=casings[i];if(a.asleep)continue;
+  const reach=a.r+radius;
+  for(let j=0;j<n;j++){
+   if(i===j||Math.abs(a.x-caseX[j])>=reach||Math.abs(a.y-caseY[j])>=reach)continue;
+   const b=casings[j];if(j<i&&!b.asleep)continue;
+   casePair(a,b);caseX[j]=b.x;caseY[j]=b.y
+  }
+  caseX[i]=a.x;caseY[i]=a.y
  }
 }
 function tickCases(dt){
@@ -1565,6 +1588,7 @@ function tickCases(dt){
  if(!casings.length)return;
  if(caseWorld!==solid)indexCaseWorld();
  const moving=training?[]:doors.filter(d=>d.moving||d.angularSpeed);
+ const truck=traffic?.truck;
  const actors=training?[p]:[p,...enemies,...civilians];
  // Share a broad-phase test between cases on the same patch of ground.
  // Rebuild each tick because boots move even when the brass has settled.
@@ -1583,6 +1607,7 @@ function tickCases(dt){
   for(const o of contacts)caseActor(b,o);
   if(b.asleep){
    for(const d of moving)if(touches(b.x,b.y,d,b.r))caseSolid(b,d,b.h);
+   if((b.onTruck&&truck?.phase!=='dock')||(truck?.speed&&touches(b.x,b.y,truck,b.r)))b.asleep=false;
    if(b.asleep)continue
   }
   const previous=b.h;
@@ -1595,7 +1620,12 @@ function tickCases(dt){
    const top=caseSolid(b,r,previous);
    if(top)support=top
   }
+  // The truck is appended after all fixed solids. Preserve that order.
+  if(truck&&touches(b.x,b.y,truck,b.r))for(const r of truck.parts){
+   if(touches(b.x,b.y,r,b.r)&&caseSolid(b,r,previous))support=r
+  }
   const ground=support?coverHeight(support):0;
+  b.onTruck=!!support?.vehicle;
   b.floor=ground;
   if(b.h<=ground&&b.vz<=0){
    const material=support?surfaceKind(support):footSurface(b);
@@ -1619,11 +1649,7 @@ function tickCases(dt){
    }
   }else b.roll+=dt*b.spin*.73
  }
- // Sleeping pairs cost nothing until one is disturbed.
- for(let i=0;i<casings.length;i++){
-  const a=casings[i];if(a.asleep)continue;
-  for(let j=0;j<casings.length;j++)if(j!==i&&(j>i||casings[j].asleep))casePair(a,casings[j])
- }
+ if(casings.length>1)collideCases()
 }
 function drawCase(b){
  c.save();lift(b.h);c.translate(b.x,b.y);c.rotate(b.angle);
@@ -5173,12 +5199,22 @@ function localSolids(x,y,range){
  }
  return nearby
 }
+// A route shortcut keeps clear of surrendered guards too. Actual body
+// collision includes the player, but allows passing a surrendered guard.
+function actorInWay(actor,x,y,r,includePlayer){
+ if(includePlayer&&actor!==p&&p.hp&&!surrendered(p)&&hypot(p.x-x,p.y-y)<r)return true;
+ for(const b of enemies){
+  if(b===actor||!b.hp||Math.abs(b.x-x)>=r||Math.abs(b.y-y)>=r)continue;
+  if((!includePlayer||!surrendered(b))&&hypot(b.x-x,b.y-y)<r)return true
+ }
+ return false
+}
 function move(o,x,y){
  let startX=o.x,startY=o.y;
  for(let k of ['x','y']){
  let prev=o[k];o[k]+=k==='x'?x:y;
  if((o!==p&&p.action?.vault&&vaultDistance(p.action,o.x,o.y)<32)||
-    localSolids(o.x,o.y,15).some(r=>touches(o.x,o.y,r,15))||!training&&[p,...enemies].some(b=>b!==o&&b.hp&&!surrendered(b)&&hypot(b.x-o.x,b.y-o.y)<32))o[k]=prev
+    localSolids(o.x,o.y,15).some(r=>touches(o.x,o.y,r,15))||!training&&actorInWay(o,o.x,o.y,32,true))o[k]=prev
  }
  o.mx=o.x-startX;o.my=o.y-startY
 }
@@ -6760,6 +6796,20 @@ const portals=doors.map(d=>{
  let x=d.x+d.w/2,y=d.y+d.h/2;
  return {x,y,d,rooms:[room(point(x-20,y-20)),room(point(x+20,y+20))]}
 });
+// Gate centres are fixed even while the leaves move. Each walking actor
+// only needs the original-order candidates within 142 of its tile.
+const walkingGates=new Map(),noGates=[];
+for(const gate of portals){
+ for(let x=Math.floor((gate.x-142)/256);x<=Math.floor((gate.x+142)/256);x++)
+  for(let y=Math.floor((gate.y-142)/256);y<=Math.floor((gate.y+142)/256);y++){
+   const key=x+128*y;
+   if(!walkingGates.has(key))walkingGates.set(key,[]);
+   walkingGates.get(key).push(gate)
+  }
+}
+function gatesInReach(e){
+ return walkingGates.get(Math.floor(e.x/256)+128*Math.floor(e.y/256))||noGates
+}
 const exteriorDoors=portals.filter(g=>g.rooms.some(r=>r>=yard));
 const fixedLinks=portals.concat(passages.map(({x,y,vertical})=>({x,y,rooms:[sector(x-18,y-18),sector(x+18,y+18)]})),
  [{x:220,y:210,rooms:[yard+1,yard+2]},{x:3000,y:210,rooms:[yard+1,yard+3]},{x:220,y:2070,rooms:[yard,yard+2]},{x:3000,y:2070,rooms:[yard,yard+3]}]);
@@ -6815,7 +6865,11 @@ for(const d of doors){
 }
 function nearbyDoors(cell){return cell.gates||noDoors}
 function blocked(cell,actor){
- return truckBlocks(cell)||nearbyDoors(cell).some(d=>(d.access||wedgeKnown(d,actor)||d.open&&!d.moving)&&touches(cell.x,cell.y,d,16))
+ if(truckBlocks(cell))return true;
+ if(cell.gates)for(const d of cell.gates){
+  if((d.access||wedgeKnown(d,actor)||d.open&&!d.moving)&&touches(cell.x,cell.y,d,16))return true
+ }
+ return false
 }
 function closestCell(pt){
  let base=Math.floor(pt.y/20)*strideN+Math.floor(pt.x/20),best,score=Infinity;
@@ -6829,24 +6883,36 @@ function closestCell(pt){
  }
  return best
 }
-const routeParents=new Int32Array(cells.length);
+// Search scratch is synchronous. A generation also marks rejected cells:
+// doors, wedges, trucks and actor positions are fixed during a single BFS.
+const routeParents=new Int32Array(cells.length),visited=new Uint32Array(cells.length);
+const routeQueue=[];
+let searchId=0;
+function beginPath(start){
+ searchId=(searchId+1)>>>0;
+ if(!searchId){visited.fill(0);searchId=1}
+ visited[start.i]=searchId;routeParents[start.i]=-1;
+ routeQueue[0]=start;
+ return searchId
+}
 function route(e,goal,interior=e.task==="patrol"||e.task==="courier"){
  let start=closestCell(e),end=closestCell(goal);
  if(!start||!end)return [];
  // Only a route contained in the west terminal must stay indoors.
  interior=interior&&room(e)<terminalRooms&&room(goal)<terminalRooms;
- const parent=routeParents;parent.fill(0);
- let queue=[start],best=start,score=Infinity;
- parent[start.i]=-1;
+ const parent=routeParents,queue=routeQueue,id=beginPath(start);
+ let count=1,best=start,score=Infinity;
  // Replan around operators only after a real obstruction, not every frame.
  let avoid=e.detour>time?enemies.filter(b=>b!==e&&b.hp&&dist(e,b)<110):[];
- for(let i=0;i<queue.length;i++){
+ for(let i=0;i<count;i++){
   let a=queue[i],cost=(end.x-a.x)**2+(end.y-a.y)**2;
   if(cost<score){best=a;score=cost}
   if(!cost)break;
   for(let b of a.links){
-   if(parent[b.i]||(interior&&b.zone>=terminalRooms)||blocked(b,e)||avoid.length&&avoid.some(o=>dist(b,o)<35))continue;
-   parent[b.i]=a.i;queue.push(b)
+   if(visited[b.i]===id)continue;
+   visited[b.i]=id;
+   if((interior&&b.zone>=terminalRooms)||blocked(b,e)||avoid.length&&avoid.some(o=>dist(b,o)<35))continue;
+   parent[b.i]=a.i;queue[count++]=b
   }
  }
  let path=[];
@@ -7181,14 +7247,14 @@ function walkRoute(e,dt,speed,aim){
    let clear=true;
    for(let j=1;j<=n&&clear;j++){
     let x=e.x+dx*j/n,y=e.y+dy*j/n;
-    clear=!(e.task==='cover'&&hypot(x-e.memory.x,y-e.memory.y)<72)&&!localSolids(x,y,16).some(r=>touches(x,y,r,16))&&!enemies.some(b=>b!==e&&b.hp&&hypot(x-b.x,y-b.y)<33)
+    clear=!(e.task==='cover'&&hypot(x-e.memory.x,y-e.memory.y)<72)&&!localSolids(x,y,16).some(r=>touches(x,y,r,16))&&!actorInWay(e,x,y,33,false)
    }
    if(clear){e.path.splice(0,i);break}
   }
  }
  let target=e.path[0];
- for(let gate of portals){
-  let d=gate.d;
+ for(const gate of gatesInReach(e)){
+  const d=gate.d;
   if(d.access||wedgeKnown(d,e)||dist(gate,e)>142)continue;
   // Give a crossing guard the doorway. The oncoming guard clears the
   // swing by waiting beside the latch, not in the middle of the opening.
@@ -7257,13 +7323,13 @@ function acousticField(origin){
   for(const [i,g] of portals.entries())for(const n of g.rooms)portals.byZone[n].push(i)
  }
  let cost=portals.map(g=>g.rooms.includes(src)?dist(origin,g):Infinity);
- let done=new Set();
+ const done=new Uint8Array(portals.length);
  for(let pass=0;pass<portals.length;pass++){
   let j=-1;
-  for(let i=0;i<cost.length;i++)if(!done.has(i)&&(j<0||cost[i]<cost[j]))j=i;
-  done.add(j);
+  for(let i=0;i<cost.length;i++)if(!done[i]&&(j<0||cost[i]<cost[j]))j=i;
+  done[j]=1;
   let g=portals[j];if(g.d)cost[j]+=g.d.ruined?15:145-130*Math.abs(sin(g.d.turn));
-  for(const n of g.rooms)for(const i of portals.byZone[n])if(!done.has(i))
+  for(const n of g.rooms)for(const i of portals.byZone[n])if(!done[i])
    cost[i]=min(cost[i],cost[j]+dist(g,portals[i]))
  }
  function direct(e){
@@ -7323,24 +7389,35 @@ const flankDepths=new Uint16Array(cells.length);
 function flankPlan(e,at,axis,avoidGate){
  let start=closestCell(e);if(!start)return null;
  const parent=routeParents,depths=flankDepths,zone=room(at);
- parent.fill(0);parent[start.i]=-1;depths[start.i]=0;
- let queue=[start],best=null,score=Infinity;
- const separation=min(170,dist(e,at)*.8);
+ const queue=routeQueue,id=beginPath(start);
+ depths[start.i]=0;
+ let count=1,best=null,score=Infinity;
+ const separation=min(170,dist(e,at)*.8)**2;
  const gates=portals.filter(g=>Math.abs(at.x-g.x)<515&&Math.abs(at.y-g.y)<515);
- for(let i=0;i<queue.length;i++){
-  let a=queue[i],len=depths[a.i],dx=a.x-at.x,dy=a.y-at.y,r=hypot(dx,dy);
-  if(len>73)continue;
-  let dot=(axis.x*dx+axis.y*dy)/(r||1);
-  if(r>=190&&r<430&&dot<.45&&a.zone===zone&&
-    !occupied(e,a)&&!gates.some(g=>(g.x-a.x)**2+(g.y-a.y)**2<85**2)){
-   let sight=clearView(a,at);
-   let value=len*17+Math.abs(r-283)*.56+Math.abs(dot+.25)*270+(sight?0:390);
-   if(value<score){best=a;score=value}
+ for(let i=0;i<count;i++){
+  const a=queue[i],len=depths[a.i],dx=a.x-at.x,dy=a.y-at.y;
+  // FIFO depth never decreases and all scoring penalties are nonnegative.
+  if(len*17>=score)break;
+  // One grid step closes at most 20 units on either axis. Don't expand
+  // a branch that cannot reach the outer radius within the 73-step limit.
+  if(max(Math.abs(dx),Math.abs(dy))>=430+(73-len)*20)continue;
+  if(a.zone===zone&&Math.abs(dx)<430&&Math.abs(dy)<430){
+   const r=hypot(dx,dy),dot=(axis.x*dx+axis.y*dy)/(r||1);
+   if(r>=190&&r<430&&dot<.45){
+    let value=len*17+Math.abs(r-283)*.56+Math.abs(dot+.25)*270;
+    if(value<score&&!gates.some(g=>(g.x-a.x)**2+(g.y-a.y)**2<85**2)&&!occupied(e,a)){
+     if(!clearView(a,at))value+=390;
+     if(value<score){best=a;score=value}
+    }
+   }
   }
-  for(let b of a.links){
-   if(parent[b.i]||blocked(b,e)||(b.x-at.x)**2+(b.y-at.y)**2<separation**2)continue;
-   if(avoidGate&&dist(b,avoidGate)<72)continue;
-   parent[b.i]=a.i;depths[b.i]=len+1;queue.push(b)
+  if(len>=73)continue;
+  for(const b of a.links){
+   if(visited[b.i]===id)continue;
+   visited[b.i]=id;
+   if(blocked(b,e)||(b.x-at.x)**2+(b.y-at.y)**2<separation)continue;
+   if(avoidGate&&Math.abs(b.x-avoidGate.x)<72&&dist(b,avoidGate)<72)continue;
+   parent[b.i]=a.i;depths[b.i]=len+1;queue[count++]=b
   }
  }
  if(!best)return null;
@@ -11330,7 +11407,8 @@ function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80
   let b=atan2(across,along);
   if(Math.abs(b)<width)angles.push(b-.00001,b,b+.00001)
  }
- for(let r of solid){
+ // The corner test admits a transverse offset of up to 45% of depth.
+ for(const r of localSolids(origin.x,origin.y,(reach+3)*1.1)){
   if(r.type==='door'){
    const pane=r.shattered&&origin.z>40&&origin.z<62&&r.access!=='sealed';
    for(let x of pane?[0,19,71,90]:[0,90])for(let y of [-8,8])corner(r.hx+r.u*x-r.v*y,r.hy+r.v*x+r.u*y)
