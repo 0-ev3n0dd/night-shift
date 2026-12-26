@@ -128,11 +128,12 @@ with sync_playwright() as runner:
       start();Object.assign(w,{x:1590,y:1630});w.nextPlan=Infinity;
       run(14);check(!w.maintenance&&!hostage.maintenance&&!powered(grid.zone),'remote assignment');
       start();
-      const cell=closestCell(f),links=cell.links;
-      const inbound=links.map(q=>[q,q.links]);
-      for(const [q] of inbound)q.links=q.links.filter(n=>n!==cell);
+      const cell=closestCell(f);
+      // Override only the inbound cells, leaving their shared offsets intact.
+      const inbound=cell.links.map(q=>[q,q.steps]);
+      for(const [q] of inbound)q.steps=q.steps.filter(offset=>q.i+offset!==cell.i);
       run(10);check(!powered(grid.zone)&&!grid.outage.technician,'unreachable panel');
-      for(const [q,edges] of inbound)q.links=edges;
+      for(const [q,edges] of inbound)q.steps=edges;
       until(()=>powered(grid.zone),85,'retry after access restored');
 
       start();atPanel();reset();
