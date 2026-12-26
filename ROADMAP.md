@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 82 — Long-session frame stall diagnostics
+**Current milestone** — Phase 5C, Step 83 — Real-time long-session validation
 
 **Deployed** — [Step 77, PR #96](https://github.com/0-ev3n0dd/night-shift/pull/96) shipped shared navigation offsets and the mission-specific deployment check. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51993300796) succeeded at `a00ec01`.
 
-**In review** — [PR #97](https://github.com/0-ev3n0dd/night-shift/pull/97) covers Steps 78–82. Roof sampling and guard setup work decreased. [Step 82](docs/step82.md) records the worst slow frames in opt-in reports. All 36 entry images and 42 rendered frames matched Step 77. Combat p95 was higher on the branch in both orders.
+**In review** — [PR #97](https://github.com/0-ev3n0dd/night-shift/pull/97) covers Steps 78–83. [The offline session](docs/step83.md) ran 90 seconds with 1,166 measured intervals and uninterrupted audio. Median frame spacing stayed at 67 ms. Later p95 rose from 100 to 117 ms on this software renderer.
 
-**Resume here** — Step 83 · Real-time long-session validation. Exercise the new report on the browser's refresh clock across both sides of a minute. Include rain, night vision, gunfire, audio and a standalone offline check. Keep accelerated hardware testing open until verified. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted checks.
+**Resume here** — Step 84 · Repeated combat and release assessment. Compare the same packed game and Step 77 over four more sustained pairs on reused pages, with alternating order, replay and hub transitions. Check whether the p95 concern repeats and separate software results from physical-device validation. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted checks.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -157,7 +157,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 80. Phase 5C roof rendering and deferred canvas work (in review, hardware checks open).
 81. Phase 5C repeated mission setup and guard simulation (in review).
 82. Phase 5C long-session frame stall diagnostics (in review).
-83. Phase 5C real-time long-session validation (next).
+83. Phase 5C real-time long-session validation (in review, hardware checks open).
+84. Phase 5C repeated combat and release assessment (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -471,5 +472,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 80 — Roof rendering and deferred canvas work | [Traces and paired checks](docs/step80.md) showed that omitting roof samples shifted work into the browser commit. Tightened the raised surface bounds. Checked 345,600 projections, 1,620 rendered edges, 36 entries and 42 sampled frames. Both combat medians improved, p95 was mixed. Software rendering only. In review. Step 81 investigates repeat setup and simulation stalls. |
 | [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 81 — Repeated deployment and guard simulation | [96 CPU pairs and 72 windowed deployments](docs/step81.md) matched on state. Median squad cost fell from 2.45 to 1.70 ms. Whole deployment medians increased slightly. All 36 images and 144 cumulative deployment pairs matched. In review. Step 82 targets longer sessions and stall reports. |
 | [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 82 — Long-session frame stall diagnostics | [Local reports](docs/step82.md) retain at most ten intervals. Verified download, reset, minute boundary, pause exclusion and compatibility. All 36 entries and 42 sampled images matched Step 77. Both combat p95 comparisons were slower on the branch. In review. Step 83 tests the new data on a real refresh clock. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 83 — Real-time long-session validation | [90-second check](docs/step83.md) measured 1,166 intervals with 54 shots, 1,167 running audio frames and no stopped frames. Verified export, profile isolation and bounded data. Software only. In review. Step 84 compares repeated combat cycles. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

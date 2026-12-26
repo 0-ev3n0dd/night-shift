@@ -152,11 +152,57 @@ MISSION_RUN = """
 """
 
 
-def transition_script(missions):
+# Use the browser's animation timestamps. The fixed-delta combat tests
+# cannot measure the first-minute boundary at actual wall-clock speed.
+LONG_RUN = """
+   lockView=()=>{};
+   const init=INIT_FN,setup=SETUP_FN;
+   results.build='BUILD_HASH';
+   await init(false);
+   while(groundJob)await new Promise(nextPaint);
+   setup('firefight');muted=false;
+   squall.duration=120;
+   startTrial();
+   const next=()=>new Promise(nextPaint);
+   const begin=await next();
+   let now=begin;
+   last=begin;
+   for(;;){
+    check();
+    if(state!=='live'||document.hidden||!document.hasFocus())throw Error('Window inactive');
+    const elapsed=now-begin;
+    goggles=elapsed%30000>=15000;lamp=!goggles;
+    fire=elapsed%3000<220;
+    if(!ammo&&!reload)loadGun();
+    p.a=.31*sin(elapsed*.00134);
+    frame(now);
+    if(elapsed>=90000)break;
+    now=await next()
+   }
+   if(!frameLog||stats.fired<10||!rainAt(p.x)||!frameLog.running)
+    throw Error('Incomplete combat or audio');
+   results.durationMs=frameLog.elapsed;
+   results.shots=stats.fired;
+   results.frameMs=frameReport();
+   results.stalls=frameLog.stalls;
+   results.resources=resourceReport();
+   for(const [id,label] of [['first','First minute'],['later','Last 30 s'],['night','Night vision'],['gunfire','Gunfire']]){
+    const data=results.frameMs[id];
+    if(!data)throw Error('No samples for '+label);
+    const row=table.tBodies[0].insertRow();
+    for(const value of [label,data.samples,data.median,data.p95])
+     row.insertCell().textContent=value
+   }
+   heading.textContent='90-second frame check';
+   message.textContent='Intervals are in milliseconds. Lower is smoother. A value of 500 covers 500 ms or longer. Save the report for the five longest intervals of at least 50 ms in each period.';
+"""
+
+
+def transition_script(missions, long_session=False):
     from session import INIT
     from transitions import CYCLE, STAGES
 
-    script = TRANSITION_RUN
+    script = LONG_RUN.replace('SETUP_FN', SETUP) if long_session else TRANSITION_RUN
     if missions:
         from loading import PROFILE
         script = MISSION_RUN.replace('PROFILE_FN', PROFILE).replace('STAGES_FN', STAGES)
@@ -164,7 +210,7 @@ def transition_script(missions):
     return code.replace('BUILD_HASH', sha256(GAME.read_bytes()).hexdigest())
 
 
-def export(path, transitions=False, missions=False):
+def export(path, transitions=False, missions=False, long_session=False):
     if path.exists():
         raise FileExistsError(path)
     html = GAME.read_text()
@@ -173,8 +219,12 @@ def export(path, transitions=False, missions=False):
     if not found or '<script>\n\'use strict\';' not in before:
         raise ValueError('Game bootstrap changed')
     panel = PANEL
-    if transitions or missions:
-        if missions:
+    if transitions or missions or long_session:
+        if long_session:
+            title = '90-second frame check'
+            details = 'Compare the first minute with the last 30 seconds in a rainy firefight. Night vision switches every 15 seconds.'
+            columns = ['Period', 'Frames', 'Median', 'p95']
+        elif missions:
             title = 'Mission and combat check'
             details = 'Test all four deployments and 240 frames of sustained combat.'
             columns = ['Mission', 'Setup', 'Frame', 'Total']
@@ -203,7 +253,7 @@ def export(path, transitions=False, missions=False):
  last=weather=0;''')
     before = before.replace("<script>\n'use strict';", panel + "<script>\n'use strict';" + startup)
     # Insert after the game markup so its original button remains first.
-    script = (transition_script(missions) if transitions or missions else
+    script = (transition_script(missions, long_session) if transitions or missions or long_session else
               SCENES.replace('SETUP_FN', SETUP).replace('DRIVE_FN', DRIVE))
     code = run.replace('SCENES_FN', script)
     html = (before + code + after).replace('localStorage.', 'benchmarkStore.')
@@ -216,5 +266,6 @@ if __name__ == '__main__':
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--missions', action='store_true', help='Measure four deployments and sustained combat')
     modes.add_argument('--transitions', action='store_true', help='Run three audio-enabled combat and hub loops')
+    modes.add_argument('--long-session', action='store_true', help='Measure 90 seconds of real refresh intervals')
     args = parser.parse_args()
-    export(args.output, args.transitions, args.missions)
+    export(args.output, args.transitions, args.missions, args.long_session)

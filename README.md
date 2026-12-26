@@ -485,6 +485,8 @@ For an [extended session check](docs/step70.md), keep the same window size and l
 
 The [desktop check](docs/step68.md#reproduce) runs a rain front, night vision and a ten-guard firefight automatically. Open the generated HTML, choose **Run check**, and keep its window focused. **Save results** downloads a local report. The test uses a temporary profile and leaves normal game saves alone.
 
+The [90-second desktop check](docs/step83.md) runs a rainy firefight on the browser’s actual refresh clock. It compares the first minute with the last 30 seconds. Generate the offline file with `python tests/desktop_check.py --long-session Night-Shift-90s.html`. Gunfire plays at reduced volume. Your game saves are left untouched.
+
 The [combat and hub check](docs/step71.md#offline-desktop-check) runs three firefights with sound, enters replay and returns to the hub. The report separates setup time from the wait for the first hub frame. The test plays gunfire at reduced volume. Keep the window focused and at the same size for all three runs.
 
 The [mission and combat check](docs/step72.md#offline-check) times all four missions from **Deploy** through the next refresh, then runs 240 combat frames with rain, night vision and sound. Save the results to compare window sizes or desktop settings. The report includes [per-frame combat timings](docs/step74.md#architecture) for simulation, structure rendering, object clipping and refresh waits.
