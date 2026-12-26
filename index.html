@@ -7175,9 +7175,21 @@ const exteriorDoors=portals.filter(g=>g.rooms.some(r=>r>=yard));
 const fixedLinks=portals.concat(passages.map(({x,y,vertical})=>({x,y,rooms:[sector(x-18,y-18),sector(x+18,y+18)]})),
  [{x:220,y:210,rooms:[yard+1,yard+2]},{x:3000,y:210,rooms:[yard+1,yard+3]},{x:220,y:2070,rooms:[yard,yard+2]},{x:3000,y:2070,rooms:[yard,yard+3]}]);
 let acousticLinks=fixedLinks;
-for(let i=0;i<strideN*MH/20;i++){
- let x=i%strideN*20+10,y=Math.floor(i/strideN)*20+10;
- cells[i]={x,y,i,zone:sector(x,y),free:true,links:null}
+// Cells with the same exits share a list of relative indices. Keep
+// reference lists for occasional queries out of the permanent grid.
+const exits=Array.from({length:256},(_,bits)=>Object.freeze(dirs.filter((_,k)=>bits&(1<<k))));
+const noLinks=exits[0];
+class NavCell{
+ constructor(i,x,y){
+  this.i=i;this.x=x;this.y=y;this.zone=sector(x,y);
+  this.free=true;this.steps=noLinks
+ }
+ get links(){
+  return this.steps.length?this.steps.map(offset=>cells[this.i+offset]):noLinks
+ }
+}
+for(let i=0;i<cells.length;i++){
+ cells[i]=new NavCell(i,i%strideN*20+10,Math.floor(i/strideN)*20+10)
 }
 // Rasterize each footprint once, rather than testing every cell against
 // the complete port. Dynamic doors and trucks are checked at query time.
@@ -7187,28 +7199,19 @@ for(const r of props){
    const a=cells[y*strideN+x];if(overlap(a.x,a.y,r,16))a.free=false
   }
 }
-// Allocate one packed list for open ground. Only obstacle edges need
-// the diagonal corner checks. Preserve the breadth-first tie order.
-const noLinks=Object.freeze([]);
+// Diagonals need both orthogonal neighbors. Keep the same order
+// as dirs for breadth-first ties, including after a wall breaks.
 function linkCell(a){
- if(!a.free){a.links=noLinks;return}
- const i=a.i,s=i+strideN,north=i-strideN;
- if(a.x>10&&a.x<MW-10&&cells[i+1].free&&cells[i-1].free&&
-    cells[s]?.free&&cells[north]?.free&&cells[s+1].free&&cells[s-1].free&&
-    cells[north+1].free&&cells[north-1].free){
-  a.links=[cells[i+1],cells[i-1],cells[s],cells[north],
-    cells[s+1],cells[s-1],cells[north+1],cells[north-1]];
-  return
- }
- a.links=new Array(8);
- let n=0;
- for(let dir of dirs){
-  let b=cells[a.i+dir];if(!b?.free)continue;
-  let offset=b.x===a.x?0:b.x>a.x?1:-1;
-  if(offset&&a.y!==b.y&&(!cells[a.i+offset].free||!cells[b.i-offset].free))continue;
-  a.links[n++]=b
- }
- a.links.length=n
+ if(!a.free){a.steps=noLinks;return}
+ const i=a.i,s=i+strideN,n=i-strideN;
+ const east=cells[i+1]?.free,west=cells[i-1]?.free;
+ const south=cells[s]?.free,north=cells[n]?.free;
+ let mask=(east?1:0)|(west?2:0)|(south?4:0)|(north?8:0);
+ if(south&&east&&cells[s+1]?.free)mask|=16;
+ if(south&&west&&cells[s-1]?.free)mask|=32;
+ if(north&&east&&cells[n+1]?.free)mask|=64;
+ if(north&&west&&cells[n-1]?.free)mask|=128;
+ a.steps=exits[mask]
 }
 for(const a of cells)linkCell(a);
 // Rebuild just the opening and its one-cell border, including diagonals.
@@ -7284,10 +7287,11 @@ function route(e,goal,interior=e.task==="patrol"||e.task==="courier"){
   const a=queue[i],cost=(end.x-a.x)**2+(end.y-a.y)**2;
   if(cost<score){best=a;score=cost}
   if(!cost)break;
-  for(let k=0;k<a.links.length;k++){
-   const b=a.links[k];
-   if(visited[b.i]===id)continue;
-   visited[b.i]=id;
+  for(let k=0;k<a.steps.length;k++){
+   const index=a.i+a.steps[k];
+   if(visited[index]===id)continue;
+   visited[index]=id;
+   const b=cells[index];
    if((interior&&b.zone>=terminalRooms)||blocked(b,e)||avoid.length&&avoid.some(o=>dist(b,o)<35))continue;
    parent[b.i]=a.i;
    if(b===end){best=b;break search}
@@ -7327,7 +7331,7 @@ function changeTask(e,task,goal,duration=0,lead=null){
 const patrolPools=rooms.map(()=>[]);
 for(let a of cells){
  const zone=a.zone;
- if(zone>=rooms.length||!a.free||a.links.length<7)continue;
+ if(zone>=rooms.length||!a.free||a.steps.length<7)continue;
  if(a.gates)continue;
  patrolPools[zone].push(a)
 }
@@ -7339,7 +7343,7 @@ function mix(array){
  let result=array.slice();
  for(let i=result.length-1;i>0;i--){
   let j=Math.floor(Math.random()*(i+1));
-  [result[i],result[j]]=[result[j],result[i]]
+  const tmp=result[i];result[i]=result[j];result[j]=tmp
  }
  return result
 }
@@ -7757,7 +7761,7 @@ function sentryPost(e,at){
   let aim=point(gate.x+dx*34,gate.y+dy*34);
   if(!clearView(a,aim))continue;
   let lateral=Math.abs(dx*cos(gate.d.base)+dy*sin(gate.d.base));
-  let edge=a.links.length<8;
+  let edge=a.steps.length<8;
   let value=dist(a,e)*.45+Math.abs(r-194)*.4+Math.abs(lateral-.35)*190-(edge?40:0);
   if(value<score){score=value;best=a}
  }
@@ -7794,7 +7798,8 @@ function flankPlan(e,at,axis,avoidGate,limit=Infinity){
    }
   }
   if(len>=lastStep)continue;
-  for(const b of a.links){
+  for(const offset of a.steps){
+   const b=cells[a.i+offset];
    if(visited[b.i]===id)continue;
    visited[b.i]=id;
    if(blocked(b,e)||(b.x-at.x)**2+(b.y-at.y)**2<separation)continue;
@@ -8527,8 +8532,9 @@ function findCover(e,threat){
  for(let i=0;i<q.length;i++){
   const a=q[i],travel=costs[i];
   if(travel>295||travel>score+35)continue;
-  for(const b of a.links)if(!via.has(b)&&!blocked(b)&&room(b)===zone){
-   if(dist(b,threat)<72||taken(b))continue;
+  for(const offset of a.steps){
+   const b=cells[a.i+offset];
+   if(via.has(b)||blocked(b)||b.zone!==zone||dist(b,threat)<72||taken(b))continue;
    via.set(b,a);q.push(b);costs.push(travel+dist(a,b))
   }
   const range=dist(a,threat);
@@ -8550,12 +8556,17 @@ function findCover(e,threat){
    continue
   }
   // Prefer a planted lean. Keep the step-out option for deep corners.
-  for(const b of a.links){
+  for(const offset of a.steps){
+   const b=cells[a.i+offset];
    if(blocked(b)||room(b)!==zone||taken(b)||!visible(b))continue;
    const dx=b.x-a.x,dy=b.y-a.y;
-   const hide=hidden(a)?a:a.links.find(n=>n.x===a.x-dx&&n.y===a.y-dy&&
-    room(n)===zone&&!blocked(n)&&!taken(n)&&hidden(n));
-   if(!hide||!via.has(hide)||time<e.avoidUntil&&dist(hide,e.avoid)<70)continue;
+   let hide=a;
+   if(!hidden(a)){
+    if(!a.steps.includes(-offset))continue;
+    hide=cells[a.i-offset];
+    if(hide.zone!==zone||blocked(hide)||taken(hide)||!hidden(hide))continue
+   }
+   if(!via.has(hide)||time<e.avoidUntil&&dist(hide,e.avoid)<70)continue;
    const sign=Math.sign(dx*(hide.y-threat.y)+dy*(threat.x-hide.x));
    const lean=sign&&guardLean(hide,threat,sign);
    const cost=value+(lean?0:34);
@@ -8738,7 +8749,8 @@ function withdrawal(e,at){
    const value=range-.46*travel+(shield?210:0);
    if(value>score){score=value;best=cell}
   }
-  for(const next of cell.links){
+  for(const offset of cell.steps){
+   const next=cells[cell.i+offset];
    if(prev.has(next)||room(next)!==zone||dist(next,at)<initial-12||
       occupied(e,next)||solid.some(r=>touches(next.x,next.y,r,16)))continue;
    prev.set(next,cell);queue.push(next)
@@ -9732,7 +9744,8 @@ function workerPath(w,coverFrom=null,leader=null,freight=null){
     if(rank>score){best=cell;score=rank}
    }
   }else if(goal&&dist(cell,goal)<dist(best,goal))best=cell;
-  for(const next of cell.links){
+  for(const offset of cell.steps){
+   const next=cells[cell.i+offset];
    if(parent.has(next)||workerBlocked(next)||(w.maintenance&&room(next)!==zone)||
       (freight?outside(next.x,next.y):!leader&&!danger&&room(next)!==zone)||
       (danger&&dist(next,danger)<min(away-12,125))||

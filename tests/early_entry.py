@@ -33,9 +33,12 @@ with sync_playwright() as runner:
     page.evaluate("""()=>{
         if(!Object.isFrozen(noLinks)||!cells.some(a=>!a.free))
             throw Error('Expected blocked cells with immutable links');
+        const unique=new Set(cells.map(a=>a.steps));
+        if(unique.size>256||![...unique].every(Object.isFrozen))
+            throw Error('Expected shared, immutable exit patterns');
         for(const a of cells){
-            if(!a.free&&a.links!==noLinks)throw Error('Separate list for blocked cell');
-            const links=[];
+            if(!a.free&&a.steps!==noLinks)throw Error('Separate list for blocked cell');
+            const actual=a.links,links=[];
             if(a.free)for(const dir of dirs){
                 const b=cells[a.i+dir];
                 if(!b?.free)continue;
@@ -43,7 +46,7 @@ with sync_playwright() as runner:
                 if(side&&a.y!==b.y&&(!cells[a.i+side].free||!cells[b.i-side].free))continue;
                 links.push(b)
             }
-            if(links.length!==a.links.length||links.some((b,i)=>b!==a.links[i]))
+            if(links.length!==actual.length||links.some((b,i)=>b!==actual[i]))
                 throw Error('Changed navigation links at '+a.i)
         }
     }""")
