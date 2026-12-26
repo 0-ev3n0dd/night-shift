@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 70 — Long-session frame pacing, graphics memory and audio stability
+**Current milestone** — Phase 5C, Step 71 — Hardware performance validation, renderer memory investigation and combat and hub transition stutter reduction
 
-**Deployed** — [Step 69, PR #88](https://github.com/0-ev3n0dd/night-shift/pull/88) shipped replay memory and mission cleanup improvements. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51904885389) succeeded at `f8ea2a9`.
+**Deployed** — [Step 70, PR #89](https://github.com/0-ev3n0dd/night-shift/pull/89) shipped replay scaling, audio recovery and resource reporting. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51907231090) succeeded at `e8a54e1`.
 
-**In review** — `feature/session-step70` adds replay rendering and audio recovery improvements, local resource reports and an [audio-enabled test across repeated missions](docs/step70.md). The cloud desktop uses software rendering.
+**In review** — `feature/transition-step71` reuses static hub artwork and reduces combat drawing and lighting work. [Step 71 measurements](docs/step71.md) show shorter waits on hub entry, mixed combat results and longer median mission entry. The hardware check correctly rejected the cloud software renderer. Physical GPU timings and VRAM measurements remain open.
 
-**Resume here** — Proposed Step 71 · Profile combat and mission transition stalls on a hardware-accelerated desktop. Compare early and late playtest intervals with the same plan and window size. Trace the 81 MiB rise in renderer residency across three hub returns. Check device audio and graphics memory during live play. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
+**Resume here** — Proposed Step 72 · Investigate mission entry and combat stalls. Break down layout generation, navigation, first draw and presentation. Run Step 71's hardware-gated comparison on a GPU desktop, tracking graphics memory and long combat intervals. Preserve exact visuals and simulation outcomes. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -144,7 +144,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 67. Phase 5C rendering performance and frame pacing (deployed).
 68. Phase 5C desktop performance validation and frame-stutter reduction (deployed, physical GPU testing open).
 69. Phase 5C full-mission stability and memory optimization (deployed).
-70. Phase 5C long-session frame pacing, graphics memory and audio stability (in review).
+70. Phase 5C long-session frame pacing, graphics memory and audio stability (deployed).
+71. Phase 5C hardware performance validation, renderer memory investigation and combat and hub transition stutter reduction (in review, hardware validation open).
 71. Phase 5C hardware validation of combat and transition stalls (proposed).
 
 ## Phase 2 — Sensory simulation
@@ -438,5 +439,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/stability-step69` / `35b5edb` | Phase 5C, Step 69 — Full-mission stability and memory optimization | [Ten cycles](docs/step69.md) matched Step 68 replay data. Both full synthetic histories used 31–32% less live JS heap. Tracked mission objects released on all hub returns. Matched 13 routes and 240 firefight snapshots. Fourteen focused suites passed. Awaiting review and deployment. Next check frame pacing, graphics and audio memory on desktop. |
 | [#88](https://github.com/0-ev3n0dd/night-shift/pull/88) / `f8ea2a9` | Phase 5C, Step 69 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51904885389) succeeded. Both HTML files at the deployed commit matched the tested copies. The public URL returned HTTP 403 from the workspace. |
 | `feature/session-step70` / `1276994` | Phase 5C, Step 70 — Long-session frame pacing, graphics memory and audio stability | [Session measurements](docs/step70.md) cover windowed combat, extraction, replay and hub transitions. Verified audio recovery and 24 rapid deployments, 30 simulated minutes on the range, 30 gameplay images and three replay viewports. Software rendering only. Review and deployment pending. Next investigate stalls on a hardware-accelerated desktop. |
+| [#89](https://github.com/0-ev3n0dd/night-shift/pull/89) / `e8a54e1` | Phase 5C, Step 70 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51907231090) succeeded. Both HTML files matched the tested release at the deployed commit. The public URL returned HTTP 403 from this workspace. |
+| `feature/transition-step71` / `f26d68a` | Phase 5C, Step 71 — Hardware validation, renderer memory and transitions | [Windowed runs](docs/step71.md) measured a 238 to 32 ms median first hub interval in alternating pairs. Combat was mixed. Isolated map release freed 313 MiB of renderer RSS. Checked 42 identical frames, flashlight rays, audio recovery, retired objects, integration and offline export. In review. Physical GPU validation and mission entry stalls remain open for Step 72. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

@@ -267,13 +267,17 @@ Run `python tests/injuries.py` and `python tests/welfare.py` for Step 24. `advan
 
 `severity` caps effects at 40 player damage or 1.5 guard damage per region. `restoreHealth` reduces all regions proportionally only on completed healing. `mobility` scales player movement and guard routes. `guardBreathing` uses actual travel before motion deltas clear. `guardFire` adds vertical dispersion and checks for low cover before lowering aim. Arm effects feed player sway and recoil and guard spread and recoil. Injuries last until healed or reset. See Step 25 for bleeding and armor disorientation.
 
+For Step 71 see [the transition and memory comparison](docs/step71.md). Keep at most one parked hub floor. Only its seeded, static artwork survives the switch to a mission or the timed course. The course has a separate disposable floor. Always rebuild the annex, targets and collision objects. The visibility handler releases parked artwork when the tab is hidden. Include the parked surface when estimating canvas bytes.
+
+The player flashlight shares one blocker list between its floor polygon and wall samples within a single draw. Keep the wall half-angle within the floor cone or rebuild the list for the wider angle. Check against full ray searches with `python tests/render_geometry.py`. Run the paired pixel checks after changing screen bounds, door details or fixture glow.
+
 For Step 70 see [the windowed audio session and range stress tests](docs/step70.md). `replayGround` keeps one scaled background under a two-megapixel limit. Keep the original transform to preserve pixel alignment and discard the surface on replay exit, reset or viewport change. The full-resolution static map stays resident for the life of the tab.
 
 Use `soundRandom` for voice variation and synthesized sound effects. The warm cache, volume setting and device state must never change patrols or shooting. `releaseMixer` clears the old clock deadlines before replacing a closed device. Offline contexts must still accept scheduling before rendering starts.
 
 For Step 69 run [the stability comparison](docs/step69.md#reproduce) with a packed Step 68 baseline. Replay door arrays and individual pose rows may be shared across samples. Treat them as immutable. If adding a field, update the comparison and recorded tuple together. Seek to the last matching sample because the debrief can capture the final timestamp twice.
 
-Keep the casing contact scratch lists bounded by the number of occupied tiles. Clear their actor references in `clearCases`. Drop the world indexes on `reset`, since a mid-mission brass clear can still use the current index. A transition also retires the annex floor canvas. Measure canvas and audio memory separately from JavaScript heap.
+Keep the casing contact scratch lists bounded by the number of occupied tiles. Clear their actor references in `clearCases`. Drop the world indexes on `reset`, since a mid-mission brass clear can still use the current index. Measure canvas and audio memory separately from JavaScript heap.
 
 For Step 68 see the [windowed benchmark](docs/step68.md). Run `python tests/pacing.py --compare PATH` in a focused desktop session with Chromium on the path. Keep the machine idle while timing. Confirm the reported graphics backend. `tests/cover_search.py` checks cover results and route choices separately from timing. Run `python tests/desktop_check.py OUTPUT.html` to produce a standalone local replay of the test scenes from the packed build. Keep that generated file outside the repo.
 

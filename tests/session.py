@@ -54,6 +54,7 @@ INIT = """async baseline=>{
   const surfaces=[canvas,map,grit,annex?.floor,mist,timberSkin];
   if(typeof grain!=='undefined')surfaces.push(grain);
   if(typeof replayFloor!=='undefined')surfaces.push(replayFloor);
+  if(typeof parkedFloor!=='undefined')surfaces.push(parkedFloor);
   return {gaps,voices,peak:high,elapsed:ac.currentTime-started,
    canvasMiB:surfaces.reduce((n,v)=>v?n+v.width*v.height*4:n,0)/1048576,
    pcmMiB:[...buffers].reduce((n,b)=>n+b.length*b.numberOfChannels*4,0)/1048576,

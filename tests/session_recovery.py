@@ -80,9 +80,11 @@ with sync_playwright() as runner:
       resize();muted=false;
       const device=ac,loops=bed.map(b=>b.src);
       window.retired=[];
-      if(annex)retired.push(new WeakRef(annex.floor));
+      const deck=annex.floor;
       for(let i=0;i<24;i++){
+       retired.push(new WeakRef(annex));
        op=i%4;reset();mode('live');update(.01);
+       check(parkedFloor===deck,'lost parked artwork');
        for(let j=0;j<20;j++)play('caseTap',.05);
        play('bolt',.15,null,{delay:.5});
        retired.push(new WeakRef([...activeSounds][0]));
@@ -90,12 +92,18 @@ with sync_playwright() as runner:
        const held=replayFloor;
        retired.push(new WeakRef(held));
        replayKey('Escape');enterHub();
-       if(i<23)retired.push(new WeakRef(annex.floor));
+       check(!parkedFloor&&annex.floor===deck,'rebaked static floor');
        check(!(held?.width||activeSounds.size||track.length),'state retained '+i);
        check(device===ac&&loops.every((src,k)=>bed[k].src===src),'replaced loops');
        await new Promise(resolve=>setTimeout(resolve,55))
       }
       check(ac.state==='running'&&bed.length===6,'output stopped');
+      reset();retired.push(new WeakRef(deck));
+      Object.defineProperty(document,'hidden',{value:true,configurable:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+      check(!parkedFloor&&!deck.width,'parked surface not released');
+      enterHub();check(annex.floor!==deck&&annex.floor.width,'failed to rebuild');
       play('caseTap',.2);
       check(activeSounds.size===1,'voice missing')
     }""")
@@ -103,8 +111,8 @@ with sync_playwright() as runner:
     cdp = page.context.new_cdp_session(page)
     cdp.send('HeapProfiler.collectGarbage')
     counts = page.evaluate('[retired.length,retired.filter(r=>r.deref()).length]')
-    print('Retired canvas and voice objects, still reachable', counts, flush=True)
-    assert counts == [72, 0], counts
+    print('Retired annexes, canvases and voice objects, still reachable', counts, flush=True)
+    assert counts == [73, 0], counts
     assert not errors, errors
     browser.close()
     print('Audio recovery, voice limits, random streams, replay sizing and cleanup passed.')
