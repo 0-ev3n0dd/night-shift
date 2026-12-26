@@ -485,6 +485,8 @@ For an [extended session check](docs/step70.md), keep the same window size and l
 
 The [desktop check](docs/step68.md#reproduce) runs a rain front, night vision and a ten-guard firefight automatically. Open the generated HTML, choose **Run check**, and keep its window focused. **Save results** downloads a local report. The test uses a temporary profile and leaves normal game saves alone.
 
+The [combat and hub check](docs/step71.md#offline-desktop-check) runs three firefights with sound, enters replay and returns to the hub. The report separates setup time from the wait for the first hub frame. The test plays gunfire at reduced volume. Keep the window focused and at the same size for all three runs.
+
 ## Continue development
 
 Read [the current milestone](ROADMAP.md#resume-here) and [technical handoff](HANDOFF.md). Keep the checklist, progress log and next task current with each phase.
