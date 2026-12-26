@@ -12,6 +12,7 @@ with sync_playwright() as runner:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("""
         window.requestAnimationFrame=()=>0;
+        window.Worker=undefined;
         Math.random=()=>.42;
         const delay=window.setTimeout.bind(window);
         window.setTimeout=(fn,ms,...args)=>{
