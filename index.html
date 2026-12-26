@@ -1886,16 +1886,22 @@ function tickFX(dt){
  particles.length=alive;
  if(marks.length>140)marks.splice(0,marks.length-140)
 }
-function drawFX(){
+function drawFX(onScreen){
+ const sx=sin(p.a),cy=cos(p.a);
  for(let b of particles){
+  const spark=b.kind==='spark',tail=spark?min(.058,b.age):0;
+  const rise=spark?(b.vz+345*tail)*tail*Math.SQRT2:0;
+  const x=spark?-b.vx*tail-sx*rise:0,y=spark?-b.vy*tail+cy*rise:0;
+  // Include the entire spark streak, even if its head has left the view.
+  const pad=b.kind==='smoke'?10+b.age*52:b.kind==='dust'?12+b.age*94:6+3*(b.size||1);
+  if(!onScreen(b.x+sx*b.h*Math.SQRT2+x/2,b.y-cy*b.h*Math.SQRT2+y/2,
+   pad,pad,x/2,y/2))continue;
   c.save();lift(b.h);c.translate(b.x,b.y);
   if(b.kind==='smoke'){
    c.globalAlpha=.23*(1-b.age/b.life);glow(0,0,10+b.age*52,'#cfdee8')
   }else if(b.kind==='dust'){
    c.globalAlpha=.61*(1-b.age/b.life)**2;glow(0,0,12+b.age*94,b.color)
-  }else if(b.kind==='spark'){
-   const tail=min(.058,b.age),rise=(b.vz+345*tail)*tail*Math.SQRT2;
-   const x=-b.vx*tail-sin(p.a)*rise,y=-b.vy*tail+cos(p.a)*rise;
+  }else if(spark){
    c.globalCompositeOperation='lighter';c.globalAlpha=1-b.age/b.life;
    line(x,y,0,0,'#ff7725',b.size*1.45);line(x*.56,y*.56,0,0,'#ffe9a3',b.size*.85);
    glow(0,0,5,'#ff8829')
@@ -5588,6 +5594,9 @@ function motion(o,dt){
  if(!o.hp)o.fall=min(1,(o.fall||0)+dt*2.45);
  if(o!==p&&!o.disarmed&&(!o.hp&&o.fall>=.85||surrendered(o)&&time-o.crisis.yielded>=.27))releasePrimary(o)
 }
+function heightLimited(r){
+ return r.vehicle||r.ruined||r.type==='desk'||r.type==='crate'
+}
 function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null,candidates=null,stopAt=-1){
  let a=1/(dx||1e-12),b=1/(dy||1e-12);
  for(let r of candidates||localSolids(o.x,o.y,range)){
@@ -5603,7 +5612,7 @@ function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null,candidates=null,stopAt=-1){
  let t=max(min(x,X),min(y,Y),0);
  let end=min(max(x,X),max(y,Y),range);
  if(t>=range||t>end)continue;
- if(z>0&&(r.vehicle||r.ruined||r.type==='desk'||r.type==='crate')){
+ if(z>0&&heightLimited(r)){
   let top=coverHeight(r);
   if(z+slope*t>top){
    if(slope>=0||z+slope*end>top)continue;
@@ -12265,6 +12274,38 @@ function rainMap(at){
  }
  c.restore()
 }
+function sightMask(eyePos){
+ const viewMask=new Path2D();
+ // The same 481 rays, in order, with a shared candidate list per 15°.
+ // Discard low cover once for horizontal eye rays. Keep sloped shots,
+ // lights and AI vision on their own height tests. Use actual door centres
+ // and a bound larger than the leaf half-diagonal for swinging doors.
+ const nearby=[],rear=[],fan=[];
+ for(const r of localSolids(eyePos.x,eyePos.y,950)){
+  if(eyePos.z>0&&heightLimited(r)&&eyePos.z>coverHeight(r))continue;
+  const door=r.type==='door';
+  const x=door?Math.abs(eyePos.x-r.cx)-47:max(r.x-eyePos.x,eyePos.x-r.x-r.w);
+  const y=door?Math.abs(eyePos.y-r.cy)-47:max(r.y-eyePos.y,eyePos.y-r.y-r.h);
+  const d2=max(0,x)**2+max(0,y)**2;
+  if(d2<=951*951)nearby.push(r);
+  if(d2<=181*181)rear.push(r)
+ }
+ for(let start=0;start<480;start+=20){
+  const mid=((start+10)/480-.5)*tau,half=tau/48;
+  // The rear mask stops at most 177 units away. Keep the full
+  // reach for any fan crossing the forward-view boundary.
+  const reach=Math.abs(mid)-half>1.35+1e-6?180:950;
+  fanSolids(eyePos,p.a+mid,reach,half,reach===180?rear:nearby,fan);
+  for(let i=start;i<(start===460?481:start+20);i++){
+   const a=(i/480-.5)*tau;
+   const limit=Math.abs(a)>1.35?105+max(0,1.8-Math.abs(a))*160:950;
+   const r=ray(eyePos,sin(a+p.a),-cos(a+p.a),limit,eyePos.z,0,null,fan);
+   viewMask.lineTo(sin(a)*r,-cos(a)*r)
+  }
+ }
+ viewMask.closePath();
+ return viewMask
+}
 function scene({distance:d,body,origin},onScreen=screenBounds()){
  if(groundJob)prepareGround();
  let eyePos=viewpoint(),casters=shadowActors();
@@ -12279,7 +12320,7 @@ function scene({distance:d,body,origin},onScreen=screenBounds()){
  c.drawImage(map,left,top,wide,high,left,top,wide,high);
  yardRoad(onScreen);drawFreightPads(onScreen);drawGrilles(onScreen);drawRipples();stageLights(onScreen);drawLighting(casters,onScreen);thresholdLights(onScreen);renderSecurity(onScreen);drawDevices();
  for(let m of marks)if(onScreen(m.x,m.y,5))local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
- for(let f of effects)if(f.flash){
+ for(let f of effects)if(f.flash&&onScreen(f.x,f.y,173)){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
  }
  for(let d of doors){
@@ -12295,23 +12336,7 @@ function scene({distance:d,body,origin},onScreen=screenBounds()){
  }
  for(let e of actors)if(!e.hp&&e.fall>=1&&onScreen(e.x,e.y,210)&&!obscured(eyePos,e))operator(e);
  c.save();c.translate(eyePos.x,eyePos.y);c.rotate(p.a);
- const viewMask=new Path2D();
- // The same 481 rays, in order, with a shared candidate list per 15°.
- const nearby=localSolids(eyePos.x,eyePos.y,950),fan=[];
- for(let start=0;start<480;start+=20){
-  const mid=((start+10)/480-.5)*tau,half=tau/48;
-  // The rear mask stops at most 177 units away. Keep the full
-  // reach for any fan crossing the forward-view boundary.
-  const reach=Math.abs(mid)-half>1.35+1e-6?180:950;
-  fanSolids(eyePos,p.a+mid,reach,half,nearby,fan);
-  for(let i=start;i<(start===460?481:start+20);i++){
-   const a=(i/480-.5)*tau;
-   const limit=Math.abs(a)>1.35?105+max(0,1.8-Math.abs(a))*160:950;
-   const r=ray(eyePos,sin(a+p.a),-cos(a+p.a),limit,eyePos.z,0,null,fan);
-   viewMask.lineTo(sin(a)*r,-cos(a)*r)
-  }
- }
- viewMask.closePath();
+ const viewMask=sightMask(eyePos);
  const extra=probe&&probeFootprint(probe,eyePos);
  // Keep an unseen patrol's cone inside the player's visible floor polygon.
  if(enemies.some(torchStrength)){
@@ -12357,7 +12382,7 @@ function scene({distance:d,body,origin},onScreen=screenBounds()){
   }
  }else if(e.alert&&sightLine(p,e))local(p.x,p.y,e.a+PI,()=>{label('▲',0,-80,15,'#ff704d')})
  }
- drawPlayerAndFire(d,origin,protectedPerson(body))
+ drawPlayerAndFire(d,origin,protectedPerson(body),onScreen)
 }
 // A short dark interval separates ignition from the muzzle flash.
 // The visible streak spans a fixed exposure time, never untraveled space.
@@ -12410,14 +12435,16 @@ function drawTracer(b,fade){
  if(start!==null)streak(start,span);
  c.restore()
 }
-function drawPlayerAndFire(d,origin,holdFire=false){
- operator(p,origin);drawFX();renderGear();
+function drawPlayerAndFire(d,origin,holdFire=false,onScreen=screenBounds()){
+ operator(p,origin);drawFX(onScreen);renderGear();
  c.save();
  for(const b of shots)if(b.tracer)drawTracer(b,1);
  for(let f of effects){
   if(f.trace){drawTracer(f.trace,(f.life/f.duration)**1.6);continue}
+  const z=f.z??shoulder;
+  if(!onScreen(f.x+sin(p.a)*z*Math.SQRT2,f.y-cos(p.a)*z*Math.SQRT2,46))continue;
   if(clouds.length&&obscured(p,f))continue;
-  c.save();lift(f.z??shoulder);c.globalAlpha=f.life/f.duration;
+  c.save();lift(z);c.globalAlpha=f.life/f.duration;
   if(f.flash)local(f.x,f.y,f.a,()=>{
    c.globalCompositeOperation='lighter';oval(0,-8,5,16,'#ffb135');oval(0,-3,14,2,'#fff4b2');glow(0,-9,28,'#ffbd45')
   });

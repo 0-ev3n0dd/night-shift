@@ -82,7 +82,7 @@ with sync_playwright() as runner:
         check(fx.y===101&&fx.material===material&&sounds[0]===material,'first surface '+type);
         check(particles.some(t=>t.kind===kind)&&particles.every(t=>t.vy>0),'scatter '+type);
         check(scars.get(r)?.length===1,'missing scar');
-        tickFX(.016);drawFX();
+        tickFX(.016);drawFX(()=>true);
       }
       const crate={...panel,type:'crate',h:80};
       solid=[crate];
