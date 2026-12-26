@@ -73,18 +73,24 @@ with sync_playwright() as runner:
       replayKey('Escape');check(!replayFloor&&!held.width,'replay backing store');
       enterHub();check(!track.length&&!activeSounds.size,'unclean hub')
     }""")
+    page.set_viewport_size(dict(width=1280, height=720))
     # Fast turnover stress: schedule a burst and a delayed reload cue,
     # leave before they finish, then retire the review and hub surfaces.
     page.evaluate("""async ()=>{
       resize();muted=false;
       const device=ac,loops=bed.map(b=>b.src);
+      window.retired=[];
+      if(annex)retired.push(new WeakRef(annex.floor));
       for(let i=0;i<24;i++){
        op=i%4;reset();mode('live');update(.01);
        for(let j=0;j<20;j++)play('caseTap',.05);
        play('bolt',.15,null,{delay:.5});
+       retired.push(new WeakRef([...activeSounds][0]));
        mode('lost');review();frame(last+8);
        const held=replayFloor;
+       retired.push(new WeakRef(held));
        replayKey('Escape');enterHub();
+       if(i<23)retired.push(new WeakRef(annex.floor));
        check(!(held?.width||activeSounds.size||track.length),'state retained '+i);
        check(device===ac&&loops.every((src,k)=>bed[k].src===src),'replaced loops');
        await new Promise(resolve=>setTimeout(resolve,55))
@@ -94,6 +100,11 @@ with sync_playwright() as runner:
       check(activeSounds.size===1,'voice missing')
     }""")
     page.wait_for_function("!activeSounds.size", polling=50)
+    cdp = page.context.new_cdp_session(page)
+    cdp.send('HeapProfiler.collectGarbage')
+    counts = page.evaluate('[retired.length,retired.filter(r=>r.deref()).length]')
+    print('Retired canvas and voice objects, still reachable', counts, flush=True)
+    assert counts == [72, 0], counts
     assert not errors, errors
     browser.close()
     print('Audio recovery, voice limits, random streams, replay sizing and cleanup passed.')

@@ -477,7 +477,9 @@ The recorder holds up to 7,200 samples. On long missions it drops the oldest 240
 
 Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally. [Session guide and automated results](docs/step65.md).
 
-Playtest reports include typical and slow frame intervals for the mission, night vision, rain and gunfire. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. See [how to compare runs](docs/step67.md#desktop-follow-up).
+Playtest reports include typical and slow frame intervals for the mission, night vision, rain and gunfire. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. The comparison shows the first minute of active play separately from later frames and reports the longest gap. Pauses are excluded.
+
+For an [extended session check](docs/step70.md), keep the same window size and leave sound enabled. The report estimates memory for canvas pixels and decoded audio. It counts frames when the browser audio device was running or stopped. A running device can still have audible glitches. Describe those in the notes.
 
 ### Desktop frame check
 
