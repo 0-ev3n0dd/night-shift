@@ -475,7 +475,7 @@ Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to th
 
 Read [the current milestone](ROADMAP.md#resume-here) and [technical handoff](HANDOFF.md). Keep the checklist, progress log and next task current with each phase.
 
-After packing, run `python tests/integration.py` to check transitions and `python tests/firefight.py` to compare simulation performance across all four missions. Both use Python Playwright and Chromium. See [the technical handoff](HANDOFF.md) for benchmark conditions and results.
+After packing, run `python tests/integration.py` for transitions and `python tests/cross_system.py` for guard navigation, lighting, debris and vehicle contacts. Use `python tests/firefight.py` for simulation timing across all four missions. These tests use Python Playwright and Chromium. See [Step 66](docs/step66.md) to compare against a previous build.
 
 ## Edit and preview in a browser
 

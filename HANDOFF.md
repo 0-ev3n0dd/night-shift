@@ -401,6 +401,10 @@ Intact panels use `off` for reversible power loss and `broken` for permanent dam
 
 Run `python tests/integration.py` for Step 9. It exercises the armory, walking across the range threshold, resetting targets, course restart, deployment, turning while crouched, sidearm draw, pause, replay and hub return in one session. The casing grid uses 128-unit cells with padded bounds and the full swing of each door. Replace `solid` on layout changes or call `indexCaseWorld()` if editing bounds in place. The narrow collision tests still use live door angles and cover heights.
 
+For Step 66, run `python tests/cross_system.py` on the packed game. The guard searches share a synchronous FIFO and parent array. Never nest these searches or hold their scratch storage across updates. The flank bounds depend on a maximum 20-unit move per axis, a 73-step limit and a minimum cost of 17 per step. Keep the independent traversal in the test in sync with intended rule changes. Doors keep fixed portal centres even while their leaves move. Trucks enter after the static casing index can be built, so check the current truck parts every tick.
+
+Use `python tests/firefight.py --compare /path/to/release.html --runs 3` on an idle machine. It compares sampled simulation state before alternating the two builds for timing. See [Step 66](docs/step66.md) for reproduction steps and the expanded port measurements. The historical Step 9 numbers below used a smaller map.
+
 Run `python tests/firefight.py` on an idle machine for a warm-up and four seeded 12-second firefights at 120 Hz. Add `--profile` separately to sample Chromium CPU hotspots. The test raises player health to keep each encounter running. It measures elapsed simulation time without rendering or audio. Compare repeated runs on the same machine. Timings vary with scheduling and garbage collection.
 
 | Median of three runs in ms | Step 8 | Step 9 |
@@ -413,7 +417,7 @@ Run `python tests/firefight.py` on an idle machine for a warm-up and four seeded
 
 The combined figure takes the median of the three run totals. Shot counts and ending player health matched for each mission. Individual batches can still spike, including a 37.2 ms 95th percentile for 24 ticks in a separate Short Fuse run.
 
-Run `python tests/ballistics.py` for Step 8. Seven-slot kits default to Standard primary ammunition. Sidearms and guards use Standard. `softCover` excludes the Security desk and sealed doors. `strikeCover` accounts for path length and material. Desks retain a low base. Timber panels leave the collision and render lists on collapse. `refreshPanelRoute` updates local navigation and sound paths on collapse and reset. Run `python tests/partitions.py` for both directions through all six openings. `rebound` reflects the velocity at the entry face once, reduces energy and restarts the tracer at contact. Training skips rebounds.
+Run `python tests/ballistics.py` for Step 8. Seven-slot kits default to Standard primary ammunition. Sidearms and guards use Standard. `softCover` excludes the Security desk and sealed doors. `strikeCover` accounts for path length and material. Desks retain a low base. Timber panels leave the collision and render lists on collapse. `refreshPanelRoute` updates local navigation and sound paths on collapse and reset. Run `python tests/partitions.py` for both directions through all eight openings. `rebound` reflects the velocity at the entry face once, reduces energy and restarts the tracer at contact. Training skips rebounds.
 
 Run `python tests/bodies.py` for Step 7. `nearbyBody` checks reach and clearance. `bodyStep` handles search timing and rewards. `pullBody` moves the original guard with a short tether and collision checks. `inspectScene` sees the current location, while `beginCall` snapshots the sighting. Patrol post markers use the guard’s fixed home position.
 

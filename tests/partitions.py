@@ -15,7 +15,7 @@ with sync_playwright() as runner:
       const check=(ok,msg)=>{if(!ok)throw Error(msg)};
       muted=true;op=0;
       const panels=props.filter(r=>r.panel);
-      check(panels.length===6,'mission spans');
+      check(panels.length===8,'mission spans');
       for(const r of panels){
         reset();mode('live');enemies=[];
         const x=r.x+r.w/2,y=r.y+r.h/2;
@@ -50,4 +50,4 @@ with sync_playwright() as runner:
       }
     }""")
     browser.close()
-    print("All six timber openings, movement both ways, debris and navigation passed.")
+    print("All eight timber openings, movement both ways, debris and navigation passed.")
