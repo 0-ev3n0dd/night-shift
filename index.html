@@ -49,7 +49,10 @@ const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),button
 let c=ctx,W,H,Z;
 function resize(){
  W=innerWidth;H=innerHeight;Z=Math.min(1.6,devicePixelRatio);
- canvas.width=W*Z;canvas.height=H*Z;
+ // Assigning even the same dimension discards the canvas backing store.
+ const width=Math.floor(W*Z),height=Math.floor(H*Z);
+ if(canvas.width!==width)canvas.width=width;
+ if(canvas.height!==height)canvas.height=height;
 }
 onresize=resize;resize();
 const {sin,cos,atan2,hypot,min,max,PI}=Math,tau=2*PI,gold='#ffc355',white='#f4f6f4';
@@ -619,7 +622,8 @@ for(let p of props){
 for(let x of [1340,1666]){
  box(x,1977,194,13,'#171d21');for(let i=0;i<185;i+=18)line(x+3+i,1989,x+11+i,1978,'#d99d36',8)
 }
-// Repeat a seamless grain tile instead of reading 29 million pixels back.
+// Release the grain canvas and its CPU pixel array after baking the floor.
+{
 const grain=document.createElement('canvas');grain.width=grain.height=512;
 const texture=grain.getContext('2d'),specks=texture.createImageData(512,512);
 for(let i=0;i<specks.data.length;i+=4){
@@ -628,6 +632,8 @@ for(let i=0;i<specks.data.length;i+=4){
 }
 texture.putImageData(specks,0,0);
 box(0,0,MW,MH,c.createPattern(grain,'repeat'));
+grain.width=0;
+}
 box(0,0,MW,MH,'#07111c60');
 c.globalCompositeOperation='lighter';
 for(let [x,y] of [[400,1980],[2700,1980],[1100,1980],[2100,1980],[320,831],[2880,831],[990,280],[2500,280],[105,190],[3110,2400],
@@ -687,19 +693,40 @@ function impulseFor(id){
  }
  return adjusted
 }
-function audioUnavailable(error){
- console.warn('Audio disabled for this mission',error);
+// All scheduled times belong to one AudioContext. A replacement clock starts at zero.
+function releaseMixer(){
+ mixAt=bedAt=nextBeat=0;
  let context=ac;
  ac=master=ambient=worldBus=null;verb={};bed=[];activeSounds.clear();audioCache.clear();
  try{context?.close()?.catch(()=>{})}catch{}
+}
+function audioUnavailable(error){
+ console.warn('Audio disabled for this mission',error);
+ releaseMixer();
  notice='AUDIO UNAVAILABLE';ttl=2.5
+}
+// Resume interrupted output on a user gesture. Never enqueue a backlog of
+// footsteps and shots while the device clock is stopped. Offline renders
+// deliberately schedule voices in the suspended state.
+function audioStopped(){
+ return ac&&ac.state!=='running'&&!ac.startRendering
+}
+function restoreOutput(){
+ if(!audioStopped())return;
+ if(ac.state==='closed'){beginAudio();return}
+ resumeDevice(ac)
+}
+function resumeDevice(device){
+ try{
+  device.resume()?.catch(error=>{if(ac===device)audioUnavailable(error)})
+ }catch(error){if(ac===device)audioUnavailable(error)}
 }
 function beginAudio(){
  if(!window.AudioContext)return;
  try{
+  if(ac?.state==='closed')releaseMixer();
   ac??=new window.AudioContext({latencyHint:'interactive'});
-  const device=ac;
-  device.resume()?.catch(error=>{if(ac===device)audioUnavailable(error)});
+  resumeDevice(ac);
   mixer();ambience();play('cloth',.12);play('bolt',.23,null,{delay:.13})
  }catch(error){audioUnavailable(error)}
 }
@@ -901,7 +928,7 @@ function earlyReturns(source,height=44){
   paths.push({at,first,second,z,gain,pan,delay:.004+extra/14800,
     cutoff:(metal?8900:wood?2800:5700)/(1+extra/580)})
  }
- for(const r of solid){
+ for(const r of localSolids(p.x,p.y,420)){
   if(r.ruined)continue;
   if(r.type==='door'){
    const {hx,hy,u,v}=r;
@@ -1000,7 +1027,7 @@ function applyHearing(live){
  worldBus.frequency.setTargetAtTime(19500*Math.exp(-3.17*load),ac.currentTime,.035)
 }
 function updateAudio(){
- if(!master||muted||ac.currentTime<mixAt)return;
+ if(!master||muted||audioStopped()||ac.currentTime<mixAt)return;
  const t=ac.currentTime;mixAt=t+.05;
  try{
   if(t>=bedAt){adjustBeds();bedAt=t+.13}else applyHearing(true);
@@ -1025,21 +1052,28 @@ function play(name,level,o=null,options={}){
  if(!master)return;
  try{playVoice(name,level,o,options)}catch(error){audioUnavailable(error)}
 }
+// Voice choice, pitch and first-use sound synthesis must never consume
+// random numbers used by patrols, spread, wounds or physical debris.
+let soundSeed=771;
+function soundRandom(){
+ soundSeed=(Math.imul(soundSeed,1664525)+1013904223)>>>0;
+ return soundSeed/4294967296
+}
 function playVoice(name,level,o,options){
  const foley=name==='caseTag'||name==='splash'||name==='rattle'||name==='breath'||name==='smokeVent'||name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
- if(!master||muted||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
+ if(!master||muted||audioStopped()||activeSounds.size>=120||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
  const source=o&&o!==p?pos(o):null;
  const spot=source?spatial(source,options.impact,options.height):null;
  const mask=source?listenerMask(p):0;
  const vent=source&&ventMix(source,mask);
  let strength=maskedLevel(level,mask)*(spot?.level??1);
- if(max(strength,level*(vent?.level||0))<.0035||activeSounds.size>=120||activeSounds.size>80&&strength<.1)return;
- let count=foley?4:audioBank[name].length,index=Math.floor(Math.random()*count);
+ if(max(strength,level*(vent?.level||0))<.0035||activeSounds.size>80&&strength<.1)return;
+ let count=foley?4:audioBank[name].length,index=Math.floor(soundRandom()*count);
  if(index===lastTake.get(name))index=(index+1)%count;
  lastTake.set(name,index);
  let src=ac.createBufferSource(),g=ac.createGain(),pan=ac.createStereoPanner();
  src.buffer=foley?caseSample(name,index):sample(name,index);
- src.playbackRate.value=(options.rate??1)*(.973+Math.random()*.054);
+ src.playbackRate.value=(options.rate??1)*(.973+soundRandom()*.054);
  let delay=(options.delay||0)+(spot?.delay||0);
  g.gain.value=strength;
  pan.pan.value=max(-1,min(1,(spot?.pan??0)+(options.pan??0)));
@@ -1059,7 +1093,12 @@ function playVoice(name,level,o,options){
  }
  let voice={src,g,tag:options.tag,source,pan,eq,level,send,amount,options};
  if(vent&&level*vent.level>.002)voice.vent=ventSend(src,vent,level);
- activeSounds.add(voice);src.onended=()=>activeSounds.delete(voice);
+ activeSounds.add(voice);
+ src.onended=()=>{
+  activeSounds.delete(voice);src.onended=null;
+  // Disconnect just the source. Delay taps and reverb can finish ringing.
+  src.disconnect()
+ };
  src.start(ac.currentTime+delay)
 }
 // Contact energy follows recent ground speed, independent of held keys.
@@ -1323,20 +1362,20 @@ function caseSound(b,event,speed,material='stone'){
 function bootCrunch(data,hz){
  let low=0,mid=0;
  for(let i=0;i<data.length;i++){
-  const t=i/hz,noise=rand()*2-1;
+  const t=i/hz,noise=soundRandom()*2-1;
   low+=.085*(noise-low);mid+=.46*(noise-mid);
   const pressure=Math.exp(-t*21)+.48*Math.exp(-Math.abs(t-.071)*40);
   data[i]=(.48*low+.22*(mid-low))*pressure+.23*sin(tau*t*(171-410*t))*Math.exp(-t*54)
  }
  // Short, irregular bursts of friction and damped metal resonance.
  for(let n=0;n<26;n++){
-  const onset=n<3?[.004,.026,.064][n]+rand()*.006:.006+.126*rand()**1.5;
-  const start=Math.floor(onset*hz),freq=610+rand()*1370;
-  const gain=n<3?.45:.06+.17*rand(),decay=130+rand()*380;
+  const onset=n<3?[.004,.026,.064][n]+soundRandom()*.006:.006+.126*soundRandom()**1.5;
+  const start=Math.floor(onset*hz),freq=610+soundRandom()*1370;
+  const gain=n<3?.45:.06+.17*soundRandom(),decay=130+soundRandom()*380;
   let grit=0;
   for(let i=start;i<min(data.length,start+hz*.04);i++){
    const t=(i-start)/hz,a=tau*t*freq*(1-5*t);
-   const noise=rand()*2-1;
+   const noise=soundRandom()*2-1;
    grit+=.62*(noise-grit);
    data[i]+=gain*Math.exp(-decay*t)*(.82*grit+.4*sin(a)+.24*sin(2.37*a))
   }
@@ -1385,7 +1424,7 @@ function caseSample(name,index){
   const buf=ac.createBuffer(1,hz,hz),data=buf.getChannelData(0);
   let low=0,mid=0,air=0;
   for(let i=0;i<hz;i++){
-   const t=i/hz,n=Math.random()*2-1;
+   const t=i/hz,n=soundRandom()*2-1;
    const inhale=t<.41?sin(PI*t/.41)**2:0;
    const exhale=t>.45?sin(PI*(t-.45)/.55)**2:0;
    air+=.53*(n-air);mid+=(.16+.04*index)*(n-mid);low+=.055*(n-low);
@@ -1397,7 +1436,7 @@ function caseSample(name,index){
   const buf=ac.createBuffer(1,hz*4,hz),data=buf.getChannelData(0);
   let lo=0,hi=0;
   for(let j=0;j<data.length;j++){
-   const t=j/hz,n=Math.random()*2-1;
+   const t=j/hz,n=soundRandom()*2-1;
    lo+=.09*(n-lo);hi+=.68*(n-hi);
    data[j]=(hi-lo)*(.7*Math.exp(-t*13)+.39*(1-t/4)**1.3*(1+.15*sin(14*t)))
   }
@@ -1408,10 +1447,10 @@ function caseSample(name,index){
  const data=buf.getChannelData(0);
  if(glass){
   for(let n=0;n<38;n++){
-   const start=n?Math.floor(rand()**2*hz*.34):0,freq=1300+rand()*4900;
+   const start=n?Math.floor(soundRandom()**2*hz*.34):0,freq=1300+soundRandom()*4900;
    for(let i=start;i<data.length;i++){
     const t=(i-start)/hz;
-    data[i]+=n?.105*sin(t*tau*freq)*Math.exp(-t*46):.92*(rand()*2-1)*Math.exp(-t*53)
+    data[i]+=n?.105*sin(t*tau*freq)*Math.exp(-t*46):.92*(soundRandom()*2-1)*Math.exp(-t*53)
    }
   }
   audioCache.set(key,buf);return buf
@@ -1425,7 +1464,7 @@ function caseSample(name,index){
   const start=Math.floor(beats[j]*hz),frequency=(roll?2420:3260)*(1+index*.063+j*.041);
   for(let i=start;i<data.length;i++){
    const t=(i-start)/hz,a=t*tau*frequency;
-   const tick=.34*sin(a)+.21*sin(a*1.762)+.3*(rand()-.5);
+   const tick=.34*sin(a)+.21*sin(a*1.762)+.3*(soundRandom()-.5);
    data[i]+=tick*Math.exp(-t*(roll?255:85))/(1+j*.44)
   }
  }
@@ -1839,6 +1878,29 @@ function capture(force=false){
   shots:stats.fired,doors:replayDoors(prev?.doors),goal:prev?.goal===goal?prev.goal:goal});
  if(track.length>7200)track.splice(0,240)
 }
+// The static port spans 81.6 million pixels. Resample once per replay
+// viewport. Keep rain, doors, routes and every actor on their own timeline.
+let replayFloor=null;
+function discardReplayFloor(){
+ if(replayFloor){replayFloor.width=0;replayFloor=null}
+}
+function replayGround(x,y,z){
+ // Preserve the original transform, including the fractional pixel origin.
+ const width=Math.ceil((x+MW*z)*Z),height=Math.ceil((y+MH*z)*Z);
+ if(width<=0||height<=0||width*height>2097152){
+  discardReplayFloor();c.drawImage(map,0,0);return
+ }
+ if(!replayFloor||replayFloor.viewW!==W||replayFloor.viewH!==H||replayFloor.ratio!==Z){
+  discardReplayFloor();
+  const floor=document.createElement('canvas');
+  floor.width=width;floor.height=height;
+  const paint=floor.getContext('2d');
+  paint.setTransform(c.getTransform());
+  paint.drawImage(map,0,0);
+  floor.viewW=W;floor.viewH=H;floor.ratio=Z;replayFloor=floor
+ }
+ c.save();c.resetTransform();c.drawImage(replayFloor,0,0);c.restore()
+}
 function review(){
  returnTo=state;mode('review');replayAt=track[0].time;freezeReplay=false;replaySpeed=2
 }
@@ -1861,7 +1923,7 @@ function replayFrame(dt){
  box(0,0,W,H,'#07131c');
  label('AFTER ACTION   /   '+ops[op][0],32,32,16,gold,'left');label(a.goal,W-32,32,14,white,'right');
  c.save();c.translate(x,y);c.scale(z,z);
- c.drawImage(map,0,0);box(0,0,MW,MH,'#031321a6');rainMap(replayAt);
+ replayGround(x,y,z);box(0,0,MW,MH,'#031321a6');rainMap(replayAt);
  if(a.vehicle){
   const t=a.vehicle,next=b.vehicle;
   truckMap({x:t.x,y:next?.trip===t.trip?t.y+(next.y-t.y)*f:t.y})
@@ -1970,14 +2032,14 @@ function replayFrame(dt){
  label('SPACE  '+(freezeReplay?'PLAY':'PAUSE')+'     ← →  SEEK     ↑ ↓  SPEED  '+replaySpeed+'×     ESC  RETURN',W/2,H-26,min(14,W/52),white)
 }
 function replayKey(k){
- if(k==='Escape'||k==='Backspace'){state=returnTo;document.body.className=state;selection=0;buttons=[]}
+ if(k==='Escape'||k==='Backspace'){discardReplayFloor();state=returnTo;document.body.className=state;selection=0;buttons=[]}
  if(k==='Space'){if(replayAt>=track.at(-1).time)replayAt=track[0].time;freezeReplay=!freezeReplay}
  if(k==='ArrowLeft'||k==='ArrowRight')replayAt=max(track[0].time,min(track.at(-1).time,replayAt+(k==='ArrowLeft'?-5:5)));
  if(k==='ArrowUp'||k==='ArrowDown')replaySpeed=min(8,max(.5,replaySpeed*(k==='ArrowUp'?2:.5)))
 }
 let music=true,nextBeat=0,beat=0;
 function score(){
- if(!master||muted||!music||!ac.createOscillator||state==='paused'||ac.currentTime<nextBeat)return;
+ if(!master||muted||audioStopped()||!music||!ac.createOscillator||state==='paused'||ac.currentTime<nextBeat)return;
  let live=state==='live',danger=live&&(fuse>0||linkTime&&!exitZone||enemies.some(e=>e.alert));
  let n=beat++%64,t=ac.currentTime,root=[55,43.654,49,41.203][Math.floor(n/16)];
  nextBeat=t+(danger?.21:.38);
@@ -2702,7 +2764,7 @@ function missionGoal(){
  return (op===0?'Recover case in ':'Link relay in ')+siteNames(layoutPlan)
 }
 function cue(notes){
- if(!master||muted||!ac.createOscillator)return;
+ if(!master||muted||audioStopped()||!ac.createOscillator)return;
  try{notes.forEach((f,i)=>{
  let t=ac.currentTime+i*.145,o=ac.createOscillator(),g=ac.createGain();
  o.frequency.value=f;o.connect(g);g.connect(master);
@@ -2835,15 +2897,25 @@ function recordFrame(now){
  if(frameLog.last!==null&&gap>0){
   const bucket=min(500,Math.round(gap));
   frameLog.all[bucket]++;
+  // Accumulate active wall time. Mode transitions reset last so a pause
+  // never makes the first frame back look like a stall.
+  (frameLog.elapsed<60000?frameLog.first:frameLog.later)[bucket]++;
+  frameLog.elapsed+=gap;
+  frameLog.worst=max(frameLog.worst,gap);
   if(goggles)frameLog.night[bucket]++;
   if(squall&&outside(p.x,p.y)&&rainAt(p.x)>0)frameLog.rain[bucket]++;
   if(shots.length||effects.some(f=>f.flash))frameLog.gunfire[bucket]++
  }
- frameLog.last=now
+ frameLog.last=now;
+ frameLog.maxVoices=max(frameLog.maxVoices,activeSounds.size);
+ if(master&&!muted){
+  if(audioStopped())frameLog.stopped++;
+  else frameLog.running++
+ }
 }
 function frameReport(){
  const report={};
- for(const key of ['all','night','rain','gunfire']){
+ for(const key of ['all','night','rain','gunfire','first','later']){
   const bins=frameLog[key],n=bins.reduce((a,b)=>a+b,0);
   if(!n)continue;
   function percentile(q){
@@ -2854,8 +2926,23 @@ function frameReport(){
  }
  return report
 }
+// Estimate one RGBA surface per canvas and one float per PCM sample.
+// Browser-internal copies, driver memory and decoder overhead are unknown.
+function resourceReport(){
+ const surfaces=[canvas,map,grit,annex?.floor,mist,timberSkin,replayFloor];
+ const buffers=new Set(audioCache.values());
+ for(const b of bed)buffers.add(b.src.buffer);
+ for(const v of Object.values(verb))buffers.add(v.buffer);
+ let pixels=0,samples=0;
+ for(const v of surfaces)if(v)pixels+=v.width*v.height;
+ for(const b of buffers)if(b)samples+=b.length*b.numberOfChannels;
+ return {canvasMiB:pixels*4/1048576,pcmMiB:samples*4/1048576,
+  maxVoices:frameLog.maxVoices,audioFrames:frameLog.running,
+  stoppedFrames:frameLog.stopped,worstMs:frameLog.worst}
+}
 function startTrial(){
- frameLog={last:null,all:new Uint32Array(501),night:new Uint32Array(501),
+ frameLog={last:null,elapsed:0,worst:0,maxVoices:0,stopped:0,running:0,
+  first:new Uint32Array(501),later:new Uint32Array(501),all:new Uint32Array(501),night:new Uint32Array(501),
   rain:new Uint32Array(501),gunfire:new Uint32Array(501)};
  trial={operation:ops[op][0],difficulty:difficulties[difficulty],entry:entryNames[entryIndex],
   sites:layoutPlan.zones.map(z=>rooms[z][4]),exit:op===3?null:entryNames[layoutPlan.exit??entryIndex],
@@ -2877,7 +2964,7 @@ function trialTick(dt,travel){
 }
 function trialReport(form){
  const won=state==='won';
- return {...trial,version:67,frameMs:frameReport(),elapsed:time,health:p.hp,detected,extracted,
+ return {...trial,version:70,frameMs:frameReport(),resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
   outcome:won?'won':state==='paused'?'in progress':failure||'down',
   rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
@@ -4013,7 +4100,7 @@ function truckMap(t){
  if(y+140<MH)box(x+5,y+135,70,min(51,MH-y-135),gold)
 }
 function reset(destination='mission'){
- trial=frameLog=null;
+ discardReplayFloor();trial=frameLog=null;
  relief=shiftJob=lockdown=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
@@ -4614,6 +4701,7 @@ function releaseInput(code){
  }
 }
 function mode(s){
+ if(s!=='review')discardReplayFloor();
  if(frameLog)frameLog.last=null;
  atlas=null;
  using=null;closeWheel();
@@ -4672,6 +4760,7 @@ onmousemove=e=>{
  if(state==='ready'){hoverEntry=hitEntry(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=hoverEntry>=0?'pointer':'';return}
  if(state==='live'&&(document.pointerLockElement||Math.abs(e.movementX)<160))turnOperator(e.movementX*sensitivity*(focus?.55:1))};
 canvas.onmousedown=e=>{
+ restoreOutput();
  if(capturing){e.preventDefault();captureBinding('Mouse'+e.button);return}
  if(state==='hub'||state==='live'){
   if(state==='hub'&&!e.button)lockView();
@@ -4701,6 +4790,7 @@ function doorInput(released=false){
 }
 onkeyup=e=>releaseInput(e.code);
 onkeydown=e=>{
+ if(!e.repeat)restoreOutput();
  if(playtesting&&document.getElementById('trial').open)return;
  if(capturing){
   e.preventDefault();if(!e.repeat)captureBinding(e.code);return

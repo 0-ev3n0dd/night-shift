@@ -85,7 +85,12 @@ with sync_playwright() as runner:
     with page.expect_download() as result:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
-    assert report['version'] == 67
+    assert report['version'] == 70
+    assert report['frameMs']['first'] == report['frameMs']['all']
+    assert 'later' not in report['frameMs']
+    assert report['resources']['worstMs'] == 50
+    assert 311 < report['resources']['canvasMiB'] < 320
+    assert report['resources']['stoppedFrames'] == report['resources']['audioFrames'] == 0
     assert report['frameMs']['all'] == dict(samples=2, median=16, p95=50)
     for group in ['rain', 'night', 'gunfire']:
         assert report['frameMs'][group] == dict(samples=1, median=50, p95=50)
@@ -97,6 +102,12 @@ with sync_playwright() as runner:
     page.locator('#samePlan').click()
     assert run("layoutPlan===oldPlan&&oldEntry===entryIndex&&!job.started&&!trial.blocks.length&&!frameReport().all")
     assert not page.locator('textarea').input_value()
+    run("""()=>{
+      frameLog.elapsed=59999;
+      recordFrame(100);recordFrame(116);recordFrame(740);
+      check(frameReport().first.median===16&&frameReport().later.p95===500&&
+        resourceReport().worstMs===624,'active minute rollover or unclamped longest gap')
+    }""")
     page.goto('http://localhost/', timeout=120000)
     assert run("()=>{reset();mode('paused');frame(last);return !playtesting&&!trial&&!frameLog}")
     assert not errors, errors
@@ -107,6 +118,11 @@ with sync_playwright() as runner:
     def file(name):
         return dict(name=name, mimeType='application/json', buffer=json.dumps(report).encode())
     one = file('one.json')
+    del report['resources']
+    report['version'] = 67
+    page.locator('input').set_input_files([one, file('old.json')])
+    page.locator('table').wait_for()
+    assert 'Canvas pixels' in page.locator('table').inner_text()
     report['version'] = 65
     del report['frameMs']
     report['feedback']['notes'] = '<img src=x>'

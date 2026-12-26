@@ -1,5 +1,5 @@
 // Headless mission player. No position writes, simulated hits, time skips or NPC overrides.
-({site,plan,hz,debug,operation=0,recover=false})=>{
+async ({site,plan,hz,debug,operation=0,recover=false,present=null})=>{
   if(!operation&&!siteChoices[0].some(([id])=>site===id))throw Error('Unknown site');
   let random;
   const draw=()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296);
@@ -11,7 +11,7 @@
   seed=random=scenario;
   localStorage.clear();pending.length=lastSites.length=0;
   if(typeof lastOrders!=="undefined")lastOrders.length=0;
-  op=operation;difficulty=1;muted=true;
+  op=operation;difficulty=1;muted=!present;
   const layout=previewFor(op),origin=point(...(layout.sites[0]||sitePool[11]));
   const nearest=entries.map((_,i)=>i).sort((a,b)=>dist(entryPoint(a),origin)-dist(entryPoint(b),origin))[0];
   entryIndex=plan==='west'?7:nearest;
@@ -163,10 +163,12 @@
     }
     steer(g)
   }
+  let ticks=0;
   while(state==='live'&&time<(operation?max(parTime(),300):270)&&row.waits<6){
     act();
     const old=pos(p),previous=tagAlarm?.remaining;
     update(dt);
+    if(present&&++ticks%6===0)await present()
     if(recover){
       if(job.started)row.started??=stamp();
       if(job.done)row.completed??=stamp();
