@@ -12,6 +12,36 @@ from rendering import GAME, SETUP, open_build
 from session import INIT, memory
 
 
+# The browser defers some drawing to presentation. Time CPU callbacks
+# without pixel readback, then account separately for the remaining gap.
+STAGES = """()=>{
+ const clock=()=>performance.now();
+ const frameRaw=frame;
+ let row;
+ const timed=(name,raw)=>(...args)=>{
+  const start=clock(),out=raw(...args);
+  row[name]+=clock()-start;
+  return out
+ };
+ update=timed('simulation',update);
+ updateAudio=timed('audio',updateAudio);
+ scene=timed('scene',scene);
+ drawArchitecture=timed('architecture',drawArchitecture);
+ patrolLights=timed('patrol',patrolLights);
+ yardRain=timed('rain',yardRain);
+ intensify=timed('optics',intensify);
+ window.stages=[];
+ frame=now=>{
+  const start=clock();
+  row={simulation:0,audio:0,scene:0,architecture:0,patrol:0,rain:0,optics:0};
+  frameRaw(now);
+  row.callback=clock()-start;
+  row.draw=row.callback-row.simulation-row.audio;
+  stages.push(row)
+ }
+}"""
+
+
 # Reuse the audio and refresh monitor. Start the timer BEFORE the world switch.
 CYCLE = """async (frames=60)=>{
  const setup=""" + SETUP + """;
@@ -23,6 +53,7 @@ CYCLE = """async (frames=60)=>{
  const deployment=endSample();
  await startSample();
  const checks=[];
+ if(window.stages)stages.length=0;
  for(let i=1;i<=frames;i++){
   fire=i%24<17;
   if(!ammo&&!reload)loadGun();
@@ -32,6 +63,11 @@ CYCLE = """async (frames=60)=>{
   if(frames>60&&i%60===0)checks.push([...sceneState(),casings.length])
  }
  const combat=endSample();
+ if(window.stages){
+  combat.stages=stages.splice(0);
+  if(combat.stages.length!==frames)throw Error('Missing frame timings');
+  combat.stages.forEach((row,i)=>row.remaining=combat.gaps[i]-row.callback)
+ }
  if(state!=='live'||stats.fired<frames/5||!casings.length||!rainAt(p.x))throw Error('Invalid combat');
  const scene=checks.length?checks:[...sceneState(),casings.length];
  mode('lost');review();
@@ -117,6 +153,8 @@ def paired(browser, args):
             page.bring_to_front()
             if not turn:
                 page.evaluate(INIT, False)
+                if args.stages:
+                    page.evaluate(STAGES)
             row = page.evaluate(CYCLE, args.frames)
             assert not errors, errors
             results[i]['cycles'].append(row)
@@ -166,10 +204,13 @@ if __name__ == '__main__':
     parser.add_argument('--frames', type=int, choices=[60, 240], default=60,
                         help='Use 240 for twelve seconds of sustained combat')
     parser.add_argument('--cycles', type=int, default=6)
+    parser.add_argument('--stages', action='store_true', help='Time individual stages in paired combat runs')
     parser.add_argument('--require-hardware', action='store_true')
     parser.add_argument('--compare', type=Path, help='Alternate with a previous build instead of measuring RSS')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.stages and not args.compare:
+        parser.error('--stages needs a comparison build')
     if args.cycles < 1:
         parser.error('Use at least one cycle')
     run(args)

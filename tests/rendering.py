@@ -70,7 +70,32 @@ def open_build(browser, path):
         window.requestAnimationFrame=()=>0; Math.random=()=>.42""")
     page.route("http://localhost/", lambda route: route.fulfill(path=path))
     page.goto("http://localhost/", timeout=120000)
+    page.wait_for_function("typeof groundJob==='undefined'||!groundJob", polling=50, timeout=90000)
     return page
+
+
+def ground(pages):
+    # Hash strips to keep readback scratch much smaller than the map.
+    results = []
+    for page in pages:
+        result = page.evaluate("""async ()=>{
+          const part=document.createElement('canvas');
+          part.width=MW;part.height=340;
+          const g=part.getContext('2d',{willReadFrequently:true});
+          const strips=[];
+          for(let y=0;y<MH;y+=part.height){
+            g.drawImage(map,0,y,MW,part.height,0,0,MW,part.height);
+            const pixels=g.getImageData(0,0,MW,part.height).data;
+            strips.push(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels))))
+          }
+          part.width=0;
+          return {strips,seed}
+        }""")
+        results.append(result)
+    assert results[0]['seed'] == results[1]['seed'], 'startup random state'
+    for i, (a, b) in enumerate(zip(*(r['strips'] for r in results))):
+        assert a == b, ('ground pixels changed', i)
+    print('Matched full ground and startup random state', flush=True)
 
 
 def verify(pages):
@@ -170,6 +195,7 @@ if __name__ == '__main__':
         pages = [open_build(browser, path) for path in [args.compare, GAME]]
         if args.runs:
             measure(pages, args.runs, args.frames)
+        ground(pages)
         verify(pages)
         edges(pages)
         annexes(pages)

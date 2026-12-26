@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 72 — Mission-loading stalls, sustained combat performance and hardware validation
+**Current milestone** — Phase 5C, Step 73 — Cold starts, first-frame stalls and sustained combat rendering
 
-**Deployed** — [Step 71, PR #90](https://github.com/0-ev3n0dd/night-shift/pull/90) shipped the hub floor cache and combat rendering changes. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51915166312) succeeded at `d391292`.
+**Deployed** — [Step 72, PR #91](https://github.com/0-ev3n0dd/night-shift/pull/91) shipped lamp placement reuse and reduced guard routing, visibility and placement work. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51920747563) succeeded at `b7b193e`.
 
-**In review** — `feature/loading-step72` reuses fixed lamp positions and reduces guard routing, visibility and placement work. [Step 72 measurements](docs/step72.md) show quicker mission entry and faster combat simulation. Full combat intervals were mixed and slower in aggregate on the software renderer. Physical GPU and VRAM checks remain open.
+**In review** — `feature/rendering-step73` draws the menu during facility preparation and narrows lighting queries. [Step 73 measurements](docs/step73.md) show earlier menu access and a lower pooled combat p95 on the software renderer. Short Fuse took longer to deploy. Menu gaps reached 595 ms. Hardware and VRAM checks remain open.
 
-**Resume here** — Proposed Step 73 · Profile first-frame and sustained combat rendering. Separate simulation, drawing and refresh waits at fixed resolution. Start each mission once in a fresh browser to isolate cold starts. Investigate the higher pooled combat p95, check on an accelerated desktop and preserve exact visuals. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
+**Resume here** — Proposed Step 74 · Architecture rendering and startup hitches. Separate structure painting, clipping and moving object costs during the same sustained fight. Trace long gaps between menu draws during map preparation. Repeat fresh launches across missions, verify exact visuals and measure accelerated hardware where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -146,8 +146,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 69. Phase 5C full-mission stability and memory optimization (deployed).
 70. Phase 5C long-session frame pacing, graphics memory and audio stability (deployed).
 71. Phase 5C hardware performance validation, renderer memory investigation and combat and hub transition stutter reduction (deployed, physical GPU testing open).
-72. Phase 5C mission-loading stalls, sustained combat performance and hardware validation (in review, physical GPU testing open).
-73. Phase 5C cold starts and sustained combat rendering (proposed).
+72. Phase 5C mission-loading stalls, sustained combat performance and hardware validation (deployed, physical GPU testing open).
+73. Phase 5C cold starts, first-frame stalls and sustained combat rendering (in review, desktop validation open).
+74. Phase 5C architecture rendering and startup hitches (proposed).
 
 ## Phase 2 — Sensory simulation
 
@@ -444,5 +445,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/transition-step71` / `f26d68a` | Phase 5C, Step 71 — Hardware validation, renderer memory and transitions | [Windowed runs](docs/step71.md) measured a 238 to 32 ms median first hub interval in alternating pairs. Combat was mixed. Isolated map release freed 313 MiB of renderer RSS. Checked 42 identical frames, flashlight rays, audio recovery, retired objects, integration and offline export. In review. Physical GPU validation and mission entry stalls remain open for Step 72. |
 | [#90](https://github.com/0-ev3n0dd/night-shift/pull/90) / `d391292` | Phase 5C, Step 71 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51915166312) succeeded. Both HTML files at the deployed commit matched the tested release. This workspace received HTTP 403 from the public URL. |
 | `feature/loading-step72` / `30440a0` | Phase 5C, Step 72 — Mission-loading stalls, sustained combat performance and hardware validation | [Results](docs/step72.md) show the median wait for the first refresh fell from 160 to 80 ms across 16 pairs. Verified 240 simulation snapshots, 42 identical frames, guard behavior, power resets and offline export. Pooled rendered combat p95 rose from 295 to 348 ms on software. In review. Step 73 should isolate the first draw and sustained rendering costs on an accelerated desktop. |
+| [#91](https://github.com/0-ev3n0dd/night-shift/pull/91) / `b7b193e` | Phase 5C, Step 72 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51920747563) succeeded. Both HTML files at the deployed commit matched the release. Direct public requests from this environment returned HTTP 403. |
+| `feature/rendering-step73` / `be7a243` | Phase 5C, Step 73 — Cold starts, first-frame stalls and sustained combat rendering | [Eight fresh launches and two combat pairs](docs/step73.md) measured median menu completion of 4.46 → 1.32 s, prepared deployment of 280 → 179 ms and pooled combat p95 of 314 → 258 ms on software. Short Fuse regressed and startup hitches remain. Full floor, 42 frame comparisons, navigation, early entry, transitions, lighting, recovery and the offline report passed. In review. Next isolate architecture and startup stalls, then repeat on hardware. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
