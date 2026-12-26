@@ -56,12 +56,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--require-hardware', action='store_true')
+    parser.add_argument('--browser', help='Path to the desktop Chrome or Chromium executable')
     args = parser.parse_args()
     with TemporaryDirectory() as tmp, sync_playwright() as runner:
         path = Path(tmp)/'check.html'
         export(path, long_session=True)
-        browser = runner.chromium.launch(executable_path=which('chromium'), headless=False)
-        graphics(browser, browser.new_browser_cdp_session(), args.require_hardware)
+        browser = runner.chromium.launch(executable_path=args.browser or which('chromium'), headless=False)
+        desktop = graphics(browser, browser.new_browser_cdp_session(), args.require_hardware)
         data = check(browser, path)
+        # Only the local automation output includes browser driver details.
+        data['desktop'] = desktop
         args.output.write_text(json.dumps(data, indent=2)+'\n')
         browser.close()

@@ -271,6 +271,8 @@ For Step 83 see the [90-second session](docs/step83.md). `tests/long_session.py`
 
 For Step 84 use [the paired combat procedure](docs/step84.md). Run `tests/combat_report.py` with the baseline-first file first. Compare fresh cycles and repeats separately. Use `--require-hardware` on the browser runs for accelerated validation.
 
+Step 85 [validation](docs/step85.md) is partial. The Python 90-second report now includes desktop metadata for comparison through `tests/combat_report.py --live`. Reports downloaded directly in the browser omit those details. Keep human feedback and hardware checks open until measured.
+
 For Step 81 see [deployment costs](docs/step81.md). Use `tests/deployment_cpu.py` to compare seeded patrols and first simulation ticks. Preserve the number and order of random draws. Patrol indices are scratch for one synchronous stop selection. The guard owns the result. Keep access restrictions out of the fixed connection lists.
 
 For Step 80 see [roof rendering and deferred work](docs/step80.md). Keep vertical faces independent of roof rejection. Preserve clearance for decals, broken panels and equipment. Use `tests/architecture.py` to compare the projected bounds against polygon clipping. Use `tests/roof_trace.py` separately from untraced timings to distinguish work during the callback from deferred drawing.

@@ -475,7 +475,7 @@ The recorder holds up to 7,200 samples. On long missions it drops the oldest 240
 
 ## Optional playtest
 
-Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally. [Session guide and automated results](docs/step65.md).
+Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally, including sprint duration, the rank time target and the return trip. See [matching runs and hardware validation](docs/step85.md). [Session guide and automated results](docs/step65.md).
 
 Playtest reports include typical and slow frame intervals for the mission, night vision, rain and gunfire. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. The comparison shows the first minute of active play separately from later frames and reports the longest gap. Pauses are excluded. [Slow-frame details](docs/step82.md) include up to five intervals of 50 ms or more for each period. The local comparison shows the worst qualifying frame in each period, with time in simulation, scene drawing and the wait between callbacks.
 

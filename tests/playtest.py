@@ -167,6 +167,28 @@ with sync_playwright() as runner:
     assert '16 / 50 ms · 2 frames' in page.locator('table').inner_text()
     assert '8.00 seconds longer' in page.locator('#status').inner_text()
     assert not page.locator('img').count()
+    report = json.loads(one['buffer'])
+    def compare(changes):
+        # Compare the downloaded report against a controlled variation.
+        other = dict(report, **changes)
+        page.locator('input').set_input_files([one, dict(name='other.json', mimeType='application/json',
+                                                        buffer=json.dumps(other).encode())])
+        page.locator('table').wait_for()
+        return page.locator('#status').inner_text(), page.locator('table').inner_text()
+
+    status, table = compare({})
+    assert 'same time as run 1' in status and 'Both returns' in status
+    assert 'Rank time target' in table and 'met by' in table and 'Sprinting' in table
+    status, table = compare(dict(elapsed=report['elapsed']+10, extractionStart=report['extractionStart']+3,
+                                 criteria=dict(pace=False), limit=report['elapsed']+10))
+    assert '10.00 seconds longer' in status and 'return took 7.00 seconds longer' in status
+    assert 'missed' in table and 'missed by 0.00' not in table
+    for changes in [dict(extracted=False), dict(extractionStart=None), dict(extractionStart=-1)]:
+        status, _ = compare(changes)
+        assert 'return' not in status
+        assert page.locator('tr').filter(has_text='Return time').locator('td').last.inner_text() == '—'
+    assert 'plans differ' in compare(dict(entry='Different'))[0]
+    assert 'incomplete' in compare(dict(outcome='in progress'))[0]
     page.locator('input').set_input_files([one])
     assert not page.locator('table').is_visible()
     assert not errors, errors
