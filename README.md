@@ -467,6 +467,12 @@ Workers who hear the PA shelter unless reacting to danger or following orders. Y
 
 Hold Tab to check the map. Pick a yellow lock, breach it with Shift + F or detour around it. Red barricades always require a detour. A guard in Security can report you if you linger in a camera cone. At the southwest desk, hold V to watch the five feeds or choose Cut on the wheel to disable surveillance and release the locks.
 
+## After-action replay
+
+Review a mission from the debrief before returning to the hub or deploying again. Press **Space** to pause, use **← / →** to jump five seconds and **↑ / ↓** to change playback speed. Click the timeline to seek. **Esc** returns to the debrief.
+
+The recorder holds up to 7,200 samples. On long missions it drops the oldest 240 at a time, so the timeline may begin after 00:00. The hub clears mission history and debris. Your saved kit and records stay available.
+
 ## Optional playtest
 
 Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally. [Session guide and automated results](docs/step65.md).
