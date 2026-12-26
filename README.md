@@ -489,6 +489,8 @@ The [combat and hub check](docs/step71.md#offline-desktop-check) runs three fire
 
 The [mission and combat check](docs/step72.md#offline-check) times all four missions from **Deploy** through the next refresh, then runs 240 combat frames with rain, night vision and sound. Save the results to compare window sizes or desktop settings. The report includes [per-frame combat timings](docs/step74.md#architecture) for simulation, structure rendering, object clipping and refresh waits.
 
+The [Step 75 profiling guide](docs/step75.md) covers fresh browser launches, initial floor allocation and renderer traces. The offline desktop check begins with the game loaded.
+
 ## Continue development
 
 Read [the current milestone](ROADMAP.md#resume-here) and [technical handoff](HANDOFF.md). Keep the checklist, progress log and next task current with each phase.
