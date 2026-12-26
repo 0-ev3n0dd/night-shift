@@ -3516,6 +3516,9 @@ function exposureStep(dt,eye,dim,direct){
  overload+=(level-overload)*(1-Math.exp(-dt*(level>overload?12:1.8)));
  if(overload<.0001)overload=0
 }
+// Gradients use canvas coordinates at paint time. Keep only the current
+// viewport's ramps, and apply the live gain and glare on every frame.
+let nightOptics;
 function intensify(){
  // Composite the world before drawing the reticle, map and HUD.
  c.save();c.setTransform(Z,0,0,Z,0,0);
@@ -3525,18 +3528,17 @@ function intensify(){
  c.globalAlpha=1;c.globalCompositeOperation='color';
  box(0,0,W,H,'#34d88c');
  c.globalCompositeOperation='source-over';
- const glare=overload*(reduce?.32:.64);
- if(glare){
-  c.globalAlpha=glare;
+ if(!nightOptics||nightOptics.w!==W||nightOptics.h!==H||nightOptics.ctx!==c){
   const wash=c.createRadialGradient(W*.5,H*.38,0,W*.5,H*.38,H*.79);
   wash.addColorStop(0,'#eaffec');wash.addColorStop(1,'#72cc99a0');
-  box(0,0,W,H,wash);c.globalAlpha=1
+  const rim=c.createRadialGradient(0,0,.48,0,0,1.08);
+  rim.addColorStop(0,'#00140900');rim.addColorStop(.54,'#00120748');
+  rim.addColorStop(.85,'#000905b8');rim.addColorStop(1,'#000502fa');
+  nightOptics={ctx:c,w:W,h:H,wash,rim}
  }
- // An elliptical eyepiece leaves the center clear while reducing peripheral vision.
+ const {wash,rim}=nightOptics,glare=overload*(reduce?.32:.64);
+ if(glare){c.globalAlpha=glare;box(0,0,W,H,wash);c.globalAlpha=1}
  c.translate(W*.5,H*.49);c.scale(W*.51,H*.59);
- const rim=c.createRadialGradient(0,0,.48,0,0,1.08);
- rim.addColorStop(0,'#00140900');rim.addColorStop(.54,'#00120748');
- rim.addColorStop(.85,'#000905b8');rim.addColorStop(1,'#000502fa');
  box(-1,-1,2,2,rim);c.restore()
 }
 const patrolReach=445,patrolCone=.32;
@@ -8119,8 +8121,15 @@ function watchPost(e,dt){
  changeTask(e,'watch',null);
  if(e.order&&e.role==='anchor'&&!(e.speaking>time)&&!e.order.pair&&!enemies.some(b=>b.speaking>time&&dist(e,b)<400))speakGuard(e,'hold')
 }
+function closeTo(a,b,r){
+ return Math.abs(a.x-b.x)<r&&Math.abs(a.y-b.y)<r&&dist(a,b)<r
+}
 function occupied(e,a){
- return enemies.some(b=>b!==e&&b.hp&&(dist(b,a)<37||b.cover&&(dist(b.cover.hide,a)<44||dist(b.cover.peek,a)<35)))
+ for(const b of enemies){
+  if(b===e||!b.hp)continue;
+  if(closeTo(b,a,37)||b.cover&&(closeTo(b.cover.hide,a,44)||closeTo(b.cover.peek,a,35)))return true
+ }
+ return false
 }
 // A useful cover pair needs a screened position and an exposed firing
 // position reachable without going through the obstacle.
@@ -8151,22 +8160,42 @@ function findCover(e,threat){
  // Keep the route we actually evaluated. A nearby crate can be a long
  // detour behind a partition or require charging through the contact.
  const via=new Map([[start,null]]),q=[start],costs=[dist(e,start)],zone=room(e);
+ // A guard may consider the same neighbour from eight approaches.
+ // Keep answers local to this synchronous search. The next guard gets
+ // fresh occupancy, sightlines, door positions and smoke.
+ const memo=new Map();
+ function test(a,bit,check){
+  const flags=memo.get(a)||0;
+  if(flags&bit)return !!(flags&(bit<<1));
+  const yes=check(a);
+  memo.set(a,flags|bit|(yes?bit<<1:0));
+  return yes
+ }
+ const busy=a=>occupied(e,a),seen=a=>sightLine(a,threat),safe=a=>screened(a,threat);
+ const taken=a=>test(a,1,busy),visible=a=>test(a,4,seen),hidden=a=>test(a,16,safe);
+ let nearby;
  const push=e.loadout.reach<200&&dist(e,threat)>270&&e.pressure<.35&&e.stress<.32+.4*e.traits.aggression&&hasSupport(e,threat);
  let best=null,score=Infinity;
  for(let i=0;i<q.length;i++){
   const a=q[i],travel=costs[i];
   if(travel>295||travel>score+35)continue;
   for(const b of a.links)if(!via.has(b)&&!blocked(b)&&room(b)===zone){
-   if(dist(b,threat)<72||occupied(e,b))continue;
+   if(dist(b,threat)<72||taken(b))continue;
    via.set(b,a);q.push(b);costs.push(travel+dist(a,b))
   }
   const range=dist(a,threat);
-  if(range<95||occupied(e,a)||time<e.avoidUntil&&dist(a,e.avoid)<70)continue;
+  if(range<95||taken(a)||time<e.avoidUntil&&dist(a,e.avoid)<70)continue;
   const value=travel+Math.abs(range-e.loadout.reach)*(push?1.55:.32);
   if(value>=score)continue;
   // Low cover requires a protected crouch and a clear standing shot.
-  if(sightLine(a,threat)){
-   if(a.low===undefined)a.low=props.some(r=>coverHeight(r)<shoulder&&touches(a.x,a.y,r,42));
+  if(visible(a)){
+   if(a.low===undefined){
+    // Only scored cells within 295 of the guard can reach this test.
+    // Include the full 42-unit contact radius even across partitions.
+    nearby??=props.filter(r=>r.x<=e.x+338&&r.x+r.w>=e.x-338&&
+      r.y<=e.y+338&&r.y+r.h>=e.y-338&&coverHeight(r)<shoulder);
+    a.low=nearby.some(r=>touches(a.x,a.y,r,42))
+   }
    if(a.low&&screened({x:a.x,y:a.y,duck:1},threat)){
     score=value;best={hide:a,peek:a,low:true}
    }
@@ -8174,10 +8203,10 @@ function findCover(e,threat){
   }
   // Prefer a planted lean. Keep the step-out option for deep corners.
   for(const b of a.links){
-   if(blocked(b)||room(b)!==zone||occupied(e,b)||!sightLine(b,threat))continue;
+   if(blocked(b)||room(b)!==zone||taken(b)||!visible(b))continue;
    const dx=b.x-a.x,dy=b.y-a.y;
-   const hide=screened(a,threat)?a:a.links.find(n=>n.x===a.x-dx&&n.y===a.y-dy&&
-    room(n)===zone&&!blocked(n)&&!occupied(e,n)&&screened(n,threat));
+   const hide=hidden(a)?a:a.links.find(n=>n.x===a.x-dx&&n.y===a.y-dy&&
+    room(n)===zone&&!blocked(n)&&!taken(n)&&hidden(n));
    if(!hide||!via.has(hide)||time<e.avoidUntil&&dist(hide,e.avoid)<70)continue;
    const sign=Math.sign(dx*(hide.y-threat.y)+dy*(threat.x-hide.x));
    const lean=sign&&guardLean(hide,threat,sign);
@@ -11703,21 +11732,25 @@ function screenBounds(){
 }
 // Ground effects stay below architecture. A leaking roof can only disturb
 // the existing indoor puddles. No random draws or physical splash events.
+const splashX=new Float64Array(960),splashY=new Float64Array(960);
+for(let i=0;i<splashX.length;i++){
+ splashX[i]=(i*463.34)%2600;splashY[i]=(i*i*78.391)%2600
+}
 function rainImpacts(onScreen=screenBounds()){
  const out=outside(p.x,p.y);
  if(!out&&!squall)return;
  c.save();
  const clock=squall?time:weather*.001;
  const count=squall&&!reduce?960:210;
+ c.strokeStyle='#d9edff';c.lineWidth=.85;
  for(let i=0;i<count;i++){
-  const x=(i*463.34)%2600+2600*Math.round((p.x-(i*463.34)%2600)/2600);
-  const y=(i*i*78.391)%2600+2600*Math.round((p.y-(i*i*78.391)%2600)/2600);
+  const x=splashX[i]+2600*Math.round((p.x-splashX[i])/2600);
+  const y=splashY[i]+2600*Math.round((p.y-splashY[i])/2600);
   if(Math.abs(x-p.x)>1150||Math.abs(y-p.y)>1150||!onScreen(x,y,13)||!outside(x,y))continue;
   const power=rainAt(x);
   if((!out&&!power)||(i>=210&&(i-210)/750>=power))continue;
   const t=(clock*(i<210?1.3:2.8)+i*.763)%1;
   c.globalAlpha=(1-t)*(.22+.2*power);
-  c.strokeStyle='#d9edff';c.lineWidth=.85;
   c.beginPath();c.arc(x,y,t*(9+3*power),0,tau);c.stroke()
  }
  if(squall)for(const pool of pools){
@@ -11744,11 +11777,21 @@ for(let i=0;i<48000;i++){
  yardDrops.get(key).push({x,y,phase:i*.763%1,speed:3.5+i%5*.45,
   size:10+i%13,threshold:i/48000})
 }
+// Keep the yard cutouts in world space. Reapply the current camera
+// transform at clip time instead of rebuilding all 19 outlines per frame.
+let rainMask;
 function yardRain(onScreen=screenBounds()){
  const sx=sin(p.a)*Math.SQRT2,cy=cos(p.a)*Math.SQRT2;
  const wind=squall.westbound?-1:1;
  c.save();
- c.beginPath();c.rect(-MW,-MH,MW*3,MH*3);for(const [x,y,X,Y] of footprints)c.rect(x-14,y-14,X-x+28,Y-y+28);c.clip('evenodd');
+ if(!rainMask){
+  rainMask=new Path2D();
+  rainMask.rect(-MW,-MH,MW*3,MH*3);
+  for(const [x,y,X,Y] of footprints)rainMask.rect(x-14,y-14,X-x+28,Y-y+28)
+ }
+ c.clip(rainMask,'evenodd');
+ c.lineWidth=.95;
+ let ink;
  const center=Math.floor(p.y/1200)*20+Math.floor(p.x/1200);
  for(const offset of [-21,-20,-19,-1,0,1,19,20,21])for(const drop of yardDrops.get(center+offset)||[]){
   const {x,y,threshold}=drop;
@@ -11760,7 +11803,10 @@ function yardRain(onScreen=screenBounds()){
   const u=x+dx*height,v=y-cy*height;
   const X=dx*size,Y=-cy*size;
   if(!onScreen(u+X/2,v+Y/2,Math.abs(X)/2+1,Math.abs(Y)/2+1))continue;
-  line(u,v,u+X,v+Y,drop.size%4?'#bcdeff23':'#c4dcff39',.95)
+  // Separate strokes preserve the brightness of crossing streaks.
+  const tint=drop.size%4?'#bcdeff23':'#c4dcff39';
+  if(ink!==tint)c.strokeStyle=ink=tint;
+  c.beginPath();c.moveTo(u,v);c.lineTo(u+X,v+Y);c.stroke()
  }
  c.restore()
 }

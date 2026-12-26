@@ -1,0 +1,114 @@
+"""Export an offline desktop timing check using the current packed game."""
+import argparse
+from pathlib import Path
+
+from pacing import DRIVE, GAME, SETUP
+
+PANEL = """
+<style>
+#bench{position:fixed;inset:0;display:grid;place-items:center;background:#041019bd;
+ font:16px/1.5 system-ui,sans-serif;letter-spacing:0;overflow:auto;user-select:text}
+#bench[hidden]{display:none}
+#bench article{width:min(620px,96vw);padding:32px;background:#091620;border:1px solid #364952;
+ border-top:3px solid #68e5cc;box-shadow:0 25px 80px #0009}
+#bench small{font:bold 13px monospace;letter-spacing:2px;color:#68e5cc}
+#bench h2{font:bold 34px/1.1 system-ui;margin:16px 0}
+#bench section{color:#c2d2da;margin:14px 0}
+#bench table{width:100%;text-align:right;border-collapse:collapse;font:14px monospace}
+#bench td,#bench th{border-bottom:1px solid #394b54;padding:12px 3px}
+#bench tr>:first-child{text-align:left}
+#bench button{position:static;display:inline-block;transform:none;border:0;background:#ffc355;
+ color:#061018;cursor:pointer;padding:14px 22px;margin:10px 12px 0 0;font:bold 15px system-ui}
+#bench button[hidden]{display:none}
+#bench #repeat{color:#d4e7ea;background:#1b3140}
+</style>
+<div id="bench" hidden><article>
+<small>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</small>
+<h2>Desktop frame check</h2>
+<section id="instructions">Three automatic scenes test rain, night vision and a ten-guard firefight.
+Keep this window active and the same size until the results appear. The test is muted, runs offline and leaves your saves untouched.</section>
+<section id="resolution"></section>
+<table hidden><thead><tr><th>Scene</th><th>Median</th><th>p95</th><th>Longest</th></tr></thead><tbody></tbody></table>
+<button id="begin">Run check</button><button id="saveBench" hidden>Save results</button>
+<button id="repeat" hidden>Run again</button>
+</article></div>
+"""
+
+START = """
+// The exported test runs in its own memory-only profile.
+const profileData=new Map();
+const benchmarkStore={
+ getItem:key=>profileData.get(key)??null,
+ setItem:(key,value)=>profileData.set(key,String(value)),
+ clear:()=>profileData.clear()
+};
+window.nextPaint=requestAnimationFrame.bind(window);
+window.requestAnimationFrame=()=>0;
+Math.random=()=>.42;
+"""
+
+RUN = """
+(async()=>{
+ const setup=SETUP_FN,drive=DRIVE_FN;
+ const panel=document.getElementById('bench'),select=id=>panel.querySelector(id);
+ const heading=select('h2'),message=select('#instructions'),size=select('#resolution');
+ const table=select('table'),startButton=select('#begin'),save=select('#saveBench'),repeat=select('#repeat');
+ const dimensions=()=>canvas.width+' × '+canvas.height+' px';
+ onkeydown=onkeyup=onmousemove=onmouseup=canvas.onmousedown=null;
+ panel.hidden=false;
+ size.textContent=dimensions();
+ addEventListener('resize',()=>{if(!startButton.hidden)size.textContent=dimensions()});
+ repeat.onclick=()=>location.reload();
+ startButton.onclick=async()=>{
+  const resolution=dimensions(),results={resolution,unit:'ms',scenes:[]};
+  panel.hidden=startButton.hidden=true;
+  const check=()=>{if(resolution!==dimensions())throw Error('Window resized')};
+  try{
+   for(const [name,title] of [['rain','Rain'],['night','Night vision'],['firefight','Firefight']]){
+    setup(name);
+    const {samples,shots,peak}=await drive(name);
+    check();
+    const gaps=samples.map(s=>s[0]).sort((a,b)=>a-b),n=gaps.length;
+    const metrics=[(gaps[n/2-1]+gaps[n/2])/2,gaps[Math.ceil(n*.95)-1],gaps[n-1]];
+    const row=table.tBodies[0].insertRow();
+    for(const text of [title,...metrics.map(t=>t.toFixed(1))])row.insertCell().textContent=text;
+    results.scenes.push({name,shots,peakCases:peak,median:metrics[0],p95:metrics[1],max:metrics[2],
+      intervals:samples.map(s=>+s[0].toFixed(2))})
+   }
+   heading.textContent='Frame intervals in ms';
+   message.textContent='Lower is smoother. The median is a typical interval. Five percent of intervals lasted at least as long as the p95 value.';
+   table.hidden=save.hidden=false;
+   save.onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(results,null,2)],{type:'application/json'}));
+    a.download='night-shift-frames.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+   }
+  }catch(error){
+   heading.textContent='Check interrupted';
+   message.textContent=error.message+'. Keep the game in the foreground at the same size and try again.'
+  }
+  panel.hidden=repeat.hidden=false
+ };
+})()
+"""
+
+
+def export(path):
+    if path.exists():
+        raise FileExistsError(path)
+    html = GAME.read_text()
+    marker = 'requestAnimationFrame(frame);\n'
+    before, found, after = html.rpartition(marker)
+    if not found or '<script>\n\'use strict\';' not in before:
+        raise ValueError('Game bootstrap changed')
+    before = before.replace("<script>\n'use strict';", PANEL + "<script>\n'use strict';" + START)
+    # Insert after the game markup so its original button remains first.
+    code = RUN.replace('SETUP_FN', SETUP).replace('DRIVE_FN', DRIVE)
+    html = (before + code + after).replace('localStorage.', 'benchmarkStore.')
+    path.write_text(html)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path)
+    export(parser.parse_args().output)
