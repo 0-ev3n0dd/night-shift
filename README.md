@@ -471,6 +471,8 @@ Hold Tab to check the map. Pick a yellow lock, breach it with Shift + F or detou
 
 Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally. [Session guide and automated results](docs/step65.md).
 
+Playtest reports include typical and slow frame intervals for the mission, night vision, rain and gunfire. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. See [how to compare runs](docs/step67.md#desktop-follow-up).
+
 ## Continue development
 
 Read [the current milestone](ROADMAP.md#resume-here) and [technical handoff](HANDOFF.md). Keep the checklist, progress log and next task current with each phase.
