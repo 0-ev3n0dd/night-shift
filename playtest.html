@@ -29,7 +29,7 @@ td{width:36.5%;white-space:pre-wrap}
 #status{color:var(--gold)}
 </style>
 <main>
-<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 67</header>
+<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 82</header>
 <section>
 <small>01 &nbsp; / &nbsp; TWO RUNS</small>
 <h1>Is the detour worth it?</h1>
@@ -59,6 +59,14 @@ function pacing(r,key){
  const ms=n=>n===500?'500+':n;
  return ms(row.median)+' / '+ms(row.p95)+' ms · '+row.samples+' frames'
 }
+function slowest(r,phase){
+ const row=r.stalls?.[phase]?.[0];
+ if(!row)return r.stalls?'None at 50 ms or above':'—';
+ const view=[row.view,row.night&&'NVG',row.rain&&'rain',row.gunfire&&'gunfire'].filter(Boolean);
+ return row.gapMs+' ms at '+(row.activeMs/1000).toFixed(1)+' s · '+view.join(' · ')+
+  '\nSimulation '+row.simulationMs+' ms · scene '+row.sceneMs+' ms'+
+  '\nBetween callbacks '+row.betweenMs+' ms'
+}
 const fields=[
  ['Mission',r=>r.operation+' · '+r.difficulty],
  ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
@@ -74,6 +82,8 @@ const fields=[
  ...[['Frame interval','all'],['First minute','first'],['After one minute','later'],['Night vision','night'],['Rain front','rain'],['Gunfire','gunfire']]
    .map(([label,key])=>[label+' · median / p95',r=>pacing(r,key),key]),
  ['Longest interval',r=>r.resources?r.resources.worstMs+' ms':'—','resources'],
+ ['Slowest frame · first minute',r=>slowest(r,'first'),'stalls'],
+ ['Slowest frame · later',r=>slowest(r,'later'),'stalls'],
  ['Canvas pixels · estimate',r=>r.resources?r.resources.canvasMiB+' MiB':'—','resources'],
  ['Audio buffers · estimate',r=>r.resources?r.resources.pcmMiB+' MiB':'—','resources'],
  ['Peak sampled voices',r=>r.resources?r.resources.maxVoices:'—','resources'],
@@ -89,7 +99,7 @@ document.querySelector('input').onchange=async e=>{
   const reports=await Promise.all(files.map(async file=>{
    if(file.size>100000)throw Error();
    const r=JSON.parse(await file.text());
-   if(![65,67,70].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
+   if(![65,67,70,82].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
    return r
   }));
   const [a,b]=reports;
@@ -98,7 +108,9 @@ document.querySelector('input').onchange=async e=>{
    !reports.every(r=>r.outcome==='won')?'At least one run is incomplete. Compare progress and door stops.':
    'Run 2 took '+Math.abs(b.elapsed-a.elapsed).toFixed(2)+' seconds '+(b.elapsed>=a.elapsed?'longer':'less')+' than run 1.';
   for(const [name,read,key] of fields){
-   if(key&&!reports.some(r=>key==='resources'?r.resources:r.frameMs?.[key]))continue;
+   if(key==='stalls'){
+    if(!reports.some(r=>r.stalls?.first?.length||r.stalls?.later?.length))continue
+   }else if(key&&!reports.some(r=>key==='resources'?r.resources:r.frameMs?.[key]))continue;
    const row=table.tBodies[0].insertRow();
    for(const v of [name,...reports.map(read)])row.insertCell().textContent=v||'—'
   }
