@@ -40,6 +40,17 @@ MENU = """()=>{
  // opaque draw separately. Neither timer forces a graphics synchronization.
  const context=HTMLCanvasElement.prototype.getContext;
  HTMLCanvasElement.prototype.getContext=function(kind,...args){
+  if(kind==='bitmaprenderer'&&this.width===12000&&this.height===6800){
+   const start=performance.now(),surface=context.call(this,kind,...args);
+   if(!surface)return surface;
+   const transfer=surface.transferFromImageBitmap;
+   surface.transferFromImageBitmap=function(image){
+    delete surface.transferFromImageBitmap;
+    transfer.call(this,image);
+    boot.transfer=performance.now()-start
+   };
+   return surface
+  }
   if(kind!=='2d'||this.width!==12000||this.height!==6800||boot.contextAt!==undefined)
    return context.call(this,kind,...args);
   boot.contextAt=performance.now();
@@ -72,10 +83,25 @@ MENU = """()=>{
 }"""
 
 
-def measure(runner, args, url, index):
+def peak_renderer(cdp):
+    # High-water RSS for the largest renderer in this fresh process.
+    # The GPU process and other renderers are separate. Linux only.
+    readings = []
+    for item in cdp.send('SystemInfo.getProcessInfo')['processInfo']:
+        if item['type'].lower() == 'renderer':
+            try:
+                status = Path(f"/proc/{item['id']}/status").read_text()
+                readings.append(int(status.split("VmHWM:")[1].split()[0]) / 1024)
+            except (OSError, IndexError):
+                pass
+    return max(readings, default=None)
+
+
+def measure(runner, args, url, index, build):
     browser = runner.chromium.launch(executable_path=args.browser or which('chromium'), headless=False)
     try:
-        info = graphics(browser, browser.new_browser_cdp_session(), args.require_hardware)
+        cdp = browser.new_browser_cdp_session()
+        info = graphics(browser, cdp, args.require_hardware)
         page = browser.new_page(viewport={'width': 1280, 'height': 720})
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -84,11 +110,17 @@ def measure(runner, args, url, index):
         page.bring_to_front()
         page.wait_for_function('boot.ready', polling=50, timeout=60000)
         startup = page.evaluate('boot')
-        assert 'fill' in startup and startup['batches'], startup
+        startup['worker'] = 'transfer' in startup
+        if args.require_worker and build:
+            assert startup['worker'], startup
+        if not startup['worker']:
+            assert 'fill' in startup and startup['batches'], startup
+        startup['peakReadyMiB'] = peak_renderer(cdp)
         page.evaluate('last=weather=0')
         page.evaluate(PROFILE)
         page.evaluate(INIT, False)
         result = page.evaluate('i=>launchTrial(i,0)', index)
+        startup['peakReturnMiB'] = peak_renderer(cdp)
         assert not errors, errors
         return info, dict(**startup, **result['row']), result['stateKey']
     finally:
@@ -123,7 +155,7 @@ def run(args):
                 states = []
                 for build in ((0, 1) if (turn+index) % 2 == 0 else (1, 0)):
                     url = f'http://127.0.0.1:{server.server_port}/{build}'
-                    info, row, state = measure(runner, args, url, index)
+                    info, row, state = measure(runner, args, url, index, build)
                     assert report.setdefault('device', info) == info
                     rows.append(dict(build=build, pair=turn+1, **row))
                     states.append(state)
@@ -133,14 +165,20 @@ def run(args):
                 args.output.write_text(json.dumps(report, indent=2))
         server.shutdown()
     for key in ('menu', 'menuDraw', 'ready', 'longest', 'context', 'fill',
-                'firstBatch', 'laterBatch', 'setup', 'simulation', 'frame', 'wait', 'total'):
-        print(key, [round(median(row[key] for row in rows if row['build'] == b), 2) for b in (0, 1)])
+                'firstBatch', 'laterBatch', 'transfer', 'setup', 'simulation', 'frame', 'wait', 'total',
+                'peakReadyMiB', 'peakReturnMiB'):
+        medians = []
+        for b in (0, 1):
+            values = [r[key] for r in rows if r['build'] == b and r.get(key) is not None]
+            medians.append(round(median(values), 2) if values else None)
+        print(key, medians)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--compare', type=Path, required=True)
     parser.add_argument('--browser')
+    parser.add_argument('--require-worker', action='store_true', help='Require bitmap handoff on the new build')
     parser.add_argument('--require-hardware', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--runs', type=int, default=1)

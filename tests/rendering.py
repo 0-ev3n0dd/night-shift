@@ -187,12 +187,21 @@ if __name__ == '__main__':
     parser.add_argument('--compare', type=Path, required=True)
     parser.add_argument('--runs', type=int, default=0, help='Timed pairs before pixel checks')
     parser.add_argument('--frames', type=int, default=30)
+    parser.add_argument('--browser')
+    parser.add_argument('--require-hardware', action='store_true')
+    parser.add_argument('--require-worker', action='store_true')
     args = parser.parse_args()
     if args.runs < 0 or args.frames < 1:
         parser.error('Use nonnegative runs and a positive frame count')
     with sync_playwright() as runner:
-        browser = runner.chromium.launch(executable_path=which('chromium'))
+        browser = runner.chromium.launch(executable_path=args.browser or which('chromium'),
+                                         headless=not args.require_hardware)
+        if args.require_hardware:
+            from transitions import graphics
+            graphics(browser, browser.new_browser_cdp_session(), True)
         pages = [open_build(browser, path) for path in [args.compare, GAME]]
+        if args.require_worker:
+            assert pages[1].evaluate("!!map.getContext('bitmaprenderer')"), 'Worker fallback used'
         if args.runs:
             measure(pages, args.runs, args.frames)
         ground(pages)

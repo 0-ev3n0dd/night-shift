@@ -489,7 +489,7 @@ The [combat and hub check](docs/step71.md#offline-desktop-check) runs three fire
 
 The [mission and combat check](docs/step72.md#offline-check) times all four missions from **Deploy** through the next refresh, then runs 240 combat frames with rain, night vision and sound. Save the results to compare window sizes or desktop settings. The report includes [per-frame combat timings](docs/step74.md#architecture) for simulation, structure rendering, object clipping and refresh waits.
 
-The [Step 75 profiling guide](docs/step75.md) covers fresh browser launches, initial floor allocation and renderer traces. The offline desktop check begins with the game loaded.
+The [Step 75 profiling guide](docs/step75.md) covers fresh browser launches, initial floor allocation and renderer traces. The [Step 76 mission check](docs/step76.md#reproduce) records startup, including the longest menu interval and whether the worker delivered the floor. The report does not verify hardware acceleration.
 
 ## Continue development
 
@@ -501,7 +501,7 @@ After packing, run `python tests/integration.py` for transitions and `python tes
 
 Use a development branch in the existing workspace. The helper needs Node.js 18 or newer and no packages.
 
-1. Run `node dev.mjs edit` in the terminal. Open `night-shift.draft.html` and leave its two asset markers intact.
+1. Run `node dev.mjs edit` in the terminal. Open `night-shift.draft.html` and leave its three asset markers intact.
 2. Run `node dev.mjs preview`. Use the private preview for port 8000. Keep the port private. Save edits and refresh the preview. Stop the server with Ctrl+C.
 3. Run `node dev.mjs check` for a syntax check. Play a mission and check the changes in the preview. Try a door, a crouched peek, reticle zoom at near and far targets, firing and pause/resume.
 4. Run `node dev.mjs pack` to write the draft back into `index.html` with artwork and sound. Review and commit `index.html`, then push your branch before switching computers. The draft stays in the workspace.

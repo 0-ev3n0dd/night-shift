@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 75 — First map allocation and rendering delays
+**Current milestone** — Phase 5C, Step 76 — First-draw hitch reduction and accelerated rendering validation
 
-**Deployed** — [Step 74, PR #93](https://github.com/0-ev3n0dd/night-shift/pull/93) shipped projected face and roof checks and incremental full-site blends. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51981429807) succeeded at `eaf08bc`.
+**Deployed** — [Step 75, PR #94](https://github.com/0-ev3n0dd/night-shift/pull/94) shipped navigation allocation, floor blend and material gradient improvements. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51986475717) succeeded at `0704e2f`.
 
-**In review** — `feature/allocation-step75` reduces startup allocations, combines floor blends and reuses material gradients. [Step 75 measurements](docs/step75.md) show earlier median map readiness and lower pooled combat p95 on software. The first map draw still stalls. Physical GPU and VRAM checks remain open.
+**In review** — `feature/first-draw-step76` moves initial floor rendering to a worker with a tested main-thread fallback. [Step 76 measurements](docs/step76.md) show shorter menu pauses on software. First menu draw, prepared entry and renderer memory at readiness regressed in this sample. Physical GPU validation remains open.
 
-**Resume here** — Proposed Step 76 · First-draw hitch reduction and accelerated rendering validation. Prototype smaller independent floor surfaces and compare all 81.6 million pixels before changing the rendering path. Check seams while turning and zooming, deployment during preparation, peak memory, replay, security feeds and map readiness. Repeat on an accelerated desktop where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
+**Resume here** — Proposed Step 77 · First menu frame, deployment latency and startup memory. Compare launching the worker immediately and after the first menu frame. Track entry from a prepared briefing, map readiness, longest menu interval and peak memory in alternating cold launches. Preserve the full-floor and camera pixel checks. Repeat with hardware Canvas 2D and capture VRAM on an accelerated desktop where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -149,8 +149,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 72. Phase 5C mission-loading stalls, sustained combat performance and hardware validation (deployed, physical GPU testing open).
 73. Phase 5C cold starts, first-frame stalls and sustained combat rendering (deployed, physical GPU testing open).
 74. Phase 5C architecture rendering and startup hitches (deployed, physical GPU testing open).
-75. Phase 5C first map allocation and rendering delays (in review, physical GPU testing open).
-76. Phase 5C first-draw hitch reduction and accelerated rendering validation (proposed).
+75. Phase 5C first map allocation and rendering delays (deployed, physical GPU testing open).
+76. Phase 5C first-draw hitch reduction and accelerated rendering validation (in review, physical GPU testing open).
+77. Phase 5C first menu frame, deployment latency and startup memory (proposed).
 
 ## Phase 2 — Sensory simulation
 
@@ -453,5 +454,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/architecture-step74` / `df6b9df` | Phase 5C, Step 74 — Architecture rendering and startup hitches | [Eight launches and two combat pairs](docs/step74.md) measured median longest menu gap of 743 → 615 ms, full-map readiness of 4.52 → 5.02 s and pooled combat p95 of 374 → 304 ms on software. Early entry, the full floor, 42 frames, 840 edge comparisons and the offline report passed. Physical GPU validation remains open. In review. Next isolate first allocation and deferred drawing. |
 | [#93](https://github.com/0-ev3n0dd/night-shift/pull/93) / `eaf08bc` | Phase 5C, Step 74 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51981429807) succeeded. Both HTML files fetched at the deployed commit matched the release. The public URL returned HTTP 403 from this environment. |
 | `feature/allocation-step75` / `c2257b9` | Phase 5C, Step 75 — First map allocation and rendering delays | [Sixteen launches and two combat pairs](docs/step75.md) measured median readiness of 4.07 → 3.64 s and pooled combat p95 of 244 → 198 ms on software. Longest menu gaps varied. The full floor, 42 frames, 840 edge checks, ordered navigation lists, early deployment and regression tests passed. In review. Next reduce first-draw stalls and validate on accelerated hardware. |
+| [#94](https://github.com/0-ev3n0dd/night-shift/pull/94) / `0704e2f` | Phase 5C, Step 75 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51986475717) succeeded. The game and playtest files fetched from the merged commit matched the release. Public URL verification returned HTTP 403 from this environment. |
+| `feature/first-draw-step76` / `83502f2` | Phase 5C, Step 76 — First-draw hitch reduction and accelerated rendering validation | [16 launches](docs/step76.md) measured a drop from 442 to 103 ms in the median longest menu interval. Map readiness was stable. First menu, prepared deployment and memory at readiness regressed. All floor pixels, 42 frames, fallback, early entry, replay, cameras and the offline check passed. SwiftShader failed the hardware gate as expected. In review. Step 77 targets worker timing, entry and memory with physical GPU checks still open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

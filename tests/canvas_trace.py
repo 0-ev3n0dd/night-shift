@@ -29,6 +29,15 @@ MARKS = """()=>{
     fill.call(g,...dims);
     performance.mark('ns-filled')
    }
+  }else if(first&&this.width===12000&&this.height===6800&&kind==='bitmaprenderer'&&g){
+   first=false;
+   const transfer=g.transferFromImageBitmap;
+   g.transferFromImageBitmap=function(image){
+    delete g.transferFromImageBitmap;
+    performance.mark('ns-transfer');
+    transfer.call(g,image);
+    performance.mark('ns-transferred')
+   }
   }
   return g
  };
@@ -120,8 +129,11 @@ def sample(browser, path):
         page.wait_for_function('!groundJob', polling=50, timeout=90000)
 
     _, boot = trace(page, startup)
-    start = next(t for t, name, d in boot if name == 'ns-allocation')
-    end = next(t for t, name, d in boot if name == 'ns-filled')
+    step, first, last = ('fill', 'ns-allocation', 'ns-filled')
+    if any(name == 'ns-transferred' for _, name, _ in boot):
+        step, first, last = ('transfer', 'ns-transfer', 'ns-transferred')
+    start = next(t for t, name, d in boot if name == first)
+    end = next(t for t, name, d in boot if name == last)
     surfaces = [d/1000 for t, name, d in boot
                 if name.endswith('::CreateSkSurface') and start <= t <= end]
     page.bring_to_front()
@@ -131,9 +143,9 @@ def sample(browser, path):
     rows = summarize(events)
     assert not errors, errors
     page.close()
-    print(path.name, 'first fill, surface creation, median stages', (end-start)/1000, surfaces,
+    print(path.name, step, 'surface creation, median stages', (end-start)/1000, surfaces,
           {k: round(median(row[k] for row in rows), 3) for k in rows[0]}, flush=True)
-    return dict(build=sha256(path.read_bytes()).hexdigest(), fill=(end-start)/1000,
+    return dict(build=sha256(path.read_bytes()).hexdigest(), **{step: (end-start)/1000},
                 surfaces=surfaces, frames=rows), cycle['scene']
 
 

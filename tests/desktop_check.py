@@ -125,6 +125,7 @@ MISSION_RUN = """
    const instrument=PROFILE_FN,init=INIT_FN,cycle=CYCLE_FN;
    results.build='BUILD_HASH';
    results.browser=navigator.userAgent;
+   results.startup=boot;
    results.deployments=[];
    instrument();
    await init(false);
@@ -185,11 +186,26 @@ def export(path, transitions=False, missions=False):
         panel = panel.replace('Three automatic scenes test rain, night vision and a ten-guard firefight.', details)
         panel = panel.replace('is muted', 'plays gunfire at reduced volume')
         panel = panel.replace('Scene</th><th>Median</th><th>p95</th><th>Longest', '</th><th>'.join(columns))
-    before = before.replace("<script>\n'use strict';", panel + "<script>\n'use strict';" + START)
+    startup, run = START, RUN
+    if missions:
+        from cold import MENU
+
+        startup = START[:START.index('window.nextPaint')] + '(' + MENU + ')();\n'
+        run = RUN.replace(' panel.hidden=false;', ''' panel.hidden=false;
+ startButton.disabled=true;
+ startButton.textContent='Preparing site…';
+ requestAnimationFrame(frame);
+ while(!boot.ready)await new Promise(nextPaint);
+ message.textContent+=' Map ready in '+Math.round(boot.ready)+' ms via '+
+  ('transfer' in boot?'worker':'main thread')+'. Longest menu interval '+Math.round(boot.longest)+' ms.';
+ startButton.textContent='Run check';
+ startButton.disabled=false;
+ last=weather=0;''')
+    before = before.replace("<script>\n'use strict';", panel + "<script>\n'use strict';" + startup)
     # Insert after the game markup so its original button remains first.
     script = (transition_script(missions) if transitions or missions else
               SCENES.replace('SETUP_FN', SETUP).replace('DRIVE_FN', DRIVE))
-    code = RUN.replace('SCENES_FN', script)
+    code = run.replace('SCENES_FN', script)
     html = (before + code + after).replace('localStorage.', 'benchmarkStore.')
     path.write_text(html)
 
