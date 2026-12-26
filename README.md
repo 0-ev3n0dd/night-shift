@@ -475,9 +475,9 @@ The recorder holds up to 7,200 samples. On long missions it drops the oldest 240
 
 ## Optional playtest
 
-Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally. [Session guide and automated results](docs/step65.md).
+Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally, including sprint duration, the rank time target and the return trip. See [matching runs and hardware validation](docs/step85.md). [Session guide and automated results](docs/step65.md).
 
-Playtest reports include typical and slow frame intervals for the mission, night vision, rain and gunfire. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. The comparison shows the first minute of active play separately from later frames and reports the longest gap. Pauses are excluded.
+Playtest reports include typical and slow frame intervals for the mission, night vision, rain and gunfire. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. The comparison shows the first minute of active play separately from later frames and reports the longest gap. Pauses are excluded. [Slow-frame details](docs/step82.md) include up to five intervals of 50 ms or more for each period. The local comparison shows the worst qualifying frame in each period, with time in simulation, scene drawing and the wait between callbacks.
 
 For an [extended session check](docs/step70.md), keep the same window size and leave sound enabled. The report estimates memory for canvas pixels and decoded audio. It counts frames when the browser audio device was running or stopped. A running device can still have audible glitches. Describe those in the notes.
 
@@ -485,11 +485,15 @@ For an [extended session check](docs/step70.md), keep the same window size and l
 
 The [desktop check](docs/step68.md#reproduce) runs a rain front, night vision and a ten-guard firefight automatically. Open the generated HTML, choose **Run check**, and keep its window focused. **Save results** downloads a local report. The test uses a temporary profile and leaves normal game saves alone.
 
+The [90-second desktop check](docs/step83.md) runs a rainy firefight on the browser’s actual refresh clock. It compares the first minute with the last 30 seconds. Generate the offline file with `python tests/desktop_check.py --long-session Night-Shift-90s.html`. Gunfire plays at reduced volume. Your game saves are left untouched.
+
 The [combat and hub check](docs/step71.md#offline-desktop-check) runs three firefights with sound, enters replay and returns to the hub. The report separates setup time from the wait for the first hub frame. The test plays gunfire at reduced volume. Keep the window focused and at the same size for all three runs.
 
 The [mission and combat check](docs/step72.md#offline-check) times all four missions from **Deploy** through the next refresh, then runs 240 combat frames with rain, night vision and sound. Save the results to compare window sizes or desktop settings. The report includes [per-frame combat timings](docs/step74.md#architecture) for simulation, structure rendering, object clipping and refresh waits.
 
-The [Step 75 profiling guide](docs/step75.md) covers fresh browser launches, initial floor allocation and renderer traces. The [Step 76 mission check](docs/step76.md#reproduce) records startup, including the longest menu interval and whether the worker delivered the floor. The report does not verify hardware acceleration. [Step 77 results](docs/step77.md) separate first menu and map preparation from cold and repeated deployments.
+The [Step 75 profiling guide](docs/step75.md) covers fresh browser launches, initial floor allocation and renderer traces. The [Step 76 mission check](docs/step76.md#reproduce) records startup, including the longest menu interval and whether the worker delivered the floor. Each deployment includes [first-frame timings](docs/step78.md) for simulation, floor, architecture, lighting, weather, audio and the wait for the next refresh. The report does not verify hardware acceleration. [Step 77 results](docs/step77.md) separate first menu and map preparation from cold and repeated deployments.
+
+The [Step 79 measurements](docs/step79.md) cover first-use costs across all four operations, the effect of lighting and architecture on combat, and checks for identical visibility and particle rendering.
 
 ## Continue development
 

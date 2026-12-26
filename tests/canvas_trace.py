@@ -88,14 +88,14 @@ def trace(page, action):
                           if (pid, tid) == thread)
 
 
-def summarize(events):
+def summarize(events, frames=60):
     starts = [ts for ts, name, _ in events if name == 'ns-start']
     ends = [ts for ts, name, _ in events if name == 'ns-end']
     refresh = [ts for ts, name, _ in events if name == 'ns-refresh']
     # First frame is deployment. Replay and hub frames follow combat.
-    assert len(starts) == len(ends) == len(refresh) and len(starts) > 61
+    assert len(starts) == len(ends) == len(refresh) and len(starts) > frames+1
     rows = []
-    for i in range(1, 61):
+    for i in range(1, frames+1):
         assert starts[i] <= ends[i] <= refresh[i]
         rows.append(dict(callback=(ends[i]-starts[i])/1000, remainder=(refresh[i]-ends[i])/1000,
                          drawing=0, deferred=0, commit=0, finalize=0))
@@ -103,7 +103,7 @@ def summarize(events):
     last = 0
     for ts, name, duration in events:
         i = bisect_right(starts, ts)-1
-        if i < 1 or i > 60 or ts >= refresh[i]:
+        if i < 1 or i > frames or ts >= refresh[i]:
             continue
         row = rows[i-1]
         stop = min(ts+duration, refresh[i])

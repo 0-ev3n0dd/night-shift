@@ -85,7 +85,8 @@ with sync_playwright() as runner:
     with page.expect_download() as result:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
-    assert report['version'] == 70
+    assert report['version'] == 82
+    assert report['stalls'] == dict(first=[], later=[])
     assert report['frameMs']['first'] == report['frameMs']['all']
     assert 'later' not in report['frameMs']
     assert report['resources']['worstMs'] == 50
@@ -108,6 +109,32 @@ with sync_playwright() as runner:
       check(frameReport().first.median===16&&frameReport().later.p95===500&&
         resourceReport().worstMs===624,'active minute rollover or unclamped longest gap')
     }""")
+    # The next refresh accounts for the previous frame. Switch views
+    # before the tick to verify the recorded view stays attached to it.
+    run("""()=>{
+      deployTest(0);
+      keys.Tab=true;frame(last+16);
+      keys.Tab=false;frame(last+52);
+      const row=frameLog.stalls.first[0];
+      check(row.view==='map'&&row.gapMs===52&&row.activeMs===0,'wrong side of view switch');
+      check(row.callbackMs>=row.simulationMs+row.sceneMs-.01&&row.betweenMs>=0,'timers');
+      mode('paused');frame(last+7000);mode('live');frame(last+10000);
+      check(frameLog.stalls.first.length===1,'pause leaked into stalls');
+      frameLog.elapsed=59990;
+      frame(last+123);
+      check(frameLog.stalls.first[0].gapMs===123,'first minute boundary');
+      for(const ms of [624,54,88,70,93,105,64,88])frame(last+ms);
+      check(frameLog.stalls.later.map(r=>r.gapMs).join()==='624,105,93,88,88','bounded slow frames');
+      check(frameLog.stalls.first.length===2,'late frame replaced early frame');
+      mode('paused');showTrial()
+    }""")
+    with page.expect_download() as result:
+        page.locator('#saveTrial').click()
+    slow = json.loads(result.value.path().read_text())
+    assert slow['stalls']['later'][0]['gapMs'] == 624
+    assert slow['stalls']['first'][1]['view'] == 'map'
+    assert run("()=>{deployTest(1);return !frameLog.stalls.first.length&&!frameLog.stalls.later.length}")
+    assert requests == ['http://localhost/?playtest=1'], requests
     page.goto('http://localhost/', timeout=120000)
     assert run("()=>{reset();mode('paused');frame(last);return !playtesting&&!trial&&!frameLog}")
     assert not errors, errors
@@ -118,6 +145,14 @@ with sync_playwright() as runner:
     def file(name):
         return dict(name=name, mimeType='application/json', buffer=json.dumps(report).encode())
     one = file('one.json')
+    report['version'] = 70
+    del report['stalls']
+    legacy = file('legacy.json')
+    page.locator('input').set_input_files([dict(name='slow.json', mimeType='application/json',
+                                               buffer=json.dumps(slow).encode()), legacy])
+    page.locator('table').wait_for()
+    assert '624 ms at' in page.locator('table').inner_text()
+    assert 'Between callbacks' in page.locator('table').inner_text()
     del report['resources']
     report['version'] = 67
     page.locator('input').set_input_files([one, file('old.json')])
@@ -132,6 +167,28 @@ with sync_playwright() as runner:
     assert '16 / 50 ms · 2 frames' in page.locator('table').inner_text()
     assert '8.00 seconds longer' in page.locator('#status').inner_text()
     assert not page.locator('img').count()
+    report = json.loads(one['buffer'])
+    def compare(changes):
+        # Compare the downloaded report against a controlled variation.
+        other = dict(report, **changes)
+        page.locator('input').set_input_files([one, dict(name='other.json', mimeType='application/json',
+                                                        buffer=json.dumps(other).encode())])
+        page.locator('table').wait_for()
+        return page.locator('#status').inner_text(), page.locator('table').inner_text()
+
+    status, table = compare({})
+    assert 'same time as run 1' in status and 'Both returns' in status
+    assert 'Rank time target' in table and 'met by' in table and 'Sprinting' in table
+    status, table = compare(dict(elapsed=report['elapsed']+10, extractionStart=report['extractionStart']+3,
+                                 criteria=dict(pace=False), limit=report['elapsed']+10))
+    assert '10.00 seconds longer' in status and 'return took 7.00 seconds longer' in status
+    assert 'missed' in table and 'missed by 0.00' not in table
+    for changes in [dict(extracted=False), dict(extractionStart=None), dict(extractionStart=-1)]:
+        status, _ = compare(changes)
+        assert 'return' not in status
+        assert page.locator('tr').filter(has_text='Return time').locator('td').last.inner_text() == '—'
+    assert 'plans differ' in compare(dict(entry='Different'))[0]
+    assert 'incomplete' in compare(dict(outcome='in progress'))[0]
     page.locator('input').set_input_files([one])
     assert not page.locator('table').is_visible()
     assert not errors, errors

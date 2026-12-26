@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 77 — First menu frame, deployment latency and startup memory optimization
+**Current milestone** — Phase 5C, Step 85 — Hardware and human playtest validation (partial)
 
-**Deployed** — [Step 76, PR #95](https://github.com/0-ev3n0dd/night-shift/pull/95) shipped background floor rendering with incremental fallback. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51991161022) succeeded at `6c08f38`.
+**Deployed** — [Step 77, PR #96](https://github.com/0-ev3n0dd/night-shift/pull/96) shipped shared navigation offsets and the mission-specific deployment check. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51993300796) succeeded at `a00ec01`.
 
-**In review** — `feature/startup-step77` shares ordered navigation offsets across the port. [Step 77 measurements](docs/step77.md) show earlier median menu draw and map readiness, with lower renderer memory in all eight cold pairs. Cold deployment time was essentially unchanged. Physical GPU validation remains open.
+**In review** — [PR #97](https://github.com/0-ev3n0dd/night-shift/pull/97) covers Steps 78–84 and [Step 85 validation tools](docs/step85.md). [Six matched pairs](docs/step84.md) on software Canvas showed a slightly lower median interval, but all three fresh combat p95s were higher. The [90-second check](docs/step83.md) recorded uninterrupted audio.
 
-**Resume here** — Proposed Step 78 · First live frame and mission entry consistency. Profile the first live frame after Deploy, separating simulation, static drawing, effects and refresh wait. Compare cold and repeated entries across all four missions. Check slow outliers, preserve seeded state and pixels, and rerun sustained combat and hardware validation where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
+**Resume here** — Step 85 · Hardware and human playtest validation. Repeat [the paired comparisons and 90-second check](docs/step85.md#desktop-procedure) with `--require-hardware`. Evaluate first-use night vision separately from repeated play. Keep matched direct and detour missions for rank, pacing and extraction pressure. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted checks.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Deployed through Step 69, long-session checks in review |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Deployed through Step 77, Steps 78–84 and Step 85 tools in review |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -151,8 +151,15 @@ Checked items describe implemented behavior. Open items describe remaining work.
 74. Phase 5C architecture rendering and startup hitches (deployed, physical GPU testing open).
 75. Phase 5C first map allocation and rendering delays (deployed, physical GPU testing open).
 76. Phase 5C first-draw hitch reduction and accelerated rendering validation (deployed, physical GPU testing open).
-77. Phase 5C first menu frame, deployment latency and startup memory (in review, physical GPU testing open).
-78. Phase 5C first live frame and mission entry consistency (proposed).
+77. Phase 5C first menu frame, deployment latency and startup memory (deployed, physical GPU testing open).
+78. Phase 5C first live frame and mission entry consistency (in review, physical GPU testing open).
+79. Phase 5C combat frame pacing and first-use stalls (in review, physical GPU testing open).
+80. Phase 5C roof rendering and deferred canvas work (in review, hardware checks open).
+81. Phase 5C repeated mission setup and guard simulation (in review).
+82. Phase 5C long-session frame stall diagnostics (in review).
+83. Phase 5C real-time long-session validation (in review, hardware checks open).
+84. Phase 5C repeated combat and release assessment (in review, hardware validation open).
+85. Phase 5C hardware and human playtest validation (tools in review, accelerated and human runs open).
 
 ## Phase 2 — Sensory simulation
 
@@ -280,6 +287,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Compare [windowed rain, night vision and sustained firefights](docs/step68.md) on the virtual Linux desktop. Verify cover choices and sampled pixels.
 - [x] [Check repeated deployments](docs/step69.md), debris saturation, replay rollover and hub returns. Release mission references and share unchanged snapshots.
 - [x] [Exercise audio-enabled sessions](docs/step70.md), replay scaling, real Web Audio suspension and replacement, and a 30-minute simulated range session. Include optional first-minute and later timings in local reports.
+- [x] Keep bounded slow-frame context in opt-in playtest reports. Compare the first active minute with later play.
 - [ ] Verify pacing on a hardware-accelerated desktop and investigate long-session spikes.
 
 ## Work across every phase
@@ -459,5 +467,14 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/first-draw-step76` / `83502f2` | Phase 5C, Step 76 — First-draw hitch reduction and accelerated rendering validation | [16 launches](docs/step76.md) measured a drop from 442 to 103 ms in the median longest menu interval. Map readiness was stable. First menu, prepared deployment and memory at readiness regressed. All floor pixels, 42 frames, fallback, early entry, replay, cameras and the offline check passed. SwiftShader failed the hardware gate as expected. In review. Step 77 targets worker timing, entry and memory with physical GPU checks still open. |
 | [#95](https://github.com/0-ev3n0dd/night-shift/pull/95) / `6c08f38` | Phase 5C, Step 76 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51991161022) succeeded. Both game and playtest files fetched from the merged commit matched. The workspace proxy returned HTTP 403 for the public URL. |
 | `feature/startup-step77` / `6d6e9e5` | Phase 5C, Step 77 — First menu frame, deployment latency and startup memory optimization | [Cold launch measurements](docs/step77.md) show a median first menu draw of 949 ms versus 1,454 ms and 18 MiB lower peak renderer memory at readiness. Median first deployment remained near 182 ms. Paper Trail setup improved in 11 of 12 focused pairs. Combat timing varied with order. Kept immediate worker launch. Verified neighbor order, cover choices, partition changes, full floor and 42 frames. In review. Hardware validation remains open. Step 78 targets the first live frame. |
+| [#96](https://github.com/0-ev3n0dd/night-shift/pull/96) / `a00ec01` | Phase 5C, Step 77 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51993300796) succeeded. Both files fetched from the merged commit matched. The public site check returned HTTP 403 at the workspace proxy. |
+| `feature/entry-step78` / `1ed05b7` | Phase 5C, Step 78 — First live frame and mission entry consistency | [64 deployments](docs/step78.md) measured cold median entry at 158 ms versus 205 ms, with 64 ms versus 62 ms in repeat tests. First images and seeded states matched at 36 mission and entry combinations. Selected drawing calls fell 5.4%. All 1,620 architecture checks and 42 rendering frames matched. Software rendering only. In review. Both sustained firefights were slower. Step 79 targets combat frame pacing and remaining first-use stalls. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) / `a84ea85` | Phase 5C, Step 79 — Combat frame pacing and first-use stalls | [Rotated 32 deployments and isolated architecture and lighting](docs/step79.md). First-use cost followed the starting slot across missions. Reduced view sector inputs by 74.5% across 434 test views. All 208,754 eye rays, 36 entry frames and 42 sampled frames matched. The first build ran faster in each sustained pair, leaving the combat risk unresolved. Software rendering only. In review with Step 78. Step 80 targets deferred rendering across refresh boundaries. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 80 — Roof rendering and deferred canvas work | [Traces and paired checks](docs/step80.md) showed that omitting roof samples shifted work into the browser commit. Tightened the raised surface bounds. Checked 345,600 projections, 1,620 rendered edges, 36 entries and 42 sampled frames. Both combat medians improved, p95 was mixed. Software rendering only. In review. Step 81 investigates repeat setup and simulation stalls. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 81 — Repeated deployment and guard simulation | [96 CPU pairs and 72 windowed deployments](docs/step81.md) matched on state. Median squad cost fell from 2.45 to 1.70 ms. Whole deployment medians increased slightly. All 36 images and 144 cumulative deployment pairs matched. In review. Step 82 targets longer sessions and stall reports. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 82 — Long-session frame stall diagnostics | [Local reports](docs/step82.md) retain at most ten intervals. Verified download, reset, minute boundary, pause exclusion and compatibility. All 36 entries and 42 sampled images matched Step 77. Both combat p95 comparisons were slower on the branch. In review. Step 83 tests the new data on a real refresh clock. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 83 — Real-time long-session validation | [90-second check](docs/step83.md) measured 1,166 intervals with 54 shots, 1,167 running audio frames and no stopped frames. Verified export, profile isolation and bounded data. Software only. In review. Step 84 compares repeated combat cycles. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 84 — Repeated combat and release assessment | [Six matched pairs](docs/step84.md), 2,880 frames, replay and hub returns. Median interval fell from 82.60 to 80.72 ms, p95 rose from 122.95 to 124.80 ms. First cycles were consistently slower at p95. Hardware check rejected SwiftShader. In review. Step 85 needs an accelerated desktop and human feedback. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 85 — Hardware and human playtest validation (partial) | [Local checks](docs/step85.md) compare rank targets, sprinting and returns, verify the desktop and separate first combat from repeats. Browser tests passed. A second 90-second software run held p95 at 100 ms with 1,174 intervals. The hardware check rejected SwiftShader. In review. Resume with accelerated comparisons and human route pairs. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
