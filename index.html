@@ -1300,7 +1300,11 @@ function surfaceImpact(b,material,r){
 // wake for a boot, a moving door or contact with another moving case.
 let casings,pendingShells,caseVoices;
 const caseLimit=144;
+// One contact list per occupied casing tile, at most caseLimit. Refill
+// each tick so moving boots and doors can still disturb settled debris.
+const caseActors=[],caseDoors=[],caseGroups=[];
 function clearCases(){
+ caseActors.length=caseDoors.length=caseGroups.length=0;
  casings=[];pendingShells=[];caseVoices=7
 }
 function caseSound(b,event,speed,material='stone'){
@@ -1587,9 +1591,15 @@ function tickCases(dt){
  }
  if(!casings.length)return;
  if(caseWorld!==solid)indexCaseWorld();
- const moving=training?[]:doors.filter(d=>d.moving||d.angularSpeed);
- const truck=traffic?.truck;
- const actors=training?[p]:[p,...enemies,...civilians];
+ const moving=caseDoors,actors=caseActors,truck=traffic?.truck;
+ let n=0,count=1;
+ actors[0]=p;
+ if(!training){
+  for(const d of doors)if(d.moving||d.angularSpeed)moving[n++]=d;
+  for(const o of enemies)actors[count++]=o;
+  for(const o of civilians)actors[count++]=o
+ }
+ moving.length=n;actors.length=count;
  // Share a broad-phase test between cases on the same patch of ground.
  // Rebuild each tick because boots move even when the brass has settled.
  const nearby=new Map();
@@ -1600,7 +1610,12 @@ function tickCases(dt){
    const x=Math.floor(b.x/128),y=Math.floor(b.y/128),key=x+y*1024;
    contacts=nearby.get(key);
    if(!contacts){
-    contacts=actors.filter(o=>Math.abs(o.x-x*128-64)<=110&&Math.abs(o.y-y*128-64)<=110);
+    contacts=caseGroups[nearby.size]??=[];
+    let hits=0;
+    for(const o of actors){
+     if(Math.abs(o.x-x*128-64)<=110&&Math.abs(o.y-y*128-64)<=110)contacts[hits++]=o
+    }
+    contacts.length=hits;
     nearby.set(key,contacts)
    }
   }
@@ -1649,6 +1664,7 @@ function tickCases(dt){
    }
   }else b.roll+=dt*b.spin*.73
  }
+ caseGroups.length=nearby.size;
  if(casings.length>1)collideCases()
 }
 function drawCase(b){
@@ -1764,16 +1780,41 @@ function readProfile(){
 }
 function clockText(t){return [Math.floor(t/60),Math.floor(t%60)].map(a=>String(a).padStart(2,'0')).join(':')}
 let track=[],nextSample=0,replayAt=0,replaySpeed=2,returnTo,freezeReplay=false;
+// Replay rows are read-only. Share unchanged values with the preceding
+// sample, never the live actors or a chain of previous frames.
+function replayDoors(last){
+ if(last?.length===doors.length&&doors.every((d,i)=>Object.is(last[i],d.ruined?null:d.angle)))return last;
+ return doors.map(d=>d.ruined?null:d.angle)
+}
+function replayAgent(o,last){
+ const {x,y}=viewpoint(o),task=o.crisis?o.task:null;
+ if(last&&Object.is(x,last[0])&&Object.is(y,last[1])&&Object.is(o.a,last[2])&&
+    o.hp===last[3]&&o.alert===last[4]&&task===last[5])return last;
+ return [x,y,o.a,o.hp,o.alert,task]
+}
+function replayWorker(w,last){
+ const moving=w.escort?.moving,cargo=w.freight?.carrying?(w.freight.loaded?2:1):0;
+ if(last&&w.id===last[4]&&Object.is(w.x,last[0])&&Object.is(w.y,last[1])&&
+    w.hp===last[2]&&w.task===last[3]&&moving===last[5]&&w.hostage===last[6]&&cargo===last[7])return last;
+ return [w.x,w.y,w.hp,w.task,w.id,moving,w.hostage,cargo]
+}
 function capture(force=false){
  if(!force&&time<nextSample)return;
  nextSample=time+.125;
+ const prev=track.at(-1);
+ const agents=new Array(enemies.length+1);
+ agents[0]=replayAgent(p,prev?.agents[0]);
+ const workers=civilians.map((w,i)=>replayWorker(w,prev?.workers[i]));
  // Each rim is replaced on refresh, so snapshots can share its coordinates.
  const smoke=clouds.map(({x,y,opacity,rim})=>({x,y,opacity,rim}));
  // Replays use recorded endpoints, even if a responder has since moved.
- const links=enemies.map(e=>e.receipt).filter(r=>r&&time-r.received<.8);
- const posts=enemies.filter(g=>g.station).map(g=>({...g.station,ready:!!readyPost(g)}));
- const checks=[];
- for(const {roll} of enemies){
+ const links=[],posts=[],checks=[];
+ for(let i=0;i<enemies.length;i++){
+  const g=enemies[i];
+  agents[i+1]=replayAgent(g,prev?.agents[i+1]);
+  const {roll,receipt,station}=g;
+  if(receipt&&time-receipt.received<.8)links.push(receipt);
+  if(station)posts.push({...station,ready:!!readyPost(g)});
   if(roll&&(roll.late||time-roll.confirmed<1))checks.push({...roll.at,late:!!roll.late})
  }
  const rotation=relief&&{stage:relief.stage,guard:pos(relief.g),cover:pos(relief.cover)};
@@ -1792,17 +1833,29 @@ function capture(force=false){
  const job=traffic?.diversion;
  const diversion=job&&{...pos(job.gate),active:job.active};
  const parcel=manifest&&!manifest.site.done&&{...pos(manifest.site),moving:manifest.carrying};
- track.push({time,parcel,alarm,diversion,vehicle,smoke,posts,checks,rotation,inspection,shift,event:intel.event,links,received:intel.received,dropped:intel.dropped,workers:civilians.map(w=>[w.x,w.y,w.hp,w.task,w.id,w.escort?.moving,w.hostage,w.freight?.carrying?(w.freight.loaded?2:1):0]),agents:[p,...enemies].map(o=>{let v=viewpoint(o);return [v.x,v.y,o.a,o.hp,o.alert,o.crisis?o.task:null]}),shots:stats.fired,doors:doors.map(d=>d.ruined?null:d.angle),goal:objective()});
+ const goal=objective();
+ track.push({time,parcel,alarm,diversion,vehicle,smoke,posts,checks,rotation,inspection,shift,
+  event:intel.event,links,received:intel.received,dropped:intel.dropped,workers,agents,
+  shots:stats.fired,doors:replayDoors(prev?.doors),goal:prev?.goal===goal?prev.goal:goal});
  if(track.length>7200)track.splice(0,240)
 }
 function review(){
  returnTo=state;mode('review');replayAt=track[0].time;freezeReplay=false;replaySpeed=2
 }
+// A forced final sample can have the same timestamp as the last tick.
+function replayIndexAt(t){
+ let lo=0,hi=track.length;
+ while(lo+1<hi){
+  const mid=(lo+hi)>>1;
+  if(track[mid].time<=t)lo=mid;else hi=mid
+ }
+ return lo
+}
 function replayFrame(dt){
  let start=track[0].time,end=track.at(-1).time;
  if(!freezeReplay)replayAt=min(end,replayAt+dt*replaySpeed);
  if(replayAt>=end)freezeReplay=true;
- let i=track.length-1;while(i>0&&track[i].time>replayAt)i--;let replayIndex=i,a=track[i],b=track[i+1]||a;
+ const i=replayIndexAt(replayAt),a=track[i],b=track[i+1]||a;
  let f=(replayAt-a.time)/max(.001,b.time-a.time);
  let z=min((W-60)/MW,(H-160)/MH),x=(W-MW*z)/2,y=(H-160-MH*z)/2+70;
  box(0,0,W,H,'#07131c');
@@ -1829,7 +1882,10 @@ function replayFrame(dt){
  }
  for(let [j,d] of doors.entries())if(a.doors[j]!==null)local(d.hx,d.hy,a.doors[j],()=>box(0,-8,90,16,gold));
  for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
- c.beginPath();for(let j=max(0,i-70);j<=i;j++)c.lineTo(...track[j].agents[0].slice(0,2));
+ c.beginPath();
+ for(let j=max(0,i-70);j<=i;j++){
+  const xy=track[j].agents[0];c.lineTo(xy[0],xy[1])
+ }
  c.strokeStyle=teal;c.lineWidth=9;c.stroke();
  for(const post of a.posts){
   const col=post.ready?teal:'#ff9464';
@@ -3309,7 +3365,7 @@ function updatePosture(dt){
   if(Math.abs(p.peek-s)>.001)p.leanSpeed=0
  }else p.peek=0
 }
-let training=false;
+let training=false,annex=null;
 // Mission fixtures are part of the simulation. A circuit supplies two
 // lamps and any camera in its room. The desk has a separate lock control.
 let fixtures=[],circuits=[];
@@ -3962,6 +4018,12 @@ function reset(destination='mission'){
  using=null;closeWheel();
  radioActivity=paActivity=0;
  ripples=[];standby=adaptation=beamExposure=0;
+ // Discard indexes here, even if no shots or movement occur in the next world.
+ caseWorld=spatialSource=null;caseCells.clear();sweepBuckets.clear();
+ if(annex){
+  annex.floor.width=0;
+  annex=null
+ }
  training=destination==='range'||destination==='hub';
  traffic=destination==='mission'?{trip:0,next:6,truck:null}:null;
  planOps();fixtures=[];circuits=[];
@@ -3979,7 +4041,10 @@ function reset(destination='mission'){
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
  civilians=[];freightJobs=[];evacuated=0;hostage=null;
- if(training){job=null;if(security)security.inspector=null;setupRange();return}
+ if(training){
+  job=null;security={cameras:[],offline:true,exposure:0};
+  setupRange();return
+ }
  installLayout(destination!=='boot');installFixtures();
  if(playtesting&&destination==='mission'){
   document.querySelector('#trial form').reset();startTrial()
@@ -5229,6 +5294,9 @@ function localSolids(x,y,range){
    const m=radius+(r.type==='door'?100:0);
    return r.x<=left+320+m&&r.x+r.w>=left-m&&r.y<=top+320+m&&r.y+r.h>=top-m
   });
+  // Roaming across the whole port should not retain every query radius
+  // for every tile. Rebuild evicted lists in original collision order.
+  if(sweepBuckets.size>=640)sweepBuckets.delete(sweepBuckets.keys().next().value);
   sweepBuckets.set(key,nearby)
  }
  return nearby
@@ -6589,7 +6657,10 @@ function injuryHUD(y){
  }
 }
 function advanceRounds(dt){
- effects=effects.filter(f=>(f.life-=dt)>0);
+ let live=0;
+ for(const f of effects)if((f.life-=dt)>0)effects[live++]=f;
+ effects.length=live;
+ if(!shots.length)return;
  shots=shots.filter(b=>{
   let remaining=dt;
   while(remaining>0){
@@ -12023,7 +12094,7 @@ const stations=[
  {x:-460,y:-98,name:'ARMORY',color:'#ffc05b'},
  {x:460,y:-98,name:'RANGE',color:'#ff8960'}
 ];
-let kitBackup,hubMessage='',annex=null;
+let kitBackup,hubMessage='';
 function hubScale(){return min(W/1120,H/700)}
 const bay={x:460,y:-540,door:-390,half:320};
 function enterHub(atRange=false){
