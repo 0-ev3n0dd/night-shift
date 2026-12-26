@@ -3097,7 +3097,12 @@ function startTrial(){
  frameLog={last:null,end:null,stalls:{first:[],later:[]},elapsed:0,worst:0,maxVoices:0,stopped:0,running:0,
   first:new Uint32Array(501),later:new Uint32Array(501),all:new Uint32Array(501),night:new Uint32Array(501),
   rain:new Uint32Array(501),gunfire:new Uint32Array(501)};
- trial={operation:ops[op][0],difficulty:difficulties[difficulty],entry:entryNames[entryIndex],
+ // Snapshot the issued kit and the rolled plan before a lock is opened,
+ // a camera is disabled or equipment changes hands. Save no profile IDs.
+ const start={access:Array.from(layoutPlan.access,([door,kind])=>[doors.indexOf(door),kind]).sort((a,b)=>a[0]-b[0]),
+  cameras:layoutPlan.cams.map(m=>cameraMounts.indexOf(m)),holding:layoutPlan.holding,
+  zones:layoutPlan.zones.slice(),kit:[...kit.slice(0,pocketMaskIndex),kit[pocketMaskIndex]||0]};
+ trial={start,operation:ops[op][0],difficulty:difficulties[difficulty],entry:entryNames[entryIndex],
   sites:layoutPlan.zones.map(z=>rooms[z][4]),exit:op===3?null:entryNames[layoutPlan.exit??entryIndex],
   shift:op===0?schedules[layoutPlan.shift].name:null,task:job.id,room:rooms[job.zone][4],field:job.field,
   started:null,completed:null,fieldAt:null,extractionStart:null,pulses:0,tagArmed:null,
@@ -3117,7 +3122,7 @@ function trialTick(dt,travel){
 }
 function trialReport(form){
  const won=state==='won';
- return {...trial,version:82,frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
+ return {...trial,version:85,frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
   outcome:won?'won':state==='paused'?'in progress':failure||'down',
   rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
@@ -7794,7 +7799,8 @@ function release(e){
  else changeTask(e,'patrol',e.station||e.home,20)
 }
 function sentryPost(e,at){
- let choices=portals.filter(g=>!g.d.access&&g.rooms.includes(room(e)));
+ const zone=room(e);
+ let choices=portals.filter(g=>!g.d.access&&g.rooms.includes(zone));
  if(!choices.length){e.post=pos(e);e.watch=pos(at);return}
  let used=enemies.filter(b=>b.hp&&b!==e&&b.order===e.order&&b.role==='anchor'&&b.watch);
  let cost=g=>dist(g,at)+dist(g,e)*.32+(used.some(b=>dist(g,b.watch)<60)?490:0);
@@ -7802,20 +7808,24 @@ function sentryPost(e,at){
  let gate=choices[0],score=Infinity,best=null;
  // Stand clear of the swing and sight down the approach to the threshold.
  // Only cells in this local square can be reached by the 315-unit test.
- const zone=room(e),cx=Math.floor(e.x/20),cy=Math.floor(e.y/20);
+ const cx=Math.floor(e.x/20),cy=Math.floor(e.y/20);
+ const u=cos(gate.d.base),v=sin(gate.d.base);
  for(let y=max(0,cy-16);y<=min(MH/20-1,cy+16);y++)
  for(let x=max(0,cx-16);x<=min(strideN-1,cx+16);x++){
   const a=cells[y*strideN+x];
-  if(!a.free||a.zone!==zone||dist(a,e)>315)continue;
-  let r=dist(a,gate);
-  if(r<122||r>330||blocked(a)||occupied(e,a)||used.some(b=>dist(a,b.post)<118))continue;
-  let dx=(a.x-gate.x)/r,dy=(a.y-gate.y)/r;
-  let aim=point(gate.x+dx*34,gate.y+dy*34);
-  if(!clearView(a,aim))continue;
-  let lateral=Math.abs(dx*cos(gate.d.base)+dy*sin(gate.d.base));
-  let edge=a.steps.length<8;
-  let value=dist(a,e)*.45+Math.abs(r-194)*.4+Math.abs(lateral-.35)*190-(edge?40:0);
-  if(value<score){score=value;best=a}
+  if(!a.free||a.zone!==zone)continue;
+  const travel=dist(a,e);
+  if(travel>315)continue;
+  const r=dist(a,gate);
+  if(r<122||r>330)continue;
+  const dx=(a.x-gate.x)/r,dy=(a.y-gate.y)/r;
+  const lateral=Math.abs(dx*u+dy*v);
+  const value=travel*.45+Math.abs(r-194)*.4+Math.abs(lateral-.35)*190-(a.steps.length<8?40:0);
+  // Visibility and occupancy can only disqualify a cell. Keep the first
+  // valid winner on ties, and test a new lane only when it can beat it.
+  if(value>=score||blocked(a)||occupied(e,a)||used.some(b=>dist(a,b.post)<118))continue;
+  if(!clearView(a,point(gate.x+dx*34,gate.y+dy*34)))continue;
+  score=value;best=a
  }
  e.post=pos(best||e);e.watch=pos(gate);
 }
@@ -8804,7 +8814,7 @@ function withdrawal(e,at){
   for(const offset of cell.steps){
    const next=cells[cell.i+offset];
    if(prev.has(next)||room(next)!==zone||dist(next,at)<initial-12||
-      occupied(e,next)||solid.some(r=>touches(next.x,next.y,r,16)))continue;
+      occupied(e,next)||localSolids(next.x,next.y,16).some(r=>touches(next.x,next.y,r,16)))continue;
    prev.set(next,cell);queue.push(next)
   }
  }
@@ -9819,12 +9829,14 @@ function workerPath(w,coverFrom=null,leader=null,freight=null){
 // Only accept a separation step on walkable floor.
 function yieldWorker(w,other,dt){
  if(!other.hp||other===w)return;
- const dx=w.x-other.x,dy=w.y-other.y,d=hypot(dx,dy);
+ const dx=w.x-other.x,dy=w.y-other.y;
+ if(Math.abs(dx)>=32||Math.abs(dy)>=32)return;
+ const d=hypot(dx,dy);
  if(d>=32)return;
  const step=min(32-d,dt*200),x=step*(d?dx/d:1),y=d?step*dy/d:0;
  for(const [u,v] of [[x,y],[-y,x],[y,-x]]){
   const px=w.x+u,py=w.y+v;
-  if(solid.some(r=>touches(px,py,r,15)))continue;
+  if(localSolids(px,py,15).some(r=>touches(px,py,r,15)))continue;
   w.x=px;w.y=py;w.mx=(w.mx||0)+u;w.my=(w.my||0)+v;
   return
  }

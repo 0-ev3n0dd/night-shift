@@ -67,12 +67,22 @@ function comparison(a,b){
  const same=['operation','difficulty','sites','entry','exit','room','task','field','shift']
   .every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
  if(!same)return 'The mission plans differ. Compare individual events.';
+ const detailed=a.version===85&&b.version===85;
+ if(detailed){
+  const differences=[];
+  for(const [key,label] of [['zones','objective rooms'],['holding','hostage location'],['access','door restrictions'],
+   ['cameras','camera positions'],['kit','starting kit']]){
+   if(JSON.stringify(a.start[key])!==JSON.stringify(b.start[key]))differences.push(label)
+  }
+  if(differences.length)return 'Different '+differences.join(', ')+'. Compare individual events.'
+ }
  if(a.outcome!=='won'||b.outcome!=='won')return 'At least one run is incomplete. Compare progress and door stops.';
  const delta=d=>d===0?'the same time':Math.abs(d).toFixed(2)+ ' seconds '+(d>0?'longer':'less');
+ const note=detailed?'':' Older reports cannot verify the full layout or kit.';
  const main='Run 2 took '+delta(b.elapsed-a.elapsed)+(a.elapsed===b.elapsed?' as':' than')+' run 1.';
  const x=returnTime(a),y=returnTime(b);
- if(x==null||y==null)return main;
- return main+(x===y?' Both returns took the same time.':' Its return took '+delta(y-x)+'.')
+ if(x==null||y==null)return main+note;
+ return main+(x===y?' Both returns took the same time.':' Its return took '+delta(y-x)+'.')+note
 }
 function pacing(r,key){
  const row=r.frameMs?.[key];
@@ -122,7 +132,9 @@ document.querySelector('input').onchange=async e=>{
   const reports=await Promise.all(files.map(async file=>{
    if(file.size>100000)throw Error();
    const r=JSON.parse(await file.text());
-   if(![65,67,70,82].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
+   if(![65,67,70,82,85].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
+   if(r.version===85&&(!['zones','access','cameras','kit'].every(k=>Array.isArray(r.start?.[k]))||
+      !('holding' in r.start)))throw Error();
    return r
   }));
   message.textContent=comparison(...reports);

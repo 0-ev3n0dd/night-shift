@@ -1,6 +1,6 @@
 # Step 85 — Hardware and human playtest validation
 
-**Open.** The available Cloud desktop uses SwiftShader. No accelerated run or human feedback is recorded here. The original isometric game is unchanged from Step 82.
+**Open.** See the [follow-up checks and updated procedure](step85-followup.md). The available Cloud desktop uses SwiftShader. No accelerated run or human feedback is recorded here. These initial tests used the unchanged Step 82 game.
 
 ## First combat and repeated combat
 

@@ -85,7 +85,11 @@ with sync_playwright() as runner:
     with page.expect_download() as result:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
-    assert report['version'] == 82
+    assert report['version'] == 85
+    start = report['start']
+    assert len(start['access']) == 7 and len(start['cameras']) == 5 and min(start['cameras']) >= 0
+    assert len(start['kit']) == 9 and start['access'] == sorted(start['access'])
+    assert start['holding'] is not None
     assert report['stalls'] == dict(first=[], later=[])
     assert report['frameMs']['first'] == report['frameMs']['all']
     assert 'later' not in report['frameMs']
@@ -102,6 +106,7 @@ with sync_playwright() as runner:
     assert requests == ['http://localhost/?playtest=1'], requests
     page.locator('#samePlan').click()
     assert run("layoutPlan===oldPlan&&oldEntry===entryIndex&&!job.started&&!trial.blocks.length&&!frameReport().all")
+    assert run('trial.start') == start
     assert not page.locator('textarea').input_value()
     run("""()=>{
       frameLog.elapsed=59999;
@@ -133,7 +138,22 @@ with sync_playwright() as runner:
     slow = json.loads(result.value.path().read_text())
     assert slow['stalls']['later'][0]['gapMs'] == 624
     assert slow['stalls']['first'][1]['view'] == 'map'
-    assert run("()=>{deployTest(1);return !frameLog.stalls.first.length&&!frameLog.stalls.later.length}")
+    run('''()=>{
+      for(let i=0;i<4;i++){
+        deployTest(i);
+        check(!frameLog.stalls.first.length&&!frameLog.stalls.later.length,'new trial');
+        const initial=JSON.stringify(trial.start);
+        check(trial.start.cameras.length===5&&trial.start.cameras.every(m=>m>=0),'camera IDs');
+        check((trial.start.holding==null)===(i!==0),'hostage location');
+        check(trial.start.access.every(([id,kind])=>doors[id].access===kind),'initial lock');
+        togglePocket(0);
+        layoutPlan.cams.reverse();
+        layoutPlan.zones.reverse();
+        layoutPlan.access.clear();
+        check(JSON.stringify(trial.start)===initial,'starting equipment or layout mutated');
+        togglePocket(0)
+      }
+    }''')
     assert requests == ['http://localhost/?playtest=1'], requests
     page.goto('http://localhost/', timeout=120000)
     assert run("()=>{reset();mode('paused');frame(last);return !playtesting&&!trial&&!frameLog}")
@@ -145,6 +165,11 @@ with sync_playwright() as runner:
     def file(name):
         return dict(name=name, mimeType='application/json', buffer=json.dumps(report).encode())
     one = file('one.json')
+    report['version'] = 82
+    del report['start']
+    page.locator('input').set_input_files([one, file('v82.json')])
+    page.locator('table').wait_for()
+    assert 'Older reports' in page.locator('#status').inner_text()
     report['version'] = 70
     del report['stalls']
     legacy = file('legacy.json')
@@ -187,6 +212,17 @@ with sync_playwright() as runner:
         status, _ = compare(changes)
         assert 'return' not in status
         assert page.locator('tr').filter(has_text='Return time').locator('td').last.inner_text() == '—'
+    for key, label in [('access', 'door restrictions'), ('cameras', 'camera positions'),
+                       ('kit', 'starting kit'), ('zones', 'objective rooms'), ('holding', 'hostage location')]:
+        changed = dict(start)
+        if key == 'holding':
+            changed[key] += 1
+        elif key == 'access':
+            changed[key] = start[key][1:]
+        else:
+            changed[key] = [start[key][0]+1, *start[key][1:]]
+        status, _ = compare(dict(start=changed))
+        assert label in status and 'Run 2 took' not in status
     assert 'plans differ' in compare(dict(entry='Different'))[0]
     assert 'incomplete' in compare(dict(outcome='in progress'))[0]
     page.locator('input').set_input_files([one])

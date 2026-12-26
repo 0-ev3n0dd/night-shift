@@ -271,7 +271,7 @@ For Step 83 see the [90-second session](docs/step83.md). `tests/long_session.py`
 
 For Step 84 use [the paired combat procedure](docs/step84.md). Run `tests/combat_report.py` with the baseline-first file first. Compare fresh cycles and repeats separately. Use `--require-hardware` on the browser runs for accelerated validation.
 
-Step 85 [validation](docs/step85.md) is partial. The Python 90-second report now includes desktop metadata for comparison through `tests/combat_report.py --live`. Reports downloaded directly in the browser omit those details. Keep human feedback and hardware checks open until measured.
+Step 85 [validation](docs/step85-followup.md) remains partial. Use `tests/desktop_validation.py` for a desktop run, `tests/guard_posts.py` to compare post decisions and `tests/optics_control.py` for a visual control. Keep controls confined to test pages. The Python runner includes driver details in its local copy. Browser reports omit that metadata. Version 85 captures the rolled layout and issued kit before deployment. Keep the original room order and first-winner tie handling in `sentryPost`.
 
 For Step 81 see [deployment costs](docs/step81.md). Use `tests/deployment_cpu.py` to compare seeded patrols and first simulation ticks. Preserve the number and order of random draws. Patrol indices are scratch for one synchronous stop selection. The guard owns the result. Keep access restrictions out of the fixed connection lists.
 
