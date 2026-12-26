@@ -3083,7 +3083,7 @@ function viewpoint(o=p){
 function sightLine(a,b,targetHeight=gunHeight(b)){
  const u=a===p||a.peek?viewpoint(a):a,v=b===p||b.peek?viewpoint(b):b;
  let x=v.x-u.x,y=v.y-u.y,d=hypot(x,y),h=gunHeight(a);
- return d<.01||!obscured(u,v)&&ray(u,x/d,y/d,d+.1,h,(targetHeight-h)/d)>d
+ return d<.01||!obscured(u,v)&&ray(u,x/d,y/d,d+.1,h,(targetHeight-h)/d,null,null,d)>d
 }
 // A door can hide the center of a guard while leaving a shoulder exposed.
 // Sample inside the hit circle, perpendicular to the player's sight line.
@@ -3474,6 +3474,46 @@ const banks=[...serviceBanks,
  [18,4690,120,'E',[[[15,16,25,26,27],'Bonded + customs'],[[17,28,29,30,31],'Warehouse B'],[[18,22],'East power + gate 02'],
   [[19,32,33,34,35],'Rail depot'],[[20,23,36,37],'Fabrication + gate 03']]]
 ];
+// Reuse only the mount coordinates from the fixed building geometry.
+// The boot pass installs breakers and previous rooms in fixture order.
+// Live lamps, circuits, damage and surveillance are new on every reset.
+const lampMounts=[];
+function placeLamps(x,y,X,Y){
+ const result=[];
+ // Find actual wall spans, leaving the openings and furniture clear.
+ const slots=[];
+ const nearby=props.filter(r=>r.x<X+32&&r.x+r.w>x-32&&r.y<Y+32&&r.y+r.h>y-32);
+ for(const wall of nearby){
+  if(wall.type!=='wall'||wall.w<wall.h||wall.y+wall.h<y||wall.y+wall.h>y+18)continue;
+  for(let u=max(x+32,wall.x+23);u<min(X-28,wall.x+wall.w-22);u+=12){
+   const v=wall.y+wall.h+5;
+   if(!nearby.some(r=>r!==wall&&overlap(u,v+22,r,21)))slots.push({x:u,y:v,mount:0})
+  }
+ }
+ // The open north ends of the east and west halls have no lintel.
+ if(slots.length<10)for(const wall of nearby){
+  if(wall.type!=='wall'||wall.panel||wall.x+wall.w!==x+12)continue;
+  const inset=min(30,wall.h/2);
+  if(inset<22)continue;
+  for(let v=max(y+42,wall.y+inset);v<=min(Y-35,wall.y+wall.h-inset);v+=20){
+   if(!nearby.some(r=>r!==wall&&overlap(x+35,v,r,19)))slots.push({x:x+17,y:v,mount:-PI/2})
+  }
+ }
+ for(const fraction of [.18,.82]){
+  const target=x+(X-x)*fraction,depth=y+(Y-y)*fraction;
+  const score=s=>s.y>y+24?Math.abs(s.y-depth):Math.abs(s.x-target);
+  // Equal scores keep the first available slot, as in the stable sort.
+  let best,rank=Infinity;
+  for(const s of slots){
+   const cost=score(s);
+   if(cost>=rank||fixtures.some(f=>Math.abs(f.x-s.x)<=43&&Math.abs(f.y-s.y)<=43&&dist(s,f)<=43)||
+      result.some(f=>dist(s,f)<=43))continue;
+   best=s;rank=cost
+  }
+  if(best)result.push(best)
+ }
+ return result
+}
 function installFixtures(){
  for(const [house,x,spacing,prefix,feeds] of banks){
   const y=rooms[house][1]+(house===4?22:17);
@@ -3487,30 +3527,8 @@ function installFixtures(){
   const panel=fixtures.find(f=>f.zones?.includes(zone));
   const circuit={lamps:[],zone,panel,get outage(){return panel.outage}};
   circuits.push(circuit);
-  // Find actual wall spans, leaving the openings and furniture clear.
-  const slots=[];
-  const nearby=props.filter(r=>r.x<X+32&&r.x+r.w>x-32&&r.y<Y+32&&r.y+r.h>y-32);
-  for(const wall of nearby){
-   if(wall.type!=='wall'||wall.w<wall.h||wall.y+wall.h<y||wall.y+wall.h>y+18)continue;
-   for(let u=max(x+32,wall.x+23);u<min(X-28,wall.x+wall.w-22);u+=12){
-    const v=wall.y+wall.h+5;
-    if(!nearby.some(r=>r!==wall&&overlap(u,v+22,r,21)))slots.push({x:u,y:v,mount:0})
-   }
-  }
-  // The open north ends of the east and west halls have no lintel.
-  if(slots.length<10)for(const wall of nearby){
-   if(wall.type!=='wall'||wall.panel||wall.x+wall.w!==x+12)continue;
-   const inset=min(30,wall.h/2);
-   if(inset<22)continue;
-   for(let v=max(y+42,wall.y+inset);v<=min(Y-35,wall.y+wall.h-inset);v+=20){
-    if(!nearby.some(r=>r!==wall&&overlap(x+35,v,r,19)))slots.push({x:x+17,y:v,mount:-PI/2})
-   }
-  }
-  for(const fraction of [.18,.82]){
-   const target=x+(X-x)*fraction,depth=y+(Y-y)*fraction;
-   const score=s=>s.y>y+24?Math.abs(s.y-depth):Math.abs(s.x-target);
-   const slot=slots.filter(s=>fixtures.every(f=>dist(s,f)>43)).sort((a,b)=>score(a)-score(b))[0];
-   if(!slot)continue;
+  const mounts=lampMounts[zone]??=placeLamps(x,y,X,Y);
+  for(const slot of mounts){
    const f={...slot,zone,kind:'light',z:74,r:18,dz:6};
    fixtures.push(f);circuit.lamps.push(f)
   }
@@ -5433,7 +5451,7 @@ function motion(o,dt){
  if(!o.hp)o.fall=min(1,(o.fall||0)+dt*2.45);
  if(o!==p&&!o.disarmed&&(!o.hp&&o.fall>=.85||surrendered(o)&&time-o.crisis.yielded>=.27))releasePrimary(o)
 }
-function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null,candidates=null){
+function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null,candidates=null,stopAt=-1){
  let a=1/(dx||1e-12),b=1/(dy||1e-12);
  for(let r of candidates||localSolids(o.x,o.y,range)){
   if(hit?.crossed?.has(r))continue;
@@ -5460,6 +5478,9 @@ function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null,candidates=null){
  const exit=min(max(x,X),max(y,Y));
  const pane=r.type==='door'&&r.access!=='sealed'&&z>0&&inPane(r,o,dx,dy,z,slope,t)&&inPane(r,o,dx,dy,z,slope,exit);
  if(pane&&r.shattered)continue;
+ // Binary visibility queries can stop at any opaque obstruction. Shots
+ // and projected light still need the nearest intersection and surface.
+ if(t<=stopAt)return t;
  if(hit){
   hit.surface=r;hit.pane=pane;
   // An ascending round can leave a low desk through its top.
@@ -7109,15 +7130,20 @@ function route(e,goal,interior=e.task==="patrol"||e.task==="courier"){
  let count=1,best=start,score=Infinity;
  // Replan around operators only after a real obstruction, not every frame.
  let avoid=e.detour>time?enemies.filter(b=>b!==e&&b.hp&&dist(e,b)<110):[];
- for(let i=0;i<count;i++){
-  let a=queue[i],cost=(end.x-a.x)**2+(end.y-a.y)**2;
+ // FIFO fixes a cell's parent at first discovery. Stop there, while
+ // still keeping the closest reachable fallback for disconnected goals.
+ search:for(let i=0;i<count;i++){
+  const a=queue[i],cost=(end.x-a.x)**2+(end.y-a.y)**2;
   if(cost<score){best=a;score=cost}
   if(!cost)break;
-  for(let b of a.links){
+  for(let k=0;k<a.links.length;k++){
+   const b=a.links[k];
    if(visited[b.i]===id)continue;
    visited[b.i]=id;
    if((interior&&b.zone>=terminalRooms)||blocked(b,e)||avoid.length&&avoid.some(o=>dist(b,o)<35))continue;
-   parent[b.i]=a.i;queue[count++]=b
+   parent[b.i]=a.i;
+   if(b===end){best=b;break search}
+   queue[count++]=b
   }
  }
  let path=[];
@@ -7127,7 +7153,7 @@ function route(e,goal,interior=e.task==="patrol"||e.task==="courier"){
 }
 function clearView(a,b){
  let dx=b.x-a.x,dy=b.y-a.y,d=hypot(dx,dy);
- return d<.01||ray(a,dx/d,dy/d,d+.1)>d
+ return d<.01||ray(a,dx/d,dy/d,d+.1,0,0,null,null,d)>d
 }
 function facePoint(e,target,dt,speed=5){
  let delta=atan2(target.x-e.x,e.y-target.y)-e.a;
@@ -7591,12 +7617,15 @@ function sentryPost(e,at){
 }
 // Scratch storage is shared only during a synchronous route search.
 const flankDepths=new Uint16Array(cells.length);
-function flankPlan(e,at,axis,avoidGate){
+function flankPlan(e,at,axis,avoidGate,limit=Infinity){
  let start=closestCell(e);if(!start)return null;
  const parent=routeParents,depths=flankDepths,zone=room(at);
  const queue=routeQueue,id=beginPath(start);
  depths[start.i]=0;
- let count=1,best=null,score=Infinity;
+ // A previous squad member may already have a cheaper lane. The
+ // weapon penalty is nonnegative, so raw scores at the limit cannot win.
+ let count=1,best=null,score=limit;
+ const lastStep=min(73,Math.floor(limit/17));
  const separation=min(170,dist(e,at)*.8)**2;
  const gates=portals.filter(g=>Math.abs(at.x-g.x)<515&&Math.abs(at.y-g.y)<515);
  for(let i=0;i<count;i++){
@@ -7604,8 +7633,8 @@ function flankPlan(e,at,axis,avoidGate){
   // FIFO depth never decreases and all scoring penalties are nonnegative.
   if(len*17>=score)break;
   // One grid step closes at most 20 units on either axis. Don't expand
-  // a branch that cannot reach the outer radius within the 73-step limit.
-  if(max(Math.abs(dx),Math.abs(dy))>=430+(73-len)*20)continue;
+  // a branch that cannot reach the outer radius before the depth cutoff.
+  if(max(Math.abs(dx),Math.abs(dy))>=430+(lastStep-len)*20)continue;
   if(a.zone===zone&&Math.abs(dx)<430&&Math.abs(dy)<430){
    const r=hypot(dx,dy),dot=(axis.x*dx+axis.y*dy)/(r||1);
    if(r>=190&&r<430&&dot<.45){
@@ -7616,7 +7645,7 @@ function flankPlan(e,at,axis,avoidGate){
     }
    }
   }
-  if(len>=73)continue;
+  if(len>=lastStep)continue;
   for(const b of a.links){
    if(visited[b.i]===id)continue;
    visited[b.i]=id;
@@ -7663,7 +7692,7 @@ function assignTeam(replan=false,order=report){
   let best=null,runner=null;
   for(let e of roster){
    if(e===scout||engaged(e))continue;
-   let plan=flankPlan(e,at,report.axis,report.gate);
+   let plan=flankPlan(e,at,report.axis,report.gate,best?.score);
    if(plan)plan.score+=e.loadout.reach*.28;
    if(plan&&(!best||plan.score<best.score)){runner=e;best=plan}
   }
@@ -8982,9 +9011,17 @@ function guardThink(e,dt){
  if(e.action&&!e.action.bracing&&(e.action.age+=dt)>e.action.span)e.action=null;
  if(e.doorDuty&&respondAtDoor(e,dt))return;
  if(e.stun>0){e.glimpse=0;e.radioOpen=false;e.alert=false;e.shots=0;return}
- let seen=viewpoint(),eye=viewpoint(e),d=dist(eye,seen),was=e.alert,angle=atan2(seen.x-eye.x,eye.y-seen.y);
- const inView=d<560*(1-(lamp?.12:.57)*concealment())&&(d<100||cos(angle-e.a)>(e.threat?-.32:.15));
- const clarity=inView?visualClarity(eye,seen,d,eye.z,seen.z):0;
+ // Reject distant rooms before computing eye transforms or contrast.
+ // Still run recognition with zero clarity so contact loss is processed.
+ const extent=561+Math.abs(p.peek||0)+Math.abs(e.peek||0),was=e.alert;
+ let seen,d,clarity=0;
+ if(Math.abs(p.x-e.x)<extent&&Math.abs(p.y-e.y)<extent){
+  const eye=viewpoint(e);
+  seen=viewpoint();d=dist(eye,seen);
+  if(d<560*(1-(lamp?.12:.57)*concealment())&&
+     (d<100||cos(atan2(seen.x-eye.x,eye.y-seen.y)-e.a)>(e.threat?-.32:.15)))
+   clarity=visualClarity(eye,seen,d,eye.z,seen.z)
+ }
  e.alert=recognize(e,seen,d,clarity>0,dt,clarity);
  if(e.glimpse>0&&!engaged(e)){
   facePoint(e,e.lastGlimpse,dt,3.5);
@@ -9382,8 +9419,12 @@ function shiftCivilian(at,id,zone,seed){
 function staffFloor(){
  for(const [id,zone] of freightRuns.map(([[x,y]])=>sector(x,y)).entries()){
   const pool=patrolPools[zone];
+  // Every patrol stop belongs to this room. Only actors within the
+  // clearance margin of its boundary can disqualify a stop.
+  const [x,y,X,Y]=rooms[zone];
+  const guards=enemies.filter(e=>e.x>=x-86&&e.x<=X+86&&e.y>=y-86&&e.y<=Y+86);
   const free=pool.filter(a=>a.free&&dist(a,p)>150&&
-   !enemies.some(e=>dist(a,e)<86)&&!targets.some(t=>dist(a,t)<72));
+   !guards.some(e=>dist(a,e)<86)&&!targets.some(t=>dist(a,t)<72));
   if(!free.length)continue;
   // Vary stations with the existing shift without rerolling guard traits.
   const seed=enemies[id].x+enemies[id].y*7;
@@ -10739,7 +10780,7 @@ function visibleElbow(shoulder,hand,elbow,weight){
 // coordinates so neither camera turns nor braking drag the support foot.
 function updateFeet(o,dt,dx,dy){
  const c=cos(o.a),s=sin(o.a),distance=hypot(dx,dy),speed=distance/dt;
- const lateral=Math.abs(o.right||0),pace=min(1,hypot(o.right,o.forward));
+ const lateral=Math.abs(o.right||0),drive=hypot(o.right,o.forward),pace=min(1,drive);
  const width=8+3*min(1,lateral),stagger=3+(o===p?3*(1-pace):0);
  let gait=o.gait;
  if(!gait||hypot(o.x-gait.x,o.y-gait.y)>35){
@@ -10760,7 +10801,7 @@ function updateFeet(o,dt,dx,dy){
  const swingSide=Math.floor(o.phase/PI)%2?1:-1;
  footContact(o,distance,dt,landed?-swingSide:0);
  const t=o.phase/PI%1;
- const drive=hypot(o.right,o.forward),weight=min(1,drive/.72);
+ const weight=min(1,drive/.72);
  const along=o.forward/max(.72,drive),across=o.right/max(.72,drive);
  // At rest, small aim adjustments leave both soles on the ground.
  // A larger pivot moves one boot at a time, without generating steps.

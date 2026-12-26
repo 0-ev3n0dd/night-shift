@@ -120,15 +120,46 @@ TRANSITION_RUN = """
 """
 
 
-def transition_script():
+MISSION_RUN = """
+   const instrument=PROFILE_FN,init=INIT_FN,cycle=CYCLE_FN;
+   results.build='BUILD_HASH';
+   results.browser=navigator.userAgent;
+   results.deployments=[];
+   instrument();
+   await init(false);
+   for(let index=0;index<4;index++){
+    const {row}=await launchTrial(index,0);
+    check();
+    results.deployments.push(row);
+    const line=table.tBodies[0].insertRow();
+    for(const value of [row.mission,row.setup.toFixed(1),row.frame.toFixed(1),row.total.toFixed(1)])
+     line.insertCell().textContent=value
+   }
+   // Return the briefing to the same mission and entry as the paired test.
+   op=0;entryIndex=2;
+   results.sustained=await cycle(240);
+   check();
+   const gaps=results.sustained.combat.gaps.slice().sort((a,b)=>a-b);
+   const typical=(gaps[119]+gaps[120])/2;
+   heading.textContent='Deployment times in ms';
+   message.textContent='Total includes the wait for the next refresh. The median interval over 240 combat frames was '
+    +typical.toFixed(1)+' ms. Five percent of intervals took longer than '+gaps[227].toFixed(1)+' ms.';
+"""
+
+
+def transition_script(missions):
     from session import INIT
     from transitions import CYCLE
 
-    code = TRANSITION_RUN.replace('INIT_FN', INIT).replace('CYCLE_FN', CYCLE)
+    script = TRANSITION_RUN
+    if missions:
+        from loading import PROFILE
+        script = MISSION_RUN.replace('PROFILE_FN', PROFILE)
+    code = script.replace('INIT_FN', INIT).replace('CYCLE_FN', CYCLE)
     return code.replace('BUILD_HASH', sha256(GAME.read_bytes()).hexdigest())
 
 
-def export(path, transitions=False):
+def export(path, transitions=False, missions=False):
     if path.exists():
         raise FileExistsError(path)
     html = GAME.read_text()
@@ -137,16 +168,23 @@ def export(path, transitions=False):
     if not found or '<script>\n\'use strict\';' not in before:
         raise ValueError('Game bootstrap changed')
     panel = PANEL
-    if transitions:
-        panel = panel.replace('Desktop frame check', 'Combat and hub check')
-        panel = panel.replace('Three automatic scenes test rain, night vision and a ten-guard firefight.',
-                              'Three runs cover combat, night vision, replay and hub returns.')
+    if transitions or missions:
+        if missions:
+            title = 'Mission and combat check'
+            details = 'Test all four deployments and 240 frames of sustained combat.'
+            columns = ['Mission', 'Setup', 'Frame', 'Total']
+        else:
+            title = 'Combat and hub check'
+            details = 'Three runs cover combat, night vision, replay and hub returns.'
+            columns = ['Run', 'Combat p95', 'Hub setup', 'Arrival']
+        panel = panel.replace('Desktop frame check', title)
+        panel = panel.replace('Three automatic scenes test rain, night vision and a ten-guard firefight.', details)
         panel = panel.replace('is muted', 'plays gunfire at reduced volume')
-        panel = panel.replace('Scene</th><th>Median</th><th>p95</th><th>Longest',
-                              'Run</th><th>Combat p95</th><th>Hub setup</th><th>Arrival')
+        panel = panel.replace('Scene</th><th>Median</th><th>p95</th><th>Longest', '</th><th>'.join(columns))
     before = before.replace("<script>\n'use strict';", panel + "<script>\n'use strict';" + START)
     # Insert after the game markup so its original button remains first.
-    script = transition_script() if transitions else SCENES.replace('SETUP_FN', SETUP).replace('DRIVE_FN', DRIVE)
+    script = (transition_script(missions) if transitions or missions else
+              SCENES.replace('SETUP_FN', SETUP).replace('DRIVE_FN', DRIVE))
     code = RUN.replace('SCENES_FN', script)
     html = (before + code + after).replace('localStorage.', 'benchmarkStore.')
     path.write_text(html)
@@ -155,6 +193,8 @@ def export(path, transitions=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--transitions', action='store_true', help='Run three audio-enabled combat and hub loops')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--missions', action='store_true', help='Measure four deployments and sustained combat')
+    modes.add_argument('--transitions', action='store_true', help='Run three audio-enabled combat and hub loops')
     args = parser.parse_args()
-    export(args.output, args.transitions)
+    export(args.output, args.transitions, args.missions)
