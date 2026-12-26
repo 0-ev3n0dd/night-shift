@@ -106,6 +106,7 @@ TRANSITION_RUN = """
    results.browser=navigator.userAgent;
    results.cycles=[];
    await init(false);
+   while(groundJob)await new Promise(nextPaint);
    for(let i=0;i<3;i++){
     const sample=await cycle();
     check();
@@ -127,6 +128,7 @@ MISSION_RUN = """
    results.deployments=[];
    instrument();
    await init(false);
+   while(groundJob)await new Promise(nextPaint);
    for(let index=0;index<4;index++){
     const {row}=await launchTrial(index,0);
     check();
@@ -137,6 +139,8 @@ MISSION_RUN = """
    }
    // Return the briefing to the same mission and entry as the paired test.
    op=0;entryIndex=2;
+   const trackStages=STAGES_FN;
+   trackStages();
    results.sustained=await cycle(240);
    check();
    const gaps=results.sustained.combat.gaps.slice().sort((a,b)=>a-b);
@@ -149,12 +153,12 @@ MISSION_RUN = """
 
 def transition_script(missions):
     from session import INIT
-    from transitions import CYCLE
+    from transitions import CYCLE, STAGES
 
     script = TRANSITION_RUN
     if missions:
         from loading import PROFILE
-        script = MISSION_RUN.replace('PROFILE_FN', PROFILE)
+        script = MISSION_RUN.replace('PROFILE_FN', PROFILE).replace('STAGES_FN', STAGES)
     code = script.replace('INIT_FN', INIT).replace('CYCLE_FN', CYCLE)
     return code.replace('BUILD_HASH', sha256(GAME.read_bytes()).hexdigest())
 
