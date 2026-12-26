@@ -64,6 +64,52 @@ CHECK = """()=>{
  return {checked,full,trimmed}
 }"""
 
+# Clip projected quadrilaterals directly as an independent oracle for the
+# two screen and two world axes used by the production roof filter.
+ROOFS = """()=>{
+ const view=document.createElement('canvas');
+ c=view.getContext('2d');
+ let checked=0,old=0,kept=0,visible=0;
+ for(const [w,h] of [[640,720],[1280,720],[1536,640]]){
+  view.width=w;view.height=h;
+  const edges=[q=>q.x,q=>w-q.x,q=>q.y,q=>h-q.y];
+  for(let turn=0;turn<72;turn++)for(const scale of [.83,1.6]){
+   c.setTransform(scale,0,0,.72*scale,w*.51,h*.71);
+   c.rotate(-turn*tau/72);
+   c.translate(-6320,-3480);
+   const test=screenBounds(),{a,b,c:u,d,e,f}=c.getTransform();
+   const project=(x,y)=>({x:a*x+u*y+e,y:b*x+d*y+f});
+   for(let i=0;i<800;i++){
+    const x=6320+(i*54.728%2700)-1350,y=3480+(i*134.325%2700)-1350;
+    const rx=i%3?12:75,ry=i%4?52:124;
+    checked++;
+    if(test(x,y,rx+12,ry+12))old++;
+    const hit=test.roof(x,y,rx,ry);
+    if(hit)kept++;
+    let q=[project(x-rx,y-ry),project(x+rx,y-ry),project(x+rx,y+ry),project(x-rx,y+ry)];
+    for(const dist of edges){
+     const out=[];
+     for(let j=0;j<q.length;j++){
+      const p=q[j],r=q[(j+1)%q.length],s=dist(p),t=dist(r);
+      if(s>=0)out.push(p);
+      if(s*t<0)out.push({x:p.x+(r.x-p.x)*s/(s-t),y:p.y+(r.y-p.y)*s/(s-t)})
+     }
+     q=out;
+     if(!q.length)break
+    }
+    if(q.length){
+     visible++;
+     if(!hit)throw Error('Visible roof rejected '+[w,h,turn,scale,i])
+    }
+   }
+  }
+ }
+ c=ctx;
+ if(!visible||kept>=old)throw Error('Missing roof coverage or savings');
+ return {checked,old,kept,visible}
+}"""
+
+
 # Count drawing submissions separately from timings. Unchanged random
 # state keeps the camera shake, actors and shots aligned between builds.
 COUNT = """()=>{
@@ -116,6 +162,7 @@ if __name__ == '__main__':
         page = open_build(browser, GAME)
         page.evaluate(SETUP, 'yard')
         print(page.evaluate(CHECK))
+        print(page.evaluate(ROOFS))
         page.close()
         if args.compare:
             old, new = (counts(browser, path) for path in (args.compare, GAME))

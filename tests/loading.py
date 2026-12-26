@@ -107,7 +107,7 @@ def run(args):
     with sync_playwright() as runner:
         browser = runner.chromium.launch(executable_path=args.browser or which('chromium'), headless=False)
         report = graphics(browser, browser.new_browser_cdp_session(), args.require_hardware)
-        paths = [args.compare, GAME]
+        paths = [args.compare, args.build]
         report['builds'] = [sha256(path.read_bytes()).hexdigest() for path in paths]
         pages = [open_build(browser, path) for path in paths]
         errors = []
@@ -140,6 +140,7 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--compare', type=Path, required=True)
+    parser.add_argument('--build', type=Path, default=GAME)
     parser.add_argument('--browser')
     parser.add_argument('--require-hardware', action='store_true')
     parser.add_argument('--output', type=Path, required=True)

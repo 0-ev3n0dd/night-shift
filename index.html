@@ -10772,7 +10772,13 @@ function structure(r,origin,onScreen){
  let src=r.source||r;
  if(Math.abs(cy)>.0001&&(cy>0?y+h===src.y+src.h:y===src.y))face(x,cy>0?y+h:y,1,0,w,false);
  if(Math.abs(sx)>.0001&&(sx>0?x===src.x:x+w===src.x+src.w))face(sx>0?x:x+w,y,0,1,h,true);
- if(trim&&!onScreen(x+w/2+2*ux,y+h/2+2*uy,w/2+12,h/2+12)){c.restore();return}
+ if(trim){
+  // The top and bevels fit their footprint. Damage, panel ends and
+  // desk props can extend past it. Preserve their old margin.
+  const pad=src.panel||src.ruined||src===transferDesk||src===consoleDesk||scars.has(src)?12:0;
+  const visible=onScreen.roof||onScreen;
+  if(!visible(x+w/2+2*ux,y+h/2+2*uy,w/2+pad,h/2+pad)){c.restore();return}
+ }
  c.save();lift(height);
  if(door){box(x,y,w,h,'#442f20');box(x+2,y+2,w-4,h-4,'#eda940')}
  else {
@@ -12166,7 +12172,7 @@ function objectiveStrip(){
 function screenBounds(){
  const {a,b,c:u,d,e,f}=c.getTransform(),w=c.canvas.width,h=c.canvas.height;
  const ax=Math.abs(a),ay=Math.abs(b),bx=Math.abs(u),by=Math.abs(d);
- return (x,y,rx,ry=rx,upX=0,upY=0)=>{
+ const visible=(x,y,rx,ry=rx,upX=0,upY=0)=>{
   // Project the lift vector as a single segment. Its horizontal component
   // cancels when the camera and the architecture share the same heading.
   const X=a*x+u*y+e,Y=b*x+d*y+f;
@@ -12174,6 +12180,18 @@ function screenBounds(){
   const dy=ay*rx+by*ry+Math.abs(b*upX+d*upY)+3;
   return X>=-dx&&X<=w+dx&&Y>=-dy&&Y<=h+dy
  }
+ // The screen axes alone admit rotated roofs near the corners.
+ // Project the padded viewport onto the two world axes once per view
+ // to complete the four separating-axis tests for a flat rectangle.
+ const det=a*d-b*u;
+ if(det){
+  const dx=w/2-e,dy=h/2-f;
+  const cx=(d*dx-u*dy)/det,cy=(a*dy-b*dx)/det;
+  const rw=(by*(w/2+3)+bx*(h/2+3))/Math.abs(det);
+  const rh=(ay*(w/2+3)+ax*(h/2+3))/Math.abs(det);
+  visible.roof=(x,y,rx,ry)=>Math.abs(x-cx)<=rw+rx&&Math.abs(y-cy)<=rh+ry&&visible(x,y,rx,ry)
+ }
+ return visible
 }
 // Ground effects stay below architecture. A leaking roof can only disturb
 // the existing indoor puddles. No random draws or physical splash events.
