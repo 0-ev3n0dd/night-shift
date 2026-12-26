@@ -33,6 +33,10 @@ Missing APIs, worker errors, transfer failure or a 30-second timeout return to t
 
 Full-floor RGBA and startup random state matched. So did 42 frames covering the yard, rain, night vision, combat, turning and zooming at two aspect ratios, the hub, range and course. The worker and injected transfer failure both passed early entry, cancellation and deployment. Separate tests covered the timer fallback, navigation, security feeds, replay, recovery, architecture, shadows, guards, night vision and playtest reporting.
 
+A trace interrupted during a second windowed test failed the combat precondition. Rerunning in isolation matched the 60-frame combat state through replay and hub return. Median traced callback time rose from 123 to 135 ms and the median remaining wait from 38 to 47 ms. A single traced pair cannot isolate the effect of sampling the transferred floor. Repeat sustained combat without tracing before drawing conclusions about throughput.
+
+The offline mission export produced a downloadable report with worker startup timing, four deployments and 240 combat frames. The saved profile marker survived and the only page request observed was the document.
+
 Chromium identified SwiftShader and reported Canvas 2D as `unavailable_software`. The hardware gate refused this configuration. Accelerated output, frame pacing and VRAM still need a physical GPU. Browser support for acceleration alone cannot establish that the browser accelerates this particular large surface.
 
 ## Reproduce
