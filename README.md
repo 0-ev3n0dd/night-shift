@@ -489,7 +489,7 @@ The [combat and hub check](docs/step71.md#offline-desktop-check) runs three fire
 
 The [mission and combat check](docs/step72.md#offline-check) times all four missions from **Deploy** through the next refresh, then runs 240 combat frames with rain, night vision and sound. Save the results to compare window sizes or desktop settings. The report includes [per-frame combat timings](docs/step74.md#architecture) for simulation, structure rendering, object clipping and refresh waits.
 
-The [Step 75 profiling guide](docs/step75.md) covers fresh browser launches, initial floor allocation and renderer traces. The [Step 76 mission check](docs/step76.md#reproduce) records startup, including the longest menu interval and whether the worker delivered the floor. The report does not verify hardware acceleration.
+The [Step 75 profiling guide](docs/step75.md) covers fresh browser launches, initial floor allocation and renderer traces. The [Step 76 mission check](docs/step76.md#reproduce) records startup, including the longest menu interval and whether the worker delivered the floor. The report does not verify hardware acceleration. [Step 77 results](docs/step77.md) separate first menu and map preparation from cold and repeated deployments.
 
 ## Continue development
 
