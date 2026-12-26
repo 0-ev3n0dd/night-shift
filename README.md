@@ -491,6 +491,8 @@ The [mission and combat check](docs/step72.md#offline-check) times all four miss
 
 The [Step 75 profiling guide](docs/step75.md) covers fresh browser launches, initial floor allocation and renderer traces. The [Step 76 mission check](docs/step76.md#reproduce) records startup, including the longest menu interval and whether the worker delivered the floor. Each deployment includes [first-frame timings](docs/step78.md) for simulation, floor, architecture, lighting, weather, audio and the wait for the next refresh. The report does not verify hardware acceleration. [Step 77 results](docs/step77.md) separate first menu and map preparation from cold and repeated deployments.
 
+The [Step 79 measurements](docs/step79.md) cover first-use costs across all four operations, the effect of lighting and architecture on combat, and checks for identical visibility and particle rendering.
+
 ## Continue development
 
 Read [the current milestone](ROADMAP.md#resume-here) and [technical handoff](HANDOFF.md). Keep the checklist, progress log and next task current with each phase.

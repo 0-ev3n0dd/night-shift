@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 78 — First live frame and mission entry consistency
+**Current milestone** — Phase 5C, Step 79 — Combat frame pacing and first-use stalls
 
 **Deployed** — [Step 77, PR #96](https://github.com/0-ev3n0dd/night-shift/pull/96) shipped shared navigation offsets and the mission-specific deployment check. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51993300796) succeeded at `a00ec01`.
 
-**In review** — `feature/entry-step78` skips more offscreen artwork, records the first live frame by stage and verifies every entrance. [Step 78 measurements](docs/step78.md) show fewer drawing calls in all 36 comparisons. Median cold deployment improved in this sample. Repeat timings were mixed. Both sustained combat pairs were slower. Investigate before promotion. Hardware validation remains open.
+**In review** — [PR #97](https://github.com/0-ev3n0dd/night-shift/pull/97) combines [Step 78](docs/step78.md) and [Step 79](docs/step79.md). The renderer skips offscreen artwork and effects and reduces the number of obstacles checked for each view sector. All 36 first frames match the deployed build. Combat stability and hardware validation remain open.
 
-**Resume here** — Proposed Step 79 · Combat frame pacing and first-use stalls. Isolate the Step 78 combat regression by measuring architecture and lighting changes separately in alternating pairs. Profile the largest remaining costs in the first live callback, including guard updates, visibility, actor drawing and HUD text. Compare the first operation on a fresh page against later entries, rotating mission order to separate first use from Paper Trail. Preserve entry pixels and state. Repeat combat in both orders and verify on hardware where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted checks.
+**Resume here** — Proposed Step 80 · Roof rendering and deferred canvas work. The Step 79 control removed long calls after roof draws but had a slower overall median. Trace both callback and refresh time to find where the browser actually completes the work. Limit any replacement's memory, keep the existing floor and roof pixels, and repeat the paired deployment and combat checks before promotion. Track the separate Last Watch setup and simulation stall on repeated entry. Check on an accelerated desktop where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted checks.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -153,7 +153,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 76. Phase 5C first-draw hitch reduction and accelerated rendering validation (deployed, physical GPU testing open).
 77. Phase 5C first menu frame, deployment latency and startup memory (deployed, physical GPU testing open).
 78. Phase 5C first live frame and mission entry consistency (in review, physical GPU testing open).
-79. Phase 5C combat frame pacing and first-use stalls (proposed).
+79. Phase 5C combat frame pacing and first-use stalls (in review, physical GPU testing open).
+80. Phase 5C roof rendering and deferred canvas work (proposed).
 
 ## Phase 2 — Sensory simulation
 
@@ -462,5 +463,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/startup-step77` / `6d6e9e5` | Phase 5C, Step 77 — First menu frame, deployment latency and startup memory optimization | [Cold launch measurements](docs/step77.md) show a median first menu draw of 949 ms versus 1,454 ms and 18 MiB lower peak renderer memory at readiness. Median first deployment remained near 182 ms. Paper Trail setup improved in 11 of 12 focused pairs. Combat timing varied with order. Kept immediate worker launch. Verified neighbor order, cover choices, partition changes, full floor and 42 frames. In review. Hardware validation remains open. Step 78 targets the first live frame. |
 | [#96](https://github.com/0-ev3n0dd/night-shift/pull/96) / `a00ec01` | Phase 5C, Step 77 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51993300796) succeeded. Both files fetched from the merged commit matched. The public site check returned HTTP 403 at the workspace proxy. |
 | `feature/entry-step78` / `1ed05b7` | Phase 5C, Step 78 — First live frame and mission entry consistency | [64 deployments](docs/step78.md) measured cold median entry at 158 ms versus 205 ms, with 64 ms versus 62 ms in repeat tests. First images and seeded states matched at 36 mission and entry combinations. Selected drawing calls fell 5.4%. All 1,620 architecture checks and 42 rendering frames matched. Software rendering only. In review. Both sustained firefights were slower. Step 79 targets combat frame pacing and remaining first-use stalls. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) / `a84ea85` | Phase 5C, Step 79 — Combat frame pacing and first-use stalls | [Rotated 32 deployments and isolated architecture and lighting](docs/step79.md). First-use cost followed the starting slot across missions. Reduced view sector inputs by 74.5% across 434 test views. All 208,754 eye rays, 36 entry frames and 42 sampled frames matched. The first build ran faster in each sustained pair, leaving the combat risk unresolved. Software rendering only. In review with Step 78. Step 80 targets deferred rendering across refresh boundaries. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
