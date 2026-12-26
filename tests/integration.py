@@ -26,6 +26,12 @@ with sync_playwright() as runner:
         spawnCase(p,weapon,p.a,weaponOrigin());tickCases(1/120);clearCases();
         check(caseWorld===solid,'stale collision index');
         for(const r of solid){
+          // Moving trucks are checked at their live position since Step 66.
+          if(r.vehicle){
+            check(traffic.truck===r.vehicle&&traffic.truck.parts.includes(r),'untracked truck');
+            check(![...caseCells.values()].some(bucket=>bucket.includes(r)),'stale static truck');
+            continue
+          }
           const door=r.type==='door';
           const x=door?r.hx:r.x+r.w/2,y=door?r.hy:r.y+r.h/2;
           const w=door?91:r.w/2,h=door?91:r.h/2;
@@ -60,6 +66,7 @@ with sync_playwright() as runner:
         mode('ready');openGear(false);chooseEntry(op*2);start();
         check(!training&&weapon.ammunition===1&&ammo===weapon.cap,'deployment kit');
         check(!track.length&&!casings.length&&!p.action&&!p.brace,'clean deployment');
+        if(op===0&&!traffic.truck)truckAtGate(true);
         checkIndex();keys.KeyW=true;tick(30);
         keys.KeyW=false;keys.ArrowLeft=true;p.crouch=true;tick(32);
         keys.ArrowLeft=false;check(p.duck>.5,'crouching turn');

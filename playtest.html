@@ -29,7 +29,7 @@ td{width:36.5%;white-space:pre-wrap}
 #status{color:var(--gold)}
 </style>
 <main>
-<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 65</header>
+<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 67</header>
 <section>
 <small>01 &nbsp; / &nbsp; TWO RUNS</small>
 <h1>Is the detour worth it?</h1>
@@ -41,7 +41,7 @@ td{width:36.5%;white-space:pre-wrap}
 <section>
 <small>02 &nbsp; / &nbsp; AFTER ACTION</small>
 <h2>Compare two runs</h2>
-<p>Choose two downloaded reports. Your notes and results stay on this device. Nothing is uploaded.</p>
+<p>Choose two downloaded reports. Frame intervals show the usual wait between frames (median) and the slow end (p95). Lower is smoother. Both reports stay on this device.</p>
 <input type="file" accept=".json,application/json" multiple aria-label="Choose two playtest reports">
 <p role="status" id="status"></p>
 <table hidden>
@@ -53,6 +53,12 @@ td{width:36.5%;white-space:pre-wrap}
 <script>
 const table=document.querySelector('table'),message=document.getElementById('status');
 const seconds=n=>n==null?'—':n+' s';
+function pacing(r,key){
+ const row=r.frameMs?.[key];
+ if(!row)return '—';
+ const ms=n=>n===500?'500+':n;
+ return ms(row.median)+' / '+ms(row.p95)+' ms · '+row.samples+' frames'
+}
 const fields=[
  ['Mission',r=>r.operation+' · '+r.difficulty],
  ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
@@ -65,6 +71,8 @@ const fields=[
  ['Case alarm',r=>r.shift?r.pulses+' chirps'+(r.tagSilenced?' · silenced':''):'—'],
  ['Map open',r=>seconds(r.mapSeconds)],
  ['Door stops',r=>r.blocks.map(d=>d.room+' · '+seconds(d.seconds)+(d.operator?' · in swing':'')).join('\n')||'None'],
+ ...[['Frame interval','all'],['Night vision','night'],['Rain front','rain'],['Gunfire','gunfire']]
+   .map(([label,key])=>[label+' · median / p95',r=>pacing(r,key),key]),
  ['Pace',r=>r.feedback.pace],['Detour',r=>r.feedback.choice],['Navigation',r=>r.feedback.routes],['Notes',r=>r.feedback.notes]
 ];
 document.querySelector('input').onchange=async e=>{
@@ -75,7 +83,7 @@ document.querySelector('input').onchange=async e=>{
   const reports=await Promise.all(files.map(async file=>{
    if(file.size>100000)throw Error();
    const r=JSON.parse(await file.text());
-   if(r.version!==65||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
+   if(![65,67].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
    return r
   }));
   const [a,b]=reports;
@@ -83,7 +91,8 @@ document.querySelector('input').onchange=async e=>{
   message.textContent=!same?'The mission plans differ. Compare individual events.':
    !reports.every(r=>r.outcome==='won')?'At least one run is incomplete. Compare progress and door stops.':
    'Run 2 took '+Math.abs(b.elapsed-a.elapsed).toFixed(2)+' seconds '+(b.elapsed>=a.elapsed?'longer':'less')+' than run 1.';
-  for(const [name,read] of fields){
+  for(const [name,read,key] of fields){
+   if(key&&!reports.some(r=>r.frameMs?.[key]))continue;
    const row=table.tBodies[0].insertRow();
    for(const v of [name,...reports.map(read)])row.insertCell().textContent=v||'—'
   }

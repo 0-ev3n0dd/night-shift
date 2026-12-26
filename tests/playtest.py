@@ -57,7 +57,15 @@ with sync_playwright() as runner:
       atlas={u:1,v:1,scale:4};keys.Tab=true;
       mapBearings([{x:600,y:600,id:'A'}]);label=save;
       check(badges.includes('A')&&badges.includes('●'),'bearings');
-      frame(last);trialTick(1,0);mode('paused');frame(last)
+      frame(last);trialTick(1,0);
+      recordFrame(last+16);
+      const storm=squall,location=pos(p);
+      Object.assign(p,{x:1830,y:2560});goggles=true;
+      squall={start:time-12,speed:700,duration:30,westbound:false};
+      shots.push({});recordFrame(last+66);shots.pop();
+      Object.assign(p,location);squall=storm;goggles=false;
+      mode('paused');frame(last+3000);mode('live');frame(last+6000);
+      mode('paused');frame(last)
     }""")
     page.keyboard.press('ArrowUp')
     page.keyboard.press('Enter')
@@ -77,16 +85,20 @@ with sync_playwright() as runner:
     with page.expect_download() as result:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
+    assert report['version'] == 67
+    assert report['frameMs']['all'] == dict(samples=2, median=16, p95=50)
+    for group in ['rain', 'night', 'gunfire']:
+        assert report['frameMs'][group] == dict(samples=1, median=50, p95=50)
     assert report['rank'] == 'S' and report['extracted']
     assert report['feedback']['notes'].strip() == 'Room test'
     assert report['feedback']['pace'] == 'About right'
     assert report['mapSeconds'] == 1 and report['completed'] is not None
     assert requests == ['http://localhost/?playtest=1'], requests
     page.locator('#samePlan').click()
-    assert run("layoutPlan===oldPlan&&oldEntry===entryIndex&&!job.started&&!trial.blocks.length")
+    assert run("layoutPlan===oldPlan&&oldEntry===entryIndex&&!job.started&&!trial.blocks.length&&!frameReport().all")
     assert not page.locator('textarea').input_value()
     page.goto('http://localhost/', timeout=120000)
-    assert run("()=>{reset();mode('paused');frame(last);return !playtesting&&!trial}")
+    assert run("()=>{reset();mode('paused');frame(last);return !playtesting&&!trial&&!frameLog}")
     assert not errors, errors
     # Serve the local comparison file through the same test origin. Keep report text inert.
     page.route('http://localhost/playtest.html', lambda r: r.fulfill(path=game.with_name('playtest.html')))
@@ -95,10 +107,13 @@ with sync_playwright() as runner:
     def file(name):
         return dict(name=name, mimeType='application/json', buffer=json.dumps(report).encode())
     one = file('one.json')
+    report['version'] = 65
+    del report['frameMs']
     report['feedback']['notes'] = '<img src=x>'
     report['elapsed'] += 8
     page.locator('input').set_input_files([one, file('two.json')])
     page.locator('table').wait_for()
+    assert '16 / 50 ms · 2 frames' in page.locator('table').inner_text()
     assert '8.00 seconds longer' in page.locator('#status').inner_text()
     assert not page.locator('img').count()
     page.locator('input').set_input_files([one])

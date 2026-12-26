@@ -2771,8 +2771,36 @@ function conductReport(){
 // Only the explicit playtest URL collects a local, in-memory run summary.
 // Normal saves, replay frames and input bindings never contain survey data.
 const playtesting=typeof location!=='undefined'&&new URLSearchParams(location.search).get('playtest')==='1';
-let trial=null;
+let trial=null,frameLog=null;
+// Aggregate refresh intervals locally, without storing a frame history.
+// A long frame belongs to the previous view, before this frame's update.
+function recordFrame(now){
+ const gap=now-frameLog.last;
+ if(frameLog.last!==null&&gap>0){
+  const bucket=min(500,Math.round(gap));
+  frameLog.all[bucket]++;
+  if(goggles)frameLog.night[bucket]++;
+  if(squall&&outside(p.x,p.y)&&rainAt(p.x)>0)frameLog.rain[bucket]++;
+  if(shots.length||effects.some(f=>f.flash))frameLog.gunfire[bucket]++
+ }
+ frameLog.last=now
+}
+function frameReport(){
+ const report={};
+ for(const key of ['all','night','rain','gunfire']){
+  const bins=frameLog[key],n=bins.reduce((a,b)=>a+b,0);
+  if(!n)continue;
+  function percentile(q){
+   let left=Math.ceil(n*q);
+   return bins.findIndex(count=>(left-=count)<=0)
+  }
+  report[key]={samples:n,median:percentile(.5),p95:percentile(.95)}
+ }
+ return report
+}
 function startTrial(){
+ frameLog={last:null,all:new Uint32Array(501),night:new Uint32Array(501),
+  rain:new Uint32Array(501),gunfire:new Uint32Array(501)};
  trial={operation:ops[op][0],difficulty:difficulties[difficulty],entry:entryNames[entryIndex],
   sites:layoutPlan.zones.map(z=>rooms[z][4]),exit:op===3?null:entryNames[layoutPlan.exit??entryIndex],
   shift:op===0?schedules[layoutPlan.shift].name:null,task:job.id,room:rooms[job.zone][4],field:job.field,
@@ -2793,7 +2821,7 @@ function trialTick(dt,travel){
 }
 function trialReport(form){
  const won=state==='won';
- return {...trial,version:65,elapsed:time,health:p.hp,detected,extracted,
+ return {...trial,version:67,frameMs:frameReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
   outcome:won?'won':state==='paused'?'in progress':failure||'down',
   rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
@@ -3480,7 +3508,8 @@ function exposureStep(dt,eye,dim,direct){
   const ambient=outside(p.x,p.y)?.12:.38*(1-dim);
   level=max(ambient,direct,lamp ? .82 : 0);
   for(const f of fixtures){
-   if(f.kind!=='light'||f.broken||!powered(f.zone))continue;
+   if(f.kind!=='light'||f.broken||Math.abs(f.x-eye.x)>=380||
+      Math.abs(f.y-eye.y)>=380||!powered(f.zone))continue;
    level=max(level,.93*lightFacing(eye,f,380))
   }
  }
@@ -3546,16 +3575,18 @@ function lightingStep(dt){
  if(goggles||overload)exposureStep(dt,eye,dim,direct)
 }
 function concealment(){return darkness(room(p))*(1-beamExposure)}
-function drawLighting(casters=shadowActors()){
- for(const f of fixtures)if(f.exterior&&powered(f.zone)&&!f.broken){
+function drawLighting(casters=shadowActors(),onScreen=screenBounds()){
+ for(const f of fixtures)if(f.exterior&&powered(f.zone)&&!f.broken&&onScreen(f.x,f.y,237)){
   c.save();c.globalCompositeOperation='lighter';
   castShadows(casters,f,237);
   glow(f.x,f.y+35,202,'#ff921e58');glow(f.x,f.y,68,'#ff7912a0');glow(f.x,f.y,22,'#ffad44');
   c.restore()
  }
  for(const {zone,lamps} of circuits){
-  const [x,y,X,Y]=rooms[zone],dim=visualDarkness(zone);
+  const [x,y,X,Y]=rooms[zone];
   if(p.x<x-1100||p.x>X+1100||p.y<y-1100||p.y>Y+1100)continue;
+  if(!onScreen((x+X)/2,(y+Y)/2,(X-x)/2,(Y-y)/2))continue;
+  const dim=visualDarkness(zone);
   c.save();c.beginPath();c.rect(x,y,X-x,Y-y);c.clip();
   if(dim){c.globalAlpha=(.81-.17*adaptation)*dim;box(x,y,X-x,Y-y,'#010819');c.globalAlpha=1}
   const backup=emergencyLamp(circuits[zone]);
@@ -3924,7 +3955,7 @@ function truckMap(t){
  if(y+140<MH)box(x+5,y+135,70,min(51,MH-y-135),gold)
 }
 function reset(destination='mission'){
- trial=null;
+ trial=frameLog=null;
  relief=shiftJob=lockdown=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
@@ -4516,6 +4547,7 @@ function releaseInput(code){
  }
 }
 function mode(s){
+ if(frameLog)frameLog.last=null;
  atlas=null;
  using=null;closeWheel();
  if(p){p.dressing=p.care=null;resetInspection()}
@@ -5231,9 +5263,9 @@ function motion(o,dt){
  if(!o.hp)o.fall=min(1,(o.fall||0)+dt*2.45);
  if(o!==p&&!o.disarmed&&(!o.hp&&o.fall>=.85||surrendered(o)&&time-o.crisis.yielded>=.27))releasePrimary(o)
 }
-function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null){
+function ray(o,dx,dy,range=4500,z=0,slope=0,hit=null,candidates=null){
  let a=1/(dx||1e-12),b=1/(dy||1e-12);
- for(let r of localSolids(o.x,o.y,range)){
+ for(let r of candidates||localSolids(o.x,o.y,range)){
   if(hit?.crossed?.has(r))continue;
   if(r.type!=='door'&&((dx>=0?o.x>r.x+r.w:o.x<r.x)||(dy>=0?o.y>r.y+r.h:o.y<r.y)))continue;
   if(r.type==='door'&&((dx>=0?o.x>r.cx+47:o.x<r.cx-47)||(dy>=0?o.y>r.cy+47:o.y<r.cy-47)))continue;
@@ -9967,13 +9999,14 @@ function timberFace(len,height){
 }
 // The road extends into a dark freight tunnel. The striped threshold is
 // still the pedestrian map limit, even when a truck occupies the lane.
-function yardRoad(){
+function yardRoad(onScreen){
  for(const lane of loadingLanes){
   const x=lane.x,y=lane.stop;
   box(x-64,MH-30,128,315,'#121b22');
   for(const k of [-1,1]){
    box(x+54*k,y,3,MH-y-30,'#ded5a87d');
-   for(let i=y;i<MH-42;i+=29)box(x+49*k,i,2,16,'#e5d2917a');
+   for(let i=y;i<MH-42;i+=29)if(!onScreen||onScreen(x+49*k+1,i+8,1,8))
+    box(x+49*k,i,2,16,'#e5d2917a');
    for(let i=0;i<4;i++)line(x+k*51,y+5+i*11,x+k*40,y+11+i*11,'#e2ac4a9e',4);
    box(x+k*57,MH-31,5,189,'#3c4547')
   }
@@ -10088,7 +10121,7 @@ function truckRoof(r){
   c.save();c.globalAlpha*=.55;c.drawImage(grit,0,0,r.w,r.h,0,0,r.w,r.h);c.restore()
  })
 }
-function structure(r,origin){
+function structure(r,origin,onScreen){
  let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
  let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
  let height=coverHeight(r);
@@ -10108,6 +10141,13 @@ function structure(r,origin){
  let elapsed=max(0,min(.25,(weather-(r.drawTime??weather))/1000));
  r.opacity=r.opacity===undefined?target:target+(r.opacity-target)*Math.exp(-elapsed*19);
  r.drawTime=weather;
+ // Keep opacity history even for structures just outside the viewport.
+ // Allow for mounted lights and for doors swinging around a hinge.
+ if(onScreen&&!r.vehicle){
+  const rise=height*Math.SQRT2/2,pad=door?107:112;
+  if(!onScreen((door?r.cx:x+w/2)+sx*rise,(door?r.cy:y+h/2)-cy*rise,
+    w/2+Math.abs(sx)*rise+pad,h/2+Math.abs(cy)*rise+pad))return
+ }
  c.save();c.globalAlpha=r.opacity*(r.vehicle?truckFade(r.vehicle):1);
  function face(X,Y,dx,dy,len,shade){
   c.save();c.transform(dx,dy,sx*Math.SQRT2,-cy*Math.SQRT2,X,Y);
@@ -10319,15 +10359,31 @@ function structure(r,origin){
  drawScars(r);
  c.restore();c.restore()
 }
-function drawArchitecture(origin,parts){
+// Only static block centres are cached. Use the whole camera tile plus
+// the diagonal of the existing depth/side test so turning cannot expose
+// a missing piece. Retain source order for equal-depth surfaces.
+let blockWindow;
+function nearbyBlocks(side){
+ const x=Math.floor(p.x/512)*512,y=Math.floor(p.y/512)*512;
+ const pad=Math.ceil(hypot(side,950)/256)*256;
+ if(!blockWindow||blockWindow.x!==x||blockWindow.y!==y||blockWindow.pad!==pad){
+  const parts=blocks.filter(r=>
+   Math.abs((r.cx??r.x+r.w/2)-x-256)<=pad+256&&
+   Math.abs((r.cy??r.y+r.h/2)-y-256)<=pad+256);
+  blockWindow={x,y,pad,parts}
+ }
+ return blockWindow.parts
+}
+function drawArchitecture(origin,parts,onScreen){
  let sx=sin(p.a),cy=cos(p.a);
- let list=parts||blocks.concat(doors.filter(d=>!d.ruined));
+ const sideLimit=W/scaleView()/2+240;
+ const list=parts||nearbyBlocks(sideLimit).concat(doors.filter(d=>!d.ruined));
  if(!parts&&traffic?.truck)list.push(...traffic.truck.parts);
  for(let r of list){
   r.depth=((r.cy??r.y+r.h/2)-p.y)*cy-((r.cx??r.x+r.w/2)-p.x)*sx;
   r.side=(r.x+r.w/2-p.x)*cy+(r.y+r.h/2-p.y)*sx
  }
- const visible=list.filter(r=>!(r.panel&&r.source.ruined)&&Math.abs(r.side)<W/scaleView()/2+240&&r.depth>-950&&r.depth<680)
+ const visible=list.filter(r=>!(r.panel&&r.source.ruined)&&Math.abs(r.side)<sideLimit&&r.depth>-950&&r.depth<680)
  .sort((a,b)=>a.depth-b.depth);
  // Ground cases belong under walls and boots. Airborne cases and
  // cases on furniture need the same foreground clipping as characters.
@@ -10342,7 +10398,7 @@ function drawArchitecture(origin,parts){
   oval(1,2,28,7,'#0007');drawWeapon(d.arm,0,0,d.arm.len+8)
  });
  for(const d of droppedMags)if(d.age>=.47)drawMag(d);
- for(let r of visible)structure(r,origin);
+ for(let r of visible)structure(r,origin,onScreen);
  for(const d of droppedMags)if(d.age<.47)drawOccluded(d,visible,drawMag);
  for(const b of casings)if(b.h>0)drawOccluded(b,visible,drawCase);
  return visible
@@ -11398,6 +11454,22 @@ function lampBearing(){
  let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
  return bearing()+hand+readyYaw()+(reload?reloadPose(reloadProgress(),weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
 }
+// Rays in a narrow fan share a conservative rectangular footprint in
+// beam coordinates. Pad rotating doors by their half-diagonal. Rebuild for
+// each fan so a moving leaf, truck or destroyed panel takes effect at once.
+function fanSolids(origin,a,reach,width,nearby,out){
+ const u=sin(a),v=-cos(a),U=Math.abs(u),V=Math.abs(v);
+ const spread=reach*sin(width)+.01;
+ out.length=0;
+ for(const r of nearby){
+  const door=r.type==='door',w=r.w/2,h=r.h/2;
+  const x=(door?r.cx:r.x+w)-origin.x,y=(door?r.cy:r.y+h)-origin.y;
+  const depth=x*u+y*v,extent=door?47:w*U+h*V;
+  if(depth< -extent-.01||depth>reach+extent+.01)continue;
+  if(Math.abs(x*v-y*u)<=spread+(door?47:w*V+h*U))out.push(r)
+ }
+ return out
+}
 function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80){
  let u=sin(a),v=-cos(a),angles=[-width,width];
  function corner(x,y){
@@ -11408,7 +11480,8 @@ function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80
   if(Math.abs(b)<width)angles.push(b-.00001,b,b+.00001)
  }
  // The corner test admits a transverse offset of up to 45% of depth.
- for(const r of localSolids(origin.x,origin.y,(reach+3)*1.1)){
+ const nearby=localSolids(origin.x,origin.y,(reach+3)*1.1);
+ for(const r of nearby){
   if(r.type==='door'){
    const pane=r.shattered&&origin.z>40&&origin.z<62&&r.access!=='sealed';
    for(let x of pane?[0,19,71,90]:[0,90])for(let y of [-8,8])corner(r.hx+r.u*x-r.v*y,r.hy+r.v*x+r.u*y)
@@ -11417,9 +11490,10 @@ function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80
   }
  }
  for(let j=1;j<samples;j++)angles.push(width*(2*j/samples-1));
+ const candidates=width<PI/2-.001?fanSolids(origin,a,reach,width+.00002,nearby,[]):nearby;
  return angles.sort((x,y)=>x-y).map(b=>{
   let dx=sin(a+b),dy=-cos(a+b);
-  return {dx,dy,d:smokeLimit(origin,dx,dy,max(0,ray(origin,dx,dy,reach,origin.z)-.15))}
+  return {dx,dy,d:smokeLimit(origin,dx,dy,max(0,ray(origin,dx,dy,reach,origin.z,0,null,candidates)-.15))}
  })
 }
 // Only visible actors may give away a silhouette. Share this list between
@@ -11497,11 +11571,12 @@ function castShadows(actors,source,reach,owner=null,a=0,width=PI){
   if(length>12)cutSilhouette(o,angle,length)
  }
 }
-function patrolLights(casters=shadowActors()){
+function patrolLights(casters=shadowActors(),onScreen=screenBounds()){
  for(const e of enemies){
   const power=torchStrength(e);
   if(!power||dist(e,p)>950+patrolReach)continue;
   const o=viewpoint(e);
+  if(!onScreen(o.x,o.y,patrolReach))continue;
   c.save();c.beginPath();c.moveTo(o.x,o.y);
   for(const b of beamPath(o,e.a,patrolReach,patrolCone,32))
    c.lineTo(o.x+b.dx*b.d,o.y+b.dy*b.d);
@@ -11614,9 +11689,21 @@ function objectiveStrip(){
  }
 }
 
+// The current canvas transform includes shake, zoom, probe pan, rotation,
+// pitch and device scale. Test projected bounds in backing pixels, with
+// a guard band for antialiasing. Only skip drawing, never simulation.
+function screenBounds(){
+ const {a,b,c:u,d,e,f}=c.getTransform(),w=c.canvas.width,h=c.canvas.height;
+ const ax=Math.abs(a),ay=Math.abs(b),bx=Math.abs(u),by=Math.abs(d);
+ return (x,y,rx,ry=rx)=>{
+  const X=a*x+u*y+e,Y=b*x+d*y+f;
+  const dx=ax*rx+bx*ry+3,dy=ay*rx+by*ry+3;
+  return X>=-dx&&X<=w+dx&&Y>=-dy&&Y<=h+dy
+ }
+}
 // Ground effects stay below architecture. A leaking roof can only disturb
 // the existing indoor puddles. No random draws or physical splash events.
-function rainImpacts(){
+function rainImpacts(onScreen=screenBounds()){
  const out=outside(p.x,p.y);
  if(!out&&!squall)return;
  c.save();
@@ -11625,7 +11712,7 @@ function rainImpacts(){
  for(let i=0;i<count;i++){
   const x=(i*463.34)%2600+2600*Math.round((p.x-(i*463.34)%2600)/2600);
   const y=(i*i*78.391)%2600+2600*Math.round((p.y-(i*i*78.391)%2600)/2600);
-  if(Math.abs(x-p.x)>1150||Math.abs(y-p.y)>1150||!outside(x,y))continue;
+  if(Math.abs(x-p.x)>1150||Math.abs(y-p.y)>1150||!onScreen(x,y,13)||!outside(x,y))continue;
   const power=rainAt(x);
   if((!out&&!power)||(i>=210&&(i-210)/750>=power))continue;
   const t=(clock*(i<210?1.3:2.8)+i*.763)%1;
@@ -11657,7 +11744,7 @@ for(let i=0;i<48000;i++){
  yardDrops.get(key).push({x,y,phase:i*.763%1,speed:3.5+i%5*.45,
   size:10+i%13,threshold:i/48000})
 }
-function yardRain(){
+function yardRain(onScreen=screenBounds()){
  const sx=sin(p.a)*Math.SQRT2,cy=cos(p.a)*Math.SQRT2;
  const wind=squall.westbound?-1:1;
  c.save();
@@ -11671,7 +11758,9 @@ function yardRain(){
   const height=135*(1-(time*drop.speed+drop.phase)%1);
   const dx=sx-wind*(.09+power*.18),size=drop.size+(reduce?0:power*7);
   const u=x+dx*height,v=y-cy*height;
-  line(u,v,u+dx*size,v-cy*size,drop.size%4?'#bcdeff23':'#c4dcff39',.95)
+  const X=dx*size,Y=-cy*size;
+  if(!onScreen(u+X/2,v+Y/2,Math.abs(X)/2+1,Math.abs(Y)/2+1))continue;
+  line(u,v,u+X,v+Y,drop.size%4?'#bcdeff23':'#c4dcff39',.95)
  }
  c.restore()
 }
@@ -11694,7 +11783,7 @@ function rainMap(at){
  }
  c.restore()
 }
-function scene({distance:d,body,origin}){
+function scene({distance:d,body,origin},onScreen=screenBounds()){
  let eyePos=viewpoint(),casters=shadowActors();
  const probe=activeProbe();
  const actors=civilians.length?[...enemies,...civilians]:enemies;
@@ -11705,7 +11794,7 @@ function scene({distance:d,body,origin}){
  const left=max(0,Math.floor(p.x-radius)),top=max(0,Math.floor(p.y-radius));
  const wide=min(MW-left,2*radius),high=min(MH-top,2*radius);
  c.drawImage(map,left,top,wide,high,left,top,wide,high);
- yardRoad();drawFreightPads();drawGrilles();drawRipples();stageLights();drawLighting(casters);thresholdLights();renderSecurity();drawDevices();
+ yardRoad(onScreen);drawFreightPads();drawGrilles();drawRipples();stageLights();drawLighting(casters,onScreen);thresholdLights();renderSecurity();drawDevices();
  for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
@@ -11721,13 +11810,23 @@ function scene({distance:d,body,origin}){
    box(1,-7,88,14,'#a56a33');box(4,-5,82,9,'#6c4327');box(5,5,80,2,gold);box(69,-4,11,8,'#171719');box(71,-2,12,3,white)
   })
  }
- for(let e of actors)if(!e.hp&&e.fall>=1&&!obscured(eyePos,e))operator(e);
+ for(let e of actors)if(!e.hp&&e.fall>=1&&onScreen(e.x,e.y,210)&&!obscured(eyePos,e))operator(e);
  c.save();c.translate(eyePos.x,eyePos.y);c.rotate(p.a);
  const viewMask=new Path2D();
- for(let i=0;i<=480;i++){
- let a=(i/480-.5)*tau,x=sin(a),y=-cos(a),r=ray(eyePos,sin(a+p.a),-cos(a+p.a),950,eyePos.z);
- if(Math.abs(a)>1.35)r=min(r,105+max(0,1.8-Math.abs(a))*160);
- viewMask.lineTo(x*r,y*r)
+ // The same 481 rays, in order, with a shared candidate list per 15°.
+ const nearby=localSolids(eyePos.x,eyePos.y,950),fan=[];
+ for(let start=0;start<480;start+=20){
+  const mid=((start+10)/480-.5)*tau,half=tau/48;
+  // The rear mask stops at most 177 units away. Keep the full
+  // reach for any fan crossing the forward-view boundary.
+  const reach=Math.abs(mid)-half>1.35+1e-6?180:950;
+  fanSolids(eyePos,p.a+mid,reach,half,nearby,fan);
+  for(let i=start;i<(start===460?481:start+20);i++){
+   const a=(i/480-.5)*tau;
+   const limit=Math.abs(a)>1.35?105+max(0,1.8-Math.abs(a))*160:950;
+   const r=ray(eyePos,sin(a+p.a),-cos(a+p.a),limit,eyePos.z,0,null,fan);
+   viewMask.lineTo(sin(a)*r,-cos(a)*r)
+  }
  }
  viewMask.closePath();
  const extra=probe&&probeFootprint(probe,eyePos);
@@ -11736,7 +11835,7 @@ function scene({distance:d,body,origin}){
   const visible=new Path2D(viewMask);
   if(extra)visible.addPath(extra);
   c.save();c.clip(visible);c.rotate(-p.a);c.translate(-eyePos.x,-eyePos.y);
-  patrolLights(casters);c.restore();
+  patrolLights(casters,onScreen);c.restore();
  }
  c.save();viewMask.rect(-2300,-2300,4600,4600);c.clip(viewMask,'evenodd');
  if(extra){extra.rect(-2300,-2300,4600,4600);c.clip(extra,'evenodd')}
@@ -11744,10 +11843,10 @@ function scene({distance:d,body,origin}){
  box(-2300,-2300,4600,4600,fog);c.restore();
  c.restore();
  if(lamp)lightFloor(origin,casters);
- rainImpacts();
+ rainImpacts(onScreen);
  drawClouds();
  if(primed)throwGuide();
- const scenery=drawArchitecture(origin);
+ const scenery=drawArchitecture(origin,null,onScreen);
  floorTotes(scenery);
  // Only the inspected leaf fades out of the foreground clipping mask.
  const beyond=probe&&scenery.filter(r=>r!==probe.door);
@@ -11761,6 +11860,7 @@ function scene({distance:d,body,origin}){
  if(observed?.has(e)){
   drawOccluded(e,beyond,operator)
  }else if(inView){
+  if(!onScreen(e.x,e.y,210))continue;
   // A narrow gap can admit the exact laser ray between the samples.
   if(!obscured(eyePos,center)&&(e===body||guardVisible(e,x,y,d))){
    if(e.civilian)drawOccluded(e,scenery,operator);
@@ -13701,6 +13801,7 @@ function uiDraw(now){
 
 let last=performance.now(),weather=0;
 function frame(now){
+ if(frameLog&&state==='live')recordFrame(now);
  weather=now;let dt=min(.05,(now-last)/1000);last=now;
  let steps=Math.ceil(dt*120);
  for(let i=0;i<steps&&(state==='live'||state==='hub');i++)update(dt/steps);
@@ -13716,8 +13817,9 @@ function frame(now){
  if(training){
   drawRange(aim);c.restore();rangeHUD();if(wheel)drawWheel();requestAnimationFrame(frame);return
  }
- scene(aim);
- if(squall)yardRain();
+ const onScreen=screenBounds();
+ scene(aim,onScreen);
+ if(squall)yardRain(onScreen);
  c.restore();
  if(!squall&&outside(p.x,p.y))for(let i=0;i<246;i++){
  let x=(i*137.76+now*.052)%W,y=(i*i*79+now*.53)%H;line(x,y,x+1.5,y+8+i%13,i%4?'#bcdeff1f':'#c4dcff34')
