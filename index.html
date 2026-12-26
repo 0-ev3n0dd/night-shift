@@ -2237,8 +2237,8 @@ let layoutPlan,security,relief=null,shiftJob=null;
 const breakDuration=12;
 function linkedInterior(closed){
  const reached=new Set([5]);
- for(const zone of reached)for(const g of insideLinks){
-  if(!closed.has(g.d)&&g.rooms.includes(zone))for(const next of g.rooms)reached.add(next)
+ for(const zone of reached)for(const g of patrolLinks[zone]){
+  if(!closed.has(g.d))for(const next of g.rooms)reached.add(next)
  }
  if(reached.size!==terminalRooms)return false;
  // Preserve an indoor path between every pair of rooms in each building.
@@ -3648,16 +3648,18 @@ function placeLamps(x,y,X,Y){
  return result
 }
 function installFixtures(){
+ const panels=[];
  for(const [house,x,spacing,prefix,feeds] of banks){
   const y=rooms[house][1]+(house===4?22:17);
   for(const [i,[zones,title]] of feeds.entries()){
    const code=prefix+(i+1);
    fixtures.push({house,x:x+spacing*i,y,kind:'breaker',code,name:code+'  /  '+title.toUpperCase(),
     zones,zone:zones[0],mount:0,z:47,r:13,dz:16})
+   for(const zone of zones)panels[zone]??=fixtures[fixtures.length-1]
   }
  }
  for(const [zone,[x,y,X,Y]] of rooms.entries()){
-  const panel=fixtures.find(f=>f.zones?.includes(zone));
+  const panel=panels[zone];
   const circuit={lamps:[],zone,panel,get outage(){return panel.outage}};
   circuits.push(circuit);
   const mounts=lampMounts[zone]??=placeLamps(x,y,X,Y);
@@ -7350,6 +7352,11 @@ const buildingLinks=fixedLinks.filter(g=>g.rooms.every(n=>n<yard));
 const insideLinks=buildingLinks.filter(g=>g.rooms.every(n=>n<terminalRooms));
 const indoorGroups=[[15,16,25,26,27],[17,28,29,30,31],[19,32,33,34,35],[20,36,37],...districts.map(d=>d.areas)];
 const roomLinks=rooms.map((_,i)=>buildingLinks.filter(g=>g.rooms.includes(i)));
+// Index fixed connections once in their original order. The terminal
+// includes interior passages, outer patrols use actual doors. Access
+// changes with the mission, so it is checked when picking a route.
+const patrolLinks=rooms.map((_,zone)=>
+ (zone<terminalRooms?insideLinks:portals).filter(g=>g.rooms.includes(zone)));
 function mix(array){
  let result=array.slice();
  for(let i=result.length-1;i>0;i--){
@@ -7357,6 +7364,23 @@ function mix(array){
   const tmp=result[i];result[i]=result[j];result[j]=tmp
  }
  return result
+}
+// Preserve the exact Fisher-Yates order and random stream without
+// copying a room full of cell references for each patrol stop. Only
+// indices are shared. The chosen position is copied into the loop.
+const stopKeys=Uint32Array.from({length:max(...patrolPools.map(pool=>pool.length))},(_,i)=>i);
+const stopOrder=new Uint32Array(stopKeys.length);
+function addPatrolStop(loop,pool,center,range){
+ stopOrder.set(stopKeys);
+ for(let i=pool.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1)),key=stopOrder[i];
+  stopOrder[i]=stopOrder[j];stopOrder[j]=key
+ }
+ for(let i=0;i<pool.length;i++){
+  const q=pool[stopOrder[i]];
+  if(Math.abs(q.x-center.x)>=range||Math.abs(q.y-center.y)>=range||dist(q,center)>=range)continue;
+  if(loop.every(t=>dist(t,q)>125)){loop.push(pos(q));return}
+ }
 }
 function rollSquad(){
  // Distribute ten starts over four wings without fixing who guards a door.
@@ -7373,17 +7397,14 @@ function rollSquad(){
    const captive=point(...sitePool[zone]);
    options=options.filter(at=>dist(at,captive)>92)
   }
-  let home=options.find(a=>starts.every(b=>dist(a,b)>160))||options[0];
+  let home=options.find(a=>starts.every(b=>Math.abs(a.x-b.x)>160||Math.abs(a.y-b.y)>160||dist(a,b)>160))||options[0];
   starts.push(home);
-  const remote=zone>=terminalRooms;
-  const links=mix((remote?portals:insideLinks).filter(g=>!g.d?.access&&g.rooms.includes(zone)));
+  const links=mix(patrolLinks[zone].filter(g=>!g.d?.access));
   const gate=links.find(g=>dist(g,home)<475)||links.sort((a,b)=>dist(a,home)-dist(b,home))[0];
   const other=gate.rooms.find(r=>r!==zone);
   let loop=[pos(home)];
   function addStop(region,center,range){
-   let candidates=mix(patrolPools[region]);
-   let a=candidates.find(q=>dist(q,center)<range&&loop.every(t=>dist(t,q)>125));
-   if(a)loop.push(pos(a))
+   addPatrolStop(loop,patrolPools[region],center,range)
   }
   addStop(zone,gate,315);
   if(other<yard){

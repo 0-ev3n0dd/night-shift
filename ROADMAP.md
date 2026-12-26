@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 80 — Roof rendering and deferred canvas work
+**Current milestone** — Phase 5C, Step 81 — Repeated mission setup and guard simulation
 
 **Deployed** — [Step 77, PR #96](https://github.com/0-ev3n0dd/night-shift/pull/96) shipped shared navigation offsets and the mission-specific deployment check. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51993300796) succeeded at `a00ec01`.
 
-**In review** — [PR #97](https://github.com/0-ev3n0dd/night-shift/pull/97) covers [Step 78](docs/step78.md), [Step 79](docs/step79.md) and [Step 80](docs/step80.md). All 36 deployment images and states matched. Roof sampling fell 7.2% in the moving firefight. Median combat intervals improved slightly in both orders. The p95 results were mixed and accelerated rendering is unverified.
+**In review** — [PR #97](https://github.com/0-ev3n0dd/night-shift/pull/97) covers Steps 78–81. [Step 80](docs/step80.md) reduced roof samples by 7.2% in a moving firefight. [Step 81](docs/step81.md) reduced median setup cost. Deployment and combat tails remain variable.
 
-**Resume here** — Step 81 · Repeated mission setup and guard simulation. Profile Last Watch across more seeds, reduce the cost of patrol selection and check whether the first six ticks remain stable. Preserve random streams, spawns, routes, kit and objectives. Verify both isolated CPU timings and actual deployments. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted checks.
+**Resume here** — Step 82 · Long-session frame stall diagnostics. Extend the local opt-in playtest report with bounded early and late slow-frame samples to separate simulation, drawing and refresh delays. Check pause and redeployment handling, compatibility and unchanged ordinary gameplay. Hardware testing is still open. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted checks.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -155,7 +155,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 78. Phase 5C first live frame and mission entry consistency (in review, physical GPU testing open).
 79. Phase 5C combat frame pacing and first-use stalls (in review, physical GPU testing open).
 80. Phase 5C roof rendering and deferred canvas work (in review, hardware checks open).
-81. Phase 5C repeated mission setup and guard simulation (next).
+81. Phase 5C repeated mission setup and guard simulation (in review).
+82. Phase 5C long-session frame stall diagnostics (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -466,5 +467,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/entry-step78` / `1ed05b7` | Phase 5C, Step 78 — First live frame and mission entry consistency | [64 deployments](docs/step78.md) measured cold median entry at 158 ms versus 205 ms, with 64 ms versus 62 ms in repeat tests. First images and seeded states matched at 36 mission and entry combinations. Selected drawing calls fell 5.4%. All 1,620 architecture checks and 42 rendering frames matched. Software rendering only. In review. Both sustained firefights were slower. Step 79 targets combat frame pacing and remaining first-use stalls. |
 | [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) / `a84ea85` | Phase 5C, Step 79 — Combat frame pacing and first-use stalls | [Rotated 32 deployments and isolated architecture and lighting](docs/step79.md). First-use cost followed the starting slot across missions. Reduced view sector inputs by 74.5% across 434 test views. All 208,754 eye rays, 36 entry frames and 42 sampled frames matched. The first build ran faster in each sustained pair, leaving the combat risk unresolved. Software rendering only. In review with Step 78. Step 80 targets deferred rendering across refresh boundaries. |
 | [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 80 — Roof rendering and deferred canvas work | [Traces and paired checks](docs/step80.md) showed that omitting roof samples shifted work into the browser commit. Tightened the raised surface bounds. Checked 345,600 projections, 1,620 rendered edges, 36 entries and 42 sampled frames. Both combat medians improved, p95 was mixed. Software rendering only. In review. Step 81 investigates repeat setup and simulation stalls. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 81 — Repeated deployment and guard simulation | [96 CPU pairs and 72 windowed deployments](docs/step81.md) matched on state. Median squad cost fell from 2.45 to 1.70 ms. Whole deployment medians increased slightly. All 36 images and 144 cumulative deployment pairs matched. In review. Step 82 targets longer sessions and stall reports. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
