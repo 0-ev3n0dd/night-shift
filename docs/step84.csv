@@ -1,0 +1,7 @@
+run,cycle,first,baseline_all_median,baseline_all_p95,baseline_night_median,baseline_night_p95,baseline_day_median,baseline_day_p95,baseline_max,baseline_arrival,candidate_all_median,candidate_all_p95,candidate_night_median,candidate_night_p95,candidate_day_median,candidate_day_p95,candidate_max,candidate_arrival
+1,1,baseline,86.0,127.8,78.65,105.1,90.75,129.3,216.8,26,90.2,147.3,97.35,161,86.25,127.6,242,26.4
+2,1,candidate,79.2,118.1,77.15,102.6,80.05,118.1,137.4,25.7,78.1,128.1,83.7,128.9,75.2,127.3,183.8,25
+3,1,baseline,73.15,105.6,75.85,109.8,71.65,102.4,169.4,25.4,83.35,122.2,84.2,130.9,82.65,117.8,213.9,26.5
+3,2,candidate,96.6,180.4,112.4,200.1,90.45,166.6,321.8,28.3,83.9,120.7,80.05,119.3,85.2,120.7,163.8,26.4
+3,3,baseline,89.4,139,86.3,127.8,91.65,148.2,265.7,33.4,76.5,127.4,76.7,111.7,76.3,129.7,204.7,21.7
+3,4,candidate,71.95,95,74.6,96.4,70.1,94,164.3,20.8,68.6,103.9,74.9,118.4,66.3,101,156.4,22.2
