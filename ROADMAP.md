@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 67 — Rendering performance and frame pacing
+**Current milestone** — Phase 5C, Step 68 — Desktop performance validation and frame-stutter reduction
 
-**Deployed** — [Step 66, PR #85](https://github.com/0-ev3n0dd/night-shift/pull/85) shipped guard search, sound, beam and casing improvements, including moving truck contacts. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51900745923) succeeded at `63ceaae`.
+**Deployed** — [Step 67, PR #86](https://github.com/0-ev3n0dd/night-shift/pull/86) shipped rendering optimizations and optional frame reports. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51902225471) succeeded at `1a16275`.
 
-**In review** — `feature/rendering-step67` reduces offscreen drawing and visibility checks. [The rendering report](docs/step67.md) records mixed timing results and identical pixels in 30 sampled frames. The [local playtest](playtest.html) now measures refresh intervals on the player's machine.
+**In review** — `feature/pacing-step68` reduces repeated work in rain, night vision and combat. [Paired windowed tests](docs/step68.md) showed shorter p95 intervals on the software-rendered cloud desktop. Typical combat intervals rose slightly. Hardware-accelerated validation remains open.
 
-**Resume here** — Proposed Step 68 · Validate desktop frame pacing and address recurring stalls. Compare matching yard routes with hardware acceleration, especially the slower typical interval with night vision and the longer rain spikes seen in headless Chromium. Profile before changing visual quality. The [human balance and navigation sessions](docs/step65.md) remain open.
+**Resume here** — Run the [desktop check](docs/step68.md#reproduce) on hardware-accelerated Chromium and compare the same scenes at a fixed resolution. Proposed Step 69 · Test full-mission stability across repeated deployments, replays and hub returns. Track memory growth and long frames as debris accumulates. Keep [human balance and navigation feedback](docs/step65.md) separate from scripted results.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -263,7 +263,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [ ] Validate rank, navigation, optional task pacing and extraction pressure in human playtests.
 - [x] Compare the four operations against the release, verify navigation and collision optimizations, and check dynamic truck contacts. See [Step 66](docs/step66.md).
 - [x] Check grouped visibility rays, offscreen drawing and frame pacing across weather, night vision and combat. Add local timing summaries to playtest reports.
-- [ ] Verify long-session pacing on desktop hardware and investigate persistent spikes.
+- [x] Compare [windowed rain, night vision and sustained firefights](docs/step68.md) on the virtual Linux desktop. Verify cover choices and sampled pixels.
+- [ ] Verify pacing on a hardware-accelerated desktop and investigate long-session spikes.
 
 ## Work across every phase
 
@@ -422,5 +423,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/regression-step66` / `f83673f` | Phase 5C, Step 66 — Cross-system regression testing and performance optimization | [Comparison with Step 65](docs/step66.md) covers guard routes, flank choices, beams, sound, brass and deliveries. All 25 focused suites passed. All 240 snapshots and 13 route summaries matched. The median combined simulation time fell 47.7% in three pairs. The benchmark excludes rendering and audio output. Awaiting review and deployment. Next measure frame pacing and collect human playtest feedback. |
 | [#85](https://github.com/0-ev3n0dd/night-shift/pull/85) / `63ceaae` | Phase 5C, Step 66 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51900745923) succeeded. The game at the deployed commit matched the tested build byte for byte. The public URL returned 403 from this workspace. |
 | `feature/rendering-step67` / `a9ef243` | Phase 5C, Step 67 — Rendering performance and frame pacing | [Paired benchmark](docs/step67.md), 30 pixel comparisons and 13 focused suites passed their correctness checks. Visibility and shadow geometry matched. Firefight p95 fell, but rain p95 and median night vision intervals rose in headless Chromium. Updated the truck index check and added opt-in local timing. Awaiting review and deployment. Next validate on desktop hardware. |
+| [#86](https://github.com/0-ev3n0dd/night-shift/pull/86) / `1a16275` | Phase 5C, Step 67 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51902225471) succeeded. Both files at the deployed commit matched the tested game and playtest launcher. The public URL returned 403 here. |
+| `feature/pacing-step68` / `5fc1b01` | Phase 5C, Step 68 — Desktop validation and frame stutter | [Windowed comparison and offline checker](docs/step68.md). Reused rain geometry, night vision gradients and per-search cover checks. Matched 30 images, 28 cover searches and 240 simulation samples. Pooled p95 fell in all scenes. Median combat time rose slightly. Software rendering only. Awaiting review and deployment. Next validate on a physical GPU and test repeated deployments. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

@@ -473,6 +473,10 @@ Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to th
 
 Playtest reports include typical and slow frame intervals for the mission, night vision, rain and gunfire. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. See [how to compare runs](docs/step67.md#desktop-follow-up).
 
+### Desktop frame check
+
+The [desktop check](docs/step68.md#reproduce) runs a rain front, night vision and a ten-guard firefight automatically. Open the generated HTML, choose **Run check**, and keep its window focused. **Save results** downloads a local report. The test uses a temporary profile and leaves normal game saves alone.
+
 ## Continue development
 
 Read [the current milestone](ROADMAP.md#resume-here) and [technical handoff](HANDOFF.md). Keep the checklist, progress log and next task current with each phase.
