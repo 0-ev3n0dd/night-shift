@@ -267,6 +267,10 @@ Run `python tests/injuries.py` and `python tests/welfare.py` for Step 24. `advan
 
 `severity` caps effects at 40 player damage or 1.5 guard damage per region. `restoreHealth` reduces all regions proportionally only on completed healing. `mobility` scales player movement and guard routes. `guardBreathing` uses actual travel before motion deltas clear. `guardFire` adds vertical dispersion and checks for low cover before lowering aim. Arm effects feed player sway and recoil and guard spread and recoil. Injuries last until healed or reset. See Step 25 for bleeding and armor disorientation.
 
+For Step 70 see [the windowed audio session and range stress tests](docs/step70.md). `replayGround` keeps one scaled background under a two-megapixel limit. Keep the original transform to preserve pixel alignment and discard the surface on replay exit, reset or viewport change. The full-resolution static map stays resident for the life of the tab.
+
+Use `soundRandom` for voice variation and synthesized sound effects. The warm cache, volume setting and device state must never change patrols or shooting. `releaseMixer` clears the old clock deadlines before replacing a closed device. Offline contexts must still accept scheduling before rendering starts.
+
 For Step 69 run [the stability comparison](docs/step69.md#reproduce) with a packed Step 68 baseline. Replay door arrays and individual pose rows may be shared across samples. Treat them as immutable. If adding a field, update the comparison and recorded tuple together. Seek to the last matching sample because the debrief can capture the final timestamp twice.
 
 Keep the casing contact scratch lists bounded by the number of occupied tiles. Clear their actor references in `clearCases`. Drop the world indexes on `reset`, since a mid-mission brass clear can still use the current index. A transition also retires the annex floor canvas. Measure canvas and audio memory separately from JavaScript heap.
@@ -277,7 +281,7 @@ The rain mask depends on static building footprints. Rebuild it if the footprint
 
 For Phase 5C, Step 67, see [rendering results and commands](docs/step67.md). `tests/rendering.py` compares refresh intervals and exact RGBA samples against a prior packed file. `tests/render_geometry.py` checks visibility rays, door motion and block selection. The static block cache depends on fixed block centres, a 512-unit camera tile and the original 950-unit depth bound. Keep dynamic pieces and shadow masks current. Revisit `fanSolids` bounds if door size, beam widths or visibility angles change.
 
-The playtest-only `frameLog` keeps four bounded histograms in memory. It measures browser intervals independently from gameplay time. `mode` resets its last timestamp and `reset` discards the session. Exported version 67 reports include aggregate `frameMs` values only. The comparison page also reads version 65.
+The playtest-only `frameLog` keeps six fixed histograms. `mode` resets its last timestamp to exclude pauses and `reset` discards the session. Report version 70 adds first-minute and later intervals, the unrounded longest gap before export, and a resource summary. Intervals are grouped by active wall time. The comparison page accepts versions 65, 67 and 70. No frame history, device identifier or audio recording is saved.
 
 For Phase 5C, Step 65, run `python tests/playtest.py` and `python tests/playtest_routes.py /tmp/nightshift-65` in a fresh output directory. See [the session protocol](docs/step65.md). The game enables the in-memory report only for `?playtest=1`. The launcher reads selected reports locally and never sends feedback. Ordinary records still update. Repeating a plan reuses its objective sites, doors, cameras and entry. Actors and event times can change. A pause snapshot is incomplete. The door log groups consecutive contacts and caps the list at 40. Timing uses simulation seconds.
 

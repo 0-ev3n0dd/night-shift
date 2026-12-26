@@ -41,7 +41,7 @@ td{width:36.5%;white-space:pre-wrap}
 <section>
 <small>02 &nbsp; / &nbsp; AFTER ACTION</small>
 <h2>Compare two runs</h2>
-<p>Choose two downloaded reports. Frame intervals show the usual wait between frames (median) and the slow end (p95). Lower is smoother. Both reports stay on this device.</p>
+<p>Choose two downloaded reports. Frame intervals show the usual wait between frames (median) and the slow end (p95). Lower is smoother. Memory estimates cover canvas pixels and decoded audio at report time. Muted frames are excluded from audio output counts. Both reports stay on this device.</p>
 <input type="file" accept=".json,application/json" multiple aria-label="Choose two playtest reports">
 <p role="status" id="status"></p>
 <table hidden>
@@ -71,8 +71,14 @@ const fields=[
  ['Case alarm',r=>r.shift?r.pulses+' chirps'+(r.tagSilenced?' · silenced':''):'—'],
  ['Map open',r=>seconds(r.mapSeconds)],
  ['Door stops',r=>r.blocks.map(d=>d.room+' · '+seconds(d.seconds)+(d.operator?' · in swing':'')).join('\n')||'None'],
- ...[['Frame interval','all'],['Night vision','night'],['Rain front','rain'],['Gunfire','gunfire']]
+ ...[['Frame interval','all'],['First minute','first'],['After one minute','later'],['Night vision','night'],['Rain front','rain'],['Gunfire','gunfire']]
    .map(([label,key])=>[label+' · median / p95',r=>pacing(r,key),key]),
+ ['Longest interval',r=>r.resources?r.resources.worstMs+' ms':'—','resources'],
+ ['Canvas pixels · estimate',r=>r.resources?r.resources.canvasMiB+' MiB':'—','resources'],
+ ['Audio buffers · estimate',r=>r.resources?r.resources.pcmMiB+' MiB':'—','resources'],
+ ['Peak sampled voices',r=>r.resources?r.resources.maxVoices:'—','resources'],
+ ['Audio output · running / stopped frames',r=>r.resources?
+   r.resources.audioFrames+' / '+r.resources.stoppedFrames:'—','resources'],
  ['Pace',r=>r.feedback.pace],['Detour',r=>r.feedback.choice],['Navigation',r=>r.feedback.routes],['Notes',r=>r.feedback.notes]
 ];
 document.querySelector('input').onchange=async e=>{
@@ -83,7 +89,7 @@ document.querySelector('input').onchange=async e=>{
   const reports=await Promise.all(files.map(async file=>{
    if(file.size>100000)throw Error();
    const r=JSON.parse(await file.text());
-   if(![65,67].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
+   if(![65,67,70].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
    return r
   }));
   const [a,b]=reports;
@@ -92,7 +98,7 @@ document.querySelector('input').onchange=async e=>{
    !reports.every(r=>r.outcome==='won')?'At least one run is incomplete. Compare progress and door stops.':
    'Run 2 took '+Math.abs(b.elapsed-a.elapsed).toFixed(2)+' seconds '+(b.elapsed>=a.elapsed?'longer':'less')+' than run 1.';
   for(const [name,read,key] of fields){
-   if(key&&!reports.some(r=>r.frameMs?.[key]))continue;
+   if(key&&!reports.some(r=>key==='resources'?r.resources:r.frameMs?.[key]))continue;
    const row=table.tBodies[0].insertRow();
    for(const v of [name,...reports.map(read)])row.insertCell().textContent=v||'—'
   }
