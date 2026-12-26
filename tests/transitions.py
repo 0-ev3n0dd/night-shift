@@ -13,7 +13,7 @@ from session import INIT, memory
 
 
 # Reuse the audio and refresh monitor. Start the timer BEFORE the world switch.
-CYCLE = """async ()=>{
+CYCLE = """async (frames=60)=>{
  const setup=""" + SETUP + """;
  await startSample();
  const start=performance.now();
@@ -22,16 +22,18 @@ CYCLE = """async ()=>{
  await presentFrame(50);
  const deployment=endSample();
  await startSample();
- for(let i=1;i<=60;i++){
+ const checks=[];
+ for(let i=1;i<=frames;i++){
   fire=i%24<17;
   if(!ammo&&!reload)loadGun();
-  if(i===20||i===40){goggles=!goggles;lamp=!goggles}
+  if(i===frames/3||i===frames*2/3){goggles=!goggles;lamp=!goggles}
   p.a=.31*sin(i*.067);
   await presentFrame(50)
+  if(frames>60&&i%60===0)checks.push([...sceneState(),casings.length])
  }
  const combat=endSample();
- if(state!=='live'||stats.fired<12||!casings.length)throw Error('Invalid combat');
- const scene=[...sceneState(),casings.length];
+ if(state!=='live'||stats.fired<frames/5||!casings.length||!rainAt(p.x))throw Error('Invalid combat');
+ const scene=checks.length?checks:[...sceneState(),casings.length];
  mode('lost');review();
  await startSample();
  for(let i=0;i<8;i++)await presentFrame(40);
@@ -62,7 +64,7 @@ def checkpoint(cdp, session):
     return result
 
 
-def sample(browser, cdp, path, cycles):
+def sample(browser, cdp, path, cycles, frames):
     page = open_build(browser, path)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -71,12 +73,12 @@ def sample(browser, cdp, path, cycles):
     page.evaluate(INIT, False)
     data = dict(build=sha256(path.read_bytes()).hexdigest(), cycles=[])
     for i in range(cycles):
-        row = page.evaluate(CYCLE)
+        row = page.evaluate(CYCLE, frames)
         row['memory'] = checkpoint(cdp, session)
         assert not errors, errors
         data['cycles'].append(row)
         print(path.name, i+1, 'combat p95, hub setup, first hub frame, renderer, heap',
-              [round(x, 1) for x in (sorted(row['combat']['gaps'])[56], row['hubMs'],
+              [round(x, 1) for x in (sorted(row['combat']['gaps'])[frames*95//100-1], row['hubMs'],
                row['arrival']['gaps'][0], row['memory'].get('renderer', 0),
                row['memory']['heap'])], flush=True)
     # No artificial collections or pressure during measurement. Trim only the
@@ -115,32 +117,43 @@ def paired(browser, args):
             page.bring_to_front()
             if not turn:
                 page.evaluate(INIT, False)
-            row = page.evaluate(CYCLE)
+            row = page.evaluate(CYCLE, args.frames)
             assert not errors, errors
             results[i]['cycles'].append(row)
             gaps = sorted(row['combat']['gaps'])
             print(turn+1, paths[i].name, 'combat median/p95, hub setup, arrival',
-                  [round(x, 1) for x in (median(gaps), gaps[56], row['hubMs'],
+                  [round(x, 1) for x in (median(gaps), gaps[args.frames*95//100-1], row['hubMs'],
                    row['arrival']['gaps'][0])], flush=True)
         assert results[0]['cycles'][-1]['scene'] == results[1]['cycles'][-1]['scene'], turn
     return results
+
+
+def graphics(browser, cdp, require_hardware):
+    gpu = cdp.send('SystemInfo.getInfo')['gpu']
+    device = gpu['devices'][0]
+    renderer = (gpu.get('auxAttributes') or {}).get('glRenderer', '')
+    result = dict(browser=browser.version, device=device.get('deviceString', ''),
+                  driver=device.get('driverVersion', ''), renderer=renderer,
+                  canvas=gpu['featureStatus'].get('2d_canvas', 'unknown'))
+    identity = (renderer or result['device']).lower().strip()
+    software = ('swiftshader', 'llvmpipe', 'softpipe', 'software', 'basic render driver')
+    result['hardware'] = bool(identity and result['canvas'] in ('enabled', 'enabled_on')
+                              and not any(name in identity for name in software))
+    print(result, flush=True)
+    if require_hardware and not result['hardware']:
+        raise SystemExit('Hardware Canvas 2D unavailable or unconfirmed')
+    return result
 
 
 def run(args):
     with sync_playwright() as runner:
         browser = runner.chromium.launch(executable_path=args.browser or which('chromium'), headless=False)
         cdp = browser.new_browser_cdp_session()
-        gpu = cdp.send('SystemInfo.getInfo')['gpu']
-        result = dict(browser=browser.version, device=gpu['devices'][0]['deviceString'],
-                      canvas=gpu['featureStatus']['2d_canvas'])
-        print(result, flush=True)
-        if args.require_hardware and (result['canvas'] not in ('enabled', 'enabled_on') or
-                any(soft in result['device'].lower() for soft in ('swiftshader', 'llvmpipe', 'software'))):
-            raise SystemExit('Hardware Canvas 2D unavailable')
+        result = graphics(browser, cdp, args.require_hardware)
         if args.compare:
             result['pair'] = paired(browser, args)
         else:
-            result.update(sample(browser, cdp, args.build, args.cycles))
+            result.update(sample(browser, cdp, args.build, args.cycles, args.frames))
             print(result['afterGC'], result['afterPressure'], flush=True)
         args.output.write_text(json.dumps(result, indent=2))
         browser.close()
@@ -150,6 +163,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, default=GAME)
     parser.add_argument('--browser', help='Path to the desktop Chrome or Chromium executable')
+    parser.add_argument('--frames', type=int, choices=[60, 240], default=60,
+                        help='Use 240 for twelve seconds of sustained combat')
     parser.add_argument('--cycles', type=int, default=6)
     parser.add_argument('--require-hardware', action='store_true')
     parser.add_argument('--compare', type=Path, help='Alternate with a previous build instead of measuring RSS')

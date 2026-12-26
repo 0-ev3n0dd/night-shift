@@ -66,13 +66,31 @@ with sync_playwright() as runner:
         const expected=reference(e,at,axis,gate);
         const plan=flankPlan(e,at,axis,gate),actual=plan&&[plan.score,plan.lane.map(a=>a.i)];
         check(JSON.stringify(expected)===JSON.stringify(actual),'flank '+i);
-        if(plan)found++
+        if(plan){
+          found++;
+          check(!flankPlan(e,at,axis,gate,plan.score),'equal lane must keep earlier guard');
+          const better=flankPlan(e,at,axis,gate,plan.score+.01);
+          check(better&&better.score===plan.score&&
+            better.lane.map(a=>a.i).join()===actual[1].join(),'pruned better lane '+i)
+        }
       }
       check(found&&found<enemies.length,'need both reachable and rejected candidates');
       searchId=0xfffffffe;
       const path=()=>route(p,targets[0],false).map(a=>a.i).join();
       const first=path();
       check(first&&first===path()&&searchId===1,'generation rollover');
+
+      // A visibility query can stop on any opaque hit, even when a
+      // different object is actually nearest to the muzzle.
+      for(const [i,g] of portals.entries()){
+        const from=point(g.x-180,g.y-35),to=point(g.x+145,g.y+20);
+        const dx=to.x-from.x,dy=to.y-from.y,d=hypot(dx,dy);
+        for(const z of [0,47]){
+          const full=ray(from,dx/d,dy/d,d+.1,z);
+          const short=ray(from,dx/d,dy/d,d+.1,z,0,null,null,d);
+          check((full>d)===(short>d),'sight obstruction '+i)
+        }
+      }
 
       // Dense mixed debris, sleeping contacts and wakeups. Keep random
       // state and impact order identical to the all-pairs reference.
