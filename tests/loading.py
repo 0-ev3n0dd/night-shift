@@ -88,8 +88,9 @@ def run(args):
             page.evaluate(PROFILE)
             page.evaluate(INIT, False)
         rows = report['rows'] = []
+        missions = range(4) if args.mission is None else [args.mission - 1]
         for turn in range(args.runs):
-            for index in range(4):
+            for index in missions:
                 states = []
                 for build in ([0, 1] if (turn+index) % 2 == 0 else [1, 0]):
                     page = pages[build]
@@ -100,7 +101,7 @@ def run(args):
                     rows.append(dict(build=build, pair=turn+1, **data['row']))
                 assert states[0] == states[1], (index, turn, 'deployment diverged')
             args.output.write_text(json.dumps(report, indent=2))
-            print('Matched four deployments in pair', turn+1, flush=True)
+            print('Matched', len(missions), 'mission(s) in pair', turn+1, flush=True)
         for field in ('fixtures', 'workers', 'navigation', 'setup', 'frame', 'wait', 'total'):
             print(field, [round(median(r[field] for r in rows if r['build'] == i), 2) for i in (0, 1)])
         browser.close()
@@ -113,6 +114,8 @@ if __name__ == '__main__':
     parser.add_argument('--require-hardware', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--runs', type=int, default=4)
+    parser.add_argument('--mission', type=int, choices=range(1, 5),
+                        help='Repeat only this mission number, starting at 1 for Paper Trail')
     args = parser.parse_args()
     if args.runs < 1:
         parser.error('Use at least one run')
