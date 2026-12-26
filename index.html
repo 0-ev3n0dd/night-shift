@@ -2929,7 +2929,7 @@ function frameReport(){
 // Estimate one RGBA surface per canvas and one float per PCM sample.
 // Browser-internal copies, driver memory and decoder overhead are unknown.
 function resourceReport(){
- const surfaces=[canvas,map,grit,annex?.floor,mist,timberSkin,replayFloor];
+ const surfaces=[canvas,map,grit,annex?.floor,parkedFloor,mist,timberSkin,replayFloor];
  const buffers=new Set(audioCache.values());
  for(const b of bed)buffers.add(b.src.buffer);
  for(const v of Object.values(verb))buffers.add(v.buffer);
@@ -3453,6 +3453,15 @@ function updatePosture(dt){
  }else p.peek=0
 }
 let training=false,annex=null;
+// Park at most one immutable floor between visits. The collision parts,
+// animated table, plates, impacts and equipment always belong to the visit.
+let parkedFloor=null;
+function releaseParkedFloor(){
+ if(parkedFloor){parkedFloor.width=0;parkedFloor=null}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)releaseParkedFloor()
+});
 // Mission fixtures are part of the simulation. A circuit supplies two
 // lamps and any camera in its room. The desk has a separate lock control.
 let fixtures=[],circuits=[];
@@ -4108,7 +4117,8 @@ function reset(destination='mission'){
  // Discard indexes here, even if no shots or movement occur in the next world.
  caseWorld=spatialSource=null;caseCells.clear();sweepBuckets.clear();
  if(annex){
-  annex.floor.width=0;
+  if(annex.kind==='hub'&&!document.hidden)parkedFloor=annex.floor;
+  else annex.floor.width=0;
   annex=null
  }
  training=destination==='range'||destination==='hub';
@@ -10334,7 +10344,10 @@ function structure(r,origin,onScreen){
  // Keep opacity history even for structures just outside the viewport.
  // Allow for mounted lights and for doors swinging around a hinge.
  if(onScreen&&!r.vehicle){
-  const rise=height*Math.SQRT2/2,pad=door?107:112;
+  // Include glow outside the footprint of mounted lights and the
+  // mission table. Plain surfaces only need bevels, decals and wear.
+  const rise=height*Math.SQRT2/2;
+  const pad=door?107:training?r.detail==='plan'?160:112:wall&&(y===1977||y+h===1977)?112:32;
   if(!onScreen((door?r.cx:x+w/2)+sx*rise,(door?r.cy:y+h/2)-cy*rise,
     w/2+Math.abs(sx)*rise+pad,h/2+Math.abs(cy)*rise+pad))return
  }
@@ -10578,6 +10591,7 @@ function drawArchitecture(origin,parts,onScreen){
  // Ground cases belong under walls and boots. Airborne cases and
  // cases on furniture need the same foreground clipping as characters.
  for(const b of casings){
+  if(onScreen&&!onScreen(b.x,b.y,b.length+12))continue;
   if(!b.floor){
    const offset=min(5,b.h*.08);
    oval(b.x+offset,b.y+1+offset,b.length*.63,1.75,b.h<10?'#08080888':'#09090944')
@@ -10590,7 +10604,12 @@ function drawArchitecture(origin,parts,onScreen){
  for(const d of droppedMags)if(d.age>=.47)drawMag(d);
  for(let r of visible)structure(r,origin,onScreen);
  for(const d of droppedMags)if(d.age<.47)drawOccluded(d,visible,drawMag);
- for(const b of casings)if(b.h>0)drawOccluded(b,visible,drawCase);
+ for(const b of casings)if(b.h>0){
+  // Include the lifted body and both ends of a tipping board.
+  const lift=b.h*Math.SQRT2;
+  if(!onScreen||onScreen(b.x+sx*lift,b.y-cy*lift,b.length*1.5+12))
+   drawOccluded(b,visible,drawCase)
+ }
  return visible
 }
 // Guards are projected onto a vertical plane through their feet. Only the
@@ -11660,7 +11679,7 @@ function fanSolids(origin,a,reach,width,nearby,out){
  }
  return out
 }
-function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80){
+function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80,fan=[]){
  let u=sin(a),v=-cos(a),angles=[-width,width];
  function corner(x,y){
   x-=origin.x;y-=origin.y;
@@ -11680,7 +11699,7 @@ function beamPath(origin,a=lampBearing(),reach=lampReach(),width=cone,samples=80
   }
  }
  for(let j=1;j<samples;j++)angles.push(width*(2*j/samples-1));
- const candidates=width<PI/2-.001?fanSolids(origin,a,reach,width+.00002,nearby,[]):nearby;
+ const candidates=width<PI/2-.001?fanSolids(origin,a,reach,width+.00002,nearby,fan):nearby;
  return angles.sort((x,y)=>x-y).map(b=>{
   let dx=sin(a+b),dy=-cos(a+b);
   return {dx,dy,d:smokeLimit(origin,dx,dy,max(0,ray(origin,dx,dy,reach,origin.z,0,null,candidates)-.15))}
@@ -11783,11 +11802,15 @@ function patrolLights(casters=shadowActors(),onScreen=screenBounds()){
 }
 function lightFloor(origin,casters=shadowActors()){
  c.save();c.beginPath();c.moveTo(origin.x,origin.y);
- for(let b of beamPath(origin))c.lineTo(origin.x+b.dx*b.d,origin.y+b.dy*b.d);
+ // Wall columns admit |across| <= .44 * depth. atan(.44) is
+ // inside the .415 radian floor cone. Reuse this frame's exact blockers.
+ const angle=lampBearing(),reach=lampReach(),fan=[];
+ origin.beam={fan,reach,u:sin(angle),v:-cos(angle)};
+ for(let b of beamPath(origin,angle,reach,cone,80,fan))c.lineTo(origin.x+b.dx*b.d,origin.y+b.dy*b.d);
  c.closePath();c.clip();
  origin.shadows=[];
- castShadows(casters,origin,lampReach(),p,lampBearing(),cone);
- c.translate(origin.x,origin.y);c.rotate(lampBearing());
+ castShadows(casters,origin,reach,p,angle,cone);
+ c.translate(origin.x,origin.y);c.rotate(angle);
  c.globalCompositeOperation='lighter';
  // Feather the cone using overlapping pools entirely inside the visibility mask.
  for(let [y,w,h,col] of [[-128,67,187,'#fff1c536'],[-253,110,270,'#ffefd646'],[-394,156,215,'#e7f3ff29'],[-248,64,143,'#fff9da39']]){
@@ -11796,10 +11819,10 @@ function lightFloor(origin,casters=shadowActors()){
  c.restore()
 }
 function lightFace(X,Y,dx,dy,len,height,origin){
- let u=sin(lampBearing()),v=-cos(lampBearing());
+ const {u,v,reach,fan}=origin.beam;
  let x=X-origin.x,y=Y-origin.y;
  let ax=x*u+y*v,ay=y*u-x*v,bx=dx*u+dy*v,by=dy*u-dx*v;
- if(max(ax,ax+len*bx)<=0||min(ax,ax+len*bx)>lampReach())return;
+ if(max(ax,ax+len*bx)<=0||min(ax,ax+len*bx)>reach)return;
  if(Math.abs(ay+by*len*.5)>len*.5+.45*max(ax,ax+len*bx))return;
  let n=Math.ceil(len/2),delta=len/n;
  let lo=len,hi=0;
@@ -11808,7 +11831,7 @@ function lightFace(X,Y,dx,dy,len,height,origin){
   let t=(i+.5)*delta,A=ax+t*bx,B=ay+t*by;
   if(A<0||Math.abs(B)>.44*A)continue;
   let rx=x+t*dx,ry=y+t*dy,r=hypot(rx,ry);
-  if(r>lampReach()||smokeLimit(origin,rx/r,ry/r,r)<r||ray(origin,rx/r,ry/r,r,origin.z)<r-.02)continue;
+  if(r>reach||smokeLimit(origin,rx/r,ry/r,r)<r||ray(origin,rx/r,ry/r,r,origin.z,0,null,fan)<r-.02)continue;
   lo=min(lo,i*delta);hi=max(hi,(i+1)*delta);
   // Project each lit guard onto this column of wall or swinging door.
   // A crouched guard leaves the upper part of the beam clear.
@@ -11827,7 +11850,7 @@ function lightFace(X,Y,dx,dy,len,height,origin){
   c.clip();let mid=(hi+lo)*.5,d=max(0,ax+mid*bx),w=18+.32*d;
   let center=Math.abs(by)>.08?max(lo-w,min(hi+w,-ay/by)):mid;
   c.translate(center,origin.z);c.scale(1,.85*min(1,Math.abs(by)+.32));
-  c.globalCompositeOperation='lighter';c.globalAlpha*=.83*(1-d/lampReach());
+  c.globalCompositeOperation='lighter';c.globalAlpha*=.83*(1-d/reach);
   glow(0,0,w,'#ffecc298');glow(0,0,w*.58,'#fffbd46a')
  }
  c.restore()
@@ -12002,12 +12025,12 @@ function scene({distance:d,body,origin},onScreen=screenBounds()){
  const wide=min(MW-left,2*radius),high=min(MH-top,2*radius);
  c.drawImage(map,left,top,wide,high,left,top,wide,high);
  yardRoad(onScreen);drawFreightPads();drawGrilles();drawRipples();stageLights();drawLighting(casters,onScreen);thresholdLights();renderSecurity();drawDevices();
- for(let m of marks)local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
+ for(let m of marks)if(onScreen(m.x,m.y,5))local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=f.life/f.duration;glow(f.x,f.y,173,'#ff962295');c.restore()
  }
  for(let d of doors){
-  if(Math.abs(d.x-p.x)>radius||Math.abs(d.y-p.y)>radius)continue;
+  if(Math.abs(d.x-p.x)>radius||Math.abs(d.y-p.y)>radius||!onScreen(d.hx,d.hy,140))continue;
   local(d.hx,d.hy,d.base,()=>{
    box(0,-8,90,16,'#3a4243');for(let i=-7;i<8;i+=4)box(0,i,90,1,'#1a2327')
   });
@@ -12292,9 +12315,11 @@ function buildAnnex(kind){
  }
  solid=parts;
  annex={kind,half,top,bottom,parts};
- bakeAnnex()
+ if(kind==='hub'&&parkedFloor){
+  annex.floor=parkedFloor;parkedFloor=null
+ }else bakeAnnex()
 }
-// Bake the grit, paint wear and pool lighting once per visit.
+// The course has its own floor. Its art never replaces the operations deck.
 function bakeAnnex(){
  const {half,top,bottom,kind,parts}=annex;
  const floor=document.createElement('canvas'),prev=c;
@@ -12486,7 +12511,7 @@ function drawAnnex(){
   for(const end of [x,x+w-6])box(end,t.y-5,6,10,gold)
  }
  for(let b of marks)box(b.x,b.y,4,2,b.color);
- return drawArchitecture(null,parts)
+ return drawArchitecture(null,parts,screenBounds())
 }
 function vignette(){
  let v=c.createRadialGradient(W/2,H*.48,H*.2,W/2,H*.5,hypot(W,H)*.55);
@@ -12516,8 +12541,8 @@ function drawHub(dt){
  const s=hubScale(),z=scaleView();
  panX=panY=aimDepth=probeX=probeY=0;
  c.save();c.translate(W/2,footLine());c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
- const visible=drawAnnex();
- for(const t of enemies)drawGuard(t,visible,targetArt);
+ const visible=drawAnnex(),onScreen=screenBounds();
+ for(const t of enemies)if(onScreen(t.x,t.y,180))drawGuard(t,visible,targetArt);
  operator(p,weaponOrigin(dt));c.restore();vignette();
  c.save();c.scale(s,s);
  const w=W/s,h=H/s,near=nearestStation();

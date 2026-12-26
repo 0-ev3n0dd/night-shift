@@ -56,20 +56,27 @@ with sync_playwright() as runner:
 
     page.evaluate(SETUP, 'firefight')
     counts = page.evaluate("""()=>{
-      const trace=ray;
+      const trace=ray,face=lightFace;
+      let column=false,columns=0,localCount=0,beamCount=0;
+      lightFace=(...args)=>{
+        column=true;face(...args);column=false
+      };
       let queries=0,full=0,filtered=0;
       ray=(o,x,y,r,z,slope,hit,fan)=>{
         const d=trace(o,x,y,r,z,slope,hit,fan);
+        if(column&&!fan)throw Error('missing wall beam');
         if(fan){
           const all=localSolids(o.x,o.y,r);
           if(d!==trace(o,x,y,r,z,slope,null,all))throw Error('visibility ray changed');
+          if(column){columns++;localCount+=all.length;beamCount+=fan.length}
           queries++;full+=all.length;filtered+=fan.length
         }
         return d
       };
       for(let i=0;i<12;i++)renderStep(i);
       if(queries<12*481||filtered>=full)throw Error('missing ray groups');
-      return {queries,full,filtered}
+      if(!columns||beamCount>=localCount)throw Error('no wall work saved');
+      return {queries,full,filtered,columns,localCount,beamCount}
     }""")
     print(counts)
     browser.close()

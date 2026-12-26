@@ -1,5 +1,6 @@
 """Export an offline desktop timing check using the current packed game."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 
 from pacing import DRIVE, GAME, SETUP
@@ -49,7 +50,6 @@ Math.random=()=>.42;
 
 RUN = """
 (async()=>{
- const setup=SETUP_FN,drive=DRIVE_FN;
  const panel=document.getElementById('bench'),select=id=>panel.querySelector(id);
  const heading=select('h2'),message=select('#instructions'),size=select('#resolution');
  const table=select('table'),startButton=select('#begin'),save=select('#saveBench'),repeat=select('#repeat');
@@ -64,6 +64,26 @@ RUN = """
   panel.hidden=startButton.hidden=true;
   const check=()=>{if(resolution!==dimensions())throw Error('Window resized')};
   try{
+   SCENES_FN
+   table.hidden=save.hidden=false;
+   save.onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(results,null,2)],{type:'application/json'}));
+    a.download='night-shift-frames.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+   }
+  }catch(error){
+   heading.textContent='Check interrupted';
+   message.textContent=error.message+'. Keep the game in the foreground at the same size and try again.'
+  }
+  if(ac)releaseMixer();
+  panel.hidden=repeat.hidden=false
+ };
+})()
+"""
+
+
+SCENES = """
+   const setup=SETUP_FN,drive=DRIVE_FN;
    for(const [name,title] of [['rain','Rain'],['night','Night vision'],['firefight','Firefight']]){
     setup(name);
     const {samples,shots,peak}=await drive(name);
@@ -77,23 +97,38 @@ RUN = """
    }
    heading.textContent='Frame intervals in ms';
    message.textContent='Lower is smoother. The median is a typical interval. Five percent of intervals lasted at least as long as the p95 value.';
-   table.hidden=save.hidden=false;
-   save.onclick=()=>{
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(results,null,2)],{type:'application/json'}));
-    a.download='night-shift-frames.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+"""
+
+TRANSITION_RUN = """
+   lockView=()=>{};
+   const init=INIT_FN,cycle=CYCLE_FN;
+   results.build='BUILD_HASH';
+   results.browser=navigator.userAgent;
+   results.cycles=[];
+   await init(false);
+   for(let i=0;i<3;i++){
+    const sample=await cycle();
+    check();
+    results.cycles.push(sample);
+    const gaps=sample.combat.gaps.slice().sort((a,b)=>a-b);
+    const row=table.tBodies[0].insertRow();
+    for(const value of [i+1,gaps[56].toFixed(1),sample.hubMs.toFixed(1),
+                        sample.arrival.gaps[0].toFixed(1)])row.insertCell().textContent=value
    }
-  }catch(error){
-   heading.textContent='Check interrupted';
-   message.textContent=error.message+'. Keep the game in the foreground at the same size and try again.'
-  }
-  panel.hidden=repeat.hidden=false
- };
-})()
+   heading.textContent='Transition times in ms';
+   message.textContent='Combat p95 is the slowest five percent boundary. Arrival includes hub setup and the first frame. Save the report for individual intervals and canvas memory estimates.';
 """
 
 
-def export(path):
+def transition_script():
+    from session import INIT
+    from transitions import CYCLE
+
+    code = TRANSITION_RUN.replace('INIT_FN', INIT).replace('CYCLE_FN', CYCLE)
+    return code.replace('BUILD_HASH', sha256(GAME.read_bytes()).hexdigest())
+
+
+def export(path, transitions=False):
     if path.exists():
         raise FileExistsError(path)
     html = GAME.read_text()
@@ -101,9 +136,18 @@ def export(path):
     before, found, after = html.rpartition(marker)
     if not found or '<script>\n\'use strict\';' not in before:
         raise ValueError('Game bootstrap changed')
-    before = before.replace("<script>\n'use strict';", PANEL + "<script>\n'use strict';" + START)
+    panel = PANEL
+    if transitions:
+        panel = panel.replace('Desktop frame check', 'Combat and hub check')
+        panel = panel.replace('Three automatic scenes test rain, night vision and a ten-guard firefight.',
+                              'Three runs cover combat, night vision, replay and hub returns.')
+        panel = panel.replace('is muted', 'plays gunfire at reduced volume')
+        panel = panel.replace('Scene</th><th>Median</th><th>p95</th><th>Longest',
+                              'Run</th><th>Combat p95</th><th>Hub setup</th><th>Arrival')
+    before = before.replace("<script>\n'use strict';", panel + "<script>\n'use strict';" + START)
     # Insert after the game markup so its original button remains first.
-    code = RUN.replace('SETUP_FN', SETUP).replace('DRIVE_FN', DRIVE)
+    script = transition_script() if transitions else SCENES.replace('SETUP_FN', SETUP).replace('DRIVE_FN', DRIVE)
+    code = RUN.replace('SCENES_FN', script)
     html = (before + code + after).replace('localStorage.', 'benchmarkStore.')
     path.write_text(html)
 
@@ -111,4 +155,6 @@ def export(path):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    export(parser.parse_args().output)
+    parser.add_argument('--transitions', action='store_true', help='Run three audio-enabled combat and hub loops')
+    args = parser.parse_args()
+    export(args.output, args.transitions)

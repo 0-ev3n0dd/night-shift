@@ -29,7 +29,7 @@ DEPLOY = """index=>{
  let random=index+12345;
  Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296);
  op=index%4;pending[op]=null;entryIndex=2;
- window.oldFloor=new WeakRef(annex.floor);
+ window.oldFloor=new WeakRef(annex.floor);window.oldAnnex=new WeakRef(annex);
  reset();mode('live');
  Object.assign(p,{x:390,y:370,a:Math.PI/2,hp:100000});
  signal(pos(p),'sight',enemies[0]);
@@ -127,7 +127,7 @@ def exercise(browser, build, check):
             assert page.evaluate(FILL, [0, 7200]) == 7200
             peaks.append(heap(session))
             if check:
-                assert page.evaluate("!oldFloor.deref()")
+                assert page.evaluate("!oldAnnex.deref()&&oldFloor.deref()===parkedFloor")
             assert page.evaluate(FILL, [7200, 7440]) == 7200
             assert page.evaluate("""()=>{
              const [a,b,c,d,e]=[60,61,161,261,361].map(i=>track[i]);

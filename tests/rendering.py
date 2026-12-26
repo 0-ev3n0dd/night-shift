@@ -112,6 +112,33 @@ def edges(pages):
         print(width, height, 'matched 5 camera transitions', flush=True)
 
 
+def annexes(pages):
+    # Cover both the first bake and a return from the separate timed course.
+    captures = []
+    for page in pages:
+        page.set_viewport_size(dict(width=1000, height=650))
+        captures.append(page.evaluate("""async ()=>{
+          resize();muted=true;lockView=()=>{};beginAudio=()=>{};
+          const result=[];
+          const capture=async (x,y,a)=>{
+            Object.assign(p,{x,y,a});frame(last);
+            const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+            result.push(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))))
+          };
+          for(let i=0;i<2;i++){
+            enterHub();
+            await capture(0,238,0);await capture(-360,0,1.18);
+            await capture(460,-15,-.65);
+            startRange();await capture(bay.x,bay.y,.12);
+            startRange(true);await capture(0,0,.13);await capture(10,-695,2.7)
+          }
+          return result
+        }"""))
+    for i, (a, b) in enumerate(zip(*captures)):
+        assert a == b, ('hub or range pixels changed', i)
+    print('Matched 12 hub, range and course frames', flush=True)
+
+
 def measure(pages, runs, frames):
     for name in SCENES:
         rows = [[], []]
@@ -145,4 +172,5 @@ if __name__ == '__main__':
             measure(pages, args.runs, args.frames)
         verify(pages)
         edges(pages)
+        annexes(pages)
         browser.close()
