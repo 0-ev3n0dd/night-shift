@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 73 — Cold starts, first-frame stalls and sustained combat rendering
+**Current milestone** — Phase 5C, Step 74 — Architecture rendering and startup hitches
 
-**Deployed** — [Step 72, PR #91](https://github.com/0-ev3n0dd/night-shift/pull/91) shipped lamp placement reuse and reduced guard routing, visibility and placement work. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51920747563) succeeded at `b7b193e`.
+**Deployed** — [Step 73, PR #92](https://github.com/0-ev3n0dd/night-shift/pull/92) shipped menu access during facility preparation and narrower lighting queries. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51924120781) succeeded at `f490d9f`.
 
-**In review** — `feature/rendering-step73` draws the menu during facility preparation and narrows lighting queries. [Step 73 measurements](docs/step73.md) show earlier menu access and a lower pooled combat p95 on the software renderer. Short Fuse took longer to deploy. Menu gaps reached 595 ms. Hardware and VRAM checks remain open.
+**In review** — `feature/architecture-step74` checks roofs and faces separately and splits large floor blends into bands. [Step 74 measurements](docs/step74.md) show median architecture time dropping from 53.3 to 42.6 ms on software, shorter menu interruptions and slower median full-map readiness. Hardware and VRAM checks remain open.
 
-**Resume here** — Proposed Step 74 · Architecture rendering and startup hitches. Separate structure painting, clipping and moving object costs during the same sustained fight. Trace long gaps between menu draws during map preparation. Repeat fresh launches across missions, verify exact visuals and measure accelerated hardware where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
+**Resume here** — Proposed Step 75 · First map allocation and rendering delays. Profile the initial floor allocation separately from menu initialization. Reduce the wait for full map readiness while keeping menu gaps short. Trace deferred canvas work during the same seeded firefight, verify exact pixels and repeat on accelerated hardware where available. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted tests.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -147,8 +147,9 @@ Checked items describe implemented behavior. Open items describe remaining work.
 70. Phase 5C long-session frame pacing, graphics memory and audio stability (deployed).
 71. Phase 5C hardware performance validation, renderer memory investigation and combat and hub transition stutter reduction (deployed, physical GPU testing open).
 72. Phase 5C mission-loading stalls, sustained combat performance and hardware validation (deployed, physical GPU testing open).
-73. Phase 5C cold starts, first-frame stalls and sustained combat rendering (in review, desktop validation open).
-74. Phase 5C architecture rendering and startup hitches (proposed).
+73. Phase 5C cold starts, first-frame stalls and sustained combat rendering (deployed, physical GPU testing open).
+74. Phase 5C architecture rendering and startup hitches (in review, physical GPU testing open).
+75. Phase 5C first map allocation and rendering delays (proposed).
 
 ## Phase 2 — Sensory simulation
 
@@ -447,5 +448,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/loading-step72` / `30440a0` | Phase 5C, Step 72 — Mission-loading stalls, sustained combat performance and hardware validation | [Results](docs/step72.md) show the median wait for the first refresh fell from 160 to 80 ms across 16 pairs. Verified 240 simulation snapshots, 42 identical frames, guard behavior, power resets and offline export. Pooled rendered combat p95 rose from 295 to 348 ms on software. In review. Step 73 should isolate the first draw and sustained rendering costs on an accelerated desktop. |
 | [#91](https://github.com/0-ev3n0dd/night-shift/pull/91) / `b7b193e` | Phase 5C, Step 72 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51920747563) succeeded. Both HTML files at the deployed commit matched the release. Direct public requests from this environment returned HTTP 403. |
 | `feature/rendering-step73` / `be7a243` | Phase 5C, Step 73 — Cold starts, first-frame stalls and sustained combat rendering | [Eight fresh launches and two combat pairs](docs/step73.md) measured median menu completion of 4.46 → 1.32 s, prepared deployment of 280 → 179 ms and pooled combat p95 of 314 → 258 ms on software. Short Fuse regressed and startup hitches remain. Full floor, 42 frame comparisons, navigation, early entry, transitions, lighting, recovery and the offline report passed. In review. Next isolate architecture and startup stalls, then repeat on hardware. |
+| [#92](https://github.com/0-ev3n0dd/night-shift/pull/92) / `f490d9f` | Phase 5C, Step 73 released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51924120781) succeeded. Both HTML files fetched at the deployed commit matched the release. This environment received HTTP 403 when contacting the public URL. |
+| `feature/architecture-step74` / `df6b9df` | Phase 5C, Step 74 — Architecture rendering and startup hitches | [Eight launches and two combat pairs](docs/step74.md) measured median longest menu gap of 743 → 615 ms, full-map readiness of 4.52 → 5.02 s and pooled combat p95 of 374 → 304 ms on software. Early entry, the full floor, 42 frames, 840 edge comparisons and the offline report passed. Physical GPU validation remains open. In review. Next isolate first allocation and deferred drawing. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
