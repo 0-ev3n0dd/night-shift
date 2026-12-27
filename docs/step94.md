@@ -15,6 +15,8 @@ The fit view retains its existing floor cache. Enlarged views sample the visible
 - `python tests/entry_frames.py --compare ../step89.html` checks all 36 entry combinations. The final game matched the deployed game on first frames and state.
 - `python tests/tactical_views.py --compare ../step89.html` checks the mission map, security cameras, simulation, fades and the return to the world. The sampled pixels and states matched.
 
+The final game `200c6a852a58` repeated the [50-run comparison](step93.md) against the same release. The output CSV matched the Step 93 log byte for byte. The packaged examples loaded into the launcher and the comparison reported the 79.14-second difference between the two Paper Trail runs.
+
 ## Next evidence
 
 Use the [matched playtest](step65.md#human-playtest) and [physical desktop protocol](step85-followup.md#reproduce) with the same build. For a blocked doorway, note the location and what the operator attempted, then inspect the approach in the replay. Compare whether a direct and a secondary objective run share a return path. Scripted routes cannot establish how often people become lost or feel rushed.

@@ -11,7 +11,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Deployed** — [PR #99](https://github.com/0-ev3n0dd/night-shift/pull/99) shipped Steps 86–89. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52060678526) succeeded at `80479e1`.
 
-**In review** — `feature/step90-route-review` adds [bounded recording and route comparison](docs/step91.md) to voluntary playtests. [Step 92](docs/step92.md) makes the existing mission replay navigable by route and event. [Step 93](docs/step93.md) compares 50 routes with the deployed game. [Step 94](docs/step94.md) keeps zoom and playback position when switching views.
+**In review** — [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) adds [bounded recording and route comparison](docs/step91.md) to voluntary playtests. [Step 92](docs/step92.md) makes the existing mission replay navigable by route and event. [Step 93](docs/step93.md) compares 50 routes with the deployed game. [Step 94](docs/step94.md) keeps zoom and playback position when switching views.
 
 **Resume here** — Step 95 · Complete the outstanding Step 85 [physical desktop checks](docs/step85-followup.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) with the new tools. Review door stops, return paths and first frames after closing tactical displays. Hold rank targets and objective timers until those results are available.
 
@@ -507,6 +507,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/step90-route-review` | Phase 5C, Step 91 — Interactive route comparison | [Four scripted pairs](docs/step91.md) loaded successfully. Checked the shared timeline, map and door markers, invalid input and legacy tables. Branch only. In-game replay follows. |
 | `feature/step90-route-review` | Phase 5C, Step 92 — Replay navigation | [In-game review](docs/step92.md) verified on the Paper Trail detour and after history rollover. Replay switching matched pixels. Cleanup passed. Branch only. Next is a 50-route regression. |
 | `feature/step90-route-review` | Phase 5C, Step 93 — Navigation regression | [50 pairs](docs/step93.md) matched the Step 89 simulation and candidate route reviews opened. The delayed Sorting loss repeated. No balance changes. Branch only. Next is preserving zoom when reviewing actors. |
-| `feature/step90-route-review` | Phase 5C, Step 94 — Zoom continuity in replay | [Checks](docs/step94.md) covered cursor anchoring, dragging, view switches, all 36 entry frames and release of replay resources. Branch only. Physical desktop and human validation remain open. |
+| `feature/step90-route-review` | Phase 5C, Step 94 — Zoom continuity in replay | [Checks](docs/step94.md) covered cursor anchoring, dragging, view switches, all 36 entry frames and release of replay resources. The final build reproduced the [50-run log](docs/step93.csv) byte for byte. [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) is open. Physical desktop and human validation remain open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
