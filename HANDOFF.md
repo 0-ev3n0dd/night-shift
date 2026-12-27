@@ -4,6 +4,12 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 12 · Paper Trail
+
+[Steps 146–154](docs/step154/README.md) are in [PR #110](https://github.com/0-ev3n0dd/night-shift/pull/110). Use the physical target for cargo, the receipt for proof and the branch for deployment-local conditions. Preserve the case when another solution succeeds. A signing clerk who has already evacuated safely cannot invalidate proof. The planned exit stays immutable even when Y is used.
+
+Compare all failed cases as well as wins. Repeat with other entry points before retuning. The helper in `desktop/paper_playtest.py` builds the interactive comparison, the offline game and the kit from tracked sources.
+
 ## Phase 11 · Mission branches
 
 [Steps 141–145](docs/step145/README.md) shipped with Short Fuse in the [combined Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743). Human comparison remains open.

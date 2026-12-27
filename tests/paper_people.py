@@ -48,8 +48,12 @@ with sync_playwright() as runner:
       check(act&&act.hold==='COUNTERSIGN','worker');
       useInteraction(act,true);tickOps(1);w.x+=180;updateUse(.01);
       check(!using&&!held,'range');w.x-=180;
-      useInteraction(act,true);tickOps(2.5);
+      useInteraction(act,true);tickOps(2.5);updateUse(.01);
       check(b.signer===w&&stats.receipt.proof==='FREIGHT'&&!hostage.safe,'worker proof');
+      Object.assign(p,pos(exitZone));Object.assign(w,pos(exitZone));evacuateWorkers();
+      check(!b.signer&&evacuated===1,'signer left without credit');
+      Object.assign(p,pos(b.at));use(1.3);
+      check(extracted&&stats.receipt.proof==='FREIGHT','safe signer invalidated proof');
       return 'Two source types, independent corroboration, interruption and refusal'
     }"""))
     browser.close()

@@ -12,9 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Development** — `feature/phase12-paper-trail` · [Phase 11 comparisons](docs/step145/README.md) and [human checks](docs/step133/README.md#human-playtest-checklist) remain open.
+**Development** — [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) · [50 runs and human checks](docs/step154/README.md) · [Phase 11 comparisons](docs/step145/README.md) and [human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Step 154. Replayability and balance. Compare matched runs, failures, tradeoffs, reports and player understanding. Separate automated evidence from human testing.
+**Resume here** — Step 155. Short Fuse. Map the two devices, technicians, radio evidence, network power and extraction to a shared set of dependencies. Preserve one authoritative deadline.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -425,7 +425,7 @@ Prove what moved through Dock 09. Let players combine leads in the field, abando
 - [x] 151. Escalation and recovery. React to exposure, damage, interrupted transfers and lost cooperation. Preserve another playable path.
 - [x] 152. Alternative extraction. Earn a second way out and preserve a fallback when conditions change.
 - [x] 153. Cross-mission consequences. Carry verified outcomes into Short Fuse on successful career extraction. Isolate contracts and retries.
-- [ ] 154. Replayability and balance. Compare matched runs, failures, tradeoffs, reports and player understanding. Separate automated evidence from human testing.
+- [x] 154. Scripted replayability and balance. Compare matched runs, failures, tradeoffs and reports. [Human validation](docs/step154/README.md#human-checks-still-open) remains open through Step 158.
 
 ### Remaining operations
 
@@ -691,5 +691,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase12-paper-trail` | Steps 149 | Added local worker countersignatures and supervisor interviews. Physical custody, co-operation, misconduct and the number of independent sources change what can be verified. Chromium passed both contacts, refusal, witness, control and stand-down checks. |
 | `feature/phase12-paper-trail` | Steps 150 / 151 | Customs can redirect the real courier. Manual lockdown can force a drop. Connected exports under alert require verification and a lost signing worker reopens the case. Tested real pickup, lockdown release, interference, fallback, custody, changed conditions and mission complications. Full route timing and human assessment remain open. |
 | `feature/phase12-paper-trail` | Steps 152 / 153 | Added a 60-second powered freight gate with continuous permission checks and X fallback. The actual exit is recorded. Audit traces and lockdowns bring patrols forward in Short Fuse. Corroborated intelligence can mark a post. Chromium passed rescue, gate expiry, outage, campaign, contract isolation and backup checks. No new save fields. |
+| `feature/phase12-paper-trail` | Steps 154 | Recorded [50 matched scripted attempts](docs/step154/README.md) across five strategies. 42 extractions, six losses, one stalled return and one escort timeout. Verified offline playback, all 20 route pairings, 25 regression scripts and matched guard posts. Fixed safe clerk handoff and checked it separately. Human comparisons remain open. PR #110 is separate from the deployed Step 145 release. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
