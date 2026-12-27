@@ -27,7 +27,9 @@ with sync_playwright() as runner:
       }
       let b=start();
       for(const s of b.stations.values()){
-        stand(s);check(!solid.some(o=>touches(p.x,p.y,o,14)),rooms[s.zone][4]+' blocked')
+        stand(s);
+        check(!interactionList().some(a=>a.id==='tipBench'||a.id==='rollBench'),'wired station left behind');
+        check(!solid.some(o=>touches(p.x,p.y,o,14)),rooms[s.zone][4]+' blocked')
       }
       stand(b.admin);p.badges.add('Terminal');manifest.fix=pos(p);use(4);
       check(!exitZone,'tag used as evidence');

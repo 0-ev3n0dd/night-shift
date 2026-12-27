@@ -12649,7 +12649,9 @@ function pullBody(oldX,oldY){
 // Lock the wheels before raising a worktop. The base remains in place,
 // so a guard beside the bench cannot be swept into a wall by the hinge.
 function worktopReady(b){
- return b?.r.cart&&!b.r.ruined&&!b.turn&&b.ny*cos(p.a)-b.nx*sin(p.a)>.78&&
+ // Wired records stations stay attached to their feed in Paper Trail.
+ // Other operations keep the ordinary movable worktops.
+ return b?.r.cart&&!stats.branch?.stations?.has(b.r)&&!b.r.ruined&&!b.turn&&b.ny*cos(p.a)-b.nx*sin(p.a)>.78&&
   ((b.nx?p.x:p.y)-b.face)*(b.nx||b.ny)<=35
 }
 function startWorktop(r,rolling){
