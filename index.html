@@ -2137,6 +2137,9 @@ function serviceRecord(data){
   clean[key]=Number.isSafeInteger(value)&&value>=0?value:0
  }
  clean.income=Number.isSafeInteger(data?.income)?data.income:0;
+ const injury=data?.injury;
+ if(['arm','leg','torso'].includes(injury?.zone)&&Number.isInteger(injury.points)&&injury.points>0)
+  clean.injury={zone:injury.zone,points:min(18,injury.points)};
  return clean
 }
 let career=serviceRecord();
@@ -3716,6 +3719,37 @@ function showTrial(){
 function contractFee(){
  return [300,420,560][difficulty]+[0,50,50,120][op]
 }
+function carryInjury(){
+ const wound=career.injury;
+ if(!activeOperator||!wound)return;
+ p.hp-=wound.points;
+ p.injuries={arm:0,leg:0,torso:0};
+ p.injuries[wound.zone]=wound.points;
+ p.lastWound={zone:wound.zone,time:-10}
+}
+function recoveryStatus(){
+ const injury=career.injury;
+ return injury?injury.zone.toUpperCase()+' RECOVERY   /   '+(100-injury.points)+' HP':'FIT FOR DUTY'
+}
+function aftercare(won){
+ // The most affected body region remains sore. The next mission starts
+ // stabilized. Field treatment and a clean run both reduce the carryover.
+ const zone=['arm','leg','torso'].sort((a,b)=>(p.injuries?.[b]||0)-(p.injuries?.[a]||0))[0];
+ const points=min(18,Math.floor((p.injuries?.[zone]||0)*.45));
+ career.injury=points>=3?{zone,points}:null;
+ if(won||p.hp>0)return;
+ // One exposed, purchased accessory is left behind. Replace it with
+ // the issued equivalent across presets. Core weapons are insured.
+ for(const row of [6,2,3,4]){
+  const value=kit[row];
+  if(!costs[row][value]||!purchases.owned.delete(stockCode(row,value)))continue;
+  for(const config of presets)if(config?.[row]===value)config[row]=initialKit[row];
+  kit=presets[activePreset].slice();
+  saveIssuedKit();
+  stats.invoice.lost=gearOptions[row][value+1];
+  break
+ }
+}
 function settleContract(won){
  const conduct=conductReport();
  const pay=won?contractFee():0;
@@ -3731,7 +3765,8 @@ function settleContract(won){
  const costs=min(balance()+gross,operating+fines);
  const net=gross-costs;
  career.income+=net;
- stats.invoice={pay,extra,costs,net,after:balance(),fines,operating}
+ stats.invoice={pay,extra,costs,net,after:balance(),fines,operating};
+ aftercare(won)
 }
 function finish(won){capture(true);
  if(!training&&!stats.recorded){
@@ -4918,6 +4953,7 @@ function reset(destination='mission'){
   job=null;security={cameras:[],offline:true,exposure:0};
   setupRange();return
  }
+ if(destination==='mission')carryInjury();
  installLayout(destination!=='boot');installFixtures();
  if(playtesting&&destination==='mission'){
   document.querySelector('#trial form').reset();startTrial()
@@ -12873,7 +12909,7 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
       line(k*9,-6,-k*6,9,coat,2.7);
       box(k*7-2,4,4,2,edge)
      }
-     box(-6,-2,12,7,dark);label('01',0,2,5.6,'#f5e8c3');
+     box(-6,-2,12,7,dark);label('0'+(activeOperator+1),0,2,5.6,'#f5e8c3');
      return
     }
     if(own&&kit[5]===2){
@@ -12896,7 +12932,7 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
      box(-6,2+j*3,12,2,'#202827');box(-6,2+j*3,12,.65,edge)
     }
     if(own){
-     box(-7,-3,14,8,'#10191a');label('01',0,2.6,6,'#f5e8c3');
+     box(-7,-3,14,8,'#10191a');label('0'+(activeOperator+1),0,2.6,6,'#f5e8c3');
      box(10,-6,3.5,10,dark);box(11,-13,1,10,dark);box(11,-5,1.5,1.5,gold)
     }else if(front){
      for(const x of [-6,-1,4]){
@@ -13976,6 +14012,16 @@ function useStation(i){
  if(i===1){mode('ready');openGear(true)}
  if(i===2)mode('rangeDesk')
 }
+function saveIssuedKit(){
+  // Write the four slots and equipped index together. Keep the old key
+  // as a best-effort mirror for builds that only understand one kit.
+  try{
+   localStorage.setItem(operatorKey(presetKey),JSON.stringify({active:activePreset,slots:presets,uniforms:uniformSlots,
+    market:{spent:purchases.spent,owned:[...purchases.owned]}}));
+   presetStorage=true;
+   try{localStorage.setItem(operatorKey('nightshift.gear.v1'),JSON.stringify(kit.slice(0,pocketMaskIndex)))}catch{}
+  }catch{presetStorage=false;stored=false}
+}
 function closeArmory(save){
  if(save){
   const {order,total}=orderCost();
@@ -13985,15 +14031,8 @@ function closeArmory(save){
   if(presetDrafts){presets=presetDrafts;uniformSlots=uniformDrafts}
   activePreset=selectedPreset;
   presets[activePreset]=kit.slice();
-  // Write the four slots and equipped index together. Keep the old key
-  // as a best-effort mirror for builds that only understand one kit.
-  try{
-   localStorage.setItem(operatorKey(presetKey),JSON.stringify({active:activePreset,slots:presets,uniforms:uniformSlots,
-    market:{spent:purchases.spent,owned:[...purchases.owned]}}));
-   presetStorage=true;
-   hubMessage=total?'PURCHASED   /   '+total+' CR   /   '+balance()+' LEFT':'PRESET 0'+(activePreset+1)+' EQUIPPED';
-   try{localStorage.setItem(operatorKey('nightshift.gear.v1'),JSON.stringify(kit.slice(0,pocketMaskIndex)))}catch{}
-  }catch{presetStorage=false;hubMessage='SESSION KIT ONLY'}
+  saveIssuedKit();
+  hubMessage=!presetStorage?'SESSION KIT ONLY':total?'PURCHASED   /   '+total+' CR   /   '+balance()+' LEFT':'PRESET 0'+(activePreset+1)+' EQUIPPED'
  }else{kit=kitBackup;selectedPreset=activePreset;hubMessage='CHANGES DISCARDED'}
  presetDrafts=uniformDrafts=null;
  const resume=insideRange();
@@ -15118,7 +15157,7 @@ function drawGear(){
  }
  const left=618;
  if(outfit){
-  label('OPERATOR   /   01',left,78,14,gold,'left');
+  label('OPERATOR   /   0'+(activeOperator+1),left,78,14,gold,'left');
   label(uniforms[style].name.toUpperCase(),left,118,31,white,'left','Arial');
   label('PRESET   0'+(selectedPreset+1),1100,118,14,mint,'right');
  }else{
@@ -15788,11 +15827,15 @@ function conductPanel(x){
   const bottom=193+(op===0?58:0)+(penalties?42+29*penalties:0);
   const footer=crossfire||r.prior?45+(crossfire?24:0)+(r.prior?24:0):0;
   const bill=stats.invoice;
-  if(bill)c.scale(1,min(1,548/(bottom+footer+154)));
+  const status=bill&&[career.injury?recoveryStatus():'',bill.lost?'LOST   '+bill.lost.toUpperCase():''].filter(Boolean).join('   ·   ');
+  const extra=status?26:0;
+  if(bill)c.scale(1,min(1,548/(bottom+footer+154+extra)));
   box(0,0,w,bottom+footer,'#06121cf5');box(0,0,w,3,accent);
   if(bill){
    const top=bottom+footer+9,ink=bill.net<0?red:teal;
-   box(0,top,w,143,'#081923f7');box(0,top,w,2,ink);
+   box(0,top,w,143+extra,'#081923f7');
+   if(status)mapText(status,22,top+149,13,w-44,gold);
+   box(0,top,w,2,ink);
    label('CONTRACT',22,top+24,15,white,'left');
    label((bill.net>0?'+':'')+bill.net+' CR',right,top+24,19,ink,'right');
    const lines=[['Mission pay',bill.pay],['Bonuses',bill.extra],
@@ -15952,7 +15995,8 @@ function uiDraw(now){
    option('0'+(i+1)+(i?'     CAREER':'     UNRESTRICTED'),246+i*64,()=>switchOperator(i),i===activeOperator?'ACTIVE':'',400)
   }
   option('BACK',519,back,'',400);
-  mono(selection===0?'FULL ARMORY ACCESS':selection<operatorCount?'EARN CREDITS AND UNLOCK GEAR':'',0,468,13,teal);
+  mono(selection===0?'FULL ARMORY ACCESS':selection<operatorCount?'EARN CREDITS AND UNLOCK GEAR':'',0,459,13,teal);
+  if(selection>0&&selection<operatorCount)mono('DOWNED   /   RISK ONE TOOL OR ATTACHMENT',0,485,13,gold);
   const id=selection<operatorCount?selection:activeOperator;
   const data=id===activeOperator?{career}:operatorSlots[id]||rosterRecord(id);
   const service=serviceRecord(data.career);
@@ -15977,7 +16021,10 @@ function uiDraw(now){
  if(selection<ops.length)missionPreview(end-426,176,selection)
  }else if(state==='brief'){
  let m=ops[op];mono('OPERATION  '+m[1],0,121,15,gold);big(m[0],180);
- if(activeOperator)mono('BASE PAY   /   '+contractFee()+' CR',end-210,121,15,teal);
+ if(activeOperator){
+  mono('BASE PAY   /   '+contractFee()+' CR',end-210,121,15,teal);
+  mono(recoveryStatus(),end-280,152,14,career.injury?gold:teal)
+ }
  mapText(m[2],1,247,14,496,white,'left',font);mapText(m[3],1,281,14,496,teal,'left',font);
  const site=siteNames(layoutPlan);
  mono(['CASE   /   '+site,'DISARM   /   '+site,'RELAY   /   '+site,'CLEAR ALL SECTORS'][op],1,317,14);
