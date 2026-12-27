@@ -198,7 +198,25 @@ LONG_RUN = """
 """
 
 
-def transition_script(missions, long_session=False):
+# The mission timings are finalized before a fresh Security desk scenario.
+# The exported file and windowed test use the same display sequence.
+DISPLAY_RUN = """
+   const displays=DISPLAY_FN;
+   results.displays=await displays();
+   check();
+   for(const [id,label] of [['mission','Desk view'],['afterMap','Back from map'],['afterCCTV','Back from CCTV']]){
+    const data=results.displays.frameMs[id];
+    if(!data||data.samples!==(id==='mission'?84:10))throw Error('Missing '+label+' frames');
+    const row=table.tBodies[0].insertRow();
+    for(const value of [label,data.samples,data.median,data.p95])
+     row.insertCell().textContent=value
+   }
+   heading.textContent='Combat and display check';
+   message.textContent='The first four rows cover 90 seconds of combat. The last three measure mission frames at Security, including the first frame after each map and camera check. Times are in milliseconds. A value of 500 means 500 ms or longer.';
+"""
+
+
+def transition_script(missions, long_session=False, displays=False):
     from session import INIT
     from transitions import CYCLE, STAGES
 
@@ -206,11 +224,16 @@ def transition_script(missions, long_session=False):
     if missions:
         from loading import PROFILE
         script = MISSION_RUN.replace('PROFILE_FN', PROFILE).replace('STAGES_FN', STAGES)
+    if displays:
+        from repeated_views import CYCLE as DISPLAY_CYCLE
+        script += DISPLAY_RUN.replace('DISPLAY_FN', DISPLAY_CYCLE)
     code = script.replace('INIT_FN', INIT).replace('CYCLE_FN', CYCLE)
     return code.replace('BUILD_HASH', sha256(GAME.read_bytes()).hexdigest())
 
 
-def export(path, transitions=False, missions=False, long_session=False):
+def export(path, transitions=False, missions=False, long_session=False, displays=False):
+    if displays:
+        long_session = True
     if path.exists():
         raise FileExistsError(path)
     html = GAME.read_text()
@@ -223,6 +246,9 @@ def export(path, transitions=False, missions=False, long_session=False):
         if long_session:
             title = '90-second frame check'
             details = 'Compare the first minute with the last 30 seconds in a rainy firefight. Night vision switches every 15 seconds.'
+            if displays:
+                title = 'Combat and display check'
+                details += ' Then the game checks 20 returns from the map and CCTV at Security.'
             columns = ['Period', 'Frames', 'Median', 'p95']
         elif missions:
             title = 'Mission and combat check'
@@ -253,7 +279,7 @@ def export(path, transitions=False, missions=False, long_session=False):
  last=weather=0;''')
     before = before.replace("<script>\n'use strict';", panel + "<script>\n'use strict';" + startup)
     # Insert after the game markup so its original button remains first.
-    script = (transition_script(missions, long_session) if transitions or missions or long_session else
+    script = (transition_script(missions, long_session, displays) if transitions or missions or long_session else
               SCENES.replace('SETUP_FN', SETUP).replace('DRIVE_FN', DRIVE))
     code = run.replace('SCENES_FN', script)
     html = (before + code + after).replace('localStorage.', 'benchmarkStore.')
@@ -267,5 +293,6 @@ if __name__ == '__main__':
     modes.add_argument('--missions', action='store_true', help='Measure four deployments and sustained combat')
     modes.add_argument('--transitions', action='store_true', help='Run three audio-enabled combat and hub loops')
     modes.add_argument('--long-session', action='store_true', help='Measure 90 seconds of real refresh intervals')
+    modes.add_argument('--displays', action='store_true', help='Run 90 seconds of combat then 20 display returns')
     args = parser.parse_args()
-    export(args.output, args.transitions, args.missions, args.long_session)
+    export(args.output, args.transitions, args.missions, args.long_session, args.displays)

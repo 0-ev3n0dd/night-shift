@@ -33,6 +33,9 @@ td{width:36.5%;white-space:pre-wrap}
 h3{margin:0;font-size:22px}
 #stamp,.runTitle,#place{font:bold 13px/1.5 Consolas,monospace}
 #stamp{color:#e1eff5}
+#returnMode{color:var(--mint);font-weight:bold;font-size:14px;cursor:pointer}
+#returnMode input{accent-color:var(--mint);vertical-align:middle;width:17px;height:17px}
+#returnMode[hidden]{display:none}
 #trace{display:block;width:100%;height:auto;cursor:crosshair}
 #plan{position:relative;border:1px solid #456072;background:#07131d}
 #place{position:absolute;pointer-events:none;top:6px;left:6px;background:#05121af5;padding:3px 10px}
@@ -49,7 +52,7 @@ h3{margin:0;font-size:22px}
 #review :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <main>
-<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 90</header>
+<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 95</header>
 <section>
 <small>01 &nbsp; / &nbsp; TWO RUNS</small>
 <h1>Is the detour worth it?</h1>
@@ -67,6 +70,7 @@ h3{margin:0;font-size:22px}
 <div id="review" hidden>
  <div class="routeHead">
   <h3>Route comparison</h3>
+  <label id="returnMode" hidden><input type="checkbox"> Compare return paths</label>
   <output id="stamp" for="cursor"></output>
  </div>
  <div id="plan">
@@ -75,7 +79,7 @@ h3{margin:0;font-size:22px}
  </div>
  <input type="range" id="cursor" aria-label="Elapsed time for both runs" min="0" step="0.01">
  <div class="runGrid"></div>
- <p class="key">Drag the time bar or choose an event to compare both runs at the same time. S marks the start, + the side assignment and X extraction. Red dots mark door stops. Point at a room for its name. Lines connect sampled positions.</p>
+ <p class="key">Drag the time bar or choose an event to compare both runs at the same time. S marks the start, + the side assignment and X extraction. Red dots mark door stops. For matched extractions, compare return paths to start both clocks when extraction opens. Point at a room for its name. Lines connect sampled positions.</p>
 </div>
 <table hidden>
 <thead><tr><th>MEASURE</th><th>RUN 1</th><th>RUN 2</th></tr></thead>
@@ -96,7 +100,7 @@ function rankTime(r){
  const margin=Math.abs(r.limit-r.elapsed).toFixed(2);
  return seconds(r.limit)+' · '+(r.criteria.pace?'met':'missed')+(+margin?' by '+margin+' s':'')
 }
-function comparison(a,b){
+function planDifference(a,b){
  const same=['operation','difficulty','sites','entry','exit','room','task','field','shift']
   .every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
  if(!same)return 'The mission plans differ. Compare individual events.';
@@ -109,6 +113,12 @@ function comparison(a,b){
   }
   if(differences.length)return 'Different '+differences.join(', ')+'. Compare individual events.'
  }
+ return ''
+}
+function comparison(a,b){
+ const difference=planDifference(a,b);
+ if(difference)return difference;
+ const detailed=a.version>=85&&b.version>=85;
  if(a.outcome!=='won'||b.outcome!=='won')return 'At least one run is incomplete. Compare progress and door stops.';
  const delta=d=>d===0?'the same time':Math.abs(d).toFixed(2)+ ' seconds '+(d>0?'longer':'less');
  const note=detailed?'':' Older reports cannot verify the full layout or kit.';
@@ -133,6 +143,11 @@ function slowest(r,phase){
   '\nSimulation '+row.simulationMs+' ms · scene '+row.sceneMs+' ms'+
   '\nBetween callbacks '+row.betweenMs+' ms'
 }
+function stopLabel(d){
+ const cause=d.reason==='braced'?'Guard braced door':d.reason==='open'?'Ease open stopped':
+  d.reason==='shut'?'Ease shut stopped':'Door stop · '+seconds(d.seconds);
+ return cause+(d.operator?' · in swing':'')
+}
 const fields=[
  ['Mission',r=>r.operation+' · '+r.difficulty],
  ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
@@ -147,9 +162,10 @@ const fields=[
  ['Case alarm',r=>r.shift?r.pulses+' chirps'+(r.tagSilenced?' · silenced':''):'—'],
  ['Map open',r=>seconds(r.mapSeconds)],
  ['Map checks',r=>r.route?String(r.route.opens):'—'],
- ['Door stops',r=>r.blocks.map(d=>d.room+' · '+seconds(d.seconds)+(d.operator?' · in swing':'')).join('\n')||'None'],
+ ['Door stops',r=>r.blocks.map(d=>d.room+' · '+stopLabel(d)).join('\n')||'None'],
  ...[['Frame interval','all'],['First minute','first'],['After one minute','later'],
   ['Mission view','mission'],['Tactical map','map'],['Security feeds','CCTV'],['First frame back','resume'],
+  ['Back from map','afterMap'],['Back from CCTV','afterCCTV'],
   ['Night vision','night'],['Rain front','rain'],['Gunfire','gunfire']]
    .map(([label,key])=>[label+' · median / p95',r=>pacing(r,key),key]),
  ['Longest interval',r=>r.resources?r.resources.worstMs+' ms':'—','resources'],
@@ -167,6 +183,7 @@ const fields=[
 const review=document.querySelector('#review'),trace=document.querySelector('#trace');
 const cursor=document.querySelector('#cursor'),place=document.querySelector('#place');
 const grid=document.querySelector('.runGrid'),stamp=document.querySelector('#stamp');
+const returnMode=document.querySelector('#returnMode'),align=returnMode.querySelector('input');
 function validRoute(r){
  const path=r.route;
  if(!path||path.width!==12000||path.height!==6800||r.elapsed<0)return false;
@@ -181,6 +198,8 @@ function validRoute(r){
   points[0][0]===0&&points.at(-1)[0]===r.elapsed&&
   Number.isSafeInteger(path.opens)&&bounded(checks,128)&&checks.length===Math.min(path.opens,128)&&
   checks.every(a=>position(a)&&coord(a[3],r.elapsed+.01))&&
+  (r.version===90||bounded(path.returns,128)&&path.returns.every(a=>position(a)&&
+   ['map','CCTV'].includes(a[3])&&Number.isSafeInteger(a[4])&&a[4]>=0))&&
   bounded(actions,4)&&actions.every(a=>position(a)&&['A','B','+','X'].includes(a[3]))&&
   bounded(r.blocks,40)&&r.blocks.every(d=>d&&position([d.start,d.x,d.y])&&coord(d.seconds,r.elapsed+.01))
 }
@@ -192,15 +211,51 @@ function routeEvents(r){
  const labels={A:'Objective A',B:'Objective B','+':'Site completed',X:'Extracted'};
  const events=route.actions.map(([t,x,y,id])=>({t,x,y,id,title:labels[id]}));
  for(const [t,x,y,d] of route.checks)events.push({t,x,y,id:'?',title:'Map · '+seconds(d)});
- for(const d of r.blocks)events.push({t:d.start,x:d.x,y:d.y,id:'!',title:'Door stop · '+seconds(d.seconds)});
+ for(const d of r.blocks)events.push({t:d.start,x:d.x,y:d.y,id:'!',
+  title:stopLabel(d)});
+ if(r.version===95)for(const [t,x,y,view,ms] of route.returns)
+  events.push({t,x,y,id:'?',title:'Back from '+view+' · '+ms+' ms'});
  return events.sort((a,b)=>a.t-b.t)
 }
+// Return clocks start at different mission times. Interpolate the boundary
+// between position samples and keep the original report intact for full review.
+function returnPath(report){
+ const start=report.extractionStart,points=report.route.points;
+ const first=points.findIndex(([t])=>t>=start);
+ const [t,x,y]=points[first],[prev,u,v]=points[first-1]||points[first];
+ const f=t>prev?(start-prev)/(t-prev):0;
+ const relative=at=>+(at-start).toFixed(2);
+ const tail=[[0,u+(x-u)*f,v+(y-v)*f]];
+ for(let i=first;i<points.length;i++){
+  const [at,a,b]=points[i];
+  if(at>start)tail.push([relative(at),a,b])
+ }
+ const events=routeEvents(report).filter(e=>e.t>=start&&!(e.t===start&&['A','B'].includes(e.id))).map(e=>({...e,t:relative(e.t)}));
+ return {points:tail,events,elapsed:returnTime(report)}
+}
+// Frame both complete paths once so scrubbing never moves the floor plan.
+function returnBounds(paths,width,height){
+ const points=paths.flatMap(path=>path.points);
+ const xs=points.map(p=>p[1]),ys=points.map(p=>p[2]);
+ const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
+ const z=Math.max(trace.width/width,Math.min(1,(trace.width-180)/(r-l||1),840/(b-t||1)));
+ const h=Math.min(1020,Math.max(560,Math.ceil((b-t)*z+180)));
+ const left=Math.min(width*z-trace.width,Math.max(0,((l+r)*z-trace.width)/2));
+ const top=Math.min(height*z-h,Math.max(0,((t+b)*z-h)/2));
+ return {left,top,z,h}
+}
 function routeReview(reports){
- if(!reports.every(r=>r.version===90))return;
+ if(!reports.every(r=>r.version>=90))return;
  if(JSON.stringify(reports[0].route.rooms)!==JSON.stringify(reports[1].route.rooms))return;
  const {rooms,width,height}=reports[0].route;
  const nameAt=(x,y)=>rooms.find(([l,t,r,b])=>l<=x&&x<r&&t<=y&&y<b)?.[4]||'YARD';
- const end=Math.max(...reports.map(r=>r.elapsed));
+ const canAlign=!planDifference(...reports)&&reports.every(r=>r.outcome==='won'&&returnTime(r)!==null);
+ returnMode.hidden=!canAlign;
+ align.onchange=()=>{grid.replaceChildren();routeReview(reports)};
+ const returning=canAlign&&align.checked;
+ const paths=reports.map(r=>returning?returnPath(r):{points:r.route.points,events:routeEvents(r),elapsed:r.elapsed});
+ const end=Math.max(...paths.map(path=>path.elapsed));
+ cursor.setAttribute('aria-label',returning?'Seconds since extraction opened for both runs':'Elapsed time for both runs');
  cursor.max=String(end);
  cursor.value=String(end);
  cursor.disabled=end===0;
@@ -208,50 +263,57 @@ function routeReview(reports){
   const panel=document.createElement('div'),title=document.createElement('div');
   const check=document.createElement('input'),label=document.createElement('label');
   const status=document.createElement('span'),select=document.createElement('select');
-  const color=i?'#ffc354':'#72ecd2',events=routeEvents(report);
+  const color=i?'#ffc354':'#72ecd2';
+  const {events,elapsed,points}=paths[i];
   panel.style.setProperty('--ink',color);
   title.className='runTitle';check.type='checkbox';check.checked=true;
-  label.append(check,'RUN '+(i+1));title.append(label,status);
+  label.append(check,'RUN '+(i+1)+(Number.isFinite(report.completed)?' · SITE DONE':''));title.append(label,status);
   select.setAttribute('aria-label','Jump to event in run '+(i+1));
   select.add(new Option('Jump to event…',''));
-  select.add(new Option('0:00   ·   Entry','0'));
+  select.add(new Option(returning?'0:00   ·   Extraction open':'0:00   ·   Entry','0'));
   for(const e of events){
    select.add(new Option(routeTime(e.t)+'   ·   '+e.title+'   /   '+nameAt(e.x,e.y),String(e.t)))
   }
-  select.add(new Option(routeTime(report.elapsed)+'   ·   End of run',String(report.elapsed)));
+  select.add(new Option(routeTime(elapsed)+'   ·   End of run',String(elapsed)));
   panel.append(title,select);
   if(report.route.opens>128){
    const note=document.createElement('p');note.className='key';
    note.textContent='Showing the first 128 map checks.';panel.append(note)
   }
   grid.append(panel);
-  return {report,events,status,check,select,color}
+  if(report.version===95&&report.frameMs?.resume?.samples>128){
+   const note=document.createElement('p');note.className='key';
+   note.textContent='Showing the first 128 returns from tactical displays.';panel.append(note)
+  }
+  return {points,elapsed,events,status,check,select,color}
  });
- const c=trace.getContext('2d'),z=trace.width/width;
+ const {left,top,z,h}=returning?returnBounds(paths,width,height):{left:0,top:0,z:trace.width/width,h:1020};
+ trace.height=h;
+ const c=trace.getContext('2d');
  const dot=(x,y,size,ink)=>{
   c.beginPath();c.arc(x*z,y*z,size,0,2*Math.PI);c.fillStyle=ink;c.fill()
  };
  function draw(){
   const at=Number(cursor.value);
-  stamp.textContent=routeTime(at)+'  /  '+routeTime(end);
+  stamp.textContent=(returning?'RETURN  +':'')+routeTime(at)+'  /  '+routeTime(end);
   cursor.setAttribute('aria-valuetext',stamp.textContent);
   c.clearRect(0,0,trace.width,trace.height);
   c.fillStyle='#102433';
   for(let i=0;i<trace.width;i+=60)c.fillRect(i,0,1,trace.height);
   for(let i=0;i<trace.height;i+=60)c.fillRect(0,i,trace.width,1);
+  c.save();c.translate(-left,-top);
   c.lineWidth=2;c.strokeStyle='#547083';c.fillStyle='#1b3343';
   for(const [x,y,X,Y] of rooms){
    c.fillRect(x*z,y*z,(X-x)*z,(Y-y)*z);c.strokeRect(x*z,y*z,(X-x)*z,(Y-y)*z)
   }
   const heads=[],marks=[],starts=new Set();
   for(const [i,run] of runs.entries()){
-   const {report:r,events,color,status,check}=run;
-   const points=r.route.points;
+   const {points,elapsed,events,color,status,check}=run;
    const index=points.findIndex(([t])=>t>at);
    const stop=index<0?points.length:index;
    const [t,x,y]=points[stop-1],[next,X,Y]=points[stop]||points[stop-1];
    const f=next>t?(at-t)/(next-t):0,u=x+(X-x)*f,v=y+(Y-y)*f;
-   status.textContent=(at>=r.elapsed?routeTime(r.elapsed)+' END   /   ':'')+nameAt(u,v);
+   status.textContent=(at>=elapsed?routeTime(elapsed)+' END   /   ':'')+nameAt(u,v);
    if(!check.checked)continue;
    c.lineWidth=i?7:9;c.lineJoin='round';c.strokeStyle=color;
    if(i)c.setLineDash([18,12]);
@@ -273,23 +335,28 @@ function routeReview(reports){
    c.beginPath();c.arc(u*z,v*z,16,0,2*Math.PI);c.stroke();
    dot(u,v,8,'#091722');dot(u,v,5,color)
   }
-  const used=heads.map(({u,v})=>[u*z,v*z]);
+  const used=heads.map(({u,v})=>[u*z,v*z]),exits=[];
   c.font='bold 24px monospace';c.textAlign='center';c.textBaseline='middle';
   for(const {x,y,color,id} of marks){
    if(id==='?'||id==='!'){
     dot(x,y,9,'#07111a');dot(x,y,6,id==='!'?'#ff795b':color);continue
    }
    const a=x*z,b=y*z;
+   if(id==='X'){
+    if(exits.some(([u,v])=>Math.hypot(a-u,b-v)<20))continue;
+    exits.push([a,b])
+   }
    for(const [dx,dy] of [[0,-42],[0,42],[-42,0],[42,0],[-42,42],[42,42]]){
     const px=a+dx,py=b+dy;
-    if(px<19||px>trace.width-19||py<19||py>trace.height-19||
+    if(px<left+19||px>left+trace.width-19||py<top+19||py>top+trace.height-19||
      used.some(([l,t])=>Math.hypot(l-px,t-py)<40))continue;
-    used.push([px,py]);c.lineWidth=2;c.strokeStyle=color;
+    used.push([px,py]);c.lineWidth=2;c.strokeStyle=id==='X'?'#ebf2f5':color;
     c.beginPath();c.moveTo(a,b);c.lineTo(px,py);c.stroke();
     c.fillStyle='#07131d';c.fillRect(px-17,py-17,34,34);
-    c.strokeRect(px-17,py-17,34,34);c.fillStyle=color;c.fillText(id,px,py+1);break
+    c.strokeRect(px-17,py-17,34,34);c.fillStyle=c.strokeStyle;c.fillText(id,px,py+1);break
    }
   }
+  c.restore()
  }
  cursor.oninput=()=>{for(const r of runs)r.select.selectedIndex=0;draw()};
  for(const run of runs){
@@ -303,14 +370,16 @@ function routeReview(reports){
  }
  trace.onpointermove=e=>{
   const box=trace.getBoundingClientRect();
-  place.textContent=nameAt((e.clientX-box.left)*width/box.width,(e.clientY-box.top)*height/box.height);
+  place.textContent=nameAt((left+(e.clientX-box.left)*trace.width/box.width)/z,
+   (top+(e.clientY-box.top)*trace.height/box.height)/z);
   place.hidden=false
  };
  trace.onpointerleave=()=>place.hidden=true;
  review.hidden=false;draw()
 }
 function clearRoutes(){
- review.hidden=place.hidden=true;grid.replaceChildren();
+ review.hidden=place.hidden=returnMode.hidden=true;grid.replaceChildren();
+ align.onchange=null;align.checked=false;
  cursor.oninput=trace.onpointermove=trace.onpointerleave=null;
  trace.getContext('2d').clearRect(0,0,trace.width,trace.height)
 }
@@ -324,10 +393,10 @@ document.querySelector('input[type=file]').onchange=async e=>{
   const reports=await Promise.all(files.map(async file=>{
    if(file.size>100000)throw Error();
    const r=JSON.parse(await file.text());
-   if(![65,67,70,82,85,89,90].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
+   if(![65,67,70,82,85,89,90,95].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
    if(r.version>=85&&(!['zones','access','cameras','kit'].every(k=>Array.isArray(r.start?.[k]))||
       !('holding' in r.start)))throw Error();
-   if(r.version===90&&!validRoute(r))throw Error();
+   if(r.version>=90&&!validRoute(r))throw Error();
    if(r.version<90)delete r.route;
    return r
   }));
