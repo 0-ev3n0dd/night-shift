@@ -3046,13 +3046,15 @@ function noteStall(log,gap,begin){
  if(list.length===5&&gap<=list[4].gapMs)return;
  const row={activeMs:log.elapsed,gapMs:gap,simulationMs:log.updated-log.begin,
   sceneMs:log.end-log.render,callbackMs:log.end-log.begin,betweenMs:begin-log.end,
-  view:log.view,night:log.nightOn,rain:log.raining,gunfire:log.firing,
+  view:log.view,returnFrom:log.returnFrom,night:log.nightOn,rain:log.raining,gunfire:log.firing,
   particles:log.particles,casings:log.casings,voices:log.voices};
  if(list.length===5)list.pop();
  list.push(row);list.sort((a,b)=>b.gapMs-a.gapMs)
 }
 function finishFrameSample(log,view){
- log.end=performance.now();log.view=view;
+ log.end=performance.now();
+ log.returnFrom=view==='mission'&&(log.view==='map'||log.view==='CCTV')?log.view:null;
+ log.view=view;
  log.nightOn=!!goggles;log.raining=!!(squall&&outside(p.x,p.y)&&rainAt(p.x)>0);
  log.firing=!!(shots.length||effects.some(f=>f.flash));
  log.particles=particles.length;log.casings=casings.length;log.voices=activeSounds.size
@@ -3069,9 +3071,17 @@ function recordFrame(now){
   (frameLog.elapsed<60000?frameLog.first:frameLog.later)[bucket]++;
   frameLog.elapsed+=gap;
   frameLog.worst=max(frameLog.worst,gap);
-  if(goggles)frameLog.night[bucket]++;
-  if(squall&&outside(p.x,p.y)&&rainAt(p.x)>0)frameLog.rain[bucket]++;
-  if(shots.length||effects.some(f=>f.flash))frameLog.gunfire[bucket]++
+  // Keyboard state can change between drawing and measuring. Use the
+  // finished sample so fast tactical displays cannot mask world stalls.
+  if(frameLog.end!=null){
+   frameLog[frameLog.view][bucket]++;
+   if(frameLog.view==='mission'){
+    if(frameLog.returnFrom)frameLog.resume[bucket]++;
+    if(frameLog.nightOn)frameLog.night[bucket]++;
+    if(frameLog.raining)frameLog.rain[bucket]++;
+    if(frameLog.firing)frameLog.gunfire[bucket]++
+   }
+  }
  }
  frameLog.last=now;frameLog.begin=begin;frameLog.end=null;
  frameLog.maxVoices=max(frameLog.maxVoices,activeSounds.size);
@@ -3081,9 +3091,10 @@ function recordFrame(now){
  }
  return frameLog
 }
+const timingGroups=['all','night','rain','gunfire','first','later','mission','map','CCTV','resume'];
 function frameReport(){
  const report={};
- for(const key of ['all','night','rain','gunfire','first','later']){
+ for(const key of timingGroups){
   const bins=frameLog[key],n=bins.reduce((a,b)=>a+b,0);
   if(!n)continue;
   function percentile(q){
@@ -3110,8 +3121,8 @@ function resourceReport(){
 }
 function startTrial(){
  frameLog={last:null,end:null,stalls:{first:[],later:[]},elapsed:0,worst:0,maxVoices:0,stopped:0,running:0,
-  first:new Uint32Array(501),later:new Uint32Array(501),all:new Uint32Array(501),night:new Uint32Array(501),
-  rain:new Uint32Array(501),gunfire:new Uint32Array(501)};
+  view:null,returnFrom:null};
+ for(const key of timingGroups)frameLog[key]=new Uint32Array(501);
  // Snapshot the issued kit and the rolled plan before a lock is opened,
  // a camera is disabled or equipment changes hands. Save no profile IDs.
  const start={access:Array.from(layoutPlan.access,([door,kind])=>[doors.indexOf(door),kind]).sort((a,b)=>a[0]-b[0]),
@@ -3137,7 +3148,7 @@ function trialTick(dt,travel){
 }
 function trialReport(form){
  const won=state==='won';
- return {...trial,version:85,frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
+ return {...trial,version:89,frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
   outcome:won?'won':state==='paused'?'in progress':failure||'down',
   rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
@@ -4907,7 +4918,7 @@ function releaseInput(code){
 function mode(s){
  deployQueued=false;
  if(s!=='review')discardReplayFloor();
- if(frameLog)frameLog.last=null;
+ if(frameLog)frameLog.last=frameLog.view=frameLog.returnFrom=null;
  atlas=null;
  using=null;closeWheel();
  if(p){p.dressing=p.care=null;resetInspection()}

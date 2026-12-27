@@ -1,0 +1,185 @@
+frame,view,phase,gap_ms
+1,mission,warmup,134.3
+2,mission,warmup,75.8
+3,mission,warmup,78.8
+4,mission,warmup,80.7
+5,map,display,22.4
+6,map,display,7.8
+7,map,display,16.4
+8,map,display,16.4
+9,map,display,17.1
+10,mission,map return,60.5
+11,mission,following,63.9
+12,mission,following,62.5
+13,mission,following,62.4
+14,CCTV,display,18.8
+15,CCTV,display,14.5
+16,CCTV,display,16.7
+17,CCTV,display,16.9
+18,CCTV,display,16.1
+19,mission,CCTV return,57.9
+20,mission,following,58.5
+21,mission,following,62.4
+22,mission,following,64
+23,CCTV,display,13.6
+24,CCTV,display,10.6
+25,CCTV,display,16.2
+26,CCTV,display,16.9
+27,CCTV,display,16.4
+28,mission,CCTV return,57.5
+29,mission,following,62.4
+30,mission,following,60.3
+31,mission,following,61
+32,map,display,13.2
+33,map,display,12.8
+34,map,display,16.9
+35,map,display,16.1
+36,map,display,17.2
+37,mission,map return,55.6
+38,mission,following,56.5
+39,mission,following,75.8
+40,mission,following,60.9
+41,map,display,10.8
+42,map,display,9.6
+43,map,display,16.6
+44,map,display,16.6
+45,map,display,14.3
+46,mission,map return,59.8
+47,mission,following,61.1
+48,mission,following,62.8
+49,mission,following,57.2
+50,CCTV,display,14.1
+51,CCTV,display,11.3
+52,CCTV,display,16.6
+53,CCTV,display,16.3
+54,CCTV,display,16.8
+55,mission,CCTV return,54.4
+56,mission,following,57.1
+57,mission,following,57.1
+58,mission,following,56.7
+59,CCTV,display,10.3
+60,CCTV,display,14.1
+61,CCTV,display,17.1
+62,CCTV,display,16.1
+63,CCTV,display,16.9
+64,mission,CCTV return,55.7
+65,mission,following,58.6
+66,mission,following,58.8
+67,mission,following,60.1
+68,map,display,10.2
+69,map,display,7.2
+70,map,display,16.3
+71,map,display,16.7
+72,map,display,16.5
+73,mission,map return,57.8
+74,mission,following,59.8
+75,mission,following,56.4
+76,mission,following,57.4
+77,map,display,7.4
+78,map,display,11
+79,map,display,17.1
+80,map,display,16.2
+81,map,display,16.7
+82,mission,map return,56.9
+83,mission,following,57.6
+84,mission,following,57.7
+85,mission,following,69.9
+86,CCTV,display,11.4
+87,CCTV,display,13.4
+88,CCTV,display,16.8
+89,CCTV,display,16.4
+90,CCTV,display,16.4
+91,mission,CCTV return,57.7
+92,mission,following,64.2
+93,mission,following,60.3
+94,mission,following,61.3
+95,CCTV,display,12
+96,CCTV,display,10.9
+97,CCTV,display,17.4
+98,CCTV,display,16.7
+99,CCTV,display,16.3
+100,mission,CCTV return,71.9
+101,mission,following,62
+102,mission,following,58.8
+103,mission,following,58.5
+104,map,display,15.3
+105,map,display,17
+106,map,display,16.5
+107,map,display,16.5
+108,map,display,16.8
+109,mission,map return,56.7
+110,mission,following,63.1
+111,mission,following,66.3
+112,mission,following,69.1
+113,map,display,11.2
+114,map,display,17.3
+115,map,display,16.6
+116,map,display,15.9
+117,map,display,17.6
+118,mission,map return,58.5
+119,mission,following,60.2
+120,mission,following,58.3
+121,mission,following,64.4
+122,CCTV,display,14.2
+123,CCTV,display,10.6
+124,CCTV,display,16.9
+125,CCTV,display,16.1
+126,CCTV,display,17
+127,mission,CCTV return,59.1
+128,mission,following,62.7
+129,mission,following,61.4
+130,mission,following,64.4
+131,CCTV,display,13.5
+132,CCTV,display,9.1
+133,CCTV,display,13.2
+134,CCTV,display,17
+135,CCTV,display,16.3
+136,mission,CCTV return,62
+137,mission,following,62.6
+138,mission,following,65.5
+139,mission,following,61.9
+140,map,display,15.4
+141,map,display,16
+142,map,display,16.9
+143,map,display,15.9
+144,map,display,16.9
+145,mission,map return,59
+146,mission,following,72.1
+147,mission,following,59.4
+148,mission,following,60.1
+149,map,display,16.1
+150,map,display,16.8
+151,map,display,16.7
+152,map,display,16.8
+153,map,display,15.9
+154,mission,map return,60.2
+155,mission,following,82
+156,mission,following,58.4
+157,mission,following,61.4
+158,CCTV,display,13.2
+159,CCTV,display,10.8
+160,CCTV,display,14.3
+161,CCTV,display,16.8
+162,CCTV,display,16.3
+163,mission,CCTV return,56.3
+164,mission,following,64.1
+165,mission,following,77.1
+166,mission,following,61
+167,CCTV,display,13.8
+168,CCTV,display,12.1
+169,CCTV,display,16
+170,CCTV,display,16.7
+171,CCTV,display,16
+172,mission,CCTV return,66.4
+173,mission,following,67.3
+174,mission,following,65.7
+175,mission,following,63.6
+176,map,display,11.8
+177,map,display,9
+178,map,display,16.1
+179,map,display,16.9
+180,map,display,17.3
+181,mission,map return,58.4
+182,mission,following,60.7
+183,mission,following,60.3
+184,mission,following,65.1
