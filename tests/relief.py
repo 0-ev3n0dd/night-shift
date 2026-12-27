@@ -113,11 +113,11 @@ with sync_playwright() as runner:
       for(let i=0;i<4;i++){
         deploy(i);
         const roster=enemies.filter(b=>b.round);
-        check(roster.length===35&&new Set(roster.map(b=>b.round.breakAt)).size===35,'stagger');
+        check(roster.length===37&&new Set(roster.map(b=>b.round.breakAt)).size===37,'stagger');
         let job,rested=false,returned=false;
         for(let j=0;j<30*110;j++){
           update(1/30);
-          check(onDesk()&&enemies.length===38,'staffing');
+          check(onDesk()&&enemies.length===40,'staffing');
           if(relief){
             job??=relief;
             check(time>=schedules[layoutPlan.shift].relief&&job===relief&&readyPost(enemies.find(b=>b.station&&b!==job.cover)),

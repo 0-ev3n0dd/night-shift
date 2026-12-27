@@ -1,4 +1,4 @@
-# Night Shift — Simulation roadmap
+# Night Shift — Development roadmap
 
 > A single mission should be playable 50 times and still produce interesting situations.
 
@@ -6,25 +6,40 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, [Step 95 — Desktop and navigation validation](docs/step95.md)
+**Active phase** — Phase 10, Release preparation
 
-**Deployed** — [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) shipped Steps 90–94 and aimed door handling. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52077318504) succeeded at `54ff249`. The game and launcher from the published commit passed local browser checks. The cloud network denied a direct request to the Pages URL.
+**Deployed** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) shipped Step 95's route, door and display timing tools. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52086050926) succeeded at `780d0fa`.
 
-**In review** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) adds synchronized return paths, manual door stops and separate measurements for the first frame after the map and CCTV. The [desktop and route results](docs/step95.md) cover software rendering and scripted runs.
+**In review** — [PR #102](https://github.com/0-ev3n0dd/night-shift/pull/102) · Steps 96–105 include [characters and gear](docs/step100.md), materials, lighting, effects, menus and [performance validation](docs/step105.md) on `feature/phase6-character-rig`.
 
-**Resume here** — Step 95 remains open. Run the [desktop protocol](docs/step95.md#reproduce) on accelerated hardware and review [matched player routes](docs/step65.md#human-playtest) for all four operations. Check repeated combat spikes, the Short Fuse return, the Paper Trail alarm and interruptions at doors. Hold ranks and extraction timers until those results are available.
+**Phase 7 branch** — [PR #103](https://github.com/0-ev3n0dd/night-shift/pull/103) · Steps 106–110 on `feature/phase7-tactical-depth`, based on #102. See the [field notes and entry comparison](docs/step110.md) for card access, portable cover, guard coordination, grille interactions and route estimates.
 
-Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
-## Five phases and ten systems
+**Phase 8 branch** — [PR #104](https://github.com/0-ev3n0dd/night-shift/pull/104) · Steps 111–115 on `feature/phase8-progression`. See [career rules and checks](docs/step115.md). Operator 01 retains the original rules.
 
-| Phase | Priority | Original systems | Current state |
+**Phase 9 branch** — [PR #105](https://github.com/0-ev3n0dd/night-shift/pull/105) · Steps 116–120 on `feature/phase9-content`. Includes [The Salvage List](docs/step119.md) and separate [procedural contracts](docs/step120.md).
+
+**Phase 10 branch** — [PR #106](https://github.com/0-ev3n0dd/night-shift/pull/106) · Steps 121–125 on `feature/phase10-release`. See [balance](docs/step121/README.md), [accessibility](README.md#accessibility), [operator backups](README.md#operator-backups), [graphics results](docs/step124.md) and [desktop builds](desktop/README.md).
+
+**Resume here** — Step 125 follow-up, validate automatic browser launch on all three platforms and repeat the Linux save transfer on Windows and macOS. Collect accelerated desktop timings at 100% and human routes for all four operations, especially Last Watch. Review PRs #102–106 in order before publishing. This is the end of the numbered implementation plan.
+
+**Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
+
+## Development phases
+
+Phases 1–5 retain the original ten simulation systems and their numbering. Phases 6–10 build on those systems. Later work can proceed while earlier validation remains open.
+
+| Phase | Priority | Focus | Current state |
 | --- | --- | --- | --- |
 | 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | Integration deployed, extensions open |
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–89 deployed, hardware and human validation open |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–95 deployed, hardware and human validation open |
+| 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
+| 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
+| 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 in review |
+| 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 in review |
+| 10. Release preparation | Active | Balance, accessibility, saves, performance and distribution | Steps 121–125 in review, manual testing open |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -169,7 +184,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 92. Phase 5C in-game replay navigation and route review (deployed).
 93. Phase 5C matched navigation and replay regression across 50 Paper Trail runs (deployed).
 94. Phase 5C replay zoom and continuity between route and actor views (deployed).
-95. Phase 5C physical desktop and human navigation validation with the route viewer (in progress, external validation open).
+95. Phase 5C physical desktop and human navigation validation with the route viewer (tools deployed, external validation open).
 
 ## Phase 2 — Sensory simulation
 
@@ -314,9 +329,55 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 Profile performance, improve animation blending, add tools for inspecting perception and collisions, and maintain regression tests. Preserve visual consistency, accessible controls, existing saves and standalone HTML distribution while gradually separating source modules. Use [HANDOFF.md](HANDOFF.md) for technical details and [README.md](README.md) for the build workflow.
 
+## Phase 6 — Production quality overhaul
+
+Keep the original isometric camera. Use a shared articulated character model for operators, guards and civilians. Check proportions, contact and depth at gameplay scale, including crouch, lean, sprint, reload and weapon swaps. Keep hit detection, cover and existing loadouts compatible.
+
+- [x] 96. Character model redesign and anatomical proportions
+- [x] 97. Procedural animation and joint placement
+- [x] 98. Locomotion, foot planting and weight transfer
+- [x] 99. Weapon handling and physical equipment animations
+- [x] 100. Character customization and equipment visualization
+- [x] 101. Environmental textures, materials and asset detail
+- [x] 102. Lighting, shadows and atmospheric effects
+- [x] 103. Ballistic impacts, destruction and particle effects
+- [x] 104. UI, menus and HUD redesign
+- [x] 105. Visual consistency and performance validation
+
+## Phase 7 — Tactical depth
+
+- [x] 106. Electronic locks, keycards and access permissions
+- [x] 107. Movable furniture and improvised barricades
+- [x] 108. Advanced enemy coordination and tactical adaptation
+- [x] 109. Expanded stealth and infiltration methods
+- [x] 110. More dynamic mission planning and intelligence
+
+## Phase 8 — Game progression
+
+- [x] 111. Persistent operator profiles
+- [x] 112. Equipment purchasing and unlocking
+- [x] 113. Mission rewards and operational expenses
+- [x] 114. Persistent injuries and equipment loss
+- [x] 115. Campaign progression and consequences
+
+## Phase 9 — Content expansion
+
+- [x] 116. New environments and facilities
+- [x] 117. Additional factions and enemy archetypes
+- [x] 118. New weapons, attachments and equipment
+- [x] 119. Narrative-driven operations
+- [x] 120. Procedurally generated mission contracts
+
+## Phase 10 — Release preparation
+
+- [x] 121. Comprehensive balancing
+- [x] 122. Accessibility and settings
+- [x] 123. Save management
+- [x] 124. Performance optimization
+- [x] 125. Desktop packaging and distribution
+
 ## Visual development backlog
 
-- [ ] Redesign character models for the operator, guards and civilians. Check proportions, readability at gameplay scale, joint placement, hand contact, slings and gear during every stance and transition.
 - [ ] Explore a possible 3D conversion in a separate prototype. Use one Receiving room, the original isometric camera and rigged characters. Compare cover visibility, animation quality, performance and asset production effort with the current game. Evaluate existing engines and a custom renderer before deciding on a full conversion. The original game remains the active build.
 
 ## Progress log
@@ -511,5 +572,37 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/step90-route-review` | Phase 5C, Step 94 — Zoom continuity in replay | [Checks](docs/step94.md) covered cursor anchoring, dragging, view switches, all 36 entry frames and release of replay resources. The final build reproduced the [50-run log](docs/step93.csv) byte for byte. [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) is open. Physical desktop and human validation remain open. |
 | `feature/step90-route-review` · PR #100 | Door handling follow-up — Aim during controlled swings | Verified wheel and H input, focus, both leans, rifle and pistol alignment, flashlight, reticle, gap clearance and firing on the packed game in Chromium. Automated checks and a visual review at Receiving. Deployed in [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) at `54ff249`. |
 | `feature/step95-validation` · `a828922` | Phase 5C, Step 95 — Desktop and navigation validation | [Checks](docs/step95.md) covered four scripted pairs, five door approaches, six paired combat runs and display returns in Chromium. New tools in [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101). Physical GPU and human runs remain open. |
+| [#101](https://github.com/0-ev3n0dd/night-shift/pull/101) · `780d0fa` | Step 95 deployed. Added the next five phases to the roadmap. | Pages confirmed the build. The published commit's game and launcher matched byte for byte and opened locally in Chromium. Public URL returned 403 from Cloud. Continue with Step 96. |
+| `feature/phase6-character-rig` | Phase 6, Step 96 — Character model redesign and anatomical proportions | Checked 1,089 projected poses and reviewed a [character sheet](tests/character_sheet.py). Weapon, handling, sprint, medical, civilian and rig checks passed locally. Hardware costs still need measurement. Next is Step 97. |
+| `feature/phase6-character-rig` | Phase 6, Step 97 — Procedural animation and joint placement | In Chromium the posture sweep and 200 synthetic reach cases passed. Checked reload and swap order, grip attachment, sprint, vault, treatment and probing. Extreme targets beyond shoulder travel are capped. No hardware validation. Next is Step 98. |
+| `feature/phase6-character-rig` | Phase 6, Step 98 — Locomotion, foot planting and weight transfer | Rechecked world-space boot contact, toe direction and weight transfer from 30 to 144 Hz. Movement, sprint, casing, acoustic, vault, shadow and pose tests passed. Cadence and movement speeds retained. Next is Step 99. |
+| `feature/phase6-character-rig` | Phase 6, Step 99 — Weapon handling and physical equipment animations | Tested gear settling at 60, 120, 144 and 240 Hz, guard magazine contact from eight angles in two stances, sprint, grips, reloads, kit distribution, treatment and restraints. Motion is visual and retains existing handling and controls. Next is Step 100. |
+| `feature/phase6-character-rig` | Phase 6, Step 100 — Character customization and equipment visualization | Verified 120 previews, all four presets, storage fallback, cancellation and existing kit controls. [Comparison and frame costs](docs/step100.md) include slower night and firefight medians. Revisit these in Step 105. Next is Step 101. |
+| `feature/phase6-character-rig` | Phase 6, Step 101 — Environmental textures, materials and asset detail | Matched full floor pixels and startup seed between worker and fallback, including refreshed puddles. Verified 1,620 face and 345,600 roof cases, ten mission cycles, acoustics, partitions and impacts. The new reusable crate sheet occupies 0.18 MiB. Next is Step 102. |
+| `feature/phase6-character-rig` | Phase 6, Step 102 — Lighting, shadows and atmospheric effects | Verified beam falloff, three-light overlap, moving shadows, smoke, outages, ambient changes, night vision and stealth. Two cached beam images require about 0.42 MiB. Recheck frame costs under load in Step 105. Next is Step 103. |
+| `feature/phase6-character-rig` | Phase 6, Step 103 — Ballistic impacts, destruction and particle effects | Verified material scatter, hinge-relative scars, cover destruction, ricochets and tracer timing. Tested the 512-particle transient cap separately from persistent physical fragments. Updated the ammo keyboard check for the new uniform row. Next is Step 104. |
+| `feature/phase6-character-rig` | Phase 6, Step 104 — UI, menus and HUD redesign | Checked menu mouse and keyboard selection at three aspect ratios, all mission previews, HUD, bindings, controls, orders, map, kit and integration. Reviewed the menu, deployment briefing and combat HUD in Chromium. Next is Step 105. |
+| `feature/phase6-character-rig` | Phase 6, Step 105 — Visual consistency and performance validation | Matched the full floor and 42 frames between worker and fallback. Compared 16 paired runs against Step 95. Night vision median gaps rose by 2.45 ms and p95 increased in all four scenes. See [measurements](docs/step105.md). Hardware and human route checks remain open. Next is Step 106. |
+| `feature/phase7-tactical-depth` | Phase 7, Step 106 — Electronic locks, keycards and access permissions | Two existing mission locks use Terminal, Freight or Security readers. Search or restrain guards, then use Interact to release a matching latch. Tested 36 layouts, both sides, wrong cards, non-lethal recovery, interruptions, power, breaching, lockdown, mission reset and training. Checked the field manual and reader prompt in Chromium. Next is Step 107. |
+| `feature/phase7-tactical-depth` | Phase 7, Step 107 — Movable furniture and improvised barricades | 24 marked work tables can move and lock upright. Verified handling at 30, 60 and 144 Hz, bullet height, objective clearance, collision and path updates, replay snapshots, worker parity, a completed replay and ten transition cycles. Wired and oversized desks stay fixed. Next is Step 108. |
+| `feature/phase7-tactical-depth` | Phase 7, Step 108 — Advanced enemy coordination and tactical adaptation | One nearby teammate with independent knowledge can acknowledge a reload or move. Repeated fire makes exposed positions less attractive for six seconds. Verified handoff timing and cancellation, cover reselection, knowledge boundaries, reaction traits, radio, searches, medical decisions and morale. Next is Step 109. |
+| `feature/phase7-tactical-depth` | Phase 7, Step 109 — Expanded stealth and infiltration methods | All twelve grille ends use Interact to amplify actual footsteps or voices or tap the metal. Local investigations follow the acoustic path. Verified both directions, audibility, cancellation, power loss, stereo returns, map mounts and no shared target or training carryover. Next is Step 110. |
+| `feature/phase7-tactical-depth` | Phase 7, Step 110 — More dynamic mission planning and intelligence | Validated distances, known camera proximity, lock and footprint clearance and goal endpoints for 180 approaches across 20 plans. Hover, zoom, compact displays, selection, world state and mission entry checks passed. These estimates cannot anticipate future patrols or outages. Next is Step 111. |
+| `feature/phase8-progression` | Phase 8, Step 111 — Persistent operator profiles | Three local profiles share device options and range standings. Operator 01 retains the original save keys. Checked profile isolation, legacy gear and records, mission results, session fallback, malformed saves, remaps, pause and hub integration. Historical totals cannot be inferred from old best scores. Next is Step 112. |
+| `feature/phase8-progression` | Phase 8, Step 112 — Equipment purchasing and unlocking | Career operators receive 1,200 starting credits. Existing presets remain issued. Checked pricing, single checkout across drafts, duplicate items, denied purchases, cancellation, reload, switching, armory, equipment, controls and hub integration. Next is Step 113. |
+| `feature/phase8-progression` | Phase 8, Step 113 — Mission rewards and operational expenses | Tested earnings, bonus eligibility, resupply, armor, conduct charges, failed runs, retry and replay deduplication, purchases, zero balance recovery, range isolation and persistence. Next is Step 114. |
+| `feature/phase8-progression` | Phase 8, Step 114 — Persistent injuries and equipment loss | Verified serialized arm and leg injuries, stabilization and treatment, gradual recovery, one-item loss with free fallback across presets, retained weapons, clock failures, replay deduplication and unrestricted profile isolation. Next is Step 115. |
+| `feature/phase8-progression` | Phase 8, Step 115 — Campaign progression and consequences | The briefing reflects earlier outcomes. Completed shifts, six recent results, rescue access, post intel and patrol timing persist. Packed Chromium campaign, aftercare, contracts, purchases, profiles, integration, conduct, orders, presets, packing, bindings, menu and replay route checks passed. Human economy testing remains open. Next is Step 116. |
+| `feature/phase9-content` | Phase 9, Step 116 — New environments and facilities | Added Marine Rescue with Triage, VHF Control and Dive Bay. Fixed delayed check-ins, distant relief assignments, blocked swing clearance and alternate supervisor sightlines. Verified 101 rooms, 20 buildings, 31 feeds, 80 deployments, 180 entry routes, four map sizes, patrols, power, doors, worker versus fallback ground and 42 frames, plus a complete mission and replay. Earlier run times use different layouts. Human route tests remain open. Next is Step 117. |
+| `feature/phase9-content` | Phase 9, Step 117 — Additional factions and enemy archetypes | Port Security, Quay Contracting and Harbor Response have distinct uniforms, scout, medic and marksman behaviors. Verified eight rosters, role effects, communication, welfare, morale, character and replay tests. Step 116 comparison matched 640 posts, 224 retreats and 5,936 worker samples. Human readability testing remains open. Next is Step 118. |
+| `feature/phase9-content` | Phase 9, Step 118 — New weapons, attachments and equipment | Added the Finch sidearm, Prism optic and passive hearing protection while retaining previous equipment IDs. Verified armory, campaign purchases, save and reload, seven inspection animations, 144 attachment variants, hearing, mass, casings, rig, controls and packing. Finch uses the existing pistol sample with a pitch adjustment. Human balance review remains open. Next is Step 119. |
+| `feature/phase9-content` | Phase 9, Step 119 — Narrative-driven operations | Verified both charge orders, backup cipher, alert suppression, interrupted transmission, post marking, three endings and save restoration. Chromium campaign, contracts, orders, conduct, menu, aftercare and integration checks passed. Final surrender and initial rescue were staged. Next is Step 120. |
+| `feature/phase9-content` | Phase 9, Step 120 — Procedurally generated mission contracts | Checked 60 deterministic plans and staged retries, settlement and save restoration. Menu, story, campaign, orders, contracts, operators, presets, integration, entry planning, map navigation and mission tests passed. Reviewed the table, briefing and debrief in Chromium. Next is Step 121. |
+| `feature/phase10-release` | Phase 10, Step 121 — Comprehensive balancing | Paper Trail saw 46 extractions in 50 automated runs. Six routes across the other missions repeated with identical outcomes after balancing. Last Watch had a death and a driver stall. Verified 200 plans, 12 pay cases, 180 approaches, mission, career, shop and order tests. Human difficulty checks open. |
+| `feature/phase10-release` | Phase 10, Step 122 — Accessibility and settings | Checked hold and toggle focus, saved options, bad preferences, muted directional captions and distant speech. Bindings, menu, communication, hearing, acoustics, operator, HUD, integration and rendering checks passed. Reviewed the menu and caption in Chromium. Captions summarize guard speech only. |
+| `feature/phase10-release` | Phase 10, Step 123 — Save management | Verified export, preview, reset, cancellation, undo, cross-slot import, file rejection, quota rollback and persistence. Found a late pointer lock could trap menu input. Fixed and tested rapid transitions and delayed deployments. Backups exclude live missions and shared preferences. |
+| `feature/phase10-release` | Phase 10, Step 124 — Performance optimization | At 100% all 42 comparison frames matched Step 123. Reusing the stationary eye mask saves 481 ray casts. At 75% night vision fell from 49.55 to 33.88 ms per frame in cloud Chromium. Verified 16 paired simulations, 215,488 rays, 1,620 architecture edges, shadow, HUD, input, menu and session checks. Physical GPU and full-resolution slow frames remain open. |
+| `feature/phase10-release` | Phase 10, Step 125 — Desktop packaging and distribution | Packaged the game from a094fda for four desktop targets plus standalone HTML. Repeated checksums matched and the Linux server passed real Chromium hub, backup and deployment checks. 29 final regression suites passed. Unsigned builds remain local. Native Windows and macOS launch, automatic browser launch, physical GPU and human routes are unverified. Step 95 remains deployed. |
+| [#106](https://github.com/0-ev3n0dd/night-shift/pull/106) | Step 125 follow-up — save transfer | The extracted Linux launcher from ce65e3c imported a downloaded Operator 03 profile from an independent Chromium origin into Operator 02. The record matched after reload, including the witness lead. Continue native and human validation before a public release. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

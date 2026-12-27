@@ -23,7 +23,7 @@ HOOK = """()=>{
 OVERVIEW = """()=>{
  resize();atlas=null;
  const text=readMap(), buildings=text.filter(t=>facilityNames.includes(t.s));
- if(footprints.length!==facilityNames.length||new Set(facilityNames).size!==19)throw Error('building index');
+ if(footprints.length!==facilityNames.length||new Set(facilityNames).size!==20)throw Error('building index');
  if(buildings.some(t=>t.size<9.99)||text.some(t=>t.s==='ADMIN'||t.s==='V1'))throw Error('detail level');
  for(const marker of [...missionMarkers(),job]){
   const name=facilityNames[facilityAt(marker.x,marker.y)];

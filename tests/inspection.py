@@ -19,7 +19,7 @@ with sync_playwright() as runner:
         window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code}))
       }
       function setup(index=0){
-        kit=[index%4,index%2,1,2,1,1,0,0];reset();mode('live');muted=true;
+        kit=[index%4,index>=4?index-4:0,1,2,1,1,0,0];reset();mode('live');muted=true;
         enemies=[];solid=[];Object.assign(p,{x:1600,y:2300,a:0});
         if(index>=4){switchTo(1);tickGear(2)}
       }
@@ -45,7 +45,7 @@ with sync_playwright() as runner:
         check(!p.checkLift&&!p.checkAge&&count===ammo&&mass===carriedMass(),'lower and preserve mass');
         check(JSON.stringify(weapon.feed)===before&&mag===weapon.feed.inserted&&job===weapon.feed.job,'feed changed')
       }
-      for(let i=0;i<6;i++){
+      for(let i=0;i<arsenal.length;i++){
         setup(i);expend(p);
         for(const hz of [30,60,144])inspect(hz);
         if(i<4){gun.transfer=1;inspect(60)}
@@ -78,4 +78,4 @@ with sync_playwright() as runner:
     }""")
     assert not errors, errors
     browser.close()
-    print("All six inspections, paused reload, clearance, input and feed checks passed.")
+    print("All seven inspections, paused reload, clearance, input and feed checks passed.")

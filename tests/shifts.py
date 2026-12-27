@@ -110,8 +110,8 @@ with sync_playwright() as runner:
           if(shiftJob)check(time>=schedules[layoutPlan.shift].change&&shiftJob.g!==lead&&!shiftJob.g.roll.late,'scheduled arrival')
         }
         check(security.operator!==first&&first.roll&&!first.roll.late&&!detected&&
-          enemies.length===38&&enemies.filter(e=>e.station).length===2&&
-          enemies.filter(e=>e.round).length===35,'roster on operation '+i)
+          enemies.length===40&&enemies.filter(e=>e.station).length===2&&
+          enemies.filter(e=>e.round).length===37,'roster on operation '+i)
       }
     }""")
     browser.close()

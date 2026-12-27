@@ -18,7 +18,7 @@ with sync_playwright() as runner:
       let seed=982;
       Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       op=0;entryIndex=2;pending.length=0;reset();mode('live');muted=true;
-      check(rooms.length===98&&footprints.length===19,'site coverage');
+      check(rooms.length===101&&footprints.length===20,'site coverage');
       check(indoorGroups.every(wing=>wing.length>=3)&&linkedInterior(layoutPlan.access),'indoor routes');
       const reaches=new Set([closestCell(p)]);
       for(const a of reaches)for(const b of a.links)if(!reaches.has(b)&&!blocked(b))reaches.add(b);
@@ -36,11 +36,16 @@ with sync_playwright() as runner:
         if(sitePool[i])accessible(point(...sitePool[i]),'site '+r[4]);
         check(circuits[i].lamps.length===2,'lighting '+r[4])
       }
+      const bay=marine[2];
+      check(marine.every(z=>circuits[z].panel.house===reefer[0]),'marine power');
+      check(enemies.filter(e=>marine.includes(room(e))).length===2,'marine patrol');
+      check(freightJobs.some(j=>j.load.zone===bay&&j.store.zone===bay),'dive equipment');
+      check([0,1,2].every(i=>siteChoices[i].some(list=>list.includes(bay))),'marine objectives');
       for(const j of freightJobs)for(const pad of [j.load,j.store]){
         accessible(pad,'freight');check(dist(pad.stand,pad)===17,'pad offset '+[pad.x,pad.y])
       }
       const panels=fixtures.filter(f=>f.kind==='breaker');
-      check(panels.length===30&&new Set(panels.map(f=>f.house)).size===6,'switchboards');
+      check(panels.length===31&&new Set(panels.map(f=>f.house)).size===6,'switchboards');
       check(panels.flatMap(f=>f.zones).length===rooms.length,'duplicate feed');
       // Guards 0 and 32 must have separate surrender histories.
       const low=enemies.find(e=>e.id===0),high=enemies.find(e=>e.id===32);

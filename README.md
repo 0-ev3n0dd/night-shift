@@ -4,11 +4,43 @@
 
 The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
 
+[Desktop playtest and build instructions](desktop/README.md) · [Current mission balance](docs/step121/README.md) · [Character comparison](docs/step100.md)
+
 [Paper Trail balance assessment](docs/step63/README.md) · [50-run log](docs/step63/runs.csv)
+
+[Operator profiles, career rules and the armory](docs/step115.md) · [Finch, Prism and hearing protection](docs/step118.md)
+
+[The Salvage List](docs/step119.md) links the four career deployments. [Field contracts](docs/step120.md) offer separate jobs and optional bonuses.
+
+## Operator backups
+
+Choose **Operators → Manage Operator** to export the active operator as a JSON file. Back up before moving between browsers or the desktop build. Each stores its own progress locally.
+
+To transfer a career, activate Operator 02 or 03 on the destination first. Choose **Import backup**, compare the two records and confirm the destination. Operator 01 accepts unrestricted files only. A backup includes mission records, campaign and contract progress, injuries, purchases, uniforms and loadouts. Bindings, accessibility settings and range leaderboards stay on each device. Finish a mission before transferring. Live action and replays are temporary.
+
+![Restore preview for an independent career](docs/step123.png)
+
+**Reset operator** takes you to the same review screen. Escape cancels a preview. Undo is available until you leave save management. Keep a downloaded copy for longer-term recovery.
+
+## Display performance
+
+Keep **Render scale** at 100% for the sharpest image. If the game slows down in night vision or firefights, try 85% or 75% in Settings. This also softens text and the HUD. See [performance results](docs/step124.md).
+
+## Accessibility
+
+In **Settings**, choose hold or toggle for focus aim. The setting follows your assigned focus button. Pausing, changing weapons and opening the map drop focus. Hold remains the default.
+
+![Settings and reticle preview](docs/step122.png)
+
+Choose red, cyan, yellow or white and a reticle size of 100%, 125% or 150%. Larger strokes leave the accuracy gap unchanged. Customized reticles add a box on the hold-fire warning. Reduced motion and objective markers are independent.
+
+**Guard captions** summarize nearby calls, with a left or right arrow when the sound is clearly off center. They work while muted. Walls, machinery, hearing impairment and ventilation affect which calls get through. The strip shows one call at a time and clears on pause. These captions cover guard speech only.
 
 ## Dock 09 port map
 
 The west terminal occupies the northwest corner of a continuous 12,000 × 6,800 site. Cross the freight yards to reach the bonded warehouse, labs, motor pool, cold chain, refinery, shipyard and export terminal. Three guard shacks cover the inner roads. The nine yellow deployment markers are starting positions. Other exterior doors also work.
+
+**Marine Rescue** sits between Gate 01 and Impound on the west edge. Triage and VHF Control connect to a Dive Bay with a powered equipment lift. Look for its breaker at South Grid. The annex can hold objectives and a captive, and two guards start their rounds here.
 
 [View the in-game map at full resolution](docs/dock09.png)
 
@@ -57,8 +89,9 @@ Walk north through the striped doorway in the right wing to practice. Walk back 
 
 ### Saved loadouts
 
-Open the armory in the hub or from the free practice wheel. Click a preset or press **1–4** while the armory is open. Your existing kit starts in **01**. Choose **+ Copy Kit** to fill an empty slot with the current preview. Each preset stores both weapons, muzzle, sight, grip, armor, equipment, primary ammunition and which pockets to fill.
+Open the armory in the hub or from the free practice wheel. Click a preset or press **1–4** while the armory is open. Your existing kit starts in **01**. Choose **+ Copy Kit** to fill an empty slot with the current preview. Each preset stores both weapons, muzzle, sight, grip, uniform, armor, equipment, primary ammunition and which pockets to fill.
 
+- Hover over a uniform, armor or equipment choice to preview it on the operator. Select **Ranger**, **Slate**, **Sand** or **Night** in the Uniform row. These colors are cosmetic. The harness, patrol carrier and heavy plates reflect your armor choice.
 - Use the arrow keys or click an option to edit. A gold dot marks a changed preset. Switching slots keeps your pending edits.
 - **Save & Equip** or **Enter** saves all edited slots and equips the highlighted one for training and future deployments.
 - **Cancel** or **Escape** discards all edits from this visit. In free practice your previous weapon and remaining ammunition stay intact.
@@ -78,7 +111,7 @@ Hover over an option in the list to preview the model, load balance and weight d
 Click any of the three vest pouches or two belt pouches below the weapon to leave it empty. Click the **+** in an empty pouch to refill it. Hovering shows how many rounds and grams would change. The totals above the pouches count spares only. Both weapons start loaded.
 
 - Each vest pouch holds one primary magazine or six Forge shells. Magazine bands are teal for Standard, gold for Barrier and coral for Frangible.
-- Each belt pouch holds one P-17 magazine or six Rook rounds. Click the utility item to cycle equipment. Night vision mounts on the helmet.
+- Each belt pouch holds one P-17 or Finch magazine, or six Rook rounds. Click the utility item to cycle equipment. Night vision mounts on the helmet.
 - Empty pouches save weight and can take compatible recovered ammunition. Leave at least one spare for a weapon you plan to reload in practice.
 
 **Save & Equip** saves the arrangement with the preset. **Cancel** discards the edits across all presets. Existing presets start with all five ammo pouches filled.
@@ -326,7 +359,9 @@ Headphones help locate the speaker. Walls muffle calls, and machinery can mask t
 
 ## Patrol checks and reinforcements
 
-Dock 09 has 38 guards. Thirty-five walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
+[Identify patrols and specialists by their equipment and helmets](docs/step117.md).
+
+Dock 09 has 40 guards. Thirty-seven walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
 
 Patrol breaks start becoming available 36 seconds into a mission. Watch for a reserve walking up to a checkpoint. The two guards face each other before the patroller steps away for a 12-second break nearby. The reserve watches the next leg until the patroller walks back and takes over. Both can still spot you and hear disturbances.
 
@@ -383,6 +418,8 @@ If a door says **Step clear of swing**, back up until the leaf passes. **Reverse
 
 **S rank** requires at least 60 HP, finishing under the briefing time and one of the following achievements. Complete either optional objective, rescue the supervisor or finish unseen (Ghost). A win with either the health or time requirement earns A. Other wins earn B. Conduct remains a separate score.
 
+[Dock 09 balance notes](docs/step121/README.md) cover the timed routes. Short Fuse and Open Channel allow extra time for distant objectives. In career play Last Watch pays double the Paper Trail base rate.
+
 ### Paper Trail
 
 The briefing shows which shift is underway. Dispatch can start sooner, a shift handover can already be due or a priority truck can be reversing into the yard. The rank time accounts for the distance from the original case site to extraction. Getting the supervisor out adds a minute to that allowance.
@@ -409,7 +446,7 @@ In the South Yard, listen for the reversing alarm and watch the marked bays. A t
 
 A parked truck gives you temporary cover. When the amber lights come back on, the operator releases cover and the truck is about to leave. You can track it on the map and in replay. The engine can mask quiet footsteps nearby.
 
-In **Paper Trail**, look for 17 unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
+In **Paper Trail**, look for 18 unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
 
 Watch the blue totes to anticipate foot traffic. One worker carries freight from Receiving to Sorting. Sixteen more runs move supplies in the terminal and outlying buildings. Workers collect full totes from gold-striped lifts, walk more slowly under load and return empties from pale-striped lifts. In replay, a gold center marks a loaded tote and a blue center marks an empty one.
 
@@ -435,7 +472,7 @@ Get close, face the supervisor and tap **F** to **Cut ties**. If several actions
 
 The supervisor follows as soon as the ties come off. Tap **F** to have them wait somewhere safe while you get the case. If gunfire makes them stop or you lose contact, return and call **Follow**. Check **Tab** for their orange marker and status. Open doors for them and lead them into the active teal **X** after collecting the case. If they are waiting near the exit, face them and choose **Follow** from the interaction wheel.
 
-Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the 17 workers and guards. A successful rescue earns 20 conduct points.
+Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the 18 workers and guards. A successful rescue earns 20 conduct points.
 
 ### Escorting workers
 
@@ -524,4 +561,3 @@ Use a development branch in the existing workspace. The helper needs Node.js 18 
 5. Open a pull request. Merge into `main` when ready. Check [deployment status](https://github.com/0-ev3n0dd/night-shift/actions) before refreshing the live game.
 
 The draft is local to its workspace. If the underlying game changes after a pull or branch switch, move the old draft to a safe place before running `node dev.mjs edit` again. Reapply any uncommitted edits to the fresh draft.
-

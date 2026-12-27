@@ -55,7 +55,13 @@ with sync_playwright() as runner:
         if(i%2)circuits[7].panel.broken=true;
         else report=null;
         releaseLocks();
-        check(doors.filter(d=>d.access).length===7,'release only extra locks')
+        // Deleting a report only releases temporary locks. Cutting power
+        // at Security also releases both card readers, leaving physical locks.
+        for(const d of doors){
+          const reader=layoutPlan.readers.get(d);
+          const expected=reader&&i%2?null:layoutPlan.access.get(d)||null;
+          check(!d.secured&&d.access===expected,'release by lock type')
+        }
       }
       // Stun an anchor during the reach. No unattended latch may complete.
       {

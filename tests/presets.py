@@ -47,7 +47,7 @@ with sync_playwright() as runner:
     assert run("kit") == legacy + [0]
     key("2")
     assert run("kit") == second
-    page.locator("button").click()
+    page.locator("main > button").click()
     assert run("activePreset===1&&weapon.index===2&&charges===3&&!armor")
     page.reload()
     assert run("kit") == second

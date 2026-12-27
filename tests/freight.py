@@ -20,7 +20,7 @@ with sync_playwright() as runner:
       function away(){Object.assign(p,{x:90,y:2480})}
       function setup(){
         op=0;pending[0]=null;entryIndex=2;reset();mode('live');muted=true;away();
-        check(freightJobs.length===17&&!hostage.freight,'staffing');
+        check(freightJobs.length===18&&!hostage.freight,'staffing');
         enemies=[];
         return civilians[2]
       }

@@ -1,0 +1,7 @@
+scenario,operation,plan,entry,task,room,completed,outcome,leg,time,limit,hp,rank,shots,hits,guards,violations,contact,distance,waits,fingerprint,base,reason,cleared
+65001,SHORT FUSE,direct,Refinery,tools,WORKSHOP,,won,exit,50.07,360,100,S,4,4,2,0,9.1,8829,0,1071346619,470,,2
+65001,SHORT FUSE,assignment,Refinery,tools,WORKSHOP,37.6,won,exit,103.5,360,92,S,21,14,7,0,16.07,18282,0,1071346619,470,,7
+65002,OPEN CHANNEL,direct,Warehouse B,jam,CABLES,,won,exit,46,330,100,A,7,6,3,0,9.23,3695,0,520119473,470,,3
+65002,OPEN CHANNEL,assignment,Warehouse B,jam,CABLES,30.17,won,exit,94.2,330,25,A,8,8,4,0,24.9,12159,0,520119473,470,,4
+65003,LAST WATCH,direct,Receiving,lure,EXPORT C,,lost,clear,27.07,1200,0,,30,10,5,0,6.13,3279,4,2033527900,540,,5
+65003,LAST WATCH,assignment,Receiving,lure,EXPORT C,56.77,stalled,clear,183,1200,65,,60,28,14,0,57.67,31394,6,2033527900,540,,14

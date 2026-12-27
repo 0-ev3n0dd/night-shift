@@ -124,7 +124,7 @@ with sync_playwright() as runner:
       for(let i=0;i<4;i++){
         deploy(i);
         const rounds=enemies.filter(e=>e.round);
-        check(rounds.length===35&&rounds.includes(g)&&enemies.length===38&&
+        check(rounds.length===37&&rounds.includes(g)&&enemies.length===40&&
               rounds.filter(e=>room(e)<terminalRooms).every(e=>e.traits.experience<=g.traits.experience),'senior terminal patrol');
         until(()=>g.audit,100,'scheduled tour '+i);
         check(time>=schedules[layoutPlan.shift].tour&&g.audit.posts&&!g.rotating&&onDesk(),'post first');

@@ -38,7 +38,9 @@ if (cmd === 'edit') {
   build();
   console.log('Edit ' + draft + '. Run node dev.mjs pack before committing.');
 } else if (cmd === 'check') {
-  build();
+  const source = build();
+  if (process.argv.includes('--packed') && source !== live)
+    throw Error('The draft differs from index.html. Pack before building desktop archives.');
   console.log('Canvas, asset markers and JavaScript syntax OK.');
 } else if (cmd === 'pack') {
   if (!existsSync(draft)) throw Error('Run node dev.mjs edit first.');
