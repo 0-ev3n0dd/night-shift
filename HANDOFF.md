@@ -4,6 +4,12 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 10 release preparation
+
+[Balance results](docs/step121/README.md) · [Accessibility](README.md#accessibility) · [Backup guide](README.md#operator-backups)
+
+Version 1 operator files are local. Limit uploads to 64 KiB. Keep import keys local, isolate career and unrestricted profiles, and validate service history, kits, stock, uniforms and recent assignments before preview. The storage journal rolls back write failures during an import. It does not protect against a process crash halfway through a write. Keep the downloaded backup. Run `tests/backups.py` for real Chromium download, import, cancellation, reset, rollback, undo and reload checks.
+
 ## Phase 9 content
 
 Keep [story leads](docs/step119.md) and [field contracts](docs/step120.md) separate. Generate offers with their own random source. Preserve the numbered plan through retries and the ordinary mission preview through contract play. Check with `tests/story.py` and `tests/dispatch.py`.

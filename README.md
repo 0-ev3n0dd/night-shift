@@ -10,6 +10,16 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [The Salvage List](docs/step119.md) links the four career deployments. [Field contracts](docs/step120.md) offer separate jobs and optional bonuses.
 
+## Operator backups
+
+Choose **Operators → Manage Operator** to export the active operator as a JSON file. Back up before moving between browsers or the desktop build. Each stores its own progress locally.
+
+To transfer a career, activate Operator 02 or 03 on the destination first. Choose **Import backup**, compare the two records and confirm the destination. Operator 01 accepts unrestricted files only. A backup includes mission records, campaign and contract progress, injuries, purchases, uniforms and loadouts. Bindings, accessibility settings and range leaderboards stay on each device. Finish a mission before transferring. Live action and replays are temporary.
+
+![Restore preview for an independent career](docs/step123.png)
+
+**Reset operator** takes you to the same review screen. Escape cancels a preview. Undo is available until you leave save management. Keep a downloaded copy for longer-term recovery.
+
 ## Accessibility
 
 In **Settings**, choose hold or toggle for focus aim. The setting follows your assigned focus button. Pausing, changing weapons and opening the map drop focus. Hold remains the default.

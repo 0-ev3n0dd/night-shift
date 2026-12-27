@@ -2198,6 +2198,112 @@ function rosterRecord(i){
  try{return JSON.parse(localStorage.getItem(operatorKey('nightshift.ops.1',i)))||{}}
  catch{return {}}
 }
+// Backups carry one operator. The game chooses every storage key locally.
+// Shared input, accessibility, audio and course records stay on the device.
+let archiveReview=null,archiveUndo=null,archiveNote='',archiveRequest=0;
+function openArchive(){
+ archiveReview=archiveUndo=null;archiveNote='';archiveRequest++;
+ mode('archive')
+}
+function operatorFile(fresh=false){
+ function recent(type,values){
+  return ops.map((_,i)=>{
+   if(fresh)return null;
+   try{return values[i]??localStorage.getItem(operatorKey('nightshift.'+type+'.'+i))}
+   catch{return values[i]??null}
+  })
+ }
+ const gear=fresh?{active:0,slots:[initialKit.slice(),null,null,null],uniforms:[0,0,0,0],market:{spent:0,owned:[]}}:
+  {active:activePreset,slots:presets,uniforms:uniformSlots,market:{spent:purchases.spent,owned:[...purchases.owned]}};
+ return {format:'night-shift.operator',version:1,slot:activeOperator,records:fresh?{}:records,
+  career:serviceRecord(fresh?null:career),gear,orders:recent('orders',lastOrders),sites:recent('route',lastSites)}
+}
+function downloadOperator(){
+ const data=JSON.stringify(operatorFile(),null,2);
+ const a=document.createElement('a');
+ a.download='night-shift-0'+(activeOperator+1)+'-'+new Date().toISOString().slice(0,10)+'.json';
+ const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+ a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ archiveNote='Backup requested. Check your downloads.'
+}
+function validOperatorFile(file){
+ const array=(a,n)=>Array.isArray(a)&&a.length===n;
+ const plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+ const matches=(a,b)=>a===b||!!(a&&b&&typeof a==='object'&&typeof b==='object'&&
+  Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&
+  Object.keys(b).every(k=>Object.hasOwn(a,k)&&matches(a[k],b[k])));
+ if(!plain(file)||file.format!=='night-shift.operator'||file.version!==1||
+    !Number.isInteger(file.slot)||file.slot<0||file.slot>=operatorCount||
+    !matches(file.career,serviceRecord(file.career))||!plain(file.records))return false;
+ for(const [key,r] of Object.entries(file.records)){
+  if(!/^[0-3]-[0-2]$/.test(key)||![1,2,3].includes(r?.rank)||
+     !Number.isFinite(r.best)||r.best<0||typeof r.quiet!=='boolean')return false
+ }
+ const g=file.gear;
+ if(!array(g?.slots,presetCount)||!g.slots.every(s=>s===null||validKit(s))||
+    !Number.isInteger(g.active)||!g.slots[g.active]||
+    !array(g.uniforms,presetCount)||!g.uniforms.every(u=>Number.isInteger(u)&&!!uniforms[u])||
+    !Number.isSafeInteger(g.market?.spent)||g.market.spent<0||!Array.isArray(g.market.owned)||
+    !g.market.owned.every(v=>Number.isInteger(v)&&v>=0&&v<costs.length*16&&costs[v>>4]?.[v%16]))return false;
+ return array(file.orders,ops.length)&&array(file.sites,ops.length)&&
+  file.orders.every(v=>v===null||typeof v==='string'&&/^[a-z]+\/[a-z]+$/.test(v))&&
+  file.sites.every(v=>v===null||typeof v==='string'&&/^([0-9]{1,3}(,[0-9]{1,3})?)?$/.test(v))
+}
+function previewArchive(file,action){
+ archiveReview={file,action};archiveNote='';buttons=[];selection=0
+}
+function chooseOperatorFile(){
+ const picker=document.createElement('input'),request=++archiveRequest;
+ picker.type='file';picker.accept='.json,application/json';
+ picker.onchange=async()=>{
+  const selected=picker.files[0];
+  if(!selected)return;
+  let data;
+  try{if(selected.size<=65536)data=JSON.parse(await selected.text())}catch{}
+  if(state!=='archive'||archiveReview||request!==archiveRequest)return;
+  if(!validOperatorFile(data)){archiveNote='Invalid or incompatible operator file.';return}
+  if(!!data.slot!==!!activeOperator){
+   archiveNote=data.slot?'Choose a career operator first.':'Choose Operator 01 first.';return
+  }
+  previewArchive(data,'RESTORE')
+ };
+ picker.click()
+}
+function applyArchive(){
+ if(!archiveReview||state!=='archive')return;
+ const {file,action}=archiveReview,g=file.gear;
+ const previous=operatorFile(),equipped=g.slots[g.active].slice();
+ const writes=[['nightshift.ops.1',JSON.stringify({career:file.career,records:file.records,...deviceSettings()})],
+  [presetKey,JSON.stringify(g)],['nightshift.gear.v1',JSON.stringify(equipped.slice(0,pocketMaskIndex))]];
+ for(let i=0;i<ops.length;i++){
+  writes.push(['nightshift.orders.'+i,file.orders[i]],['nightshift.route.'+i,file.sites[i]])
+ }
+ // Do not replace the running profile until the complete write succeeds.
+ const journal=[];
+ const write=(key,value)=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value);
+ try{
+  for(const [name,value] of writes){
+   const key=operatorKey(name),old=localStorage.getItem(key);
+   if(value===old)continue;
+   write(key,value);journal.push([key,old])
+  }
+ }catch{
+  let ok=true;
+  for(const [key,value] of journal.reverse())try{write(key,value)}catch{ok=false}
+  archiveNote=ok?'Storage unavailable. Current operator kept.':'Storage error. Export the current operator before leaving.';
+  previewCancel();return
+ }
+ archiveUndo=action==='UNDO'?null:previous;
+ loadOperatorRecords(file);presets=g.slots;uniformSlots=g.uniforms;
+ selectedPreset=activePreset=g.active;kit=equipped;restoreStock(g);
+ pending.length=0;offer=null;operatorSlots[activeOperator]=null;
+ Object.assign(lastOrders,file.orders);Object.assign(lastSites,file.sites);
+ archiveNote=archiveUndo?'Saved. Undo is available until you leave this screen.':'Previous operator restored.';
+ previewCancel()
+}
+function previewCancel(){
+ archiveReview=null;buttons=[];selection=0
+}
 function saveOperatorSession(){
  operatorSlots[activeOperator]={records,career,presets,uniformSlots,purchases,activePreset,
   orders:lastOrders.slice(),sites:lastSites.slice()}
@@ -2230,8 +2336,11 @@ function loadOperatorRecords(data){
  }
  career=serviceRecord(data?.career)
 }
+function deviceSettings(){
+ return {difficulty,guide,reduce,sensitivity,muted,music,reticleColor,reticleSize,captions,toggleFocus}
+}
 function persist(){
- const settings={difficulty,guide,reduce,sensitivity,muted,music,reticleColor,reticleSize,captions,toggleFocus};
+ const settings=deviceSettings();
  try{
   localStorage.setItem(operatorKey('nightshift.ops.1'),JSON.stringify({records,career,...settings}));
   localStorage.setItem('nightshift.options.v1',JSON.stringify(settings))
@@ -5795,8 +5904,8 @@ function requestStart(){
 }
 button.onclick=requestStart;
 document.onpointerlockchange=()=>{
- // A range lock request can finish after the armory has already opened.
- if(document.pointerLockElement===canvas&&state==='ready'&&armory)document.exitPointerLock();
+ // A pointer lock request can finish after returning to a menu.
+ if(document.pointerLockElement===canvas&&state!=='live'&&state!=='hub'&&!deployQueued)document.exitPointerLock();
  else if(!document.pointerLockElement&&deployQueued)deployQueued=false;
  else if(!document.pointerLockElement&&state==='live')mode('paused')
 };
@@ -16106,7 +16215,10 @@ function brief(i,order=null){dispatch=order;op=i;planOps();mode('brief')}
 function configure(){prior=state;mode('settings')}
 function manual(){prior=state;mode('manual')}
 function back(){
- if(state==='bindings')mode('settings');
+ if(state==='archive'){
+  if(archiveReview){previewCancel();return}
+  archiveRequest++;archiveUndo=null;mode('operators');selection=activeOperator
+ }else if(state==='bindings')mode('settings');
  else if(state==='rangeDesk')enterHub(true);
  else if(['rangeResult','boards','courseBrief'].includes(state))trainingMenu();
  else if(state==='settings'||state==='manual')mode(prior);
@@ -16308,13 +16420,47 @@ function uiDraw(now){
  option(next===0&&!count?(activeOperator&&career.cycles?'START NEXT SHIFT':'START CAMPAIGN'):next===-1?'REPLAY CAMPAIGN':'CONTINUE   /   '+ops[next][0],400,()=>brief(max(0,next)));
  option('MISSION SELECT',450,()=>mode('missions'));option('FIELD MANUAL',500,manual);
  option('OPERATORS',550,()=>{mode('operators');selection=activeOperator});option('SETTINGS',600,configure)
+ }else if(state==='archive'){
+  big('SAVE MANAGEMENT',134,42);
+  mono('OPERATOR 0'+(activeOperator+1)+'    /    '+(activeOperator?'CAREER':'UNRESTRICTED'),0,193,15,gold);
+  const preview=archiveReview?.file,action=archiveReview?.action;
+  if(preview){
+   option('CANCEL',246,previewCancel,'',400);
+   option(action+' OPERATOR 0'+(activeOperator+1),362,applyArchive,'',400);
+   mono('REPLACES THE ACTIVE OPERATOR',0,460,14,gold);
+   txt('Check progress and equipment before confirming.',0,493,15)
+  }else{
+   option('EXPORT BACKUP',246,downloadOperator,'',400);
+   option('IMPORT BACKUP',302,chooseOperatorFile,'',400);
+   if(archiveUndo)option('UNDO LAST CHANGE',358,()=>previewArchive(archiveUndo,'UNDO'),'',400);
+   option('RESET OPERATOR',432,()=>previewArchive(operatorFile(true),'RESET'),'',400);
+   option('BACK',517,back,'',400)
+  }
+  const a=456,width=end-a;
+  box(a,246,width,317,'#06151df5');box(a,246,width,2,teal);
+  mono('SERVICE RECORD',a+20,281,14,teal);
+  mono('CURRENT',end-230,281,13,dim);
+  if(preview)mono(action==='RESET'?'NEW':'FILE 0'+(preview.slot+1),end-104,281,13,gold);
+  const rows=[['Deployments',r=>r.career.runs],['Successful',r=>r.career.wins],
+   ['Shifts completed',r=>r.career.cycles],['Contracts',r=>r.career.contracts],
+   ['Loadouts',r=>r.gear.slots.filter(Boolean).length]];
+  if(activeOperator)rows.push(['Credits',r=>max(0,1200+r.career.income-r.gear.market.spent)]);
+  const current={career,gear:{slots:presets,market:purchases}};
+  rows.forEach(([name,read],i)=>{
+   const top=328+i*39;
+   txt(name,a+20,top,16);
+   mapText(String(read(current)),end-230,top,16,105,white);
+   if(preview)mapText(String(read(preview)),end-104,top,16,93,gold)
+  });
+  mapText(archiveNote||'Only this operator changes. Controls, settings and range scores stay on this device.',0,606,15,end,archiveNote?gold:dim);
  }else if(state==='operators'){
   big('OPERATORS',134);
   mono('LOCAL RECORDS    /    LOADOUTS AND MISSION HISTORY',0,191,14,gold);
   for(let i=0;i<operatorCount;i++){
    option('0'+(i+1)+(i?'     CAREER':'     UNRESTRICTED'),246+i*64,()=>switchOperator(i),i===activeOperator?'ACTIVE':'',400)
   }
-  option('BACK',519,back,'',400);
+  option('MANAGE OPERATOR 0'+(activeOperator+1),519,openArchive,'',400);
+  option('BACK',575,back,'',400);
   mono(selection===0?'FULL ARMORY ACCESS':selection<operatorCount?'EARN CREDITS AND UNLOCK GEAR':'',0,459,13,teal);
   if(selection>0&&selection<operatorCount)mono('DOWNED   /   RISK ONE TOOL OR ATTACHMENT',0,485,13,gold);
   const id=selection<operatorCount?selection:activeOperator;
