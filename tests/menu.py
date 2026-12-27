@@ -24,7 +24,7 @@ with sync_playwright() as runner:
               }
             }
           }
-          check(5);
+          check(6);
           const {x,y,w,h}=buttons[2];
           mode('settings');uiDraw(100);check(8);
           mode('missions');

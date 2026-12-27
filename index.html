@@ -2120,17 +2120,77 @@ const ops=[
 let op=0,difficulty=1,guide=true,reduce=false,records={},stored=true,prior='home',selection=0,buttons=[],details=0;
 let targets=[],held=0,linkTime=0,fuse=0,exitZone=null,failure='',medal='',detected=false,channel=null,extracted=false;
 const teal='#70ebd1',difficulties=['Recruit','Operator','Veteran'];
+// Operator 01 owns the original records and gear keys. Shared options
+// stay on the device. Never rewrite an imported kit on the way in.
+const rosterKey='nightshift.operators.v1',operatorCount=3;
+const operatorSlots=Array(operatorCount).fill(null);
+let activeOperator=0;
+function operatorKey(key,i=activeOperator){return i?key+'.operator'+(i+1):key}
+try{
+ const id=JSON.parse(localStorage.getItem(rosterKey));
+ if(Number.isInteger(id)&&id>=0&&id<operatorCount)activeOperator=id
+}catch{stored=false}
+function serviceRecord(data){
+ const clean={};
+ for(const key of ['runs','wins','quiet','rescues','seconds']){
+  const value=data?.[key];
+  clean[key]=Number.isSafeInteger(value)&&value>=0?value:0
+ }
+ return clean
+}
+let career=serviceRecord();
+function rosterRecord(i){
+ try{return JSON.parse(localStorage.getItem(operatorKey('nightshift.ops.1',i)))||{}}
+ catch{return {}}
+}
+function saveOperatorSession(){
+ operatorSlots[activeOperator]={records,career,presets,uniformSlots,activePreset,
+  orders:lastOrders.slice(),sites:lastSites.slice()}
+}
+function switchOperator(i){
+ if(state!=='operators'||!Number.isInteger(i)||i<0||i>=operatorCount)return;
+ if(i!==activeOperator){
+  saveOperatorSession();activeOperator=i;
+  pending.length=lastOrders.length=lastSites.length=0;
+  const saved=operatorSlots[i];
+  if(saved){
+   ({records,career,presets,uniformSlots,activePreset}=saved);
+   Object.assign(lastOrders,saved.orders);Object.assign(lastSites,saved.sites);
+   kit=presets[activePreset].slice()
+  }else{
+   loadOperatorRecords(rosterRecord(i));
+   loadOperatorGear()
+  }
+  selectedPreset=activePreset;
+  try{localStorage.setItem(rosterKey,JSON.stringify(i))}catch{stored=false}
+ }
+ mode('home')
+}
+function loadOperatorRecords(data){
+ records={};
+ for(const [key,value] of Object.entries(data?.records||{})){
+  if(!/^[0-3]-[0-2]$/.test(key)||![1,2,3].includes(value?.rank)||
+     !Number.isFinite(value.best)||value.best<0)continue;
+  records[key]={rank:value.rank,best:value.best,quiet:!!value.quiet}
+ }
+ career=serviceRecord(data?.career)
+}
 function persist(){
- try{localStorage.setItem('nightshift.ops.1',JSON.stringify({records,difficulty,guide,reduce,sensitivity,muted,music}))}catch{stored=false}
+ const settings={difficulty,guide,reduce,sensitivity,muted,music};
+ try{
+  localStorage.setItem(operatorKey('nightshift.ops.1'),JSON.stringify({records,career,...settings}));
+  localStorage.setItem('nightshift.options.v1',JSON.stringify(settings))
+ }catch{stored=false}
 }
 function readProfile(){
+ const data=rosterRecord(activeOperator);
+ loadOperatorRecords(data);
  try{
- let d=JSON.parse(localStorage.getItem('nightshift.ops.1')||'{}');
- if(d.records&&typeof d.records==='object')records=d.records;
- if(difficulties[d.difficulty])difficulty=+d.difficulty;
- if(d.guide===false)guide=false;if(d.reduce)reduce=true;
- if(d.sensitivity>=.0008&&d.sensitivity<=.012)sensitivity=+d.sensitivity;
- music=d.music!==false;muted=!!d.muted
+  const d=JSON.parse(localStorage.getItem('nightshift.options.v1'))||rosterRecord(0);
+  if(difficulties[d.difficulty])difficulty=+d.difficulty;
+  if(d.guide===false)guide=false;if(d.reduce)reduce=true;
+  if(d.sensitivity>=.0008&&d.sensitivity<=.012)sensitivity=+d.sensitivity;
+  music=d.music!==false;muted=!!d.muted
  }catch{stored=false}
 }
 function clockText(t){return [Math.floor(t/60),Math.floor(t%60)].map(a=>String(a).padStart(2,'0')).join(':')}
@@ -2695,7 +2755,7 @@ const fieldOrders=[
  [['yield','Get two guards to surrender'],['arrest','Restrain a surrendered guard (bring cuffs)'],['feeds','Destroy two camera lenses']]
 ];
 function rollOrders(index,plan){
- const key='nightshift.orders.'+index;
+ const key=operatorKey('nightshift.orders.'+index);
  let previous=lastOrders[index];
  try{previous??=localStorage.getItem(key)}catch{}
  const [a,b]=previous?.split('/')||[];
@@ -2807,7 +2867,7 @@ function rankCriteria(){
 }
 
 function rollLayout(index){
- const key='nightshift.route.'+index;
+ const key=operatorKey('nightshift.route.'+index);
  let previous=lastSites[index];
  try{previous??=localStorage.getItem(key)}catch{}
  const choices=siteChoices[index];
@@ -3653,6 +3713,15 @@ function showTrial(){
 }
 
 function finish(won){capture(true);
+ if(!training&&!stats.recorded){
+  stats.recorded=true;
+  career.runs++;career.seconds+=Math.floor(time);
+  if(won){
+   career.wins++;
+   if(!detected)career.quiet++;
+   if(op===0&&hostage?.safe)career.rescues++
+  }else persist()
+ }
  if(!won){cue([164,130,98]);return}
  const {health,pace,distinction}=rankCriteria();
  let rank=health&&pace&&distinction?3:health||pace?2:1;
@@ -6305,7 +6374,8 @@ const gearOptions=[
  ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2','Night vision','Wedge ×2','Lockpicks','Probe','Wrap ×2','Cuffs ×3'],
  ['Primary ammo','Standard','Barrier','Frangible']
 ];
-let kit=[0,0,0,1,0,1,0,0],armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
+const initialKit=[0,0,0,1,0,1,0,0];
+let kit=initialKit.slice(),armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
 const presetKey='nightshift.presets.v1',presetCount=4;
 let activePreset=0,selectedPreset=0,presetDrafts=null,presetStorage=true;
 let presets=Array(presetCount).fill(null);
@@ -6339,8 +6409,11 @@ function readGear(key){
  catch(error){if(!(error instanceof SyntaxError))presetStorage=false;return null}
 }
 // Import older profiles without touching their saved data until Save.
-{
- const saved=readGear(presetKey);
+function loadOperatorGear(){
+ presets=Array(presetCount).fill(null);
+ uniformSlots=Array(presetCount).fill(0);
+ activePreset=0;
+ const saved=readGear(operatorKey(presetKey));
  if(Array.isArray(saved?.slots)){
   presets=presets.map((_,i)=>validKit(saved.slots[i])?saved.slots[i]:null);
   if(Array.isArray(saved.uniforms))uniformSlots=presets.map((config,i)=>{
@@ -6351,12 +6424,13 @@ function readGear(key){
   else activePreset=Math.max(0,presets.findIndex(Boolean))
  }
  if(!presets[activePreset]){
-  const legacy=readGear('nightshift.gear.v1');
+  const legacy=readGear(operatorKey('nightshift.gear.v1'));
   if(Array.isArray(legacy)&&legacy.length===7)legacy.push(0);
-  presets[0]=validKit(legacy)?legacy:kit.slice()
+  presets[0]=validKit(legacy)?legacy:initialKit.slice()
  }
  kit=presets[activePreset].slice()
 }
+loadOperatorGear();
 function selectPreset(index){
  if(!presetDrafts||index<0||index>=presetCount)return;
  // Each visited slot owns its edits. Empty slots copy the current preview.
@@ -13852,10 +13926,10 @@ function closeArmory(save){
   // Write the four slots and equipped index together. Keep the old key
   // as a best-effort mirror for builds that only understand one kit.
   try{
-   localStorage.setItem(presetKey,JSON.stringify({active:activePreset,slots:presets,uniforms:uniformSlots}));
+   localStorage.setItem(operatorKey(presetKey),JSON.stringify({active:activePreset,slots:presets,uniforms:uniformSlots}));
    presetStorage=true;
    hubMessage='PRESET 0'+(activePreset+1)+' EQUIPPED';
-   try{localStorage.setItem('nightshift.gear.v1',JSON.stringify(kit.slice(0,pocketMaskIndex)))}catch{}
+   try{localStorage.setItem(operatorKey('nightshift.gear.v1'),JSON.stringify(kit.slice(0,pocketMaskIndex)))}catch{}
   }catch{presetStorage=false;hubMessage='SESSION KIT ONLY'}
  }else{kit=kitBackup;selectedPreset=activePreset;hubMessage='CHANGES DISCARDED'}
  presetDrafts=uniformDrafts=null;
@@ -15701,6 +15775,9 @@ function homeIcon(index,x,y,color){
    for(const k of [-1,1]){path(k*6,0,k*11,0);path(0,k*6,0,k*11)}
   }else if(index===3){
    path(0,8,-4,6,-10,6,-10,-8,-4,-8,0,-6,4,-8,10,-8,10,6,4,6,0,8,0,-6)
+  }else if(index===4){
+   c.beginPath();c.arc(0,-5,4.5,0,tau);c.stroke();
+   path(-9,10,-9,6,-5,2,5,2,9,6,9,10,-9,10)
   }else{
    for(let j=-1;j<=1;j++){
     const a=j?4:-4;
@@ -15757,7 +15834,7 @@ function uiDraw(now){
  }
  for(let i=0;i<3;i++)panelShape(gold,i*10,52,i*10+10,30,i*10+17,30,i*10+7,52);
  mono(home?'DOCK 09    /    FREIGHT TERMINAL':'NIGHT SHIFT    /    DOCK 09',50,42,13,white);
- const tag=stored?'LOCAL PROFILE':'SESSION ONLY';
+ const tag=stored?'OPERATOR 0'+(activeOperator+1):'SESSION ONLY';
  box(end-253,24,253,34,'#04111bd9');
  mono(tag,end-239,42,12,stored?white:gold);
  if(stored){
@@ -15776,11 +15853,34 @@ function uiDraw(now){
    txt(word,-4,top,113,col,'Arial Black,Arial');c.restore()
   }
   c.restore();
-  box(2,334,24,2,gold);
-  mono('DIFFICULTY   /   '+difficulties[difficulty].toUpperCase(),37,335,13,'#d8e1e2');
- option('ENTER HUB',375,enterHub);
- option(next===0&&!count?'START CAMPAIGN':next===-1?'REPLAY CAMPAIGN':'CONTINUE   /   '+ops[next][0],429,()=>brief(max(0,next)));
- option('MISSION SELECT',483,()=>mode('missions'));option('FIELD MANUAL',537,manual);option('SETTINGS',591,configure)
+  box(2,319,24,2,gold);
+  mono('DIFFICULTY   /   '+difficulties[difficulty].toUpperCase(),37,320,13,'#d8e1e2');
+ option('ENTER HUB',350,enterHub);
+ option(next===0&&!count?'START CAMPAIGN':next===-1?'REPLAY CAMPAIGN':'CONTINUE   /   '+ops[next][0],400,()=>brief(max(0,next)));
+ option('MISSION SELECT',450,()=>mode('missions'));option('FIELD MANUAL',500,manual);
+ option('OPERATORS',550,()=>{mode('operators');selection=activeOperator});option('SETTINGS',600,configure)
+ }else if(state==='operators'){
+  big('OPERATORS',134);
+  mono('LOCAL RECORDS    /    LOADOUTS AND MISSION HISTORY',0,191,14,gold);
+  for(let i=0;i<operatorCount;i++){
+   option('OPERATOR  0'+(i+1),246+i*64,()=>switchOperator(i),i===activeOperator?'ACTIVE':'',400)
+  }
+  option('BACK',519,back,'',400);
+  const id=selection<operatorCount?selection:activeOperator;
+  const data=id===activeOperator?{career}:operatorSlots[id]||rosterRecord(id);
+  const service=serviceRecord(data.career);
+  const bx=452,bw=end-bx;
+  box(bx,246,bw,319,'#07151df5');box(bx,246,bw,2,teal);
+  mono('SERVICE RECORD    /    0'+(id+1),bx+24,281,15,teal);
+  const rows=[['Operations finished',service.runs],['Successful',service.wins],
+   ['Undetected wins',service.quiet],['Hostages rescued',service.rescues],['Time in operations',clockText(service.seconds)]];
+  for(let j=0;j<rows.length;j++){
+   const [name,value]=rows[j],v=331+43*j;
+   box(bx+24,v-22,bw-48,1,'#304555');
+   txt(name,bx+24,v,16,white);
+   txt(String(value),end-24,v,17,gold,'Consolas,monospace','right')
+  }
+  txt('Controls, settings and range leaderboards are shared.',0,600,15,dim)
  }else if(state==='missions'){
  big('MISSION TABLE',133);mono('DOCK 09   /   FREIGHT TERMINAL    /    '+difficulties[difficulty].toUpperCase()+' RECORDS',1,190,14,gold);
  ops.forEach(([name,code],i)=>{
