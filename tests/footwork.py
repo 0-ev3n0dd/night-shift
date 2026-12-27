@@ -57,6 +57,28 @@ with sync_playwright() as runner:
         o.x+=300;travel(o,0,0,hz);
         check(o.gait.feet.every(f=>dist(o,f)<12),'relocation')
       }
+      // A loaded support foot keeps its toe direction as the sight line
+      // changes. Balance should follow that foot and return to neutral.
+      for(const o of [p,guard])for(const hz of [30,60,120,144]){
+        Object.assign(o,{x:1600,y:2300,a:0,phase:0,gait:null,peek:0,right:0,forward:0});
+        let samples=0;
+        for(let i=0;i<2*hz;i++){
+          const old=o.gait?.feet.map(f=>f.planted?o.a+bootPose(o,f.k).yaw:null);
+          o.a=.15*sin(i/hz*5);travel(o,0,-177,hz);
+          const g=o.gait;
+          check(Math.abs(g.balance)<=1.85&&g.compression>=0&&g.compression<2.37,'weight limits');
+          for(const [j,f] of g.feet.entries()){
+            if(f.planted&&old?.[j]!=null){
+              check(nearValue(o.a+bootPose(o,f.k).yaw,old[j]),'toe swivel');
+              check(g.balance*f.k>0,'loaded wrong leg');
+              samples++
+            }
+          }
+        }
+        check(samples>hz*.12,'missing load transfers');
+        for(let i=0;i<hz;i++)travel(o,0,0,hz);
+        check(Math.abs(o.gait.balance)<.01&&o.gait.compression<.01,'unsettled hips')
+      }
       // Count actual lift cycles and compare them with audible landings.
       const hits=[];
       play=(name,level,actor,opts)=>{if(opts?.wet===.38)hits.push(actor)};
