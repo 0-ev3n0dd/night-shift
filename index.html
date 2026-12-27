@@ -2525,10 +2525,11 @@ function openRouteReview(){
  }
  // Preserve events between samples. The recording may have rolled over.
  const log=stats.receipt||stats.pair;
- if(log&&track.length>1){
+ const extra=stats.branch?.events||[];
+ if((log||extra.length)&&track.length>1){
   // Keep the final outcome last even when Vale departs on the last tick.
   const outcome=events.pop();
-  for(const event of log.events){
+  for(const event of [...(log?.events||[]),...extra]){
    if(event.t>=track[0].time&&event.t<=track.at(-1).time)events.push(event)
   }
   events.sort((a,b)=>a.t-b.t);events.push(outcome)
@@ -3849,10 +3850,68 @@ function dispatchSlip(){
 }
 function activeTargets(){return exitZone?[exitZone]:targets.filter(t=>!t.done)}
 function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
+// Optional paths are earned in the current deployment. They never mutate
+// the layout, consume the plan RNG, or replace a mandatory target in advance.
+function startBranch(){
+ if(op===1)stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]}
+}
+function branchEvent(title,at,color=teal){
+ stats.branch.events.push({title,t:time,...pos(at),room:rooms[room(at)]?.[4]||'YARD',color})
+}
+function deskFault(){
+ if(security.offline||consoleDesk.ruined)return 'Security disabled';
+ if(!powered(7))return 'Security needs power'
+}
+function remoteUnit(){
+ return fuse>0&&!exitZone&&targets.find(t=>t.synced&&!t.done)
+}
+// Recheck all dependencies while holding, including power restored by a crew.
+function branchFault(){
+ if(op===1){
+  const unit=remoteUnit();
+  if(!unit)return 'Sync one unit halfway, then disarm the other';
+  if(deskFault())return deskFault();
+  if(!powered(room(unit)))return 'Restore power at '+unit.id+' or disarm there';
+  if(!p.badges.has('Security')&&!earned('tools'))return 'Need Security card or tools'
+ }
+}
+function branchTask(){
+ const b=stats.branch;
+ if(!b||exitZone||b.used)return;
+ if(op===1&&atConsole()&&!branchFault())return b
+}
+function branchHint(){
+ const b=stats.branch;
+ if(!b||exitZone||b.used)return '';
+ if(op===1){
+  if(!fuse){
+   if(deskFault())return deskFault()+'  /  Local disarms only';
+   return targets.some(t=>t.synced)?'Synced  /  Leave this unit for Security':'Cut first room power to silence its alert'
+  }
+  const unit=remoteUnit();
+  if(unit)return branchFault()||'Security desk  /  Finish '+unit.id+' remotely'
+ }
+ return ''
+}
+function branchBrief(end){
+ if(op!==1)return;
+ const text='Sync one unit halfway, then disarm the other. Finish at powered Security with its card or tools.';
+ mapText('ALT   /   '+text,1,622,14,end,teal,'left','Arial')
+}
+function branchMarker(z){
+ const b=stats.branch;
+ if(!b||exitZone||b.used||branchFault())return;
+ local(b.at.x,b.at.y,0,()=>{
+  c.scale(1/z,1/z);
+  box(-13,-10,26,20,'#06131b');box(-11,-8,22,16,teal);
+  label('ALT',0,0,10,'#07151d')
+ })
+}
 function nearTask(){
  const main=manifest?.carrying?null:activeTargets().find(inRange);
  if(main)return main;
- if(job&&!job.started&&!job.done&&!job.expired&&inRange(job))return job
+ if(job&&!job.started&&!job.done&&!job.expired&&inRange(job))return job;
+ return branchTask()
 }
 function objective(){
  const goal=missionGoal();
@@ -3960,16 +4019,17 @@ function tickOps(dt){
    }
   }else if(job.field==='steady')fieldResult(false)
  }
- const t=nearTask();
+ let t=nearTask();
  if(t!==channel){held=0;channel=t}
  if(!t||!keys.KeyF||using&&using.target!==t||keys.Tab||reload||swap||fire||p.action||cool>0){held=0;return false}
- const unit=op===1&&t!==job&&t!==exitZone;
+ const alternate=t===stats.branch;
+ const unit=op===1&&!alternate&&t!==job&&t!==exitZone;
  if(unit&&!held){
   t.resuming=!!t.synced;
   if(t.resuming)held=.5
  }
  const before=held;
- held+=dt/(t===job?1.4:t===exitZone?1.25:op===1?(earned('tools')?1.3:2.6):1.1);
+ held+=dt/(alternate?t.seconds:t===job?1.4:t===exitZone?1.25:op===1?(earned('tools')?1.3:2.6):1.1);
  // The reader stores one checkpoint per unit. Releasing the button,
  // firing or moving away cancels only the unfinished stage.
  if(unit&&!t.synced&&held>=.5-1e-8){
@@ -3981,7 +4041,15 @@ function tickOps(dt){
  }
  if(held<1-1e-8)return false;
  held=0;
- if(unit){
+ if(alternate){
+  // Remote completion follows the normal second-unit path, including
+  // field conditions and the original extraction point.
+  t=remoteUnit();
+  stats.branch.used='SECURITY   /   REMOTE '+t.id;
+  branchEvent('Remote '+t.id,p);
+  play('reader',.22,p)
+ }
+ if(unit||alternate){
   t.safeAt=time;
   if(stats.pair){
    stats.pair.safe.push(t.id);
@@ -4012,7 +4080,11 @@ function tickOps(dt){
   job.first=time;fuse=fuseSeconds();
   play('unitTick',.24,t,{delay:.22,height:10});
   notice=t.id+' SAFE   /   COUNTDOWN STARTED';ttl=2;
-  if(!earned('isolate'))signal(t,'decoy',p)
+  if(!powered(room(t))){
+   stats.branch.silent=t.id;
+   branchEvent(t.id+' alarm unpowered',t);
+   notice=t.id+' SAFE   /   ALARM UNPOWERED'
+  }else if(!earned('isolate'))signal(t,'decoy',p)
  }else if(op===2){
   linkTime=.01;
   if(!job.story?.cipher)signal(t,'relay',p);
@@ -5739,7 +5811,7 @@ function reset(destination='mission'){
    playedPairs.add(layoutPlan);
    stats.pair={safe:[],events:[]}
   }
-  deployCampaign()
+  deployCampaign();startBranch()
  }
  if(op===0&&destination!=='boot'){
   staffFloor();scheduleManifest();scheduleRain();
@@ -5839,7 +5911,7 @@ function interactionList(expanded=false){
   return list
  }
  const task=nearTask(),desk=atConsole(),d=near;
- if(task)add('task',task,task===job?'Optional objective':'Objective','',handoffPrompt(task));
+ if(task)add('task',task,task===stats.branch?'Alternate route':task===job?'Optional objective':'Objective','',handoffPrompt(task));
  if(canFree(hostage))add('freeHostage',hostage,'Hostage','Cut ties');
  if(desk){
   add('cut',consoleDesk,'Security','Cut CCTV, radio & locks');
@@ -16705,6 +16777,7 @@ function floorPlan(print=false,layout=null){
   label(String(i+1),a,b,r*1.06,'#10202a','center','Arial')
  }
  if(!print){
+ if(!layout)branchMarker(z);
  securityMap(layoutPlan,min(7/z,max(30,4.5/z)),!layout,layout&&{radius:layout.radius,z});
  for(let t of markersOnMap)local(t.x,t.y,0,()=>{
  const lead=layout&&op===1&&targets[plannedFirst.get(layoutPlan)]===t;
@@ -16760,9 +16833,10 @@ function floorPlan(print=false,layout=null){
   const circuit=tagAlarm?circuits[7].panel.code+'   /   TAG + REPEATER '+(linked?'ON':'OFF'):radio;
   mapText(circuit,W-edge,H-48,statusSize,width*.33,linked?gold:mint,'right');
   const hint=atlas?'MOVE TO PAN':'SCROLL TO ZOOM';
+  const alternative=branchHint();
   const legend=width<560?hint:'L LOCK   A ALERT LOCK   × BLOCK   ● CCTV   P POST   ϟ POWER     '+hint;
   mapText('●  YOU',edge,H-24,statusSize,width*.11,mint);
-  mapText(legend,W/2,H-24,statusSize,width*.69,gold,'center');
+  mapText(alternative?'ALT  /  '+alternative:legend,W/2,H-24,statusSize,width*.69,alternative?teal:gold,'center');
   mapText(bindLabel('Tab')+'  /  RELEASE',W-edge,H-24,statusSize,width*.14,white,'right')
  }else{
   label('●  START',x0,H-24,f,mint,'left');
@@ -17216,6 +17290,7 @@ function uiDraw(now){
   txt('Hold '+bindLabel('KeyF')+' at the desk to select Feeds.',bx+22,548,14,dim)
  }
  }
+ branchBrief(end);
  mono('S RANK    /    UNDER '+clockText(parTime())+'    ·    60+ HP',1,374,13,gold);
  txt('Plus one optional objective'+(op===0?', a rescue (+60s)':'')+' or Ghost.',1,405,15,teal);
  option('PLAN ENTRY',443,()=>{mode('ready');openGear(false)},'',460);diff(497);option(revisiting()?'ALL MISSIONS   /   NEW PLAN':'ALL MISSIONS',551,back,'',460)
@@ -17410,7 +17485,8 @@ function uiDraw(now){
  const secured=enemies.filter(e=>e.hp&&e.crisis?.secured).length;
  const yielded=enemies.filter(e=>e.hp&&surrendered(e)&&!e.crisis.secured).length;
  mono('SECURED '+secured+'   /   SURRENDERED '+yielded,hostage?298:0,267,14,teal);
- mono('REPORTS '+intel.contacts+'   /   DISCOVERIES '+intel.discoveries+'   /   INTERRUPTED '+intel.interrupted,0,426,12,gold);
+ if(stats.branch?.used)mapText(stats.branch.used,0,426,13,end-445,teal);
+ else mono('REPORTS '+intel.contacts+'   /   DISCOVERIES '+intel.discoveries+'   /   INTERRUPTED '+intel.interrupted,0,426,12,gold);
  conductPanel(end-414);
  if(job){
   const rank=rankCriteria(),reason=!rank.health?'HEALTH':!rank.pace?'TIME':!rank.distinction?'OPTIONAL OR GHOST':null;
@@ -17424,7 +17500,7 @@ function uiDraw(now){
  else if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
  else if(op<=1)option(op?'RETRY SAME PAIR':'RETRY SAME SHIFT',455,()=>repeatPlan(false));
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
- option(stats.receipt||stats.pair?'REPLAY   /   TAB FOR ROUTE':'REVIEW REPLAY',509,review);
+ option(stats.receipt||stats.pair||stats.branch?.events.length?'REPLAY   /   TAB FOR ROUTE':'REVIEW REPLAY',509,review);
  option(dispatch&&won?'MISSION TABLE':'REPLAN MISSION',563,()=>{
   if(dispatch&&won)mode('missions');
   else if(op<=1&&!won)repeatPlan(true);
