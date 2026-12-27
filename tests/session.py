@@ -54,6 +54,7 @@ INIT = """async baseline=>{
   const surfaces=[canvas,map,grit,annex?.floor,mist,timberSkin];
   if(typeof grain!=='undefined')surfaces.push(grain);
   if(typeof freightSkin!=='undefined')surfaces.push(freightSkin);
+  if(typeof beamSkins!=='undefined')surfaces.push(...beamSkins.filter(Boolean));
   if(typeof replayFloor!=='undefined')surfaces.push(replayFloor);
   if(typeof parkedFloor!=='undefined')surfaces.push(parkedFloor);
   return {gaps,voices,peak:high,elapsed:ac.currentTime-started,

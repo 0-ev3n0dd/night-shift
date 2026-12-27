@@ -72,6 +72,18 @@ with sync_playwright() as runner:
       check(red([])>red([a]),'emergency lamp');
       grid.lamps[0].broken=true;
       check(red([])===red([a]),'no residual shadow in blackout');
+      // The cached beam should feather before the hard visibility clip.
+      // Three overlapping lamps must preserve detail on a bright surface.
+      clear();c.save();c.translate(250,480);
+      beamWash(400,.32,true);
+      const image=beamSkins[1];
+      check(alpha(250,280)>alpha(292,280)&&alpha(292,280)>alpha(315,280),'beam edge');
+      box(-20,-220,40,40,'#808080');
+      for(let i=0;i<3;i++)beamWash(400,.32,true);
+      check(beamSkins[1]===image&&beamSkins.length===2,'light cache');
+      const blue=c.getImageData(250,280,1,1).data[2];
+      check(blue>128&&blue<255,'clipped white');
+      c.restore();
       c=prev;reset();mode('live');goggles=true;lamp=true;
       frame(last);check(goggles&&lamp,'night vision composition')
     }""")

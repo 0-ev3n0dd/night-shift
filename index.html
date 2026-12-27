@@ -3471,7 +3471,7 @@ function frameReport(){
 // Estimate one RGBA surface per canvas and one float per PCM sample.
 // Browser-internal copies, driver memory and decoder overhead are unknown.
 function resourceReport(){
- const surfaces=[canvas,map,grit,annex?.floor,parkedFloor,mist,timberSkin,freightSkin,replayFloor];
+ const surfaces=[canvas,map,grit,annex?.floor,parkedFloor,mist,timberSkin,freightSkin,...beamSkins,replayFloor];
  const buffers=new Set(audioCache.values());
  for(const b of bed)buffers.add(b.src.buffer);
  for(const v of Object.values(verb))buffers.add(v.buffer);
@@ -12015,7 +12015,13 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
    let toe=joint(x+8*sin(toeYaw),y+8*cos(toeYaw),3+liftFoot*6+max(0,-footRoll)*2+kickLeg*31+plant,'boot');
    const hip=frame.hip(k);
    const knee=kneeJoint(hip,ankle,k,cs,sn,cameraPitch,rise);
-   if(!vault)dot(joint(x,y,0,'boot'),7,3,'#05081080');
+   if(!vault&&!fall){
+    const shade=joint(x,y,0,'contact');
+    c.save();c.globalAlpha*=1-.84*max(liftFoot,kickLeg);
+    dot(shade,7+liftFoot*3,3+liftFoot,'#05081080');
+    if(!kickLeg)dot(shade,4.9,2.25,'#010609a3');
+    c.restore()
+   }
    const pants=o.civilian?'#294051':own?uniform.pants:'#443c37';
    const trim=o.civilian?'#4d687c':own?'#697360':'#736557';
    span([ankle[0],ankle[1]+1.6],[toe[0],toe[1]+1.6],9.2,'#080e12');
@@ -12848,9 +12854,41 @@ function castShadows(actors,source,reach,owner=null,a=0,width=PI){
    const x=sin(angle),y=-cos(angle);
    length=smokeLimit(o,x,y,ray(o,x,y,length,2))
   }
-  if(owner===p)source.shadows.push({x:dx,y:dy,h,spread:12+6*Math.abs(cos(o.a-angle))});
+  if(owner===p)source.shadows.push({x:dx,y:dy,h,spread:11+5*Math.abs(cos(o.a-angle))});
   if(length>12)cutSilhouette(o,angle,length)
  }
+}
+// A torch has a central spot and a weaker, wider spill. Cache radiance
+// only. The live occlusion polygon and actor clips still decide which
+// pixels can receive it. Independent screen blending limits blown highlights.
+const beamSkins=[];
+function beamWash(reach,halfAngle,patrol){
+ const index=Number(patrol),width=192,height=288;
+ let skin=beamSkins[index];
+ if(!skin){
+  skin=document.createElement('canvas');skin.width=width;skin.height=height;
+  const context=skin.getContext('2d'),image=context.createImageData(width,height);
+  for(let y=0;y<height;y++){
+   const t=1-(y+.5)/height,axis=(t-(patrol?.44:.39))/.29;
+   const envelope=ramp(t,0,.09)*(1-ramp(t,.61,1));
+   const center=Math.exp(-axis*axis);
+   for(let x=0;x<width;x++){
+    const across=Math.abs((x+.5)*2/width-1)/t;
+    if(across>=1)continue;
+    const edge=1-ramp(across,.57,1),core=1/(1+9*across*across);
+    const energy=envelope*edge*(.135+core*(.19+.39*center));
+    const pos=4*(y*width+x);
+    image.data[pos]=patrol?255:222+31*core;
+    image.data[pos+1]=patrol?220+17*core:240+7*core;
+    image.data[pos+2]=patrol?160+38*core:255-34*core;
+    image.data[pos+3]=255*energy
+   }
+  }
+  context.putImageData(image,0,0);beamSkins[index]=skin
+ }
+ const radius=reach*Math.tan(halfAngle);
+ c.globalCompositeOperation='screen';
+ c.drawImage(skin,-radius,-reach,2*radius,reach)
 }
 function patrolLights(casters=shadowActors(),onScreen=screenBounds()){
  for(const e of enemies){
@@ -12866,11 +12904,8 @@ function patrolLights(casters=shadowActors(),onScreen=screenBounds()){
   c.closePath();c.clip();
   castShadows(casters,o,patrolReach,e,e.a,patrolCone);
   c.translate(o.x,o.y);c.rotate(e.a);
-  c.globalAlpha=power;c.globalCompositeOperation='lighter';
-  const wash=c.createLinearGradient(0,0,0,-patrolReach);
-  wash.addColorStop(0,'#ffe7b12a');wash.addColorStop(.55,'#ffe6ac42');wash.addColorStop(1,'#ffe6ac00');
-  box(-150,-patrolReach,300,patrolReach,wash);
-  c.scale(1,2.2);glow(0,-110,92,'#fff1c569');glow(0,-98,47,'#fff8dd58');
+  c.globalAlpha*=power;
+  beamWash(patrolReach,patrolCone,true);
   c.restore()
  }
 }
@@ -12885,11 +12920,7 @@ function lightFloor(origin,casters=shadowActors()){
  origin.shadows=[];
  castShadows(casters,origin,reach,p,angle,cone);
  c.translate(origin.x,origin.y);c.rotate(angle);
- c.globalCompositeOperation='lighter';
- // Feather the cone using overlapping pools entirely inside the visibility mask.
- for(let [y,w,h,col] of [[-128,67,187,'#fff1c536'],[-253,110,270,'#ffefd646'],[-394,156,215,'#e7f3ff29'],[-248,64,143,'#fff9da39']]){
-  c.save();c.translate(0,y);c.scale(1,h/w);glow(0,0,w,col);c.restore()
- }
+ beamWash(reach,cone,false);
  c.restore()
 }
 function lightFace(X,Y,dx,dy,len,height,origin){
@@ -13026,7 +13057,16 @@ function rainImpacts(onScreen=screenBounds()){
   if((!out&&!power)||(i>=210&&(i-210)/750>=power))continue;
   const t=(clock*(i<210?1.3:2.8)+i*.763)%1;
   c.globalAlpha=(1-t)*(.22+.2*power);
-  c.beginPath();c.arc(x,y,t*(9+3*power),0,tau);c.stroke()
+  const radius=t*(9+3*power);
+  c.beginPath();c.arc(x,y,radius,0,tau);
+  if(!reduce&&power>.4&&t>.21){c.moveTo(x+(t-.21)*6,y);c.arc(x,y,(t-.21)*6,0,PI*1.6)}
+  c.stroke();
+  if(!reduce&&t<.22){
+   const lift=12*t*(1+power);
+   line(x-1,y,x-lift,y-lift,'#e4f7ff',.8);
+   line(x+1,y,x+lift*.82,y-lift*1.4,'#cce7f7',.9);
+   c.strokeStyle='#d9edff';c.lineWidth=.85
+  }
  }
  if(squall)for(const pool of pools){
   const [x,y,w,h]=pool,power=rainAt(x);
