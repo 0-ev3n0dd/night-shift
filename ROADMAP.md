@@ -6,15 +6,15 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 12, Deep Mission Branching and Systemic Gameplay · Remaining operations
+**Active phase** — Phase 12, Deep Mission Branching and Systemic Gameplay · Campaign validation
 
 **Deployed** — [Short Fuse #108](https://github.com/0-ev3n0dd/night-shift/pull/108) and [mission branches #109](https://github.com/0-ev3n0dd/night-shift/pull/109) shipped together through Step 145 at `e0ef9a4`. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743) succeeded. Game and viewer retrieved from the deployed commit matched the tested files and loaded in Chromium. The Cloud proxy blocked direct public access with HTTP 403.
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Development** — `feature/phase12-followups` builds on [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) · [50 runs and human checks](docs/step154/README.md) · [Phase 11 comparisons](docs/step145/README.md) and [human checks](docs/step133/README.md#human-playtest-checklist) remain open.
+**Development** — [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) contains Steps 146–154. [Follow-ups #111](https://github.com/0-ev3n0dd/night-shift/pull/111) builds on #110. See [Paper Trail results](docs/step154/README.md) and [campaign checks](docs/step158/README.md). Neither review branch has shipped.
 
-**Resume here** — Step 158. Run campaign-wide replayability, performance, save compatibility and human balance checks. Revisit Phase 11 production tasks with the results.
+**Resume here** — Step 158. Automated campaign, route, save compatibility, simulation timing and memory checks passed. Compare [human runs](docs/step158/README.md#human-sessions-still-needed) from multiple entrances, particularly the clerk and audit strategies. Check hardware pacing before changing deadlines or rank thresholds. Keep the [Phase 11 comparisons](docs/step145/README.md) available.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -37,7 +37,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
 | 11. Vertical-slice production | High | Mission branches across Dock 09 | Deployed through Step 145, human checks open |
-| 12. Deep Mission Branching and Systemic Gameplay | Active | Evidence, people, infrastructure and lasting consequences | Paper Trail first |
+| 12. Deep Mission Branching and Systemic Gameplay | Active | Evidence, people, infrastructure and lasting consequences | Steps 146–157 in review, Step 158 partly verified |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -432,7 +432,10 @@ Prove what moved through Dock 09. Let players combine leads in the field, abando
 - [x] 155. Short Fuse. Map the two devices, technicians, radio evidence, network power and extraction to a shared set of dependencies. Preserve one authoritative deadline.
 - [x] 156. Open Channel. Build competing intelligence sources, buyer identification, handoffs and consequences for losing a source.
 - [x] 157. Last Watch. Connect accumulated evidence, command authority, squad trust and custody to distinct end states.
-- [ ] 158. Run campaign-wide replayability, performance, save compatibility and human balance checks. Revisit Phase 11 production tasks with the results.
+- [ ] 158. Campaign verification and balance.
+  - [x] Reproduce the 50-run Paper Trail comparison, exercise all four campaign handoffs, verify operator backups against the previous release and test the packaged viewer.
+  - [x] Check simulation costs, repeated deployments, replay rollover and hub memory in Chromium.
+  - [ ] Compare human routes and profile frame pacing on physical desktops. Revisit Phase 11 production tasks with the results.
 
 ## Visual development backlog
 
@@ -695,5 +698,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase12-followups` | Step 155 | Short Fuse now has a Workshop electrician. Escort them to a synced reader and assign the station using the wheel. A four-second confirmation depends on safety and network availability. The existing deadline and actual completion order still control failure and radio evidence. Both orders, outages, panic, recall, loss, fallback, controls, clocks, civilian resets and reader stages passed in Chromium. Live human routes remain open. |
 | `feature/phase12-followups` | Step 156 | Open Channel can arm a Security recorder before linking. The first ten seconds use the relay’s existing progress. Recovering the recording allows extraction and a saved cipher can identify the buyer despite a missed continuous trace. Both identities, lost feed, destroyed desk, local recovery, the existing packet route and career transitions passed. Human tuning remains open. |
 | `feature/phase12-followups` | Step 157 | Last Watch adds up to two local appeals from different restrained guards. Door acoustics, distance, morale, conduct and carried evidence influence responses. Tested radio loss, combat refusal, physical range, cancellation, testimony, call limits and reset in Chromium. Fixed a no-task check after extraction and reran branch controls. Wider comparisons remain in Step 158. |
+| `feature/phase12-followups` | Step 158 · partial | [Campaign results](docs/step158/README.md). Matched 50 route rows, seven of eight previous examples extracted, and all four staged chapter backups loaded in Step 145. Ten stability cycles passed. Twenty comparisons and keyboard launch passed from the packaged files. PR #111 remains in review with #110. Human and hardware checks remain open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
