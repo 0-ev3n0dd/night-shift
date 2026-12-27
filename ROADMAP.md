@@ -6,15 +6,15 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 11, Vertical-slice production · Paper Trail
+**Active phase** — Phase 11, Vertical-slice production · Short Fuse
 
-**Deployed** — [PRs #102–106](https://github.com/0-ev3n0dd/night-shift/pull/106) shipped Steps 96–125 together in `5efda32`. [GitHub Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52100595388) reports success. Cloud access to the public URL returned 403. The deployed commit's game and playtest files matched the tested build and opened in Chromium.
+**Deployed** — [Paper Trail, PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) shipped Steps 126–133 at `225291f` following the [Steps 96–125 release](https://github.com/0-ev3n0dd/night-shift/pull/106). [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52117502181) succeeded. The deployed commit’s game and viewer matched the tested files and loaded in Chromium. Direct public access from Cloud returned 403.
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Phase 11 branch** — [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) · Steps 126–133 on `feature/phase11-paper-trail`. Step 125 remains deployed.
+**Short Fuse branch** — `feature/short-fuse` · planning. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Paper Trail acceptance. Collect [matched human playtests and native launch results](docs/step133/README.md#human-playtest-checklist) before tuning the slice. The current numbered plan ends at Step 133.
+**Resume here** — Step 134, brief the two sites and radio log.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -36,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | One complete Paper Trail run from briefing to debrief | Steps 126–133 in review |
+| 11. Vertical-slice production | Active | Paper Trail and Short Fuse from briefing to debrief | Paper Trail deployed · Short Fuse planned |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -388,6 +388,18 @@ Keep the original isometric camera. Use a shared articulated character model for
 
 A release candidate must preserve a direct recovery, a moved case, an interrupted pickup, power changes, optional rescue, quiet and detected extractions, a retry and a handoff to Short Fuse. Record any unresolved defects and distinguish automated runs from human evidence. Campaign expansion remains outside this pass.
 
+### Short Fuse
+
+Make the order of the two sites a meaningful decision. Carry the Paper Trail lead into the briefing, keep the clock readable under pressure and make the result matter in Open Channel. Keep both orders viable on all 13 layouts. Use the existing interact control. Preserve independent jobs, career chapters and contracts.
+
+- [ ] 134. Mission briefing. Identify each site, the shared deadline, the optional job and the consequences of visiting B first.
+- [ ] 135. Route planning. Compare both starting sites and preview the timed leg on the entry map without revealing live guards.
+- [ ] 136. Device art and character interaction. Give each unit an identity, animate the operator working and keep safe units visible.
+- [ ] 137. Interrupted work. Retain a completed stage on the correct unit, support tools and keep the clock independent of player actions.
+- [ ] 138. Pressure and feedback. Show the remaining room, urgency, extension and failure. Add distinct spatial sounds and accessible visual cues.
+- [ ] 139. After-action review. Reconstruct order, timing and radio log outcome. Support same-job retry, replanning and the handoff to Open Channel.
+- [ ] 140. Acceptance. Exercise all 13 pairs in both orders, run continuous routes, check regressions and deliver a playable test build.
+
 ## Visual development backlog
 
 - [ ] Explore a possible 3D conversion in a separate prototype. Use one Receiving room, the original isometric camera and rigged characters. Compare cover visibility, animation quality, performance and asset production effort with the current game. Evaluate existing engines and a custom renderer before deciding on a full conversion. The original game remains the active build.
@@ -626,5 +638,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase11-paper-trail` | Step 131 — Debrief and replay | A [receipt](docs/step133/receipt.png) pairs the seal and recovery history with the existing witness outcome and pay. The route includes courier and rescue events. Updated the real replay fixture to require its two newly visible transfers. Chromium receipt, replay rollover, custody, witness, hostage, conduct, campaign, story, dispatch and moving objectives passed, including a direct rescue into Short Fuse and no second settlement. |
 | `feature/phase11-paper-trail` | Step 132 — Retry and replanning | Retry keeps the job, entry, dispatch window, candidate stops and rain. Replan changes entry and gear. The mission table offers fresh layouts. Six retry scenarios, waybill, conditions, moving objectives, contracts, story, campaign and operators passed. Found an older 98-room playtest reader limit for Step 133. Guards still roll and career injuries and costs still apply. |
 | `feature/phase11-paper-trail` | Step 133 — End-to-end acceptance | The [50-route sample](docs/step133/README.md) matched Step 121, including 46 extractions and four rescues. A separate service-road run earned Ghost in 71.47 seconds. Repaired 101-room report imports. Verified current and legacy reports, worker rendering, campaign handoff, all four package contents and Linux server mode. Native launch, accelerated GPU checks and human balance testing remain open. |
+| [#107](https://github.com/0-ev3n0dd/night-shift/pull/107) | Paper Trail deployment and Short Fuse planning | Verified the packed build, receipt, retry and integration before merging. GitHub Pages built 225291f. Follow the seven Short Fuse milestones next. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
