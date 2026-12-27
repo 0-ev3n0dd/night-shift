@@ -3648,12 +3648,17 @@ function transferOrder(m,printed){
   destination:leg?rooms[room(leg.at)][4]:'NO ROUTE'}
 }
 function canReadOrder(){
- return manifest&&!manifest.copy&&!manifest.fix&&!transferDesk.ruined&&
+ return manifest&&!exitZone&&!stats.branch?.paper&&!transferDesk.ruined&&
+  (!manifest.copy&&!manifest.fix||hostage?.hp)&&
   room(p)===1&&dist(p,clipboard)<73&&!obscured(viewpoint(),clipboard)
 }
 function readOrder(){
  if(!canReadOrder())return;
- manifest.copy=manifest.sheet;
+ // The paper is physical evidence. A camera snapshot or a tag fix
+ // alone cannot count, and a later courier update cannot take it away.
+ if(!manifest.fix)manifest.copy=manifest.sheet;
+ stats.branch.paper=true;
+ branchEvent('Order collected',clipboard,orderInk);
  logIntel('TRANSFER ORDER',clipboard);
  notice='TRANSFER PLAN   /   '+bindLabel('Tab')+'  MAP';ttl=2;
  play('cloth',.14,p)
@@ -3685,7 +3690,7 @@ function drawClipboard(){
    box(-9,-3+i*4,3,2,'#655883');box(-4,-3+i*4,12-i*2,1,'#69747b')
   }
   for(let j=0;j<10;j++)box(-9+j*1.8,10,j%3?.8:1.4,4,'#25333a');
-  if(!manifest.copy&&!manifest.fix){
+  if(!stats.branch?.paper){
    box(12,-9,7,12,orderInk);glow(15,-3,21,'#c9a2ff8c')
   }
  })
@@ -3853,6 +3858,7 @@ function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
 // Optional paths are earned in the current deployment. They never mutate
 // the layout, consume the plan RNG, or replace a mandatory target in advance.
 function startBranch(){
+ if(op===0)stats.branch={at:{...entryPoint(layoutPlan.exit),id:'X'},action:'FILE WITH VALE',seconds:2,events:[]};
  if(op===1)stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]}
 }
 function branchEvent(title,at,color=teal){
@@ -3875,14 +3881,25 @@ function branchFault(){
   if(!p.badges.has('Security')&&!earned('tools'))return 'Need Security card or tools'
  }
 }
+function witnessRoute(){
+ return op===0&&!exitZone&&stats.branch?.paper&&hostage?.hp&&hostage.escort&&civilians.includes(hostage)
+}
 function branchTask(){
  const b=stats.branch;
  if(!b||exitZone||b.used)return;
+ if(op===0&&witnessRoute()&&dist(p,b.at)<85&&clearView(p,b.at)&&readyAtExit(hostage,b.at))return b;
  if(op===1&&atConsole()&&!branchFault())return b
 }
 function branchHint(){
  const b=stats.branch;
  if(!b||exitZone||b.used)return '';
+ if(op===0){
+  if(!hostage?.hp)return 'Vale lost  /  Recover the original case';
+  if(!b.paper)return transferDesk.ruined?'Dispatch records lost  /  Recover the case':'Read the Dispatch order and bring Vale to X';
+  if(!witnessRoute())return 'Order collected  /  Free Vale at H';
+  if(!hostage.escort.moving)return 'Vale waiting  /  Ask her to follow';
+  return 'Bring Vale inside X to file the order'
+ }
  if(op===1){
   if(!fuse){
    if(deskFault())return deskFault()+'  /  Local disarms only';
@@ -3894,13 +3911,13 @@ function branchHint(){
  return ''
 }
 function branchBrief(end){
- if(op!==1)return;
- const text='Sync one unit halfway, then disarm the other. Finish at powered Security with its card or tools.';
+ if(op>1)return;
+ const text=op===0?'Read the order at Dispatch, then bring Vale to X. If she cannot make it, recover the case.':'Sync one unit halfway, then disarm the other. Finish at powered Security with its card or tools.';
  mapText('ALT   /   '+text,1,622,14,end,teal,'left','Arial')
 }
 function branchMarker(z){
  const b=stats.branch;
- if(!b||exitZone||b.used||branchFault())return;
+ if(!b||exitZone||b.used||op===0||branchFault())return;
  local(b.at.x,b.at.y,0,()=>{
   c.scale(1/z,1/z);
   box(-13,-10,26,20,'#06131b');box(-11,-8,22,16,teal);
@@ -3935,6 +3952,7 @@ function chargeGoal(){
 }
 function missionGoal(){
  if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
+ if(witnessRoute())return 'Case or Vale at '+entryNames[layoutPlan.exit];
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
  if(op===1)return chargeGoal();
  if(linkTime)return (room(p)!==room(targets[0])||dist(p,targets[0])>205?'Return to relay':'Hold '+siteNames(layoutPlan))+'  '+Math.floor(100*linkTime/relaySeconds())+'%';
@@ -3987,6 +4005,7 @@ function extract(){
 }
 function tickOps(dt){
  if(op!==1)jobStep(dt);
+ if(trial&&witnessRoute())trial.extractionStart??=time;
  if(op===3&&enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1))return true;
  if(fuse>0&&!exitZone){
   const prev=Math.ceil(fuse);fuse-=dt;
@@ -4036,12 +4055,21 @@ function tickOps(dt){
   t.synced=true;pairEvent(t.id+' reader synced',t);play('reader',.15,t,{height:10})
  }
  if(op===0){
+  if(alternate&&before<.54&&held>=.54)play('reader',.18,t.at,{height:8});
   if(t===manifest?.site&&before<.26&&held>=.26)play('cloth',.12,t,{height:8});
   if(t===exitZone&&before<.54&&held>=.54)play('reader',.18,t,{height:8})
  }
  if(held<1-1e-8)return false;
  held=0;
- if(alternate){
+ if(alternate&&op===0){
+  // Both actors stayed at the pad for the entire signing action.
+  // The original remains with the courier or at its last location.
+  stats.branch.used='VALE   /   SIGNED TRANSFER ORDER';
+  stats.receipt.witness=true;exitZone=t.at;tagAlarm=null;
+  branchEvent('Vale signed',p);
+  if(trial)trial.extractionStart??=time;
+  t=exitZone
+ }else if(alternate){
   // Remote completion follows the normal second-unit path, including
   // field conditions and the original extraction point.
   t=remoteUnit();
@@ -4049,7 +4077,7 @@ function tickOps(dt){
   branchEvent('Remote '+t.id,p);
   play('reader',.22,p)
  }
- if(unit||alternate){
+ if(unit||alternate&&op===1){
   t.safeAt=time;
   if(stats.pair){
    stats.pair.safe.push(t.id);
@@ -4068,6 +4096,7 @@ function tickOps(dt){
  t.done=true;
  if(trial)trial.route.actions.push([...routePoint(time),t.id]);
  if(op===0&&manifest&&t===manifest.site){
+  if(trial)trial.extractionStart=null;
   p.shipment=manifest.bill;
   stats.receipt.recovered=time;
   play('caseLock',.32,p,{height:32})
@@ -4362,7 +4391,7 @@ function closeChapter(violations){
  const s=job.story,lead={witness:op===0?!!hostage?.safe:s.witness,
   cipher:op===1?job.fieldDone:s.cipher,buyer:op===2?job.fieldDone:s.buyer};
  const invoice=stats.invoice;
- if(op===0)invoice.line=lead.witness?'Vale names the ship. Her badge will open Security readers.':'The manifest shows two charges. Vale never made it out.';
+ if(op===0)invoice.line=stats.receipt?.witness?'Vale verified the transfer. Her badge opens Security readers.':lead.witness?'Vale names the ship. Her badge will open Security readers.':'The manifest shows two charges. Vale never made it out.';
  if(op===1)invoice.line=lead.cipher?'Radio log intact. We can open the relay without an alarm.':'The log burned. A backup cipher is still on site.';
  if(op===2)invoice.line=lead.buyer?'Voice match. The duty supervisor placed the order.':'The buyer broke contact. We still have the supervisor’s name.';
  if(op===3){
@@ -4548,7 +4577,7 @@ function cargoStamp({origin,bill,moved}){
 // Recessed battery strips show the exact pickup radius. Light from the
 // outside in during authentication, returning to idle on release.
 function handoffPad(t){
- const progress=channel===t?min(1,held):0;
+ const progress=channel===t||channel?.at===t?min(1,held):0;
  local(0,0,t.a,()=>{
   const paint='#70e3ce97';
   c.beginPath();c.arc(0,0,84,0,tau);
@@ -4627,6 +4656,10 @@ function drawCharge(t){
 }
 function drawDevices(){
  drawAssignment();
+ if(witnessRoute()){
+  const at=stats.branch.at;
+  if(dist(at,p)<1400)local(at.x,at.y,0,()=>handoffPad(at))
+ }
  if(manifest&&!exitZone)cargoStamp(manifest);
  if(manifest?.moved&&!exitZone){
   dispatchSlip();
@@ -11737,8 +11770,8 @@ function escortStep(w,dt){
 }
 // Only escorted workers physically inside the active X leave the simulation.
 // Keep rescue optional and never count a waiting or fallen worker.
-function readyAtExit(w){
- return !!(exitZone&&w.hp&&w.escort?.moving&&time>=w.escort.ready&&dist(w,exitZone)<85&&clearView(w,exitZone))
+function readyAtExit(w,at=exitZone){
+ return !!(at&&w.hp&&w.escort?.moving&&time>=w.escort.ready&&dist(w,at)<85&&clearView(w,at))
 }
 function handoffPrompt(t){
  if(op===1&&targets.includes(t)){
@@ -16965,7 +16998,7 @@ function uiKey(e){
  e.preventDefault();selection=(selection+buttons.length+(k==='ArrowUp'||e.shiftKey?-1:1))%buttons.length
  }else if(['settings','brief'].includes(state)&&['ArrowLeft','ArrowRight'].includes(k)&&buttons[selection]?.value)buttons[selection].fn(k==='ArrowLeft'?-1:1)
 }
-function evidenceReceipt({bill,events,recovered},w){
+function evidenceReceipt({bill,events,recovered,witness},w){
  const ink='#202c30',stamp=extracted?'#136655':'#9d3d2f';
  const move=events.find(e=>e.title==='Case dropped'||e.title==='Case delivered');
  const sent=events.some(e=>e.title==='Courier pickup');
@@ -16976,9 +17009,9 @@ function evidenceReceipt({bill,events,recovered},w){
  for(let x=7;x<w;x+=7)box(x,0,3,2,'#0b151c');
  printSeal(bill.serial,21,14,72,17,ink);
  label(bill.seal,103,23,15,ink,'left');
- label(extracted?'RECEIVED':'MISSING',w-20,23,16,stamp,'right');
+ label(witness?'VERIFIED':extracted?'RECEIVED':'MISSING',w-20,23,16,stamp,'right');
  line(21,38,w-21,38,'#858676');
- mapText(bill.from+'   →   '+route,21,54,13,w-42,ink);
+ mapText(witness?'DISPATCH ORDER   /   ORIGINAL LEFT ON SITE':bill.from+'   →   '+route,21,54,13,w-42,ink);
  const pickup=recovered==null?'':clockText(recovered)+'   PICKUP    /    ';
  mapText(pickup+last,21,75,13,w-42,stamp)
 }

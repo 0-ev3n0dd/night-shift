@@ -14,7 +14,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Short Fuse branch** — [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108) · Steps 134–140 on `feature/short-fuse`. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — On `feature/mission-branches` above #108. 142. Paper Trail. Use Dispatch paperwork and a living witness to prove the shipment without recovering the original. Preserve the courier and the case as a fallback.
+**Resume here** — On `feature/mission-branches` above #108. 143. Open Channel. Carry a partial intercept to Dispatch with a valid card, or stay to identify the buyer.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -405,7 +405,7 @@ Make the order of the two sites a meaningful decision. Carry the Paper Trail lea
 Give every mission another way to achieve its main goal using existing systems. Show the opportunity and its cost before commitment. A failed detour must leave the standard route playable. Keep the 90-second Short Fuse timer and rank rules while the human comparisons remain open.
 
 - [x] 141. Short Fuse. Stage a unit, then use a working Security network to finish from the desk. Let physical power cuts trade remote control for a silent first disarm.
-- [ ] 142. Paper Trail. Use Dispatch paperwork and a living witness to prove the shipment without recovering the original. Preserve the courier and the case as a fallback.
+- [x] 142. Paper Trail. Use Dispatch paperwork and a living witness to prove the shipment without recovering the original. Preserve the courier and the case as a fallback.
 - [ ] 143. Open Channel. Carry a partial intercept to Dispatch with a valid card, or stay to identify the buyer.
 - [ ] 144. Last Watch. Use restraints, the supervisor and the command net to seek a stand-down. Respect local combat, morale and broken communications.
 - [ ] 145. Integration. Exercise alternate completions, interruptions, losses and fallbacks. Check map guidance, replay, career continuity, retries and packaged play.
@@ -658,5 +658,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/short-fuse` | Step 140 — Acceptance | [Acceptance report and reproduction](docs/step140/README.md). Ran 52 continuous routes across all 13 pairs in both orders. Recorded 47 extractions, four combat losses and one driver stop. Three separate diagnostics demonstrated door recovery and a Staff Room first extraction. Passed 28 Chromium suites, archived viewer checks and Linux server mode. Human timing, native desktop and hardware checks remain open. PR #108 is in review. |
 | `feature/mission-branches` | Branch planning | Planned four alternate paths using power, escort, access, restraint and communication systems. Short Fuse remains in review. |
 | `feature/mission-branches` | Step 141 | Short Fuse now accepts a staged second unit through powered Security with clearance or tools. A dark first room suppresses its alarm. All 26 site orders survived an interrupted connection. Direct fallback, story, clock, orders and planning checks passed. |
+| `feature/mission-branches` | Step 142 | Reading the paper order in Dispatch enables a witnessed filing at X. Only a live, following Vale inside the pad can sign. Interruptions, electronic copies, ruined records, witness loss, original recovery, career handoff, receipt, freight, escort and intelligence tests passed. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
