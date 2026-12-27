@@ -20,6 +20,10 @@ To transfer a career, activate Operator 02 or 03 on the destination first. Choos
 
 **Reset operator** takes you to the same review screen. Escape cancels a preview. Undo is available until you leave save management. Keep a downloaded copy for longer-term recovery.
 
+## Display performance
+
+Keep **Render scale** at 100% for the sharpest image. If the game slows down in night vision or firefights, try 85% or 75% in Settings. This also softens text and the HUD. See [performance results](docs/step124.md).
+
 ## Accessibility
 
 In **Settings**, choose hold or toggle for focus aim. The setting follows your assigned focus button. Pausing, changing weapons and opening the map drop focus. Hold remains the default.

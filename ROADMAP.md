@@ -18,9 +18,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Phase 9 branch** — [PR #105](https://github.com/0-ev3n0dd/night-shift/pull/105) · Steps 116–120 on `feature/phase9-content`. Includes [The Salvage List](docs/step119.md) and separate [procedural contracts](docs/step120.md).
 
-**Phase 10 branch** — [PR #106](https://github.com/0-ev3n0dd/night-shift/pull/106) · Steps 121–123 on `feature/phase10-release`. See [balance](docs/step121/README.md), [accessibility](README.md#accessibility) and [operator backups](README.md#operator-backups).
+**Phase 10 branch** — [PR #106](https://github.com/0-ev3n0dd/night-shift/pull/106) · Steps 121–124 on `feature/phase10-release`. See [balance](docs/step121/README.md), [accessibility](README.md#accessibility), [operator backups](README.md#operator-backups) and [graphics results](docs/step124.md).
 
-**Resume here** — Step 124, measure the expensive drawing calls in night vision and combat, compare the packed builds and check worker and fallback pixels.
+**Resume here** — Step 125, package the single-file game for desktop playtests. Verify package contents, save transfer and launch on available platforms. Keep production publication separate.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -39,7 +39,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 in review |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 in review |
-| 10. Release preparation | Active | Balance, accessibility, saves, performance and distribution | Steps 121–123 in review, manual testing open |
+| 10. Release preparation | Active | Balance, accessibility, saves, performance and distribution | Steps 121–124 in review, manual testing open |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -373,7 +373,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 121. Comprehensive balancing
 - [x] 122. Accessibility and settings
 - [x] 123. Save management
-- [ ] 124. Performance optimization
+- [x] 124. Performance optimization
 - [ ] 125. Desktop packaging and distribution
 
 ## Visual development backlog
@@ -601,5 +601,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase10-release` | Phase 10, Step 121 — Comprehensive balancing | Paper Trail saw 46 extractions in 50 automated runs. Six routes across the other missions repeated with identical outcomes after balancing. Last Watch had a death and a driver stall. Verified 200 plans, 12 pay cases, 180 approaches, mission, career, shop and order tests. Human difficulty checks open. |
 | `feature/phase10-release` | Phase 10, Step 122 — Accessibility and settings | Checked hold and toggle focus, saved options, bad preferences, muted directional captions and distant speech. Bindings, menu, communication, hearing, acoustics, operator, HUD, integration and rendering checks passed. Reviewed the menu and caption in Chromium. Captions summarize guard speech only. |
 | `feature/phase10-release` | Phase 10, Step 123 — Save management | Verified export, preview, reset, cancellation, undo, cross-slot import, file rejection, quota rollback and persistence. Found a late pointer lock could trap menu input. Fixed and tested rapid transitions and delayed deployments. Backups exclude live missions and shared preferences. |
+| `feature/phase10-release` | Phase 10, Step 124 — Performance optimization | At 100% all 42 comparison frames matched Step 123. Reusing the stationary eye mask saves 481 ray casts. At 75% night vision fell from 49.55 to 33.88 ms per frame in cloud Chromium. Verified 16 paired simulations, 215,488 rays, 1,620 architecture edges, shadow, HUD, input, menu and session checks. Physical GPU and full-resolution slow frames remain open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

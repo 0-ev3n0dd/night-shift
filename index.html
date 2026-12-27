@@ -46,9 +46,9 @@ body:not(.ready) main{display:none}
 <script>
 'use strict';
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),button=document.querySelector('button');
-let c=ctx,W,H,Z;
+let c=ctx,W,H,Z,pixelScale=100;
 function resize(){
- W=innerWidth;H=innerHeight;Z=Math.min(1.6,devicePixelRatio);
+ W=innerWidth;H=innerHeight;Z=Math.min(1.6,devicePixelRatio)*pixelScale/100;
  // Assigning even the same dimension discards the canvas backing store.
  const width=Math.floor(W*Z),height=Math.floor(H*Z);
  if(canvas.width!==width)canvas.width=width;
@@ -2337,7 +2337,7 @@ function loadOperatorRecords(data){
  career=serviceRecord(data?.career)
 }
 function deviceSettings(){
- return {difficulty,guide,reduce,sensitivity,muted,music,reticleColor,reticleSize,captions,toggleFocus}
+ return {difficulty,guide,reduce,sensitivity,muted,music,reticleColor,reticleSize,captions,toggleFocus,pixelScale}
 }
 function persist(){
  const settings=deviceSettings();
@@ -2357,7 +2357,8 @@ function readProfile(){
   music=d.music!==false;muted=!!d.muted;
   if(Number.isInteger(d.reticleColor)&&reticleColors[d.reticleColor])reticleColor=d.reticleColor;
   if([0,1,2].includes(d.reticleSize))reticleSize=d.reticleSize;
-  captions=d.captions===true;toggleFocus=d.toggleFocus===true
+  captions=d.captions===true;toggleFocus=d.toggleFocus===true;
+  if([75,85].includes(d.pixelScale)){pixelScale=d.pixelScale;resize()}
  }catch{stored=false}
 }
 function clockText(t){return [Math.floor(t/60),Math.floor(t%60)].map(a=>String(a).padStart(2,'0')).join(':')}
@@ -5215,7 +5216,9 @@ function truckMap(t){
  box(x+5,y,70,min(128,MH-y),'#819ba3');
  if(y+140<MH)box(x+5,y+135,70,min(51,MH-y-135),gold)
 }
+let lastSight=null;
 function reset(destination='mission'){
+ lastSight=null;
  if(destination!=='mission')dispatch=null;
  discardReplayFloor();trial=frameLog=routeReview=replayDrag=null;
  relief=shiftJob=lockdown=null;
@@ -14155,8 +14158,35 @@ function rainMap(at){
  }
  c.restore()
 }
+// Keep one unmodified floor polygon. Aiming from a fixed position
+// can reuse it while guards, lights and weather continue to move.
+// Compare the exact geometry the eye rays use, including moving leaves,
+// holes in panes, changing cover height and the truck passing outside.
+const sightGeometry=[];
+function sameSight(eye,nearby){
+ let same=lastSight&&lastSight.a===p.a&&lastSight.x===eye.x&&lastSight.y===eye.y&&lastSight.z===eye.z;
+ let i=0;
+ const record=n=>{
+  if(sightGeometry[i]!==n){same=false;sightGeometry[i]=n}
+  i++
+ };
+ for(const r of nearby){
+  const door=r.type==='door';
+  record(door);
+  if(door){
+   record(r.cx);record(r.cy);record(r.u);record(r.v);
+   record(!!r.shattered&&r.access!=='sealed')
+  }else{record(r.x);record(r.y);record(r.w);record(r.h)}
+ }
+ if(i!==sightGeometry.length){same=false;sightGeometry.length=i}
+ return same
+}
+const sightAngles=Array.from({length:481},(_,i)=>{
+ const a=(i/480-.5)*tau;
+ const limit=Math.abs(a)>1.35?105+max(0,1.8-Math.abs(a))*160:950;
+ return {a,limit,x:sin(a),y:-cos(a)}
+});
 function sightMask(eyePos){
- const viewMask=new Path2D();
  // The same 481 rays, in order, with a shared candidate list per 15°.
  // Discard low cover once for horizontal eye rays. Keep sloped shots,
  // lights and AI vision on their own height tests. Use actual door centres
@@ -14171,6 +14201,8 @@ function sightMask(eyePos){
   if(d2<=951*951)nearby.push(r);
   if(d2<=181*181)rear.push(r)
  }
+ if(sameSight(eyePos,nearby))return new Path2D(lastSight.path);
+ const viewMask=new Path2D();
  for(let start=0;start<480;start+=20){
   const mid=((start+10)/480-.5)*tau,half=tau/48;
   // The rear mask stops at most 177 units away. Keep the full
@@ -14178,13 +14210,14 @@ function sightMask(eyePos){
   const reach=Math.abs(mid)-half>1.35+1e-6?180:950;
   fanSolids(eyePos,p.a+mid,reach,half,reach===180?rear:nearby,fan);
   for(let i=start;i<(start===460?481:start+20);i++){
-   const a=(i/480-.5)*tau;
-   const limit=Math.abs(a)>1.35?105+max(0,1.8-Math.abs(a))*160:950;
+   const {a,limit,x,y}=sightAngles[i];
    const r=ray(eyePos,sin(a+p.a),-cos(a+p.a),limit,eyePos.z,0,null,fan);
-   viewMask.lineTo(sin(a)*r,-cos(a)*r)
+   viewMask.lineTo(x*r,y*r)
   }
  }
  viewMask.closePath();
+ // The fog pass appends a rectangle to its copy.
+ lastSight={x:eyePos.x,y:eyePos.y,z:eyePos.z,a:p.a,path:new Path2D(viewMask)};
  return viewMask
 }
 function scene({distance:d,body,origin},onScreen=screenBounds()){
@@ -16616,7 +16649,7 @@ function uiDraw(now){
  }else if(state==='settings'){
  big('SETTINGS',126,42);
  const right=end-460;
- mono('CONTROLS   /   SOUND',0,180,14,gold);
+ mono('GAME   /   DISPLAY',0,180,14,gold);
  mono('ACCESSIBILITY',right,180,14,gold);
  let b=204,a=0;
  if(prior!=='paused'){diff(b);b+=54}
@@ -16636,8 +16669,12 @@ function uiDraw(now){
  setting('GUARD CAPTIONS',captions?'ON':'OFF',()=>captions=!captions);
  setting('RETICLE COLOR',['RED','CYAN','YELLOW','WHITE'][reticleColor],v=>reticleColor=(reticleColor+4+v)%4);
  setting('RETICLE SIZE',['100%','125%','150%'][reticleSize],v=>reticleSize=(reticleSize+3+v)%3);
- option('KEYBINDINGS',499,openBindings,'',460);
- option('BACK',553,back,'',460);
+ const scales=[75,85,100];
+ option('RENDER SCALE',474,v=>{
+  pixelScale=scales[(scales.indexOf(pixelScale)+3+v)%3];resize();persist()
+ },'‹  '+pixelScale+'%  ›',460);
+ option('KEYBINDINGS',528,openBindings,'',460);
+ option('BACK',582,back,'',460);
  box(right,499,460,100,'#0d202df2');box(right,499,460,1,'#486477');
  local(right+65,549,0,()=>crosshair(10,false,false));
  if(captions)captionStrip(right+284,549,{text:guardWords.hold,pan:-.8});
