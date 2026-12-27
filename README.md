@@ -532,3 +532,5 @@ Use a development branch in the existing workspace. The helper needs Node.js 18 
 
 The draft is local to its workspace. If the underlying game changes after a pull or branch switch, move the old draft to a safe place before running `node dev.mjs edit` again. Reapply any uncommitted edits to the fresh draft.
 
+
+[The Salvage List](docs/step119.md) links the four career deployments. Follow the field objective to carry leads into the next chapter.

@@ -2179,9 +2179,12 @@ function serviceRecord(data){
  }
  clean.next=Number.isInteger(data?.next)&&data.next>=0&&data.next<ops.length?data.next:0;
  clean.log=Array.isArray(data?.log)?data.log.slice(-6).filter(x=>typeof x==='string'&&/^[1-4][+-]$/.test(x)):[];
+ clean.ending=[1,2,3].includes(data?.ending)?data.ending:0;
  const report=data?.report;
  if(clean.next&&typeof report?.early==='boolean'){
-  clean.report={early:report.early,marked:report.marked===true,card:clean.next===1&&report.card===true}
+  clean.report={early:report.early,marked:report.marked===true,card:clean.next===1&&report.card===true,
+   witness:report.witness===true||report.card===true,
+   cipher:clean.next>=2&&report.cipher===true,buyer:clean.next===3&&report.buyer===true}
  }
  clean.income=Number.isSafeInteger(data?.income)?data.income:0;
  const injury=data?.injury;
@@ -2826,8 +2829,36 @@ function rollOrders(index,plan){
  return {key,id,title,effect,kind,zone,field,condition}
 }
 let job=null;
+// The Salvage List is played through the ordinary campaign path.
+// Keep the pending mission untouched when its place in the story changes.
+function storyOrders(spec){
+ if(!activeOperator||op!==career.next)return spec;
+ const lead=career.report;
+ const story={witness:!!lead?.witness,cipher:!!lead?.cipher,buyer:!!lead?.buyer};
+ if(op===1)return {...spec,story,field:'second',condition:'Disarm B first to save the radio log'};
+ if(op===2){
+  const task={...spec,story,field:'steady',condition:'Keep the line open to identify the buyer'};
+  // If the log was lost, a second copy can still be recovered in person.
+  if(!story.cipher){
+   const station=[marine[1],...customsHQ].find(zone=>!layoutPlan.zones.includes(zone));
+   Object.assign(task,{id:'key',kind:'take',title:'Recover backup cipher',
+    effect:'Shorten the relay hold to 17s',zone:station})
+  }
+  return task
+ }
+ if(op===3)return {...spec,story,field:'buyer',condition:'Bring the supervisor in alive (double chevrons)'};
+ return {...spec,story}
+}
+function storyLead(){
+ const s=job?.story;
+ if(!s)return ops[op][2];
+ return ['Vale hid a second manifest. Find the case and get Vale out.',
+  s.witness?'Vale traced two charges to a rigged rescue shipment.':'Two charges will burn the shipping records. Save the radio log.',
+  s.cipher?'The log holds a valid passcode. Your first signal will go unnoticed.':'The log burned. Find the backup or risk a longer transmission.',
+  s.buyer?'The supervisor bought the shipment. His starting post is marked P.':'The buyer cut the line. The duty supervisor may talk.'][op]
+}
 function prepareOrders(){
- const spec=layoutPlan.orders;
+ const spec=storyOrders(layoutPlan.orders);
  const [x,y]=sitePool[spec.zone];
  job={...spec,x,y,action:spec.title.toUpperCase(),progress:0,started:false,done:false,fieldDone:false,missed:false}
 }
@@ -2870,6 +2901,12 @@ function fieldStep(){
  switch(job.field){
   case 'quick':if(fuse&&time-job.first>45)fieldResult(false);break;
   case 'feeds':if(security.cameras.filter(c=>c.broken).length>=2)fieldResult(true);break;
+  case 'buyer':{
+   const lead=security.inspector;
+   if(!lead?.hp)fieldResult(false);
+   else if(surrendered(lead)&&enemies.every(cleared))fieldResult(true);
+   break
+  }
   case 'worker':if(evacuated>0)fieldResult(true);break;
   case 'yield':if(enemies.filter(surrendered).length>=2)fieldResult(true);break;
   case 'arrest':if(enemies.some(e=>surrendered(e)&&e.crisis?.secured))fieldResult(true);break;
@@ -3531,7 +3568,9 @@ function tickOps(dt){
   job.first=time;fuse=fuseSeconds();cue([700,700]);notice='FUSE ARMED   /   '+fuse+' SEC';ttl=2;
   if(!earned('isolate'))signal(t,'decoy',p)
  }else if(op===2){
-  linkTime=.01;signal(t,'relay',p);cue([330,495]);notice='TRANSMITTING   /   HOLD '+siteNames(layoutPlan);ttl=3
+  linkTime=.01;
+  if(!job.story?.cipher)signal(t,'relay',p);
+  cue([330,495]);notice='TRANSMITTING   /   HOLD '+siteNames(layoutPlan);ttl=3
  }else{
   if(job.field==='quick')fieldResult(time-job.first<=45);
   fuse=0;extract()
@@ -3797,18 +3836,35 @@ function aftercare(won){
   break
  }
 }
+function closeChapter(violations){
+ const s=job.story,lead={witness:op===0?!!hostage?.safe:s.witness,
+  cipher:op===1?job.fieldDone:s.cipher,buyer:op===2?job.fieldDone:s.buyer};
+ const invoice=stats.invoice;
+ if(op===0)invoice.line=lead.witness?'Vale names the ship. Her badge will open Security readers.':'The manifest shows two charges. Vale never made it out.';
+ if(op===1)invoice.line=lead.cipher?'Radio log intact. We can open the relay without an alarm.':'The log burned. A backup cipher is still on site.';
+ if(op===2)invoice.line=lead.buyer?'Voice match. The duty supervisor placed the order.':'The buyer broke contact. We still have the supervisor’s name.';
+ if(op===3){
+  const alive=job.fieldDone&&security.inspector?.hp>0;
+  career.ending=alive&&!violations&&lead.witness&&lead.buyer?3:alive?2:1;
+  invoice.line=['','The cargo is safe. The buyer’s network went quiet.',
+   'The supervisor is in custody. The inquiry stays open.',
+   'Vale and the voice match tie the supervisor to the shipment.'][career.ending]
+ }
+ return lead
+}
 function advanceCampaign(won,violations){
  career.log.push(String(op+1)+(won?'+':'-'));
  if(career.log.length>6)career.log.shift();
  // A separate contract or a retry never consumes the previous lead.
  if(!won||op!==career.next)return;
+ const leads=job?.story?closeChapter(violations):{};
  career.next=(op+1)%ops.length;
  if(!career.next){
   career.cycles++;career.report=null;
   stats.invoice.completed=true;
   return
  }
- career.report={early:!!(detected||violations),marked:!!(job?.done||job?.fieldDone),
+ career.report={...leads,early:!!(detected||violations),marked:!!(job?.done||job?.fieldDone),
   card:op===0&&!!hostage?.safe}
 }
 function briefCampaign(){
@@ -3822,7 +3878,7 @@ function deployCampaign(){
  if(!activeOperator||op!==career.next||!r)return;
  if(r.card)p.badges.add('Security');
  // Mark a muster point, never track an individual through the fog.
- const post=r.marked&&enemies.find(e=>e.home&&e.round);
+ const post=op===3&&r.buyer?security.inspector:r.marked&&enemies.find(e=>e.home&&e.round);
  if(post)post.postKnown=true;
  const delay=r.early?-1:2;
  for(const e of enemies)if(e.round){
@@ -16180,6 +16236,7 @@ function uiDraw(now){
   }
   if(id){
    mono('SHIFTS   '+service.cycles,bx+24,544,13,teal);
+   if(service.ending)mono('LAST FILE   /   '+['','TRAIL COLD','IN CUSTODY','CASE CLOSED'][service.ending],bx+24,594,13,gold);
    txt(service.log.join('  '),end-24,544,14,white,'Consolas,monospace','right')
   }
   txt('Controls, settings and range leaderboards are shared.',0,600,15,dim)
@@ -16197,7 +16254,8 @@ function uiDraw(now){
   mono(recoveryStatus(),end-280,152,14,career.injury?gold:teal);
   mono(briefCampaign(),520,181,14,op===career.next?teal:gold)
  }
- mapText(m[2],1,247,14,496,white,'left',font);mapText(m[3],1,281,14,496,teal,'left',font);
+ if(job.story)mono('THE SALVAGE LIST   /   CHAPTER 0'+(op+1),1,215,13,teal);
+ mapText(storyLead(),1,247,14,496,white,'left',font);mapText(m[3],1,281,14,496,teal,'left',font);
  const site=siteNames(layoutPlan);
  mono(['CASE   /   '+site,'DISARM   /   '+site,'RELAY   /   '+site,'CLEAR ALL SECTORS'][op],1,317,14);
  if(op!==3)mono('EXTRACT   /   '+(op===0?entryNames[layoutPlan.exit].toUpperCase():'ENTRY POINT'),1,341,14);
@@ -16379,7 +16437,7 @@ function uiDraw(now){
  let won=state==='won',totalCleared=enemies.filter(cleared).length;
  mono(ops[op][0]+'     /     '+difficulties[difficulty].toUpperCase(),0,117,15,gold);
  big(won?'MISSION COMPLETE':failure?'MISSION FAILED':'OPERATOR DOWN',177,45);
- txt(won?ops[op][4]:failure||'Try a different approach or adjust your kit.',0,234,16);
+ mapText(won?(stats.invoice?.line||ops[op][4]):failure||'Try a different approach or adjust your kit.',0,234,16,end-435,white,'left',font);
  for(let [i,[a,b]] of [['TIME',clockText(time)],['CLEARED',totalCleared+'/'+enemies.length],['ACCURACY',Math.round(stats.hits*100/max(1,stats.fired))+'%'],['HEALTH',p.hp],['RANK',won?medal:'—']].entries()){
  mono(a,i*113,301);txt(b,i*113,341,28,i===4?gold:white)
  }
