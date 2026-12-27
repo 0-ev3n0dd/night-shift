@@ -32,7 +32,7 @@ with sync_playwright() as runner:
         if(op!==3)check(previous[op]!==plan.zones.join(),'repeated objective');
         previous[op]=plan.zones.join();
         check(plan.access.size===7&&plan.cams.length===5,'layout counts');
-        check(enemies.length===38&&staffed(),'missing guard or operator');
+        check(enemies.length===40&&staffed(),'missing guard or operator');
         // Check indoor continuity independently of the campus-wide walking grid.
         check(linkedInterior(plan.access),"disconnected building");
         const reachable=new Set([closestCell(security.desk)]);

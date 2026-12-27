@@ -12,6 +12,8 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 The west terminal occupies the northwest corner of a continuous 12,000 × 6,800 site. Cross the freight yards to reach the bonded warehouse, labs, motor pool, cold chain, refinery, shipyard and export terminal. Three guard shacks cover the inner roads. The nine yellow deployment markers are starting positions. Other exterior doors also work.
 
+**Marine Rescue** sits between Gate 01 and Impound on the west edge. Triage and VHF Control connect to a Dive Bay with a powered equipment lift. Look for its breaker at South Grid. The annex can hold objectives and a captive, and two guards start their rounds here.
+
 [View the in-game map at full resolution](docs/dock09.png)
 
 The overview shows facility names, orange objectives and a blue side assignment. Zoom in for individual room names. Scroll over the [deployment map](docs/step88.png) to zoom toward a building. Pick an offscreen entry from the list or press its number to bring it into view at the same zoom. During a mission, hold **Tab** and scroll to zoom. Move the mouse to pan the enlarged map. Release **Tab** to return to the operator. The simulation keeps running.
@@ -329,7 +331,7 @@ Headphones help locate the speaker. Walls muffle calls, and machinery can mask t
 
 ## Patrol checks and reinforcements
 
-Dock 09 has 38 guards. Thirty-five walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
+Dock 09 has 40 guards. Thirty-seven walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
 
 Patrol breaks start becoming available 36 seconds into a mission. Watch for a reserve walking up to a checkpoint. The two guards face each other before the patroller steps away for a 12-second break nearby. The reserve watches the next leg until the patroller walks back and takes over. Both can still spot you and hear disturbances.
 
@@ -412,7 +414,7 @@ In the South Yard, listen for the reversing alarm and watch the marked bays. A t
 
 A parked truck gives you temporary cover. When the amber lights come back on, the operator releases cover and the truck is about to leave. You can track it on the map and in replay. The engine can mask quiet footsteps nearby.
 
-In **Paper Trail**, look for 17 unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
+In **Paper Trail**, look for 18 unarmed workers in yellow hard hats and reflective vests. The reticle turns cyan when a worker is in your line of fire. Workers may freeze, run for cover or crouch with their hands over their ears. Breaking sight gives them a chance to calm down, but gunfire, forced entry and decoys can still reach them through doorways and vents.
 
 Watch the blue totes to anticipate foot traffic. One worker carries freight from Receiving to Sorting. Sixteen more runs move supplies in the terminal and outlying buildings. Workers collect full totes from gold-striped lifts, walk more slowly under load and return empties from pale-striped lifts. In replay, a gold center marks a loaded tote and a blue center marks an empty one.
 
@@ -438,7 +440,7 @@ Get close, face the supervisor and tap **F** to **Cut ties**. If several actions
 
 The supervisor follows as soon as the ties come off. Tap **F** to have them wait somewhere safe while you get the case. If gunfire makes them stop or you lose contact, return and call **Follow**. Check **Tab** for their orange marker and status. Open doors for them and lead them into the active teal **X** after collecting the case. If they are waiting near the exit, face them and choose **Follow** from the interaction wheel.
 
-Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the 17 workers and guards. A successful rescue earns 20 conduct points.
+Stay in the zone until you see **Hostage safe**. Extracting alone leaves them behind. The debrief reports their fate separately from the 18 workers and guards. A successful rescue earns 20 conduct points.
 
 ### Escorting workers
 

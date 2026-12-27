@@ -4,6 +4,10 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 9 content
+
+Marine Rescue occupies the former container apron south of Gate 01. All three rooms share the sixth feeder in South Grid. Keep the west service lane and the two truck routes unobstructed. Run `tests/campus.py`, `tests/map_navigation.py`, `tests/rounds.py`, `tests/inspections.py`, `tests/relief.py`, `tests/shifts.py`, `tests/materials.py` and `tests/replay_route.py` after changing the floor plan. Old route logs describe the old map. The same site now rolls a different layout, staffing and mission length.
+
 ## Phase 8 operator careers
 
 See [career rules and regression checks](docs/step115.md). Keep Operator 01 on the legacy save keys. The active profile owns progression, presets and route history. Only completed mission debriefs settle contracts. Shared settings and range records stay independent.
@@ -96,13 +100,13 @@ A briefing leads to entry selection and deployment. Pause supports resume, repla
 | 01 Paper Trail | Hold F to take the case before or after its transfer. Hold F again at the marked exit, chosen from the three entrances farthest from the starting room. | Under the briefing time, plus 60 s for a successful rescue |
 | 02 Short Fuse | Disarm one of twelve possible pairs of charges in either order. Completing the first starts a 90-second fuse. Finish the second before detonation, then extract. | Under 6:00 |
 | 03 Open Channel | Link the relay in one of 30 rooms. Accumulate 25 seconds in that room within 205 world units of the relay. Leaving pauses progress. The relay alerts guards. Extract after completion. | Under 5:30 |
-| 04 Last Watch | Clear 38 guards by defeat or surrender. The final two active threats appear on the tactical map. Completion waits for falls and raised hands. No extraction required. | Under 20:00 |
+| 04 Last Watch | Clear 40 guards by defeat or surrender. The final two active threats appear on the tactical map. Completion waits for falls and raised hands. No extraction required. | Under 20:00 |
 
 A win starts at B. Meeting the 60 HP threshold or beating the time limit earns A. S requires both plus either optional objective, a rescued supervisor or a Ghost clear. Ghost records a winning run without visual detection. Best rank, fastest time and a Ghost clear are tracked separately per operation and difficulty. Recruit, Operator and Veteran change incoming damage (12, 20, 32) and initial reaction delay. Health starts at 100.
 
 Each plan closes seven interior doors, prioritizing routes near the objective. All rooms must remain connected without opening any of the seven. Use Shift + F to kick a locked door. A red × means a barricade that forces a detour. Hold Tab to check current access.
 
-One of 38 guards monitors five sweeping cameras in Security. Sustained exposure for about 1.1 seconds costs Ghost and radios the three nearest available guards. Stunning the operator or drawing them away stops new reports. At the desk hold V for live tactical feeds. Time keeps running. Press F to shut down cameras and the radio repeater and release remaining locks. Barricades stay in place.
+One of 40 guards monitors five sweeping cameras in Security. Sustained exposure for about 1.1 seconds costs Ghost and radios the three nearest available guards. Stunning the operator or drawing them away stops new reports. At the desk hold V for live tactical feeds. Time keeps running. Press F to shut down cameras and the radio repeater and release remaining locks. Barricades stay in place.
 
 ### Gameplay HUD
 
@@ -144,7 +148,7 @@ Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate 
 
 ### Map, equipment and presentation
 
-- Dock 09 is a 12,000 × 6,800 world with 98 rooms across 19 buildings. Entry order is Security, Cold dock, Receiving, Bonded west, Refinery, Distribution, Warehouse B, West Transfer and Export east. Press 1–9 during planning. Receiving is the default. The floor plans stay fixed. Each deployment changes access, camera positions and patrols. The table, briefing and entry screen share a pending plan until deployment. Local storage keeps the previous objective selection per operation to prevent immediate repeats.
+- Dock 09 is a 12,000 × 6,800 world with 101 rooms across 20 buildings. Entry order is Security, Cold dock, Receiving, Bonded west, Refinery, Distribution, Warehouse B, West Transfer and Export east. Press 1–9 during planning. Receiving is the default. The floor plans stay fixed. Each deployment changes access, camera positions and patrols. The table, briefing and entry screen share a pending plan until deployment. Local storage keeps the previous objective selection per operation to prevent immediate repeats.
 - MX-4 is the balanced automatic carbine. Kite trades per-hit damage for rate and mobility. Forge fires eight pellets with an interruptible shell reload. Atlas is the slower, high-damage semi-auto. P-17 and Rook are the pistol and heavy revolver. Swapping retains magazine state. Players and guards keep finite reserves within a mission. Training replenishes reserves as needed.
 - X or 1/2 switches between the primary on the left sling and the right hip holster. The draw takes 0.88 seconds and the return takes 1.04 seconds. Both weapons retain their ammunition. Firing and reloading are unavailable until the switch finishes.
 - The armory lists representative muzzle speeds for the fictional loadouts. The player and guards share the same ammunition profiles. Rounds use 36 world units per meter and lose velocity and damage when passing through glass or wood. The swept hit determines both the sound and debris. Run `python tests/impacts.py` for flight time, thin cover, materials, rotating doors, mark limits and range plates.
@@ -381,7 +385,7 @@ Run `python tests/vehicles.py` for Phase 5B, Step 56. All four missions share tw
 
 `trafficStep` checks the leading bumper against people, vault paths and obstacles. The truck can cross `yardBoundary` at the painted thresholds. Keep that collision boundary intact for pedestrians. The two parts in `solid` move together and use separate cab and box heights. Navigation checks `truckBlocks` without rebuilding the grid. The whole truck serves as one cover surface while parked. Release cover before departure and remove both parts on exit. Keep the two vehicle audio loops on the world bus and interpolate replay positions only within a single trip.
 
-Run `python tests/maintenance.py` for Phase 5B, Step 55. Paper Trail’s 17 freight workers double as local maintenance staff. After 6.5 seconds, `offerMaintenance` can assign the nearest free worker in an affected room if no guard is still servicing this outage. Keep the guard visit in `job.guard` and the active worker in `job.technician`. A living guard whose service still references this job takes priority. A worker with a tote in hand, a threat, an order or an escort cannot accept.
+Run `python tests/maintenance.py` for Phase 5B, Step 55. Paper Trail’s 18 freight workers double as local maintenance staff. After 6.5 seconds, `offerMaintenance` can assign the nearest free worker in an affected room if no guard is still servicing this outage. Keep the guard visit in `job.guard` and the active worker in `job.technician`. A living guard whose service still references this job takes priority. A worker with a tote in hand, a threat, an order or an escort cannot accept.
 
 `maintenanceStep` uses local civilian routes at the lift and `serviceWalk` to reach a remote breaker and return. Workers spend 1.5 seconds checking their lift when the tote is docked there, then approach within 32 units of the panel for a 1.8-second check. Loss of visibility or an occupied deck interrupts progress. Restoring power elsewhere cancels the visit. `endMaintenance` also releases the assignment on danger, orders, casualty, route failure or a timeout of 22 seconds plus travel allowance. Allow three seconds before reassignment. A destroyed panel ends the investigation once inspected and stays broken. Replay uses the recorded `liftCheck` and `panelCheck` tasks for the M marker.
 
@@ -391,7 +395,7 @@ Each 2.8-second stroke uses the local breaker. A person within 12 units of the h
 
 `liftRunning` gates both the moving amber strip and the lift contribution to `machineField`. The existing stereo machinery loop, local hearing costs and quiet sound attenuation all use that field. Check the lift in Dispatch away from the ventilation fans to isolate its contribution. The existing fans and pumps retain their own electrical dependencies.
 
-Run `python tests/freight.py` for Phase 5B, Step 53. Paper Trail assigns the 17 ordinary workers a pair of floor markings each in `freightRuns`. Each point gives the standing cell and facing in quarter turns. Keep the tote 17 units ahead of the worker and clear of door swings and objective sites. The Receiving run crosses into Sorting. The other runs stay local.
+Run `python tests/freight.py` for Phase 5B, Step 53. Paper Trail assigns the 18 ordinary workers a pair of floor markings each in `freightRuns`. Each point gives the standing cell and facing in quarter turns. Keep the tote 17 units ahead of the worker and clear of door swings and objective sites. The Receiving run crosses into Sorting. The other runs stay local.
 
 `freightStep` keeps the civilian task at `work` and reuses `workerPath` with an exact destination. A partial path cannot count as a delivery. A transfer takes 1.2 seconds and changes hands at the midpoint. Keep the current pad through the second half. `leaveFreight` interrupts handling on alarm, accepted orders and death. Keep `freightJobs` alive through evacuation so abandoned totes stay on the floor. Never add them to `solid`. Reset clears the jobs. Replay worker field 7 records 0 for free hands, 1 for an empty tote or 2 for a loaded tote.
 

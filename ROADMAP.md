@@ -16,7 +16,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Phase 8 branch** — [PR #104](https://github.com/0-ev3n0dd/night-shift/pull/104) · Steps 111–115 on `feature/phase8-progression`. See [career rules and checks](docs/step115.md). Operator 01 retains the original rules.
 
-**Resume here** — Step 116, add a distinct walkable facility to Dock 09. Verify routes, interiors, patrols and power coverage before adding new enemy types.
+**Phase 9 branch** — Based on #104 · Step 116 on `feature/phase9-content`. Marine Rescue is south of Gate 01. See the [updated map](docs/dock09.png).
+
+**Resume here** — Step 117, add readable faction uniforms and distinct specialist behavior. Preserve sight, communications, morale and surrender rules.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -34,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
 | 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 in review |
-| 9. Content expansion | Active | Environments, factions, arsenals and operations | Pending |
+| 9. Content expansion | Active | Environments, factions, arsenals and operations | Step 116 in review |
 | 10. Release preparation | Planned | Balance, accessibility, saves, performance and distribution | Pending |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
@@ -358,7 +360,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 
 ## Phase 9 — Content expansion
 
-- [ ] 116. New environments and facilities
+- [x] 116. New environments and facilities
 - [ ] 117. Additional factions and enemy archetypes
 - [ ] 118. New weapons, attachments and equipment
 - [ ] 119. Narrative-driven operations
@@ -589,5 +591,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase8-progression` | Phase 8, Step 113 — Mission rewards and operational expenses | Tested earnings, bonus eligibility, resupply, armor, conduct charges, failed runs, retry and replay deduplication, purchases, zero balance recovery, range isolation and persistence. Next is Step 114. |
 | `feature/phase8-progression` | Phase 8, Step 114 — Persistent injuries and equipment loss | Verified serialized arm and leg injuries, stabilization and treatment, gradual recovery, one-item loss with free fallback across presets, retained weapons, clock failures, replay deduplication and unrestricted profile isolation. Next is Step 115. |
 | `feature/phase8-progression` | Phase 8, Step 115 — Campaign progression and consequences | The briefing reflects earlier outcomes. Completed shifts, six recent results, rescue access, post intel and patrol timing persist. Packed Chromium campaign, aftercare, contracts, purchases, profiles, integration, conduct, orders, presets, packing, bindings, menu and replay route checks passed. Human economy testing remains open. Next is Step 116. |
+| `feature/phase9-content` | Phase 9, Step 116 — New environments and facilities | Added Marine Rescue with Triage, VHF Control and Dive Bay. Fixed delayed check-ins, distant relief assignments, blocked swing clearance and alternate supervisor sightlines. Verified 101 rooms, 20 buildings, 31 feeds, 80 deployments, 180 entry routes, four map sizes, patrols, power, doors, worker versus fallback ground and 42 frames, plus a complete mission and replay. Earlier run times use different layouts. Human route tests remain open. Next is Step 117. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

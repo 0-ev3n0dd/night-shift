@@ -35,12 +35,13 @@ with sync_playwright() as runner:
         check(test(),why+' '+[time,g.task,g.index,g.x,g.y,r.confirmed])
       }
 
-      // Run the unmodified mission update across the four randomized layouts.
+      // Use early shift so scheduled handovers do not replace patrollers
+      // during the first 30 seconds. shifts.py tests changes of duty.
       for(op=0;op<4;op++){
-        seed=491;
+        seed=491;previewFor(op).shift=0;
         reset();mode('live');muted=true;Object.assign(p,far);
         const roster=enemies.filter(e=>e.round);
-        check(roster.length===35&&new Set(roster.map(e=>e.until)).size===35,'staggered roster');
+        check(roster.length===37&&new Set(roster.map(e=>e.until)).size===37,'staggered roster');
         check(enemies.filter(readyPost).length===2&&onDesk(),'staffing');
         const visited=new Set();
         for(let i=0;i<30*30;i++){
@@ -53,7 +54,7 @@ with sync_playwright() as runner:
             }
           }
         }
-        check(visited.size===35&&onDesk()&&enemies.filter(readyPost).length===2,
+        check(visited.size===37&&onDesk()&&enemies.filter(readyPost).length===2,
               'first round and staffing '+[op,...visited]);
         check(!report&&!detected&&!intel.contacts,'routine checks preserve Ghost')
       }
@@ -137,7 +138,7 @@ with sync_playwright() as runner:
       check(!onDesk()&&!desk.round,'operator must return physically');
       until(onDesk,6,'resume Security');
       reset('hub');check(!enemies.some(e=>e.round||e.roll||e.station),'no hub patrols');
-      reset();check(enemies.filter(e=>e.round&&!e.roll.confirmed).length===35,'new shift')
+      reset();check(enemies.filter(e=>e.round&&!e.roll.confirmed).length===37,'new shift')
     }""")
     browser.close()
     print("Scheduled rounds, reports, interruptions, alternate stops, replay and reset passed.")

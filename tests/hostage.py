@@ -37,7 +37,7 @@ with sync_playwright() as runner:
         }
         reset();mode('live');
         check(hostage.task==='captive'&&room(hostage)===zone&&hostage.wrists===1,'holding room');
-        check(enemies.some(e=>room(e)===zone)&&enemies.length===38&&staffed(),'patrol');
+        check(enemies.some(e=>room(e)===zone)&&enemies.length===40&&staffed(),'patrol');
         roomsSeen.add(zone);
         let approach=false;
         for(let j=0;j<8;j++){

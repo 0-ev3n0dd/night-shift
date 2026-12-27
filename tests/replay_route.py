@@ -17,7 +17,11 @@ with sync_playwright() as runner:
     evaluate = page.evaluate
     site = json.loads(LOG.read_text().split('const trials = ')[1].strip().rstrip(';'))[40]['site']
     result = evaluate(DRIVER, dict(operation=0, site=site, plan='assignment', hz=30, recover=True))
-    assert result['outcome'] == 'won' and result['time'] == 130.87
+    assert result['outcome'] == 'won' and 0 < result['completed'] < result['pickup'] < result['time']
+    # Site selection and patrols change as the campus grows. Check playback
+    # against the run itself instead of an older building layout.
+    first_shot = evaluate('track.find(row=>row.shots).time')
+    halfway = result['time'] / 2
     evaluate("""()=>{
       window.expect=(ok,msg)=>{if(!ok)throw Error(msg)};
       expect(!trial&&!frameLog,'optional recorder ran');
@@ -28,27 +32,33 @@ with sync_playwright() as runner:
     evaluate("""()=>{
       frame(last+16);
       expect(replayAt===15&&freezeReplay&&canvas.toDataURL()!==first,'toggle');
-      expect(routeReview.events.map(e=>e.title).join()==='Insertion,Detected,First shot,Site complete,Case recovered,Extracted','event log')
+      const titles=routeReview.events.map(e=>e.title);
+      expect(titles.filter(t=>!t.startsWith('Hit  /  ')&&t!=='Door blocked').join()===
+       'Insertion,Detected,First shot,Site complete,Case recovered,Extracted','event log '+titles);
+      expect(routeReview.events.every((e,i,a)=>!i||e.t>=a[i-1].t),'out-of-order log')
     }""")
     page.keyboard.press('Tab')
     assert evaluate("()=>{frame(last+16);return first===canvas.toDataURL()&&seed===stream}")
     page.keyboard.press('Tab')
+    expected = evaluate('routeReview.events.find(e=>e.t>replayAt).t')
     page.keyboard.press('PageDown')
-    assert evaluate("Math.abs(replayAt-36.03)<.16&&freezeReplay")
+    assert evaluate("freezeReplay") and abs(evaluate("replayAt") - expected) < .16
+    previous = evaluate('routeReview.events.findLast(e=>e.t<replayAt).t')
     page.keyboard.press('PageUp')
     assert evaluate("replayAt<2")
     x, y = evaluate("""()=>{
       const l=reviewLayout();
-      return [l.left+25,l.top+30+4.5*l.row]
+      const index=routeReview.events.findIndex(e=>e.title==='Case recovered');
+      return [l.left+25,l.top+30+(index-routeOffset(l)+.5)*l.row]
     }""")
     page.mouse.click(x, y)
-    assert evaluate('Math.abs(replayAt-79.4)<.16')
+    assert abs(evaluate('replayAt') - result['pickup']) < .16
     x, y = evaluate("""()=>{
-      const l=reviewLayout(),e=routeReview.events[3];
+      const l=reviewLayout(),e=routeReview.events.find(e=>e.title==='First shot');
       return [l.x+e.x*l.z,l.y+e.y*l.z]
     }""")
     page.mouse.click(x, y)
-    assert evaluate('Math.abs(replayAt-36)<2')
+    assert abs(evaluate('replayAt') - first_shot) < 2, evaluate('replayAt')
     page.mouse.wheel(0, -100)
     page.wait_for_function('atlas?.scale===1.5', polling=50, timeout=3000)
     zoom, seek = evaluate('[atlas.u,replayAt]')
@@ -85,9 +95,9 @@ with sync_playwright() as runner:
     page.keyboard.press('Tab')
     assert evaluate('[atlas,replayAt,freezeReplay]') == pose
     page.mouse.click(640, 665)
-    assert evaluate('Math.abs(replayAt-65.435)<.01')
+    assert abs(evaluate('replayAt') - halfway) < .01
     page.keyboard.press('ArrowRight')
-    assert evaluate('Math.abs(replayAt-70.435)<.01')
+    assert abs(evaluate('replayAt') - halfway - 5) < .01
     for width, height in [(768, 480), (1280, 720), (1920, 1080)]:
         page.set_viewport_size(dict(width=width, height=height))
         evaluate('()=>{resize();frame(last+16)}')
