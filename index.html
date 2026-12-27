@@ -3128,6 +3128,7 @@ function completeJob(){
   pairEvent('Timer +30s',job,jobInk);play('reader',.23,job,{height:24})
  }
  if(earned('blackout')&&!security.offline)cutSecurity();
+ if(earned('roster')&&security.inspector)security.inspector.postKnown=true;
  if(earned('divert')||earned('lure'))signal(job,'decoy',p);
  notice=job.effect.toUpperCase();ttl=2.5;
  logIntel(job.title.toUpperCase(),job);cue([660,880])
@@ -3876,10 +3877,57 @@ function startBranch(){
  if(op===0)stats.branch={at:{...entryPoint(layoutPlan.exit),id:'X'},action:'FILE WITH VALE',seconds:2,events:[]};
  if(op===2)stats.branch={at:clipboard,action:'FORWARD PACKET',seconds:2.4,events:[],
   home:{...entryPoint(entryIndex),id:'X',done:true}};
+ if(op===3)stats.branch={at:security.desk,action:'STAND DOWN',seconds:3,events:[]};
  if(op===1)stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]}
 }
 function branchEvent(title,at,color=teal){
  stats.branch.events.push({title,t:time,...pos(at),room:rooms[room(at)]?.[4]||'YARD',color})
+}
+// Only the actual, living supervisor can authenticate an order. A stolen
+// card and the duty roster allow a less convincing fallback.
+function recallAuthority(){
+ const lead=security.inspector;
+ if(lead?.hp&&surrendered(lead)&&lead.crisis?.secured)return 'Supervisor';
+ if(earned('roster')&&p.badges.has('Security'))return 'Roster'
+}
+function startRecall(b){
+ const source=recallAuthority();
+ b.used=source.toUpperCase()+'   /   STAND-DOWN';
+ b.accepted=0;b.pending=[];
+ for(const g of enemies)if(available(g)){
+  const delay=.35+dist(g,security.desk)/6800+.43*(1-g.traits.experience);
+  b.pending.push({g,due:time+delay})
+ }
+ b.signed=source==='Supervisor';
+ b.roster=earned('roster');
+ branchEvent('Stand-down sent',p);
+ play('reader',.3,p);notice='STAND-DOWN   /   TRANSMITTING';ttl=1.5
+}
+function recallTick(b){
+ if(!b?.pending)return;
+ const cut=!!deskFault();
+ if(!cut)for(let i=b.pending.length-1;i>=0;i--){
+  const {g,due}=b.pending[i];
+  if(time<due)continue;
+  b.pending.splice(i,1);
+  // Check resistance and contact on receipt. There is no sighting,
+  // live position broadcast, forced retreat or second transmission.
+  if(!available(g)||g.alert||g.stun>0||engaged(g)||g.glimpse>.2||g.pressure>.2||
+     time-g.lastSeen<3||g.call||g.aid)continue;
+  const resistance=.5*g.morale+.3*g.traits.aggression+.2*g.traits.experience;
+  const authority=(b.signed?.67:.43)+(b.roster?.09:0);
+  if(resistance>authority)continue;
+  standDown(g);
+  g.crisis={at:pos(g),yielded:time,recall:true};
+  changeTask(g,'surrender',null);
+  feedFor(g);g.rounds=g.reaction=g.peek=0;
+  b.accepted++;play('bolt',.22,g,{height:3,delay:.22})
+ }
+ if(!cut&&b.pending.length)return;
+ b.pending=null;
+ const result=(cut?'SIGNAL LOST':'STAND-DOWN')+'   /   '+b.accepted+' COMPLIED';
+ b.used+='   /   '+b.accepted+' COMPLIED';
+ branchEvent(result,security.desk,cut?gold:teal);notice=result;ttl=3
 }
 function deskFault(){
  if(security.offline||consoleDesk.ruined)return 'Security disabled';
@@ -3890,6 +3938,14 @@ function remoteUnit(){
 }
 // Recheck all dependencies while holding, including power restored by a crew.
 function branchFault(){
+ if(op===3){
+  if(deskFault())return deskFault();
+  if(recallAuthority())return;
+  if(earned('roster'))return 'Collect a Security card for a partial stand-down';
+  if(!security.inspector?.hp)return 'Supervisor lost  /  Clear remaining guards';
+  if(!cuffsReady())return 'Stand-down needs restraints';
+  return 'Restrain the supervisor with double chevrons'
+ }
  if(op===2){
   if(transferDesk.ruined)return 'Dispatch destroyed  /  Finish at relay';
   if(!powered(1))return 'Dispatch offline  /  Restore power or use relay';
@@ -3912,13 +3968,14 @@ function branchTask(){
  if(!b||exitZone||b.used)return;
  if(op===0&&witnessRoute()&&dist(p,b.at)<85&&clearView(p,b.at)&&readyAtExit(hostage,b.at))return b;
  if(op===2&&room(p)===1&&dist(p,clipboard)<73&&!obscured(viewpoint(),clipboard)&&!branchFault())return b;
- if(op===1&&atConsole()&&!branchFault())return b
+ if((op===1||op===3)&&atConsole()&&!branchFault())return b
 }
 function branchHint(){
  const b=stats.branch;
  if(!b||exitZone)return '';
  if(op===2)return branchFault()||(b.forward?'Dispatch live  /  Head for X':'Forward at Dispatch  /  Leaves the voice trace behind');
  if(b.used)return '';
+ if(op===3)return branchFault()||recallAuthority()+'  /  Broadcast from Security';
  if(op===0){
   if(!hostage?.hp)return 'Vale lost  /  Recover the original case';
   if(!b.paper)return transferDesk.ruined?'Dispatch records lost  /  Recover the case':'Read the Dispatch order and bring Vale to X';
@@ -3940,7 +3997,8 @@ function branchBrief(end){
  const text=[
   'Read the order at Dispatch, then bring Vale to X. If she cannot make it, recover the case.',
   'Sync one unit halfway, then disarm the other. Finish at powered Security with its card or tools.',
-  'After 5 s carry the packet to powered Dispatch with a Terminal or Security card. Leaving breaks the voice trace.'
+  'After 5 s carry the packet to powered Dispatch with a Terminal or Security card. Leaving breaks the voice trace.',
+  'Restrain the supervisor, then call a stand-down at Security. A roster and Security card can sway fewer guards.'
  ][op];
  if(!text)return;
  mapText('ALT   /   '+text,1,622,14,end,teal,'left','Arial')
@@ -3983,6 +4041,7 @@ function chargeGoal(){
 function missionGoal(){
  if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
  if(witnessRoute())return 'Case or Vale at '+entryNames[layoutPlan.exit];
+ if(op===3&&stats.branch?.used)return 'Remaining guards  '+enemies.filter(e=>!cleared(e)).length;
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
  if(op===1)return chargeGoal();
  if(linkTime&&!exitZone&&stats.branch?.forward&&!branchFault())
@@ -4040,6 +4099,7 @@ function extract(){
 function tickOps(dt){
  if(op!==1)jobStep(dt);
  if(trial&&witnessRoute())trial.extractionStart??=time;
+ if(op===3)recallTick(stats.branch);
  if(op===3&&enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1))return true;
  if(fuse>0&&!exitZone){
   const prev=Math.ceil(fuse);fuse-=dt;
@@ -4114,6 +4174,7 @@ function tickOps(dt){
  }
  if(held<1-1e-8)return false;
  held=0;
+ if(alternate&&op===3){startRecall(t);return false}
  if(alternate&&op===2){
   t.used='DISPATCH   /   PACKET FORWARDED';t.forward=t.online=true;
   branchEvent('Forwarding',clipboard);
