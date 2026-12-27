@@ -1,4 +1,4 @@
-# Night Shift — Simulation roadmap
+# Night Shift — Development roadmap
 
 > A single mission should be playable 50 times and still produce interesting situations.
 
@@ -6,25 +6,30 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, [Step 95 — Desktop and navigation validation](docs/step95.md)
+**Active phase** — Phase 6, Production quality overhaul
 
-**Deployed** — [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) shipped Steps 90–94 and aimed door handling. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52077318504) succeeded at `54ff249`. The game and launcher from the published commit passed local browser checks. The cloud network denied a direct request to the Pages URL.
+**Deployed** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) shipped Step 95's route, door and display timing tools. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52086050926) succeeded at `780d0fa`.
 
-**In review** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) adds synchronized return paths, manual door stops and separate measurements for the first frame after the map and CCTV. The [desktop and route results](docs/step95.md) cover software rendering and scripted runs.
+**Resume here** — Step 96, redesign the shared character model, starting with anatomical proportions at game scale.
 
-**Resume here** — Step 95 remains open. Run the [desktop protocol](docs/step95.md#reproduce) on accelerated hardware and review [matched player routes](docs/step65.md#human-playtest) for all four operations. Check repeated combat spikes, the Short Fuse return, the Paper Trail alarm and interruptions at doors. Hold ranks and extraction timers until those results are available.
+**Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
-Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
-## Five phases and ten systems
+## Development phases
 
-| Phase | Priority | Original systems | Current state |
+Phases 1–5 retain the original ten simulation systems and their numbering. Phases 6–10 build on those systems. Later work can proceed while earlier validation remains open.
+
+| Phase | Priority | Focus | Current state |
 | --- | --- | --- | --- |
 | 1. Physical simulation | Critical | 1 Ballistics and destruction · 3 Movement and weapon handling · 7 Doors and interactions | Integration deployed, extensions open |
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–89 deployed, hardware and human validation open |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–95 deployed, hardware and human validation open |
+| 6. Production quality overhaul | Next | Character art and movement, environment, effects and interface | Step 96 in development |
+| 7. Tactical depth | Planned | Access, barricades, coordination, infiltration and planning | Pending |
+| 8. Game progression | Planned | Persistent operators, economy and campaign consequences | Pending |
+| 9. Content expansion | Planned | Environments, factions, arsenals and operations | Pending |
+| 10. Release preparation | Planned | Balance, accessibility, saves, performance and distribution | Pending |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -169,7 +174,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 92. Phase 5C in-game replay navigation and route review (deployed).
 93. Phase 5C matched navigation and replay regression across 50 Paper Trail runs (deployed).
 94. Phase 5C replay zoom and continuity between route and actor views (deployed).
-95. Phase 5C physical desktop and human navigation validation with the route viewer (in progress, external validation open).
+95. Phase 5C physical desktop and human navigation validation with the route viewer (tools deployed, external validation open).
 
 ## Phase 2 — Sensory simulation
 
@@ -314,9 +319,55 @@ Checked items describe implemented behavior. Open items describe remaining work.
 
 Profile performance, improve animation blending, add tools for inspecting perception and collisions, and maintain regression tests. Preserve visual consistency, accessible controls, existing saves and standalone HTML distribution while gradually separating source modules. Use [HANDOFF.md](HANDOFF.md) for technical details and [README.md](README.md) for the build workflow.
 
+## Phase 6 — Production quality overhaul
+
+Keep the original isometric camera. Use a shared articulated character model for operators, guards and civilians. Check proportions, contact and depth at gameplay scale, including crouch, lean, sprint, reload and weapon swaps. Keep hit detection, cover and existing loadouts compatible.
+
+- [ ] 96. Character model redesign and anatomical proportions
+- [ ] 97. Procedural animation and joint placement
+- [ ] 98. Locomotion, foot planting and weight transfer
+- [ ] 99. Weapon handling and physical equipment animations
+- [ ] 100. Character customization and equipment visualization
+- [ ] 101. Environmental textures, materials and asset detail
+- [ ] 102. Lighting, shadows and atmospheric effects
+- [ ] 103. Ballistic impacts, destruction and particle effects
+- [ ] 104. UI, menus and HUD redesign
+- [ ] 105. Visual consistency and performance validation
+
+## Phase 7 — Tactical depth
+
+- [ ] Electronic locks, keycards and access permissions
+- [ ] Movable furniture and improvised barricades
+- [ ] Advanced enemy coordination and tactical adaptation
+- [ ] Expanded stealth and infiltration methods
+- [ ] More dynamic mission planning and intelligence
+
+## Phase 8 — Game progression
+
+- [ ] Persistent operator profiles
+- [ ] Equipment purchasing and unlocking
+- [ ] Mission rewards and operational expenses
+- [ ] Persistent injuries and equipment loss
+- [ ] Campaign progression and consequences
+
+## Phase 9 — Content expansion
+
+- [ ] New environments and facilities
+- [ ] Additional factions and enemy archetypes
+- [ ] New weapons, attachments and equipment
+- [ ] Narrative-driven operations
+- [ ] Procedurally generated mission contracts
+
+## Phase 10 — Release preparation
+
+- [ ] Comprehensive balancing
+- [ ] Accessibility and settings
+- [ ] Save management
+- [ ] Performance optimization
+- [ ] Desktop packaging and distribution
+
 ## Visual development backlog
 
-- [ ] Redesign character models for the operator, guards and civilians. Check proportions, readability at gameplay scale, joint placement, hand contact, slings and gear during every stance and transition.
 - [ ] Explore a possible 3D conversion in a separate prototype. Use one Receiving room, the original isometric camera and rigged characters. Compare cover visibility, animation quality, performance and asset production effort with the current game. Evaluate existing engines and a custom renderer before deciding on a full conversion. The original game remains the active build.
 
 ## Progress log
@@ -511,5 +562,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/step90-route-review` | Phase 5C, Step 94 — Zoom continuity in replay | [Checks](docs/step94.md) covered cursor anchoring, dragging, view switches, all 36 entry frames and release of replay resources. The final build reproduced the [50-run log](docs/step93.csv) byte for byte. [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) is open. Physical desktop and human validation remain open. |
 | `feature/step90-route-review` · PR #100 | Door handling follow-up — Aim during controlled swings | Verified wheel and H input, focus, both leans, rifle and pistol alignment, flashlight, reticle, gap clearance and firing on the packed game in Chromium. Automated checks and a visual review at Receiving. Deployed in [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) at `54ff249`. |
 | `feature/step95-validation` · `a828922` | Phase 5C, Step 95 — Desktop and navigation validation | [Checks](docs/step95.md) covered four scripted pairs, five door approaches, six paired combat runs and display returns in Chromium. New tools in [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101). Physical GPU and human runs remain open. |
+| [#101](https://github.com/0-ev3n0dd/night-shift/pull/101) · `780d0fa` | Step 95 deployed. Added the next five phases to the roadmap. | Pages confirmed the build. The published commit's game and launcher matched byte for byte and opened locally in Chromium. Public URL returned 403 from Cloud. Continue with Step 96. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
