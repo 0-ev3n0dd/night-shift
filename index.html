@@ -3491,6 +3491,71 @@ function shippingPaper(x,y,w,bill){
   mapText('DISPATCH FROM '+bill.earliest+'   /   '+bill.shift,25,147,13,w-52,ink)
  })
 }
+// The two displays share one mission clock. The slate is drawn from
+// the accepted plan, so it also works before the world has been reset.
+function fuseDisplay(seconds,x,y,scale,ink){
+ const digits=clockText(Math.ceil(max(0,seconds)));
+ local(x,y,0,()=>{
+  c.scale(scale,scale);
+  let u=-35;
+  for(const ch of digits){
+   if(ch===':'){
+    box(u+2,-6,3,3,ink);box(u+2,3,3,3,ink);u+=7;continue
+   }
+   const mask=[63,6,91,79,102,109,125,7,127,111][Number(ch)];
+   for(const [i,[l,t,w,h]] of [[2,-11,9,2],[11,-9,2,8],[11,1,2,8],[2,9,9,2],[0,1,2,8],[0,-9,2,8],[2,-1,9,2]].entries())
+    box(u+l,t,w,h,mask&(1<<i)?ink:'#ffd4a817');
+   u+=16
+  }
+ })
+}
+const chargeNames=['ARCHIVE','RADIO LOG'];
+function chargeBrief(end,mono,txt){
+ const x=520,w=end-x,warm='#ff9367',dim='#a9bdc6';
+ if(!dispatch&&!job.story)mono('DOCK 09   /   FREIGHT TERMINAL',1,215,13,teal);
+ mapText(storyLead(),1,248,16,484,white,'left','Arial');
+ mapText('Hold '+bindLabel('KeyF')+' at each unit. The first starts the countdown.',1,277,16,484,white,'left','Arial');
+ mapText(job.story?'The radio log holds the relay code for Open Channel.':'Either order works. Plan your crossing before you start.',1,307,15,484,gold,'left','Arial');
+ mono('EXTRACT   /   BACK AT YOUR ENTRY',1,338,13,teal);
+ local(x,202,0,()=>{
+  box(0,0,w,224,'#08151d');box(0,0,w,3,warm);
+  box(0,3,w,40,'#1b2c36');
+  label('D09   /   LINKED PAIR',19,23,14,white,'left');
+  label('SHARED TIMER',w-19,23,13,warm,'right');
+  for(let i=12;i<w;i+=16)box(i,44,1,178,'#7eacbf14');
+  for(let j=54;j<221;j+=16)box(2,j,w-4,1,'#7eacbf14');
+  for(let i=0;i<2;i++){
+   const u=w*(i?.81:.19),s=i?-1:1;
+   line(u+s*34,106,w/2,106,'#04090c',8);
+   line(u+s*34,105,w/2,105,'#7d949e',2);
+   local(u,106,0,()=>{
+    box(-44,-30,88,65,'#02090f');box(-41,-28,82,58,'#526372');
+    box(-38,-25,76,49,'#1e333e');box(-41,-28,82,2,'#91a4ad');
+    for(const k of [-1,1]){
+     box(28*k-4,-32,8,65,'#0f1b24');box(28*k-4,-29,2,58,'#a0b2b8');
+     for(let j=-15;j<15;j+=6)box(28*k-1,j,4,3,'#3e535e')
+    }
+    box(-20,-19,40,38,'#091117');box(-17,-16,34,32,i?'#e9d8b2':gold);
+    label('AB'[i],0,0,25,'#11212a');
+    for(let j=0;j<4;j++)box(-13+j*7,23,5,3,j===0?warm:'#18252c')
+   });
+   label(chargeNames[i],u,164,12,dim);
+   mapText(rooms[layoutPlan.zones[i]][4],u,190,17,w*.36,white,'center','Arial')
+  }
+  box(w/2-58,78,116,56,'#384956');box(w/2-56,80,112,52,'#100e10');
+  for(const k of [-1,1])oval(w/2+k*51,86,1.7,1.7,'#79828a');
+  fuseDisplay(90,w/2,106,1.24,warm)
+ });
+ box(x,439,w,158,'#07151ef5');box(x,439,w,2,jobInk);
+ mapText('+   '+rooms[job.zone][4],x+20,463,13,w*.49,jobInk);
+ mapText(siteDeadline(job.id),end-20,463,13,w*.4,gold,'right','Arial');
+ mapText(job.title+'   /   '+job.effect,x+20,493,16,w-40,white,'left','Arial');
+ const how=job.kind==='link'?'Stay near the terminal for 6 seconds':job.kind==='plant'?'Plant it and clear the marked circle':'Hold '+bindLabel('KeyF')+' to collect the kit';
+ mapText(how,x+20,519,14,w-40,dim,'left','Arial');
+ line(x+20,541,end-20,541,'#324656');
+ label('FIELD',x+20,569,13,jobInk,'left');
+ mapText(job.condition,x+91,569,15,w-110,white,'left','Arial')
+}
 function paperBrief(end,mono,txt){
  const b=waybill(layoutPlan),right=519,w=end-right;
  const name=dispatch?'CONTRACT '+(dispatch.id+1)+'   /   '+dispatch.name:
@@ -16898,6 +16963,8 @@ function uiDraw(now){
   mapText(dispatchTerms(dispatch),520,181,14,end-520,gold)
  }
  if(job.story)mono('THE SALVAGE LIST   /   CHAPTER 0'+(op+1),1,215,13,teal);
+ if(op===1)chargeBrief(end,mono,txt);
+ else{
  mapText(storyLead(),1,247,14,496,white,'left',font);mapText(m[3],1,281,14,496,teal,'left',font);
  const site=siteNames(layoutPlan);
  mono(['CASE   /   '+site,'DISARM   /   '+site,'RELAY   /   '+site,'CLEAR ALL SECTORS'][op],1,317,14);
@@ -16917,6 +16984,7 @@ function uiDraw(now){
   mono('SECURITY DESK   /   SOUTHWEST',bx+22,490,13,gold);
   txt('Choose Cut to disable CCTV, radio and locks.',bx+22,518,15,teal);
   txt('Hold '+bindLabel('KeyF')+' at the desk to select Feeds.',bx+22,548,14,dim)
+ }
  }
  mono('S RANK    /    UNDER '+clockText(parTime())+'    ·    60+ HP',1,374,13,gold);
  txt('Plus one optional objective'+(op===0?', a rescue (+60s)':'')+' or Ghost.',1,405,15,teal);

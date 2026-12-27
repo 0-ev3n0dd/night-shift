@@ -12,9 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Short Fuse branch** — `feature/short-fuse` · planning. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
+**Short Fuse branch** — [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108) · Step 134 on `feature/short-fuse`. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Step 134, brief the two sites and radio log.
+**Resume here** — Step 135, plan both approaches and the timed crossing.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -36,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | Paper Trail and Short Fuse from briefing to debrief | Paper Trail deployed · Short Fuse planned |
+| 11. Vertical-slice production | Active | Paper Trail and Short Fuse from briefing to debrief | Paper Trail deployed · Short Fuse Step 134 in review |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -392,7 +392,7 @@ A release candidate must preserve a direct recovery, a moved case, an interrupte
 
 Make the order of the two sites a meaningful decision. Carry the Paper Trail lead into the briefing, keep the clock readable under pressure and make the result matter in Open Channel. Keep both orders viable on all 13 layouts. Use the existing interact control. Preserve independent jobs, career chapters and contracts.
 
-- [ ] 134. Mission briefing. Identify each site, the shared deadline, the optional job and the consequences of visiting B first.
+- [x] 134. Mission briefing. Identify each site, the shared deadline, the optional job and the consequences of visiting B first.
 - [ ] 135. Route planning. Compare both starting sites and preview the timed leg on the entry map without revealing live guards.
 - [ ] 136. Device art and character interaction. Give each unit an identity, animate the operator working and keep safe units visible.
 - [ ] 137. Interrupted work. Retain a completed stage on the correct unit, support tools and keep the clock independent of player actions.
@@ -639,5 +639,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase11-paper-trail` | Step 132 — Retry and replanning | Retry keeps the job, entry, dispatch window, candidate stops and rain. Replan changes entry and gear. The mission table offers fresh layouts. Six retry scenarios, waybill, conditions, moving objectives, contracts, story, campaign and operators passed. Found an older 98-room playtest reader limit for Step 133. Guards still roll and career injuries and costs still apply. |
 | `feature/phase11-paper-trail` | Step 133 — End-to-end acceptance | The [50-route sample](docs/step133/README.md) matched Step 121, including 46 extractions and four rescues. A separate service-road run earned Ghost in 71.47 seconds. Repaired 101-room report imports. Verified current and legacy reports, worker rendering, campaign handoff, all four package contents and Linux server mode. Native launch, accelerated GPU checks and human balance testing remain open. |
 | [#107](https://github.com/0-ev3n0dd/night-shift/pull/107) | Paper Trail deployment and Short Fuse planning | Verified the packed build, receipt, retry and integration before merging. GitHub Pages built 225291f. Follow the seven Short Fuse milestones next. |
+| `feature/short-fuse` | Step 134 — Mission briefing | Added a [paired briefing](docs/step140/briefing.png) with the accepted sites, shared deadline, field task, client terms and career consequence. Chromium covered 48 plans, all 13 pairs, three optional jobs and the menu, story, dispatch and waybill suites. No new inputs or saved state. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
