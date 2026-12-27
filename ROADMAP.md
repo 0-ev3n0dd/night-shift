@@ -12,7 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **In development** — Step 96 adds a shared character frame, fitted protective gear and revised limb proportions on `feature/phase6-character-rig`.
 
-**Resume here** — Step 97, constrain joints through movement and reach animations.
+**In development** — Steps 96–97 share projected anatomy and solve limb bends on `feature/phase6-character-rig`.
+
+**Resume here** — Step 98, improve weight transfer between planted feet and motion through stops and turns.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -326,7 +328,7 @@ Profile performance, improve animation blending, add tools for inspecting percep
 Keep the original isometric camera. Use a shared articulated character model for operators, guards and civilians. Check proportions, contact and depth at gameplay scale, including crouch, lean, sprint, reload and weapon swaps. Keep hit detection, cover and existing loadouts compatible.
 
 - [x] 96. Character model redesign and anatomical proportions
-- [ ] 97. Procedural animation and joint placement
+- [x] 97. Procedural animation and joint placement
 - [ ] 98. Locomotion, foot planting and weight transfer
 - [ ] 99. Weapon handling and physical equipment animations
 - [ ] 100. Character customization and equipment visualization
@@ -566,5 +568,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/step95-validation` · `a828922` | Phase 5C, Step 95 — Desktop and navigation validation | [Checks](docs/step95.md) covered four scripted pairs, five door approaches, six paired combat runs and display returns in Chromium. New tools in [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101). Physical GPU and human runs remain open. |
 | [#101](https://github.com/0-ev3n0dd/night-shift/pull/101) · `780d0fa` | Step 95 deployed. Added the next five phases to the roadmap. | Pages confirmed the build. The published commit's game and launcher matched byte for byte and opened locally in Chromium. Public URL returned 403 from Cloud. Continue with Step 96. |
 | `feature/phase6-character-rig` | Phase 6, Step 96 — Character model redesign and anatomical proportions | Checked 1,089 projected poses and reviewed a [character sheet](tests/character_sheet.py). Weapon, handling, sprint, medical, civilian and rig checks passed locally. Hardware costs still need measurement. Next is Step 97. |
+| `feature/phase6-character-rig` | Phase 6, Step 97 — Procedural animation and joint placement | In Chromium the posture sweep and 200 synthetic reach cases passed. Checked reload and swap order, grip attachment, sprint, vault, treatment and probing. Extreme targets beyond shoulder travel are capped. No hardware validation. Next is Step 98. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
