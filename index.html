@@ -1235,7 +1235,8 @@ function ventMix(source,mask){
  const path=ductPath(source,p);
  if(!path)return;
  const s=spatial(path.outlet,false,5);
- return {pan:s.pan,level:.52*(1-path.legs/410)**2*(1-.5*mask)*(s.wall?.38:1),
+ const a=p.action,focused=!!(a?.listen&&a.grille===path.outlet&&a.age>=a.span);
+ return {pan:s.pan,focused,level:(focused?1.22:.52)*(1-path.legs/410)**2*(1-.5*mask)*(s.wall?.38:1),
   delay:.012+(path.legs+path.length-dist(source,p))/14800}
 }
 function ventSend(src,mix,level){
@@ -1420,6 +1421,7 @@ function footContact(o,travel,dt,side){
  if(own&&!training)hearStep(force*(1+.13*jostle+(pool?.46:0)));
  const strength=(own?.17:.34)*force,pan=own?side*.14:0;
  const rate=1.08-.105*pace+.022*side;
+ if(!own&&p.action?.listen)grilleClue(o,strength,'FOOTSTEPS');
  play(surface,strength,o,{pan,wet:.38,rate,height:3,reflect:surface==='soft'?.05:.18});
  if(pool){
   play('splash',strength*.96,o,{pan,rate:rate*.95,delay:.014,height:2,wet:.54});
@@ -4092,7 +4094,7 @@ function updatePosture(dt){
  p.peek??=0;p.duck??=0;
  let b=p.brace,t=b&&(b.nx?p.y:p.x);
  let pop=b?.low&&!b.turn&&focus&&!reload&&!blocksAim(p);
- let target=p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge?1:p.crouch&&!pop?1:0;
+ let target=p.action?.grille||p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge?1:p.crouch&&!pop?1:0;
  p.duck+=(target-p.duck)*(1-Math.exp(-18*dt));
  let side=Number(!!keys.KeyE)-Number(!!keys.KeyQ);
  let goal=side*31;
@@ -4976,6 +4978,13 @@ function interactionList(expanded=false){
  if(!keys.ShiftLeft&&canReadOrder())add('order',transferDesk,'Dispatch','Read transfer order');
  const cover=p.brace||findPlayerCover();
  if(vaultPlan(cover))add('vault',cover.r,'Cover','Vault');
+ if(!task&&!desk&&!keys.ShiftLeft&&p.x<2700&&p.y<1750){
+  const g=nearGrille();
+  if(g){
+   add('listenGrille',g,'Air duct','Listen');
+   add('tapGrille',g,'Air duct','Tap grille')
+  }
+ }
  if(!near&&!task&&!desk&&!keys.ShiftLeft&&worktopReady(cover)){
   const r=cover.r;
   if(!r.fold)add('rollBench',r,'Work table','Move table');
@@ -5027,6 +5036,7 @@ try{
 let pendingUse=null;
 function contextOf(list){
  if(training)return 'range';
+ if(list[0]?.id==='listenGrille'||list[0]?.id==='tapGrille')return 'grille';
  if(list[0]?.target?.cart)return 'worktop';
  if(list[0]?.id==='scan')return 'reader';
  if(list[0]?.id==='pick')return 'lock';
@@ -5142,6 +5152,8 @@ function pointWheel(e){
  choice=list[(index+list.length)%list.length]
 }
 const glyphPaths={
+   listenGrille:'M-8 1Q-10-10 0-10C11-10 11 2 6 5L3 9Q-2 13-4 6M-3-1C-3-8 7-6 4 0L0 4',
+   tapGrille:'M-9 8H9M-9 3H9M-10-8L-5-3M0-11V-4M10-8L5-3',
    scan:'M-11-7H11V7H-11ZM-11-3H11M-7 2H-1',
    rollBench:'M-11 0H11M-6-5L-11 0L-6 5M6-5L11 0L6 5M0-11V11M-5-6L0-11L5-6M-5 6L0 11L5 6',
    tipBench:'M-10 8H10M-8 8V-9H-4V8M9 4Q10-5 1-5M5-9L1-5L5-1',
@@ -5343,6 +5355,7 @@ function useInteraction(a,toggle){
   case 'order':readOrder();break;
   case 'breaker':switchBreaker(d);break;
   case 'pressure':startDressing('KeyT');break;
+  case 'listenGrille':case 'tapGrille':useGrille(d,a.id==='listenGrille');break;
   case 'rollBench':case 'tipBench':startWorktop(d,a.id==='rollBench');break;
   case 'vault':beginVault();break;
   case 'mag':recoverMag(d);break;
@@ -5419,7 +5432,7 @@ function mode(s){
  atlas=null;
  using=null;closeWheel();
  if(p){p.dressing=p.care=null;resetInspection()}
- if(p?.action?.bench||p?.action?.cuff||p?.action?.body||p?.action?.pickup||p?.action?.probe||p?.action?.scan||p?.action?.pick||p?.action?.wedge)p.action=null;
+ if(p?.action?.bench||p?.action?.grille||p?.action?.cuff||p?.action?.body||p?.action?.pickup||p?.action?.probe||p?.action?.scan||p?.action?.pick||p?.action?.wedge)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
  primed=false;
@@ -5588,7 +5601,7 @@ function gameplayInput(e,physical){
   if(using?.toggle){stopUse();return}
   if(using)return;
   if(p.action?.manual){releaseDoor();return}
-  if(p.action?.bench||p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge){p.action=null;return}
+  if(p.action?.bench||p.action?.grille||p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge){p.action=null;return}
   if(p.dressing){p.dressing=null;return}
   if(keys.KeyV&&atConsole()){cutSecurity();return}
   beginUse();return
@@ -5597,7 +5610,7 @@ function gameplayInput(e,physical){
   p.action=null;return
  }
  keys[action]=true;
- if((p.action?.cuff||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)&&['KeyW','KeyA','KeyS','KeyD','Mouse0','Mouse2','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.action=null;
+ if((p.action?.grille||p.action?.cuff||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)&&['KeyW','KeyA','KeyS','KeyD','Mouse0','Mouse2','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.action=null;
  if(p.action?.pickup&&['Mouse0','Mouse2','KeyX','KeyR','Digit1','Digit2','KeyG','Tab','KeyV','ShiftLeft','KeyF'].includes(k))p.action=null;
  if((action==='KeyX'||action==='KeyR')&&checkingMag()){
   const d=nearestKit();
@@ -6123,6 +6136,7 @@ function animateDoors(dt){
  if(p.handReturn&&time-p.handReturn.start>.18)p.handReturn=null;
  if(p.action?.cuff)cuffStep(dt);
  else if(p.action?.probe)probeStep(dt);
+ else if(p.action?.grille)grilleStep(dt);
  else if(p.action?.scan)scanStep(dt);
  else if(p.action?.pick)pickingStep(dt);
  else if(p.action?.wedge)wedgeStep(dt);
@@ -7619,7 +7633,7 @@ function advanceRounds(dt){
    }
    if(distance>=range||destructible)return false;
    if(body===p){
-    if(p.action?.bench||p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)p.action=null;
+    if(p.action?.bench||p.action?.grille||p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)p.action=null;
     play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);
     const absorb=min(armor,b.damage);
     interruptInspection();armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
@@ -7678,6 +7692,44 @@ const machines=props.filter(r=>r.type==='plant'&&!outside(r.x,r.y)).map(r=>{
  const center=point(r.x+r.w/2,r.y+r.h/2);
  return {...center,zone:room(center)}
 });
+// Listen at a real opening or tap its metal face. Only actual foley that
+// reaches this grille can provide a clue. A quiet room tells us nothing.
+function nearGrille(){
+ if(training)return;
+ let closest,range=42;
+ for(const duct of ducts)for(const g of [duct.inlet,duct.outlet]){
+  const d=dist(p,g);
+  if(d>=range||room(g)!==room(p)||d>12&&
+    (g.x-p.x)*sin(p.a)-(g.y-p.y)*cos(p.a)<d*.42||!clearView(p,g))continue;
+  closest=g;range=d
+ }
+ return closest
+}
+function useGrille(g,listen){
+ if(p.action||g!==nearGrille())return;
+ releaseCover();stopMovement();focus=false;ttl=0;
+ p.action={grille:g,palm:g,listen,age:0,span:listen?.48:.87,clue:'',until:0};
+ play('cloth',.09,p)
+}
+function grilleStep(dt){
+ const a=p.action;
+ if(!p.hp||a.grille!==nearGrille()){p.action=null;return}
+ const age=a.age;
+ a.age=min(a.span,a.age+dt);
+ if(a.listen)return;
+ for(const at of [.41,.6])if(age<at&&a.age>=at){
+  play('grid',.53,a.grille,{rate:at===.41?.69:.84,height:4,wet:.42});
+  disturb(a.grille,315)
+ }
+ if(a.age>=a.span)p.action=null
+}
+function grilleClue(source,level,clue){
+ const a=p.action;
+ if(!a?.listen||a.age<a.span||dist(p,source)>790)return;
+ const mix=ventMix(source,listenerMask(p));
+ if(!mix?.focused||level*mix.level*(1-.8*(p.earLoad||0))<.033)return;
+ a.clue=clue;a.until=time+.85
+}
 function ductPath(from,to){
  if(training||room(from)===room(to))return;
  const a=room(from),b=room(to);
@@ -9627,6 +9679,7 @@ function speakGuard(e,line){
  if(!available(e)||e.stun>0)return;
  stopAudio(e);
  e.speaking=time+1.2;
+ if(p.action?.listen)grilleClue(e,.68,'VOICES');
  if(dist(e,p)<740)
   play('say_'+line+(e.id%2?'awb':'rms'),.68,e,{tag:e,height:52,wet:.48,cutoff:5100,rate:.98+e.id%3*.035})
 }
@@ -10984,6 +11037,7 @@ function tableClear(r,x,y){
  }
  const next={x,y,w,h};
  for(const t of sitePool)if(t&&overlap(t[0],t[1],next,39))return false;
+ for(const {inlet,outlet} of ducts)if(overlap(inlet.x,inlet.y,next,24)||overlap(outlet.x,outlet.y,next,24))return false;
  for(const group of [targets,enemies,civilians,groundKits,droppedMags])
   for(const o of group)if(overlap(o.x,o.y,next,group===targets?42:17))return false;
  return true
@@ -11088,7 +11142,7 @@ function movePlayer(dt){
  const running=keys.ShiftLeft&&!focus&&!fire&&!gun.pending&&!gun.present&&!p.crouch&&!p.brace&&(x||y);
  const rig=loadDistribution(),load=rig.total/1000;
  const tending=p.action?.body;
- const pace=p.action?.cuff||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge?0:tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
+ const pace=p.action?.grille||p.action?.cuff||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge?0:tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
  const speed=weapon.move*pace*mobility(p)*
   (p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1)/(hypot(x,y)||1);
  const tx=(x*cos(p.a)-y*sin(p.a))*speed,ty=(x*sin(p.a)+y*cos(p.a))*speed;
@@ -12167,8 +12221,9 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
  const picking=own&&o.action?.pick;
  const probing=own&&o.action?.probe;
  const cuffing=own&&o.action?.cuff;
- const placing=cuffing||probing||scanning||picking||own&&o.action?.wedge;
- const transfer=retrieving||placing?o.action.age/o.action.span*(probing ? .78 : 1):0;
+ const listening=own&&!!o.action?.grille;
+ const placing=listening||cuffing||probing||scanning||picking||own&&o.action?.wedge;
+ const transfer=retrieving||placing?o.action.age/o.action.span*(probing||listening&&o.action.listen ? .78 : 1):0;
  const lowerKit=own&&o.action?.bench?ramp(o.action.age,0,.22):retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
  const draw=own&&!preview?drawProgress()+((.44-slot)*lowerKit):0;
  const sidearm=own&&draw>=.5;
@@ -12961,7 +13016,7 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
      const target=action.palm,reach=cuffing&&target.civilian?15:0;
      const dx=target.x-o.x+reach*sin(target.a||0),dy=target.y-o.y-reach*cos(target.a||0);
      const r=min(1,39/max(1,hypot(dx,dy)));
-     const height=cuffing?21:scanning?42:picking?37+1.4*sin(transfer*36):5;
+     const height=listening&&!action.listen?5+6*Math.abs(sin((action.age-.41)*PI/.19)):cuffing?21:scanning?42:picking?37+1.4*sin(transfer*36):5;
      const contact=joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,height,'contact');
      const belt=scanning?beltAnchor(10,4):medicalPocket(cuffing?1:action.remove?charges:charges-1);
      const lift=blend(belt,[belt[0]+13,belt[1]-6],ramp(toolReach,.23,.42));
@@ -15416,6 +15471,7 @@ function hud(){
   else msg=''
  }
  if(a?.cuff)msg=(a.freeing?'CUTTING TIES':'RESTRAINING')+'   /   '+bindLabel('KeyF')+' CANCEL';
+ if(a?.grille)msg=a.listen?(a.until>time?a.clue:'LISTENING')+'   /   '+bindLabel('KeyF')+' EXIT':'TAPPING GRILLE';
  if(a?.scan)msg='READING CARD';
  if(a?.bench)msg=(a.rolling?movementLabel()+' MOVE':a.to?'RAISING COVER':'LOWERING COVER')+'   /   '+bindLabel('KeyF')+' RELEASE';
  if(a?.pick)msg='PICKING LOCK   /   '+bindLabel('KeyF')+' CANCEL';
@@ -15799,7 +15855,7 @@ function uiDraw(now){
   ['CARD READERS','T Terminal / F Freight / S Security. Security opens all readers.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
   [group('KeyI','KeyY','KeyF'),'Hold to inspect weapon and kit / Drop and reload / Recover magazine.'],
-  ['KIT WHEEL','Hold Interact away from objects to inspect or change gear.'],
+  ['INTERACT','Hold for kit in the open. At a vent, listen or tap to draw a patrol.'],
   [group('KeyG','KeyL'),'Throw, treat, wedge or toggle NVG / Light.'],
   [bindLabel('Tab'),'Hold for map. Choose Feeds at the security desk.'],
   [group('KeyM','BracketLeft','BracketRight','Minus','Equal'),'Mute, volume and mouse sensitivity.'],
