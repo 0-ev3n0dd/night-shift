@@ -39,7 +39,7 @@ body:not(.ready) main{display:none}
   <label>Where did you get stuck or feel rushed?
    <textarea name="notes" maxlength="900" rows="3" placeholder="Room, door, objective or sound cue…"></textarea>
   </label>
-  <small>The report contains mission stats, blocked doors and your answers. It stays on this device. Download before leaving to keep a copy.</small>
+  <small>The report contains your in-game route, map checks, blocked doors, mission stats and answers. It stays on this device. Download before leaving to keep a copy.</small>
   <div class="actions"><button type="button" id="saveTrial">Download JSON</button><button type="button" id="samePlan">Repeat plan</button><button>Back</button></div>
  </form>
 </dialog>
@@ -2358,7 +2358,8 @@ function jobStatus(){
  return (inLinkRange()?'Copying':'Paused  /  Return to terminal')+'  '+Math.floor(job.progress/6*100)+'%'
 }
 function completeJob(){
- job.done=true;if(trial)trial.completed=time;
+ job.done=true;
+ if(trial){trial.completed=time;trial.route.actions.push([...routePoint(time),'+'])}
  if(earned('sleeve'))tagAlarm=null;
  if(earned('timer')&&fuse>0)fuse+=30;
  if(earned('blackout')&&!security.offline)cutSecurity();
@@ -2983,6 +2984,7 @@ function tickOps(dt){
   return false
  }
  t.done=true;
+ if(trial)trial.route.actions.push([...routePoint(time),t.id]);
  if(t===exitZone){evacuateWorkers();fieldStep();extracted=true;return true}
  if(job.field==='desk')fieldResult(security.offline);
  if(op===1&&activeTargets().length){
@@ -3132,10 +3134,41 @@ function startTrial(){
   sites:layoutPlan.zones.map(z=>rooms[z][4]),exit:op===3?null:entryNames[layoutPlan.exit??entryIndex],
   shift:op===0?schedules[layoutPlan.shift].name:null,task:job.id,room:rooms[job.zone][4],field:job.field,
   started:null,completed:null,fieldAt:null,extractionStart:null,pulses:0,tagArmed:null,
-  secondsMoving:0,secondsSprinting:0,blocks:[],mapSeconds:0}
+  secondsMoving:0,secondsSprinting:0,blocks:[],mapSeconds:0,
+  route:{points:[routePoint(0)],interval:.25,checks:[],opens:0,actions:[]}}
+}
+// Only an opted-in operator's path is exported. Keep the first sample and
+// halve the density on long runs. No live actors or objective positions.
+function routePoint(at){
+ return [at,Math.round(p.x),Math.round(p.y)]
+}
+function recordRoute(dt){
+ const route=trial.route,points=route.points;
+ if(time+1e-8>=points.length*route.interval){
+  if(points.length===1536){
+   for(let i=1;i<768;i++)points[i]=points[2*i];
+   points.length=768;route.interval*=2
+  }
+  points.push(routePoint(time))
+ }
+ if(!keys.Tab){route.open=false;return}
+ trial.mapSeconds+=dt;
+ if(!route.open){
+  route.open=true;
+  route.opens++;
+  if(route.opens<=128)route.checks.push([...routePoint(max(0,time-dt)),0])
+ }
+ if(route.opens<=128)route.checks.at(-1)[3]+=dt
+}
+function routeReport(){
+ const {open,...route}=trial.route;
+ const points=route.points.slice();
+ if(points.at(-1)[0]===time)points.pop();
+ points.push(routePoint(time));
+ return {...route,points,rooms:rooms.map(r=>r.slice(0,5)),width:MW,height:MH}
 }
 function trialTick(dt,travel){
- if(keys.Tab)trial.mapSeconds+=dt;
+ recordRoute(dt);
  if(travel>dt*10)trial.secondsMoving+=dt;
  if(travel>dt*190)trial.secondsSprinting+=dt;
  if(tagAlarm)trial.tagArmed??=time;
@@ -3148,7 +3181,7 @@ function trialTick(dt,travel){
 }
 function trialReport(form){
  const won=state==='won';
- return {...trial,version:89,frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
+ return {...trial,version:90,route:routeReport(),frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
   outcome:won?'won':state==='paused'?'in progress':failure||'down',
   rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
@@ -3163,7 +3196,7 @@ function showTrial(){
   clockText(time)+'  ·  '+Math.ceil(p.hp)+' HP  ·  '+(report.rank?'RANK '+medal:'TARGET '+clockText(report.limit))+
   '  ·  '+trial.blocks.length+' DOOR STOPS\n'+job.title.toUpperCase()+'  /  '+status+'     FIELD  /  '+(job.fieldDone?'DONE':job.missed?'MISSED':'OPEN');
  document.getElementById('saveTrial').onclick=()=>{
-  const data=JSON.stringify(trialReport(form),(key,v)=>typeof v==='number'?+v.toFixed(2):v,2);
+  const data=JSON.stringify(trialReport(form),(key,v)=>typeof v==='number'?+v.toFixed(2):v);
   const a=document.createElement('a');
   a.download='night-shift-'+(op+1)+'-'+Date.now()+'.json';
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.click();
@@ -4897,7 +4930,7 @@ function releaseInput(code){
   if(a.key)k=a.key
  }else if(k&&k===using?.key)return;
  if(!k)return;
- if(k==='Tab')atlas=null;
+ if(k==='Tab'){atlas=null;if(trial)trial.route.open=false}
  if(p.dressing?.key===k)p.dressing=null;
  if(k==='KeyB')releaseBody();
  if(k==='KeyF')doorInput(true);
@@ -4919,6 +4952,7 @@ function mode(s){
  deployQueued=false;
  if(s!=='review')discardReplayFloor();
  if(frameLog)frameLog.last=frameLog.view=frameLog.returnFrom=null;
+ if(trial)trial.route.open=false;
  atlas=null;
  using=null;closeWheel();
  if(p){p.dressing=p.care=null;resetInspection()}

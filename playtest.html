@@ -29,11 +29,11 @@ td{width:36.5%;white-space:pre-wrap}
 #status{color:var(--gold)}
 </style>
 <main>
-<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 89</header>
+<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 90</header>
 <section>
 <small>01 &nbsp; / &nbsp; TWO RUNS</small>
 <h1>Is the detour worth it?</h1>
-<p>Choose a mission. On your first run, go straight for the main objective. Afterward, open <b>Playtest</b> on the debrief, rate the run and <b>Download JSON</b>.</p>
+<p>This local test records your in-game route and map checks. Choose a mission. On your first run, go straight for the main objective. Afterward, open <b>Playtest</b> on the debrief, rate the run and <b>Download JSON</b>.</p>
 <p>Choose <b>Repeat plan</b> and take the blue <b>+</b> assignment this time. Keep the same kit and pace. The map, objectives and entry stay fixed. Guards and events can change.</p>
 <p>If you get stuck, pause and open <b>Playtest report</b>. Note the room and what you tried. Save a second report when you finish. In your notes, mention whether you felt rushed on the way out. For another pair, try the detour first.</p>
 <div class="actions"><a class="launch" href="index.html?playtest=1" target="_blank" rel="noopener">START PLAYTEST &nbsp; ↗</a><a href="index.html">Play without reports</a></div>
@@ -113,6 +113,7 @@ const fields=[
  ['Return time',r=>seconds(returnTime(r))],
  ['Case alarm',r=>r.shift?r.pulses+' chirps'+(r.tagSilenced?' · silenced':''):'—'],
  ['Map open',r=>seconds(r.mapSeconds)],
+ ['Map checks',r=>r.route?String(r.route.opens):'—'],
  ['Door stops',r=>r.blocks.map(d=>d.room+' · '+seconds(d.seconds)+(d.operator?' · in swing':'')).join('\n')||'None'],
  ...[['Frame interval','all'],['First minute','first'],['After one minute','later'],
   ['Mission view','mission'],['Tactical map','map'],['Security feeds','CCTV'],['First frame back','resume'],
@@ -136,7 +137,7 @@ document.querySelector('input').onchange=async e=>{
   const reports=await Promise.all(files.map(async file=>{
    if(file.size>100000)throw Error();
    const r=JSON.parse(await file.text());
-   if(![65,67,70,82,85,89].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
+   if(![65,67,70,82,85,89,90].includes(r.version)||!r.feedback||!Array.isArray(r.blocks)||!Number.isFinite(r.elapsed))throw Error();
    if(r.version>=85&&(!['zones','access','cameras','kit'].every(k=>Array.isArray(r.start?.[k]))||
       !('holding' in r.start)))throw Error();
    return r

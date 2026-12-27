@@ -88,7 +88,11 @@ with sync_playwright() as runner:
     with page.expect_download() as result:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
-    assert report['version'] == 89
+    assert report['version'] == 90
+    route = report['route']
+    assert len(route['rooms']) == 98 and 'open' not in route
+    assert route['opens'] == 1 and route['checks'][0][3] == 1
+    assert route['actions'][-1][3] == '+' and route['points'][-1][0] == report['elapsed']
     start = report['start']
     assert len(start['access']) == 7 and len(start['cameras']) == 5 and min(start['cameras']) >= 0
     assert len(start['kit']) == 9 and start['access'] == sorted(start['access'])
@@ -183,6 +187,11 @@ with sync_playwright() as runner:
     def file(name):
         return dict(name=name, mimeType='application/json', buffer=json.dumps(report).encode())
     one = file('one.json')
+    report['version'] = 89
+    del report['route']
+    page.locator('input').set_input_files([one, file('v89.json')])
+    page.locator('table').wait_for()
+    assert 'Map checks' in page.locator('table').inner_text()
     report['version'] = 85
     for k in ['mission', 'resume', 'map']:
         del report['frameMs'][k]

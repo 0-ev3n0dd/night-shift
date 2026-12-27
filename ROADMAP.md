@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 89 — Playtest timing by display and first frame back
+**Current milestone** — Phase 5C, Step 90 — Local route recording
 
-**Deployed** — [PR #98](https://github.com/0-ev3n0dd/night-shift/pull/98) shipped the Step 85 guard response and matched playtest changes. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52043135978) succeeded at `73ef460`. Hardware and human checks remain open.
+**Deployed** — [PR #99](https://github.com/0-ev3n0dd/night-shift/pull/99) shipped Steps 86–89. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52060678526) succeeded at `80479e1`.
 
-**In review** — `feature/step86-frame-pacing` avoids rendering a hidden world behind the tactical displays. [Step 86](docs/step86.md) compares frames and simulation state across both views and the return to combat. [Step 87](docs/step87.md) separates facility names from room, circuit and duct detail. [Step 88](docs/step88.md) covers picking entries and map controls. [Step 89](docs/step89.md) separates view and return timings in optional reports.
+**In review** — `feature/step90-route-review` adds a bounded operator route to voluntary playtests.
 
-**Resume here** — Return to Step 85 for the [physical desktop checks](docs/step85-followup.md#reproduce) and [matched human routes](docs/step65.md#human-playtest). Include the [view timings](docs/step89.md#reproduce) and record where players lose the route. Use the results to decide whether to change rendering, rank targets or objective pacing.
+**Resume here** — Step 91 · Compare both local routes on the facility plan. Follow with Step 92 for in-game replay navigation. Keep [hardware checks](docs/step85-followup.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open. Hold rank targets and objective timers until those results are available.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Step 85 changes deployed, hardware and human validation open |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–89 deployed, hardware and human validation open |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -160,10 +160,13 @@ Checked items describe implemented behavior. Open items describe remaining work.
 83. Phase 5C real-time long-session validation (deployed, hardware checks open).
 84. Phase 5C repeated combat and release assessment (deployed, hardware validation open).
 85. Phase 5C hardware and human playtest validation (deployed, accelerated and human runs open).
-86. Phase 5C tactical map and security feed frame pacing (in review).
-87. Phase 5C facility overview and room-level navigation (in review).
-88. Phase 5C deployment and map control clarity (in review).
-89. Phase 5C playtest timing by display and first frame back (in review).
+86. Phase 5C tactical map and security feed frame pacing (deployed).
+87. Phase 5C facility overview and room-level navigation (deployed).
+88. Phase 5C deployment and map control clarity (deployed).
+89. Phase 5C playtest timing by display and first frame back (deployed).
+90. Phase 5C local route recording for matched runs (in review).
+91. Phase 5C interactive route comparison and navigation review (next).
+92. Phase 5C in-game replay navigation and route review (planned).
 
 ## Phase 2 — Sensory simulation
 
@@ -285,6 +288,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Offer a rotating site assignment and field objective on every mission. Keep plans stable through entry selection. Show outcomes on the map and in the debrief.
 - [x] Recheck the five stalled approaches, distinguish a blocked door from standing in its swing and mark off-screen objectives on the zoomed map.
 - [x] Close obsolete assignments, check cuff availability on issue and provide an opt-in local comparison of two runs.
+- [x] Record bounded operator routes, map checks and completed interactions for voluntary playtests.
 - [ ] Validate rank, navigation, optional task pacing and extraction pressure in human playtests.
 - [x] Compare the four operations against the release, verify navigation and collision optimizations, and check dynamic truck contacts. See [Step 66](docs/step66.md).
 - [x] Check grouped visibility rays, offscreen drawing and frame pacing across weather, night vision and combat. Add local timing summaries to playtest reports.
@@ -491,5 +495,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/step86-frame-pacing` | Phase 5C, Step 87 — Facility overview and room-level navigation | [Map checks](docs/step87.md) found 19 building labels and all 98 rooms at four sizes. Stale intel stayed private. Human route review remains open. Branch only. Next is deployment and map control clarity. |
 | `feature/step86-frame-pacing` | Phase 5C, Step 88 — Deployment and map control clarity | [Checks](docs/step88.md) passed for four missions and nine entries at five sizes. All 36 first frames and states matched the deployed game. Returning to the world still took 63–89 ms on software. Branch only. Next is separating frame samples by view. |
 | `feature/step86-frame-pacing` | Phase 5C, Step 89 — Playtest timing by display and first frame back | [Verification](docs/step89.md) matched all 184 intervals by group, including 20 returns. A 90-second software run recorded 1,393 mission intervals with audio active. Branch only. Step 85 still needs a physical GPU and human routes. |
+| [#99](https://github.com/0-ev3n0dd/night-shift/pull/99) / `80479e1` | Phase 5C, Steps 86–89 released | [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52060678526) reported success and both game and launcher matched the tested blobs. Direct readback returned HTTP 403 in Cloud. |
+| `feature/step90-route-review` | Phase 5C, Step 90 — Local route recording | All eight scripted outcomes and times matched Step 65. Checked repeat, map use, older reports and a 51-minute synthetic path with tests/route_reports.py. Branch only. Next is a local route comparison. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
