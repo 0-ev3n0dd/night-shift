@@ -6,11 +6,11 @@ Night Shift is a playable single-player tactical shooter for desktop browsers. T
 
 ## Phase 12 · Follow-up operations
 
-[Steps 155–158](docs/step158/README.md) are in [PR #111](https://github.com/0-ev3n0dd/night-shift/pull/111), based on #110. Keep the live technician on the shared fuse clock. Keep recorder capture on relay progress. Preserve separate credit for a decoded recording and a continuous live trace. Local appeals use the speaker’s position and room acoustics. Keep human validation separate from staged tests.
+[Steps 155–158](docs/step158/README.md) shipped in [PR #111](https://github.com/0-ev3n0dd/night-shift/pull/111), based on #110. Keep the live technician on the shared fuse clock. Keep recorder capture on relay progress. Preserve separate credit for a decoded recording and a continuous live trace. Local appeals use the speaker’s position and room acoustics. Keep human validation separate from staged tests.
 
 ## Phase 12 · Paper Trail
 
-[Steps 146–154](docs/step154/README.md) are in [PR #110](https://github.com/0-ev3n0dd/night-shift/pull/110). Use the physical target for cargo, the receipt for proof and the branch for deployment-local conditions. Preserve the case when another solution succeeds. A signing clerk who has already evacuated safely cannot invalidate proof. The planned exit stays immutable even when Y is used.
+[Steps 146–154](docs/step154/README.md) shipped in [PR #110](https://github.com/0-ev3n0dd/night-shift/pull/110). Use the physical target for cargo, the receipt for proof and the branch for deployment-local conditions. Preserve the case when another solution succeeds. A signing clerk who has already evacuated safely cannot invalidate proof. The planned exit stays immutable even when Y is used.
 
 Compare all failed cases as well as wins. Repeat with other entry points before retuning. The helper in `desktop/paper_playtest.py` builds the interactive comparison, the offline game and the kit from tracked sources.
 

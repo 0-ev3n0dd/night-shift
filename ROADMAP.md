@@ -8,11 +8,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Active phase** — Phase 12, Deep Mission Branching and Systemic Gameplay · Campaign validation
 
-**Deployed** — [Short Fuse #108](https://github.com/0-ev3n0dd/night-shift/pull/108) and [mission branches #109](https://github.com/0-ev3n0dd/night-shift/pull/109) shipped together through Step 145 at `e0ef9a4`. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743) succeeded. Game and viewer retrieved from the deployed commit matched the tested files and loaded in Chromium. The Cloud proxy blocked direct public access with HTTP 403.
+**Deployed** — Phase 12 shipped [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) and [follow-up operations #111](https://github.com/0-ev3n0dd/night-shift/pull/111) at `26863cb`. [GitHub Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52147901351) succeeded.
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Development** — [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) contains Steps 146–154. [Follow-ups #111](https://github.com/0-ev3n0dd/night-shift/pull/111) builds on #110. See [Paper Trail results](docs/step154/README.md) and [campaign checks](docs/step158/README.md). Neither review branch has shipped.
+**Validation** — [Paper Trail results](docs/step154/README.md) · [Campaign checks](docs/step158/README.md) · [Previous release](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743)
 
 **Resume here** — Step 158. Automated campaign, route, save compatibility, simulation timing and memory checks passed. Compare [human runs](docs/step158/README.md#human-sessions-still-needed) from multiple entrances, particularly the clerk and audit strategies. Check hardware pacing before changing deadlines or rank thresholds. Keep the [Phase 11 comparisons](docs/step145/README.md) available.
 
@@ -37,7 +37,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
 | 11. Vertical-slice production | High | Mission branches across Dock 09 | Deployed through Step 145, human checks open |
-| 12. Deep Mission Branching and Systemic Gameplay | Active | Evidence, people, infrastructure and lasting consequences | Steps 146–157 in review, Step 158 partly verified |
+| 12. Deep Mission Branching and Systemic Gameplay | Active | Evidence, people, infrastructure and lasting consequences | Steps 146–157 deployed, Step 158 partly verified |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -699,5 +699,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase12-followups` | Step 156 | Open Channel can arm a Security recorder before linking. The first ten seconds use the relay’s existing progress. Recovering the recording allows extraction and a saved cipher can identify the buyer despite a missed continuous trace. Both identities, lost feed, destroyed desk, local recovery, the existing packet route and career transitions passed. Human tuning remains open. |
 | `feature/phase12-followups` | Step 157 | Last Watch adds up to two local appeals from different restrained guards. Door acoustics, distance, morale, conduct and carried evidence influence responses. Tested radio loss, combat refusal, physical range, cancellation, testimony, call limits and reset in Chromium. Fixed a no-task check after extraction and reran branch controls. Wider comparisons remain in Step 158. |
 | `feature/phase12-followups` | Step 158 · partial | [Campaign results](docs/step158/README.md). Matched 50 route rows, seven of eight previous examples extracted, and all four staged chapter backups loaded in Step 145. Ten stability cycles passed. Twenty comparisons and keyboard launch passed from the packaged files. PR #111 remains in review with #110. Human and hardware checks remain open. |
+| `main` | Phase 12 release | Merged #110 and #111 at `26863cb`. Pages succeeded. Game and viewer from the deployed commit matched the tested files and launched in Chromium. Direct access to the public URL returned HTTP 403 from Cloud. The four-chapter campaign and save compatibility checks against `e0ef9a4` passed. Continue Step 158 with human runs and hardware pacing checks. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
