@@ -4436,6 +4436,55 @@ function handoffPad(t){
   label('D09   /   OUT',0,64,10,'#d6f1dbb0')
  })
 }
+// Fictional paired telemetry units. Keep the casing in world coordinates
+// and offset the raised face along the same height axis as other props.
+function drawCharge(t){
+ const a=t.id==='A',ink='#071119',work=channel===t?held:0;
+ const light=t.done?teal:fuse>0?'#ff5842':gold;
+ const lift=ramp(work,.1,.43);
+ const paint=a?'#d59846':'#d6d2b7';
+ const dx=sin(p.a),dy=cos(p.a);
+ oval(1,6,42,24,'#03090d83');
+ for(const s of [-1,1]){
+  box(-27,s*21-2,54,4,'#080f15');
+  for(let n=0;n<9;n++)line(-25+n*6,s*21+1,-22+n*6,s*21-1,'#9a783f',2);
+  box(s*31-4,-12,8,24,'#070e13');
+  box(s*32-1,-9,2,18,'#546372')
+ }
+ for(let z=0;z<=10;z+=2)local(-dx*z,-dy*z,0,()=>{
+  panelShape(z===10?ink:'#1a262c',-30,-15,-26,-19,26,-19,30,-15,30,15,26,19,-26,19,-30,15)
+ });
+ local(-dx*10,-dy*10,0,()=>{
+  const shell=c.createLinearGradient(0,-18,0,18);
+  shell.addColorStop(0,'#829497');shell.addColorStop(.15,'#4c626b');shell.addColorStop(1,'#29383e');
+  box(-28,-16,56,32,shell);box(-26,-16,52,1,'#b2b6a9');
+  for(const k of [-1,1]){
+   const x=k*23;
+   box(x-3,-19,6,37,ink);box(x-2,-17,4,34,'#455364');
+   for(let i=-12;i<15;i+=4)box(x-2,i,4,2,'#16232b');
+   for(const v of [-15,15])oval(x,v,1.4,1.4,'#b8b7a9')
+  }
+  box(-19,-13,38,26,ink);
+  box(-17,-11,13,15,t.done?teal:paint);label(t.id,-10.5,-3,12,ink);
+  if(t.done)label('SAFE',8,-4,6.6,teal);
+  else if(fuse>0)fuseDisplay(fuse,7,-4,.29,light);
+  else{
+   for(let j=0;j<6;j++)box(j*3,-8,1.6,6,'#799295');
+   label(a?'01':'02',8,2,5,white)
+  }
+  for(let j=0;j<8;j++)box(-17+j*4.4,7,3.4,3,t.done||work*8>=j+1?teal:'#364b51');
+  if(!t.done)for(const k of [-1,1]){
+   const x=k*15+lift*k*4;
+   box(x-4,-19,8,6,ink);box(x-3,-18,6,3,'#889396')
+  }
+  if(!a){
+   box(-9,-23,18,9,ink);box(-8,-22,16,5,'#707c7e');
+   for(let i=0;i<4;i++)box(-6+3*i,-21,2,3,'#151e2a')
+  }
+  box(-6,13,12,6,ink);box(-4,14,8,3,light);
+  glow(0,16,t.done?11:reduce?16:18+4*sin(time*(fuse?7:3)),light+'a2')
+ })
+}
 function drawDevices(){
  drawAssignment();
  if(manifest&&!exitZone)cargoStamp(manifest);
@@ -4443,9 +4492,13 @@ function drawDevices(){
   dispatchSlip();
   if(manifest.carrying||!manifest.fix)return
  }
+ if(op===1)for(const t of targets){
+  if(dist(t,p)<1800)local(t.x,t.y,0,()=>drawCharge(t))
+ }
+ if(op===1&&!exitZone)return;
  for(let t of exitZone?[exitZone]:targets)local(t.x,t.y,0,()=>{
  if(op===0&&manifest&&t===manifest.site){caseAtRest();return}
- let color=t.done||t===exitZone?teal:op===1||tagAlarm&&powered(7)?'#ff7157':gold;
+ let color=t.done||t===exitZone?teal:tagAlarm&&powered(7)?'#ff7157':gold;
  if(op===0&&t===exitZone){handoffPad(t);return}
  if(t===exitZone||linkTime){
  c.beginPath();c.arc(0,0,t===exitZone?85:205,0,tau);c.strokeStyle='#67ead597';c.setLineDash([13,9]);c.lineWidth=4;c.stroke();c.setLineDash([]);
@@ -4455,7 +4508,6 @@ function drawDevices(){
  for(let x of [-14,11])box(x,-14,3,25,'#1a2125');
  box(-8,-9,16,13,'#10191f');box(-6,-6,12,4,color);
  glow(0,-5,28+6*sin(time*5),color+'82');
- if(op===1)for(let i=0;i<3;i++)box(-9+i*6,5,4,6,'#c44c35')
  })
 }
 function markers(){
@@ -4470,7 +4522,7 @@ function markers(){
  if(!guide||inRange(t)||linkTime&&!exitZone&&dist(p,t)<=205)continue;
  let color=t===hostage?rescueColor:t===exitZone||t.done?teal:gold;
  // Keep the physical case and its latch visible beneath the marker.
- const raised=t!==hostage&&op===0&&k===1&&t!==exitZone&&(!manifest?.moved||manifest.fix&&!manifest.fix.moving);
+ const raised=t!==hostage&&(op===0||op===1)&&k===1&&t!==exitZone&&(!manifest?.moved||manifest.fix&&!manifest.fix.moving);
  local(W/2+x*k,raised?max(24,H*.69+y*k-50):H*.69+y*k,0,()=>{
  if(k<1)local(0,0,atan2(y,x),()=>{line(18,-5,23,0,color,2);line(18,5,23,0,color,2)});
  local(0,0,PI/4,()=>{box(-10,-10,20,20,color);box(-8,-8,16,16,'#07121a')});
@@ -13140,8 +13192,10 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
  const placing=listening||cuffing||probing||scanning||picking||own&&o.action?.wedge;
  const transfer=retrieving||placing?o.action.age/o.action.span*(probing||listening&&o.action.listen ? .78 : 1):0;
  const liftCase=preview?0:caseProgress(o);
- const grasp=ramp(liftCase,.04,.32)*(1-ramp(liftCase,.78,1));
- const lowerKit=own&&liftCase?.76*grasp:own&&o.action?.bench?ramp(o.action.age,0,.22):retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
+ const unitWork=own&&!preview&&op===1&&held&&targets.includes(channel)?held:0;
+ const reachTime=unitWork||liftCase;
+ const grasp=ramp(reachTime,.04,.32)*(1-ramp(reachTime,unitWork?.88:.78,1));
+ const lowerKit=own&&reachTime?.76*grasp:own&&o.action?.bench?ramp(o.action.age,0,.22):retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
  const draw=own&&!preview?drawProgress()+((.44-slot)*lowerKit):0;
  const sidearm=own&&draw>=.5;
  const model=own?equipped[Number(sidearm)]:o.loadout?.gun;
@@ -13614,6 +13668,13 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
   const latch=beltAnchor(-6,2);
   const caseMount=[latch[0],latch[1]-1+.5*balance];
   let handle;
+  if(unitWork){
+   // Keep the reader beside the support shoulder, even if the unit
+   // is behind the operator. Only the wrist turns toward the signal.
+   const dx=channel.x-o.x,dy=channel.y-o.y;
+   const side=dx*cos(o.a)+dy*sin(o.a);
+   handle=joint(-19+4*max(-1,min(1,side/40)),16+3*sin(unitWork*PI),29+4*sin(unitWork*PI*2))
+  }
   if(liftCase){
    const {x,y}=manifest.site,dx=x-o.x,dy=y-o.y;
    const at=(s,z)=>joint((dx*cos(o.a)+dy*sin(o.a))*s,(dx*sin(o.a)-dy*cos(o.a))*s,z,'contact');
@@ -14036,6 +14097,13 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
     });
     span(blend(elbow,hand,.68),blend(elbow,hand,.76),8,'#1c2627');
     if(k<0&&loading)heldAmmo(hand);
+    if(k<0&&unitWork&&grasp>.1)local(...hand,-.26+.14*sin(unitWork*PI*2),()=>{
+     c.globalAlpha*=grasp;
+     box(-5,-14,10,16,dark);box(-4,-13,8,12,'#59656a');
+     box(-3,-12,6,7,'#0a1820');
+     for(let i=0;i<3;i++)box(-2,-11+i*2,4,1,unitWork*3>i?teal:'#384950');
+     box(-2,-16,4,2,gold)
+    });
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
     if(!sleeveOnTop&&!handsUp&&!bound){
      // The reinforced glove follows the wrist instead of the camera.
@@ -14127,7 +14195,7 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
   if(!own&&Math.abs(sin(delta))>.65){
    const nearSide=sin(delta)>0?1:-1;
    arms(-nearSide);vest();if(front)head();rifle();arms(nearSide);if(!front)head()
-  }else if(own&&liftCase){
+  }else if(own&&reachTime){
    rifle();arms(1);vest();arms(-1);head()
   }else if(own&&lowerKit>.25&&(retrieving||placing||medical?.kit)){
    rifle();arms(-1);vest();arms(1);head()
