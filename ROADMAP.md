@@ -12,9 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **In review** — [PR #102](https://github.com/0-ev3n0dd/night-shift/pull/102) · Steps 96–105 include [characters and gear](docs/step100.md), materials, lighting, effects, menus and [performance validation](docs/step105.md) on `feature/phase6-character-rig`.
 
-**Phase 7 branch** — Step 106 on `feature/phase7-tactical-depth`, based on #102. Electronic locks and guard credentials are in review.
+**Phase 7 branch** — [PR #103](https://github.com/0-ev3n0dd/night-shift/pull/103) · Steps 106–107 on `feature/phase7-tactical-depth`, based on #102. Guard credentials, powered readers and movable cover are in review.
 
-**Resume here** — Step 107, movable furniture and improvised barricades. Keep the existing interaction wheel and preserve reachable objectives.
+**Resume here** — Step 108, improve guard coordination during contact and adapt to repeated fire without sharing hidden player positions.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -30,7 +30,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–95 deployed, hardware and human validation open |
 | 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
-| 7. Tactical depth | Active | Access, barricades, coordination, infiltration and planning | Step 106 in review |
+| 7. Tactical depth | Active | Access, barricades, coordination, infiltration and planning | Steps 106–107 in review |
 | 8. Game progression | Planned | Persistent operators, economy and campaign consequences | Pending |
 | 9. Content expansion | Planned | Environments, factions, arsenals and operations | Pending |
 | 10. Release preparation | Planned | Balance, accessibility, saves, performance and distribution | Pending |
@@ -341,7 +341,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 ## Phase 7 — Tactical depth
 
 - [x] 106. Electronic locks, keycards and access permissions
-- [ ] 107. Movable furniture and improvised barricades
+- [x] 107. Movable furniture and improvised barricades
 - [ ] 108. Advanced enemy coordination and tactical adaptation
 - [ ] 109. Expanded stealth and infiltration methods
 - [ ] 110. More dynamic mission planning and intelligence
@@ -578,5 +578,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase6-character-rig` | Phase 6, Step 104 — UI, menus and HUD redesign | Checked menu mouse and keyboard selection at three aspect ratios, all mission previews, HUD, bindings, controls, orders, map, kit and integration. Reviewed the menu, deployment briefing and combat HUD in Chromium. Next is Step 105. |
 | `feature/phase6-character-rig` | Phase 6, Step 105 — Visual consistency and performance validation | Matched the full floor and 42 frames between worker and fallback. Compared 16 paired runs against Step 95. Night vision median gaps rose by 2.45 ms and p95 increased in all four scenes. See [measurements](docs/step105.md). Hardware and human route checks remain open. Next is Step 106. |
 | `feature/phase7-tactical-depth` | Phase 7, Step 106 — Electronic locks, keycards and access permissions | Two existing mission locks use Terminal, Freight or Security readers. Search or restrain guards, then use Interact to release a matching latch. Tested 36 layouts, both sides, wrong cards, non-lethal recovery, interruptions, power, breaching, lockdown, mission reset and training. Checked the field manual and reader prompt in Chromium. Next is Step 107. |
+| `feature/phase7-tactical-depth` | Phase 7, Step 107 — Movable furniture and improvised barricades | 24 marked work tables can move and lock upright. Verified handling at 30, 60 and 144 Hz, bullet height, objective clearance, collision and path updates, replay snapshots, worker parity, a completed replay and ten transition cycles. Wired and oversized desks stay fixed. Next is Step 108. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

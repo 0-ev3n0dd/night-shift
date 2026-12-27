@@ -398,6 +398,12 @@ for(const [x,y] of [[560,2670],[920,3600],[1490,3980],[1880,2620],[2410,3330],[1
  [7230,1920],[9450,520],[7110,4160],[9430,3520],[9470,6150],[11700,2420],[11690,5520],[4810,5190],
  [3390,2490],[6660,3870],[4770,3750],[9290,2010],[1910,5950],[2010,4320]])stack(x,y,2);
 
+// Compact workshop tables keep their own home location for reset, the
+// spatial indexes and the floor worker. Wired consoles stay fixed.
+const cartLimit=160;
+const benches=props.filter(r=>r.type==='desk'&&max(r.w,r.h)<=190&&
+ !(r.x===412&&r.y===1750)&&!(r.x===898&&r.y===379));
+for(const r of benches){r.cart={x:r.x,y:r.y};r.fold=0}
 let map=document.createElement('canvas');map.width=MW;map.height=MH;
 // Wet pavement remains audible between the deeper pools. Use the same
 // footprints for the baked reflections, boot contacts and clipped ripples.
@@ -716,7 +722,7 @@ let count=0;
 for(let p of props){
  if(!(count++%12))yield;
  // Keep the original floor under destructible wall spans.
- if(p.panel)continue;
+ if(p.panel||p.cart)continue;
  let {x,y,w,h,type}=p;
  c.shadowColor='#000c';c.shadowBlur=19;c.shadowOffsetY=11;c.shadowOffsetX=5;box(x-2,y-2,w+4,h+5,'#11181b');c.shadowColor='transparent';
  if(type==='wall'){
@@ -1868,8 +1874,9 @@ function indexCaseWorld(){
   if(r.vehicle)continue;
   const door=r.type==='door';
   // Allow for the case radius and small pushes from neighbouring faces.
-  const x=door?r.hx-91:r.x,y=door?r.hy-91:r.y;
-  const right=x+(door?182:r.w),bottom=y+(door?182:r.h);
+  const travel=r.cart?cartLimit:0;
+  const x=door?r.hx-91:r.cart?r.cart.x-travel:r.x,y=door?r.hy-91:r.cart?r.cart.y-travel:r.y;
+  const right=x+(door?182:r.w+2*travel),bottom=y+(door?182:r.h+2*travel);
   for(let i=Math.floor((x-12)/128);i<=Math.floor((right+12)/128);i++)
    for(let j=Math.floor((y-12)/128);j<=Math.floor((bottom+12)/128);j++){
     const key=i+j*1024;
@@ -2180,7 +2187,13 @@ function capture(force=false){
  const diversion=job&&{...pos(job.gate),active:job.active};
  const parcel=manifest&&!manifest.site.done&&{...pos(manifest.site),moving:manifest.carrying};
  const goal=objective();
- track.push({time,flags:replayFlags(),parcel,alarm,diversion,vehicle,smoke,posts,checks,rotation,inspection,shift,
+ // Share the immutable snapshots while no table is moving.
+ const tables=benches.map((r,i)=>{
+  const last=prev?.tables?.[i];
+  return last&&last.x===r.x&&last.y===r.y&&last.fold===r.fold&&last.ruined===r.ruined?
+   last:{x:r.x,y:r.y,fold:r.fold,ruined:r.ruined}
+ });
+ track.push({time,tables:tables.every((t,i)=>t===prev?.tables?.[i])?prev.tables:tables,flags:replayFlags(),parcel,alarm,diversion,vehicle,smoke,posts,checks,rotation,inspection,shift,
   event:intel.event,links,received:intel.received,dropped:intel.dropped,workers,agents,
   shots:stats.fired,doors:replayDoors(prev?.doors),goal:prev?.goal===goal?prev.goal:goal});
  if(track.length>7200)track.splice(0,240)
@@ -2425,6 +2438,9 @@ function replayFrame(dt){
   c.drawImage(map,left,top,w,h,left,top,w,h)
  }else replayGround(x,y,z);
  box(0,0,MW,MH,'#031321a6');rainMap(replayAt);
+ a.tables?.forEach(({x,y,fold,ruined},i)=>{
+  box(x,y,benches[i].w,benches[i].h,ruined?'#4b3830':fold>=.5?'#bd8e48':'#65787b')
+ });
  if(a.vehicle){
   const t=a.vehicle,next=b.vehicle;
   truckMap({x:t.x,y:next?.trip===t.trip?t.y+(next.y-t.y)*f:t.y})
@@ -3711,7 +3727,7 @@ function markers(){
 function coverHeight(r){
  if(r.vehicle)return r.cab?73:96;
  if((r.source||r).ruined)return r.panel?0:9;
- return r.type==='desk'?38:r.type==='crate'?42:r.type==='wall'?98:r.type==='door'?84:r.type==='rack'?89:r.type==='plant'?74:r.type==='locker'?85:91
+ return r.type==='desk'?38+(r.fold||0)*(min(69,min(r.w,r.h))-38):r.type==='crate'?42:r.type==='wall'?98:r.type==='door'?84:r.type==='rack'?89:r.type==='plant'?74:r.type==='locker'?85:91
 }
 function gunHeight(o){return shoulder-22*(o.duck||0)+(o.action?.lift||0)}
 function headHeight(o){return gunHeight(o)+11}
@@ -4786,6 +4802,11 @@ function reset(destination='mission'){
  training=destination==='range'||destination==='hub';
  traffic=destination==='mission'?{trip:0,next:6,truck:null}:null;
  planOps();fixtures=[];circuits=[];
+ for(const r of benches)if(r.x!==r.cart.x||r.y!==r.cart.y||r.fold){
+  const {x,y}=r;
+  r.x=r.cart.x;r.y=r.cart.y;r.fold=0;
+  refreshBench(r,x,y,true)
+ }
  for(const r of props)if(r.panel||r.type==="desk"||r.type==="crate"){
   const restore=r.panel&&r.ruined;
   r.ruined=false;r.wear=0;
@@ -4955,6 +4976,11 @@ function interactionList(expanded=false){
  if(!keys.ShiftLeft&&canReadOrder())add('order',transferDesk,'Dispatch','Read transfer order');
  const cover=p.brace||findPlayerCover();
  if(vaultPlan(cover))add('vault',cover.r,'Cover','Vault');
+ if(!near&&!task&&!desk&&!keys.ShiftLeft&&worktopReady(cover)){
+  const r=cover.r;
+  if(!r.fold)add('rollBench',r,'Work table','Move table');
+  add('tipBench',r,'Work table',r.fold>=.5?'Lower cover':'Raise cover')
+ }
  // Keep door, guard, objective and medical actions in their own contexts.
  // A waiting follower can be recalled from inside the extraction zone.
  const atExit=task&&task===exitZone;
@@ -5001,6 +5027,7 @@ try{
 let pendingUse=null;
 function contextOf(list){
  if(training)return 'range';
+ if(list[0]?.target?.cart)return 'worktop';
  if(list[0]?.id==='scan')return 'reader';
  if(list[0]?.id==='pick')return 'lock';
  if(list[0]?.id==='pressure'||list[0]?.id==='heal')return 'bleeding';
@@ -5115,6 +5142,9 @@ function pointWheel(e){
  choice=list[(index+list.length)%list.length]
 }
 const glyphPaths={
+   scan:'M-11-7H11V7H-11ZM-11-3H11M-7 2H-1',
+   rollBench:'M-11 0H11M-6-5L-11 0L-6 5M6-5L11 0L6 5M0-11V11M-5-6L0-11L5-6M-5 6L0 11L5 6',
+   tipBench:'M-10 8H10M-8 8V-9H-4V8M9 4Q10-5 1-5M5-9L1-5L5-1',
    freeHostage:'M-5 3L9-10M5 3L-9-10M-4 6A3 3 0 1 1-10 6A3 3 0 1 1-4 6M10 6A3 3 0 1 1 4 6A3 3 0 1 1 10 6',
    followWorker:'M-8-10A3 3 0 1 0-2-10A3 3 0 1 0-8-10M-11 2L-9-3L-4-5L0 0H3M-4-5L-6 2L-1 6V11M-6 2L-10 10M4-7H12L8-11M12-7L8-3',
    waitWorker:'M-8-9H-3V9H-8ZM3-9H8V9H3Z',
@@ -5313,6 +5343,7 @@ function useInteraction(a,toggle){
   case 'order':readOrder();break;
   case 'breaker':switchBreaker(d);break;
   case 'pressure':startDressing('KeyT');break;
+  case 'rollBench':case 'tipBench':startWorktop(d,a.id==='rollBench');break;
   case 'vault':beginVault();break;
   case 'mag':recoverMag(d);break;
   case 'swap':case 'spare':startRecovery(d,a.id==='swap');break;
@@ -5388,7 +5419,7 @@ function mode(s){
  atlas=null;
  using=null;closeWheel();
  if(p){p.dressing=p.care=null;resetInspection()}
- if(p?.action?.cuff||p?.action?.body||p?.action?.pickup||p?.action?.probe||p?.action?.scan||p?.action?.pick||p?.action?.wedge)p.action=null;
+ if(p?.action?.bench||p?.action?.cuff||p?.action?.body||p?.action?.pickup||p?.action?.probe||p?.action?.scan||p?.action?.pick||p?.action?.wedge)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
  primed=false;
@@ -5557,7 +5588,7 @@ function gameplayInput(e,physical){
   if(using?.toggle){stopUse();return}
   if(using)return;
   if(p.action?.manual){releaseDoor();return}
-  if(p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge){p.action=null;return}
+  if(p.action?.bench||p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge){p.action=null;return}
   if(p.dressing){p.dressing=null;return}
   if(keys.KeyV&&atConsole()){cutSecurity();return}
   beginUse();return
@@ -5575,6 +5606,7 @@ function gameplayInput(e,physical){
  if(p.dressing&&['KeyW','KeyA','KeyS','KeyD','Mouse0','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.dressing=null;
  if(k==='KeyI'){if(checkingMag()){p.care=null;play('cloth',.13)}return}
  if(k==='KeyT'&&!training&&state==='live'){startDressing(k);return}
+ if(p.action?.bench&&['Mouse0','Mouse2','Tab','KeyR','KeyX','Digit1','Digit2','ShiftLeft','KeyG','Space','KeyC','KeyB','KeyH','KeyV','KeyT'].includes(k))p.action=null;
  if(p.action?.body){
   if(k==='KeyB')return;
   if(['Mouse0','Mouse2','Tab','KeyR','KeyX','Digit1','Digit2','ShiftLeft','KeyG','Space','KeyC','KeyF','KeyH'].includes(k))p.action=null
@@ -6097,7 +6129,7 @@ function animateDoors(dt){
  else if(p.action?.pickup)recoveryStep(dt);
  else if(p.action?.body)bodyStep(dt);
  else if(p.action?.manual)easeDoor(dt);
- else if(p.action&&!p.action.vault&&(p.action.age+=dt)>p.action.span)p.action=null;
+ else if(p.action&&!p.action.bench&&!p.action.vault&&(p.action.age+=dt)>p.action.span)p.action=null;
  for(let d of doors)if(d.moving){
   d.clock+=dt;
   if(d.clock<d.delay)continue;
@@ -6151,8 +6183,9 @@ function localSolids(x,y,range){
  if(!nearby){
   nearby=solid.filter(r=>{
    if(r.vehicle)return true;
-   const m=radius+(r.type==='door'?100:0);
-   return r.x<=left+320+m&&r.x+r.w>=left-m&&r.y<=top+320+m&&r.y+r.h>=top-m
+   const m=radius+(r.type==='door'?100:r.cart?cartLimit:0);
+   const at=r.cart||r;
+   return at.x<=left+320+m&&at.x+r.w>=left-m&&at.y<=top+320+m&&at.y+r.h>=top-m
   });
   // Roaming across the whole port should not retain every query radius
   // for every tile. Rebuild evicted lists in original collision order.
@@ -7586,7 +7619,7 @@ function advanceRounds(dt){
    }
    if(distance>=range||destructible)return false;
    if(body===p){
-    if(p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)p.action=null;
+    if(p.action?.bench||p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)p.action=null;
     play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);
     const absorb=min(armor,b.damage);
     interruptInspection();armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
@@ -10868,6 +10901,132 @@ function pullBody(oldX,oldY){
   play('cloth',p.crouch?.17:.32,b,{rate:.78});disturb(b,p.crouch?64:110)
  }
 }
+// Lock the wheels before raising a worktop. The base remains in place,
+// so a guard beside the bench cannot be swept into a wall by the hinge.
+function worktopReady(b){
+ return b?.r.cart&&!b.r.ruined&&!b.turn&&b.ny*cos(p.a)-b.nx*sin(p.a)>.78&&
+  ((b.nx?p.x:p.y)-b.face)*(b.nx||b.ny)<=35
+}
+function startWorktop(r,rolling){
+ const b=p.brace||findPlayerCover();
+ if(training||p.action||!worktopReady(b)||b.r!==r||rolling&&r.fold)return;
+ releaseCover();stopMovement();focus=fire=false;ttl=0;
+ p.action={bench:r,rolling,nx:b.nx,ny:b.ny,age:0,span:rolling?.32:.94,
+  from:r.fold,to:r.fold>=.5?0:1,noise:0};
+ play('latch',.16,p,{rate:.83})
+}
+function tableClear(r,x,y){
+ const {w,h,cart}=r;
+ if(Math.abs(x-cart.x)>cartLimit||Math.abs(y-cart.y)>cartLimit)return false;
+ // Preserve the perimeter walking lane. A bench already tucked against
+ // a wall can be pulled out, but cannot be forced closer to that wall.
+ const gap=(u,v,b)=>max(u-b.x-b.w,b.x-u-w,v-b.y-b.h,b.y-v-h);
+ for(const b of localSolids(x+w/2,y+h/2,355)){
+  if(b===r)continue;
+  const clearance=b.type==='door'?110:54;
+  if(gap(x,y,b)<max(0,min(clearance,gap(cart.x,cart.y,b))))return false
+ }
+ const next={x,y,w,h};
+ for(const t of sitePool)if(t&&overlap(t[0],t[1],next,39))return false;
+ for(const group of [targets,enemies,civilians,groundKits,droppedMags])
+  for(const o of group)if(overlap(o.x,o.y,next,group===targets?42:17))return false;
+ return true
+}
+function refreshBench(r,x,y,reset=false){
+ const old={x,y,w:r.w,h:r.h},changed=[];
+ const x0=Math.floor((min(x,r.x)-45)/20),x1=Math.floor((max(x,r.x)+r.w+45)/20);
+ const y0=Math.floor((min(y,r.y)-45)/20),y1=Math.floor((max(y,r.y)+r.h+45)/20);
+ for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+  const a=cells[j*strideN+i];
+  a.low=undefined;
+  if(overlap(a.x,a.y,old,16)===overlap(a.x,a.y,r,16))continue;
+  a.free=!props.some(b=>touches(a.x,a.y,b,16));changed.push(a)
+ }
+ for(const a of changed){
+  linkCell(a);
+  for(const offset of dirs)linkCell(cells[a.i+offset])
+ }
+ if(reset)return;
+ for(const a of changed)if(!a.free){
+  for(const g of enemies)if(g.path?.includes(a))g.path=null;
+  for(const w of civilians)if(w.path?.includes(a))w.path=[]
+ }
+ for(const g of enemies)if(g.hp&&g.cover&&touches(g.cover.hide.x,g.cover.hide.y,r,44))resumePost(g);
+ for(const m of scars.get(r)||[]){m.x+=r.x-x;m.y+=r.y-y}
+ for(const b of casings)if(b.floor&&(touches(b.x,b.y,r,b.r)||touches(b.x,b.y,old,b.r)))b.asleep=false
+}
+function worktopStep(dt){
+ const a=p.action,r=a.bench;
+ p.mx=p.my=0;
+ if(r.ruined||a.ny*cos(p.a)-a.nx*sin(p.a)<.56||
+    !overlap(p.x,p.y,r,37)){p.action=null;return}
+ a.age=min(a.span,a.age+dt);
+ if(!a.rolling){
+  const was=r.fold;
+  r.fold=a.from+(a.to-a.from)*ramp(a.age/a.span,.21,.8);
+  if(r.fold!==was)refreshBench(r,r.x,r.y);
+  if(a.age>=a.span){
+   r.fold=a.to;p.action=null;
+   play('floor',.65,p,{rate:.67});play('latch',.45,p);disturb(p,320)
+  }
+  return
+ }
+ if(a.age<a.span)return;
+ const side=Number(!!keys.KeyD)-Number(!!keys.KeyA),back=Number(!!keys.KeyS)-Number(!!keys.KeyW);
+ if(!side&&!back)return;
+ const speed=dt*61*mobility(p)/hypot(side,back);
+ // The wheels slide in two axes. Test the operator and the table together.
+ const before=pos(r);
+ for(const [k,step] of [['x',(side*cos(p.a)-back*sin(p.a))*speed],['y',(side*sin(p.a)+back*cos(p.a))*speed]]){
+  if(Math.abs(step)<1e-6)continue;
+  const dx=k==='x'?step:0,dy=k==='y'?step:0,x=p.x+dx,y=p.y+dy;
+  if(actorInWay(p,x,y,32,true)||localSolids(x,y,15).some(b=>b!==r&&touches(x,y,b,15))||
+     !tableClear(r,r.x+dx,r.y+dy))continue;
+  r[k]+=step;p[k]+=step;p.mx+=dx;p.my+=dy
+ }
+ const moved=hypot(p.mx,p.my);
+ if(!moved)return;
+ refreshBench(r,before.x,before.y);
+ p.fatigue=min(1,p.fatigue+moved*.0019);
+ if((a.noise+=moved)>=20){
+  a.noise-=20;
+  play('floor',.42,p,{rate:.54});play('latch',.16,p,{rate:.64});disturb(p,225)
+ }
+}
+function benchTop(r){
+ const {x,y,w,h,fold}=r;
+ local(x+(w<h?w:0),y,w<h?PI/2:0,()=>{
+  const a=max(w,h),b=min(w,h);
+  box(0,0,a,b,'#152127');box(2,2,a-4,b-4,'#536066');
+  for(const k of [6,a-14])box(k,4,8,b-8,'#233039');
+  const depth=(b-9)*(1-fold)+5;
+  box(3,2,a-6,depth,'#6e5340');box(4,3,a-8,depth-2,'#ac8d64');
+  for(let v=12;v<depth;v+=12){
+   line(5,v,a-5,v,'#68472c',1);line(5,v+1,a-5,v+1,'#edd5a471',1)
+  }
+  const mark=freightMark(r.cart.x,r.cart.y);
+  for(let i=0;i<44;i++){
+   const n=freightMark(mark,i),v=4+n%max(1,Math.floor(depth-3));
+   box(6+n%(a-28),v,1+n%16,.7,i%3?'#31190734':'#fee6bd55')
+  }
+  for(const k of [4,a-21]){
+   box(k,3,17,5,'#ffbb40');box(k,b-8,17,5,'#ffbb40')
+  }
+  if(fold<.45){
+   box(a/2-23,b/2-8,46,16,'#19292e');
+   label('↔',a/2,b/2,17,'#ffc355')
+  }else{
+   box(15,depth+3,a-30,b-depth-6,'#283339');
+   for(let x=30;x<a-22;x+=18)box(x,depth+6,2,b-depth-14,'#5e6967');
+   for(const k of [20,a-25]){
+    box(k,5,6,b-10,'#889799');
+    line(k+2,depth+3,a/2,b-7,'#141d21',6);line(k+2,depth+3,a/2,b-7,'#67777c',3);
+    for(const y of [8,b-9])oval(k+3,y,1.7,1.7,'#122026')
+   }
+   box(8,b-6,a-16,4,'#181e23')
+  }
+ })
+}
 function movePlayer(dt){
  const x=Number(!!keys.KeyD)-Number(!!keys.KeyA),y=Number(!!keys.KeyS)-Number(!!keys.KeyW);
  const running=keys.ShiftLeft&&!focus&&!fire&&!gun.pending&&!gun.present&&!p.crouch&&!p.brace&&(x||y);
@@ -10944,7 +11103,7 @@ function update(dt){
  turnOperator(((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*(focus?1.25:2.8));
  const oldX=p.x,oldY=p.y;
  const vaulting=p.action?.vault;
- if(vaulting)advanceVault(dt);else movePlayer(dt);
+ if(vaulting)advanceVault(dt);else if(p.action?.bench)worktopStep(dt);else movePlayer(dt);
  shoulderStep(dt);updatePosture(dt);
  if(!vaulting)motion(p,dt);
  weaponMotion(dt,vaulting?0:p.x-oldX,vaulting?0:p.y-oldY);
@@ -11024,6 +11183,7 @@ for(const lane of loadingLanes){
 }
 southWall.push({...yardBoundary,x:edge,w:MW-edge});
 for(let r of props.filter(r=>r!==yardBoundary).concat(southWall)){
+ if(r.cart){blocks.push(r);continue}
  let count=r.type==='wall'?Math.ceil(max(r.w,r.h)/105):1;
  let w=r.w/(r.w>r.h?count:1),h=r.h/(r.h>=r.w?count:1);
  for(let i=0;i<count;i++)blocks.push({...r,w,h,x:r.x+(w<r.w?w*i:0),y:r.y+(h<r.h?h*i:0),source:r})
@@ -11298,6 +11458,24 @@ function structure(r,origin,onScreen){
    if(len>40)timberFace(len,height);else box(0,0,len,height,'#38434a')
   }else if((r.source||r).ruined){
    box(0,0,len,height,'#463427')
+  }else if(r.cart){
+   box(0,0,len,height,'#222d33');box(3,6,len-6,height-10,'#46535a');
+   for(let k=6;k<len-9;k+=35){
+    box(k,7,5,height-11,'#1c292e');box(k,9,1,height-15,'#8a999a')
+   }
+   if(r.fold>.01){
+    const base=height-5-(height-12)*r.fold;
+    box(2,base,len-4,height-4-base,'#886641');
+    for(let y=base+11;y<height-6;y+=11){
+     box(2,y,len-4,1,'#50351d');box(2,y+1,len-4,1,'#edd4a55c')
+    }
+    for(const k of [8,len-15]){
+     box(k,base,7,height-4-base,'#202a31');box(k+1,base,1,height-4-base,'#76838a');
+     oval(k+4,base+3,1.5,1.5,'#9eacac')
+    }
+   }
+   box(0,height-6,len,6,'#ae895c');
+   for(const k of [5,len-15]){box(k,0,10,6,'#081013');box(k,6,10,4,gold)}
   }else if(type==='desk'){
    box(0,0,len,height,'#363c3e');box(0,height-6,len,6,'#927e63');
    for(let k=3;k<=len-40;k+=42){box(k,3,39,28,'#53585a');for(let j=7;j<30;j+=10){box(k,j,39,1,'#242e36');box(k+12,j+2,13,2,'#94938c')}}
@@ -11487,7 +11665,7 @@ function structure(r,origin,onScreen){
  c.save();lift(height);
  if(door){box(x,y,w,h,'#442f20');box(x+2,y+2,w-4,h-4,'#eda940')}
  else {
-  if(r.vehicle)truckRoof(r);else if(training)annexTop(r);else if(!src.panel)c.drawImage(map,x,y,w,h,x,y,w,h);
+  if(r.vehicle)truckRoof(r);else if(training)annexTop(r);else if(src.cart)benchTop(src);else if(!src.panel)c.drawImage(map,x,y,w,h,x,y,w,h);
   if(src.ruined){
    box(x,y,w,h,'#241a15');
    const id=freightMark(src.x,src.y);
@@ -11540,9 +11718,10 @@ function nearbyBlocks(side){
  const x=Math.floor(p.x/512)*512,y=Math.floor(p.y/512)*512;
  const pad=Math.ceil(hypot(side,950)/256)*256;
  if(!blockWindow||blockWindow.x!==x||blockWindow.y!==y||blockWindow.pad!==pad){
-  const parts=blocks.filter(r=>
-   Math.abs((r.cx??r.x+r.w/2)-x-256)<=pad+256&&
-   Math.abs((r.cy??r.y+r.h/2)-y-256)<=pad+256);
+  const parts=blocks.filter(r=>{
+   const at=r.cart||r,m=pad+256+(r.cart?cartLimit:0);
+   return Math.abs((r.cx??at.x+r.w/2)-x-256)<=m&&Math.abs((r.cy??at.y+r.h/2)-y-256)<=m
+  });
   blockWindow={x,y,pad,parts}
  }
  return blockWindow.parts
@@ -11934,7 +12113,7 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
  const cuffing=own&&o.action?.cuff;
  const placing=cuffing||probing||scanning||picking||own&&o.action?.wedge;
  const transfer=retrieving||placing?o.action.age/o.action.span*(probing ? .78 : 1):0;
- const lowerKit=retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
+ const lowerKit=own&&o.action?.bench?ramp(o.action.age,0,.22):retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
  const draw=own&&!preview?drawProgress()+((.44-slot)*lowerKit):0;
  const sidearm=own&&draw>=.5;
  const model=own?equipped[Number(sidearm)]:o.loadout?.gun;
@@ -11949,7 +12128,7 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
  const tuckLegs=vault?ramp(progress,.1,.32)*(1-ramp(progress,.69,.91)):0;
  const brace=action?.bracing?ramp(progress,0,1):0;
  const dragging=action?.body?ramp(progress,0,.27):0;
- const extend=placing||action?.manual?0:action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
+ const extend=placing||action?.bench||action?.manual?0:action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
  const kick=action?.kick?extend:0;
  const reach=action?.manual?sin(PI*cycle):action&&!action.kick&&!vault&&!action.body?extend:0;
  const arm=o.loadout?.gun;
@@ -12718,6 +12897,10 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
     }
     // Draw the tool from the belt. Picks return after working at latch height.
     const toolReach=picking||scanning?min(1,transfer*3,(1-transfer)*4):placing&&action.remove?1-transfer:transfer;
+    if(own&&action?.bench){
+     const height=coverHeight(action.bench);
+     hand=blend(hand,joint(k*13,22,min(48,height-1),'contact'),lowerKit)
+    }
     if(placing&&(k===1||cuffing)){
      const target=action.palm,reach=cuffing&&target.civilian?15:0;
      const dx=target.x-o.x+reach*sin(target.a||0),dy=target.y-o.y-reach*cos(target.a||0);
@@ -13345,6 +13528,9 @@ function scene({distance:d,body,origin},onScreen=screenBounds()){
  const left=max(0,Math.floor(p.x-radius)),top=max(0,Math.floor(p.y-radius));
  const wide=min(MW-left,2*radius),high=min(MH-top,2*radius);
  c.drawImage(map,left,top,wide,high,left,top,wide,high);
+ for(const r of benches)if(onScreen(r.x+r.w/2,r.y+r.h/2,126)){
+  box(r.x-3,r.y-2,r.w+10,r.h+14,'#030a123f');box(r.x,r.y,r.w+4,r.h+8,'#030a1275')
+ }
  yardRoad(onScreen);drawFreightPads(onScreen);drawGrilles(onScreen);drawRipples();stageLights(onScreen);drawLighting(casters,onScreen);thresholdLights(onScreen);renderSecurity(onScreen);drawDevices();
  for(let m of marks)if(onScreen(m.x,m.y,5))local(m.x,m.y,m.angle,()=>{box(-3,-1,7,3,'#0008');box(-3,-1,6,1.8,m.color)});
  for(let f of effects)if(f.flash&&onScreen(f.x,f.y,173)){
@@ -15175,6 +15361,7 @@ function hud(){
  }
  if(a?.cuff)msg=(a.freeing?'CUTTING TIES':'RESTRAINING')+'   /   '+bindLabel('KeyF')+' CANCEL';
  if(a?.scan)msg='READING CARD';
+ if(a?.bench)msg=(a.rolling?movementLabel()+' MOVE':a.to?'RAISING COVER':'LOWERING COVER')+'   /   '+bindLabel('KeyF')+' RELEASE';
  if(a?.pick)msg='PICKING LOCK   /   '+bindLabel('KeyF')+' CANCEL';
  if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
@@ -15188,6 +15375,7 @@ function hud(){
  const l=(warning?msg.length*9.2:msg.length*8)+32,aiming=gun.steady>=.35;
  const cx=aiming?w-32-l/2:m,top=card?h-223:aiming?h-190:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,warning?freightInk:gold);
+ if(a?.bench&&!a.rolling)box(cx-l/2,top+30,l*a.age/a.span,3,teal);
  if(p.action?.body)box(cx-l/2,top+30,l*min(1,p.action.age/(p.action.search?p.action.span:gripTime)),3,teal);
  if(p.action?.cuff||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
  if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
@@ -15550,7 +15738,7 @@ function uiDraw(now){
   [group('Mouse0','Mouse2'),'Fire / Hold to look farther downrange.'],
   [bindLabel('KeyF'),'Tap to repeat your last choice. Hold when prompted.'],
   ['HOLD '+bindLabel('KeyF'),'Point or scroll. Release to use and remember your choice.'],
-  ['DOORS',group('ShiftLeft','KeyF')+' together to kick. Hold Interact for options.'],
+  ['DOORS / TABLES',group('ShiftLeft','KeyF')+' to kick. Hold Interact at marked tables to move or raise cover.'],
   ['GUARDS','Search or restrain for cards. Tap Interact to stop dragging.'],
   ['CARD READERS','T Terminal / F Freight / S Security. Security opens all readers.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
