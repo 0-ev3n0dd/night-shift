@@ -4,6 +4,8 @@
 
 The game runs from `index.html` with embedded audio and artwork. GitHub Pages publishes the root of `main`. Use a separate branch for changes until you are ready to publish.
 
+[Desktop playtest and build instructions](desktop/README.md) · [Current mission balance](docs/step121/README.md) · [Character comparison](docs/step100.md)
+
 [Paper Trail balance assessment](docs/step63/README.md) · [50-run log](docs/step63/runs.csv)
 
 [Operator profiles, career rules and the armory](docs/step115.md) · [Finch, Prism and hearing protection](docs/step118.md)

@@ -1,0 +1,27 @@
+NIGHT SHIFT   /   DOCK 09
+Desktop playtest • Phase 10
+
+Extract this folder first. Start NightShift.exe on Windows or NightShift
+on Linux and macOS. A desktop browser is required. Leave the launcher
+open. If your browser does not open automatically, go to
+
+http://127.0.0.1:49637/
+
+The game is embedded in the launcher. It runs offline. The launcher
+listens on this computer only and serves no other files. After playing,
+close the game window and press Ctrl+C in the launcher to stop it.
+
+Start in Enter Hub. Visit the mission table, the armory or the range.
+The Field Manual explains controls. Settings includes keybindings, toggle
+focus, guard captions, reticle controls and render scale. Try 85% or 75%
+if rain or night vision runs slowly. The default is 100%.
+
+Saves live in the browser profile at this local address. Use Operators,
+then Manage Operator to export a JSON backup before moving to another
+browser or device. Import it into the matching operator type. Existing
+web saves do not transfer automatically.
+
+This is an unsigned test build. If your system blocks the program, use
+the separate HTML build in a supported desktop browser. Keep normal OS
+security settings. Launching a second copy while the first one is running
+will fail. The game address stays the same across versions.

@@ -6,6 +6,10 @@ Night Shift is a playable single-player tactical shooter for desktop browsers. T
 
 ## Phase 10 release preparation
 
+[PR #106](https://github.com/0-ev3n0dd/night-shift/pull/106) closes the numbered implementation plan through Step 125. The original isometric game remains the source for both web and [desktop playtests](desktop/README.md). Review #102 through #106 in order. Only Step 95 has been deployed. Follow [Resume here](ROADMAP.md#resume-here) for open validation. Keep packaged executables and local profiles outside source control.
+
+[Performance measurements](docs/step124.md) include the full-resolution control. The sight cache stores a single path before fog. Keep the geometry comparison aligned with the inputs to horizontal eye rays when adding new obstacles.
+
 [Balance results](docs/step121/README.md) · [Accessibility](README.md#accessibility) · [Backup guide](README.md#operator-backups)
 
 Version 1 operator files are local. Limit uploads to 64 KiB. Keep import keys local, isolate career and unrestricted profiles, and validate service history, kits, stock, uniforms and recent assignments before preview. The storage journal rolls back write failures during an import. It does not protect against a process crash halfway through a write. Keep the downloaded backup. Run `tests/backups.py` for real Chromium download, import, cancellation, reset, rollback, undo and reload checks.
