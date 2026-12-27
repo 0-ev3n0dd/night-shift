@@ -6,7 +6,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 11, Vertical-slice production · Short Fuse
+**Active phase** — Phase 11, Vertical-slice production · Mission branches
 
 **Deployed** — [Paper Trail, PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) shipped Steps 126–133 at `225291f` following the [Steps 96–125 release](https://github.com/0-ev3n0dd/night-shift/pull/106). [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52117502181) succeeded. The deployed commit’s game and viewer matched the tested files and loaded in Chromium. Direct public access from Cloud returned 403.
 
@@ -14,7 +14,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Short Fuse branch** — [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108) · Steps 134–140 on `feature/short-fuse`. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Run the [Short Fuse human comparison](docs/step140/README.md#human-playtest-checklist) on the review build. Keep the 90-second deadline and rank rules pending human evidence. The next mission for a separate production pass is Open Channel.
+**Resume here** — On `feature/mission-branches` above #108. 141. Short Fuse. Stage a unit, then use a working Security network to finish from the desk. Let physical power cuts trade remote control for a silent first disarm.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -36,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | Paper Trail and Short Fuse from briefing to debrief | Paper Trail deployed · Short Fuse Steps 134–140 in review |
+| 11. Vertical-slice production | Active | Mission branches across Dock 09 | Paper Trail deployed · Short Fuse Steps 134–140 in review |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -400,6 +400,16 @@ Make the order of the two sites a meaningful decision. Carry the Paper Trail lea
 - [x] 139. After-action review. Reconstruct order, timing and radio log outcome. Support same-job retry, replanning and the handoff to Open Channel.
 - [x] 140. Acceptance. Exercise all 13 pairs in both orders, run continuous routes, check regressions and deliver a playable test build.
 
+### Mission branches
+
+Give every mission another way to achieve its main goal using existing systems. Show the opportunity and its cost before commitment. A failed detour must leave the standard route playable. Keep the 90-second Short Fuse timer and rank rules while the human comparisons remain open.
+
+- [ ] 141. Short Fuse. Stage a unit, then use a working Security network to finish from the desk. Let physical power cuts trade remote control for a silent first disarm.
+- [ ] 142. Paper Trail. Use Dispatch paperwork and a living witness to prove the shipment without recovering the original. Preserve the courier and the case as a fallback.
+- [ ] 143. Open Channel. Carry a partial intercept to Dispatch with a valid card, or stay to identify the buyer.
+- [ ] 144. Last Watch. Use restraints, the supervisor and the command net to seek a stand-down. Respect local combat, morale and broken communications.
+- [ ] 145. Integration. Exercise alternate completions, interruptions, losses and fallbacks. Check map guidance, replay, career continuity, retries and packaged play.
+
 ## Visual development backlog
 
 - [ ] Explore a possible 3D conversion in a separate prototype. Use one Receiving room, the original isometric camera and rigged characters. Compare cover visibility, animation quality, performance and asset production effort with the current game. Evaluate existing engines and a custom renderer before deciding on a full conversion. The original game remains the active build.
@@ -646,5 +656,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/short-fuse` | Step 138 — Pressure and feedback | The objective strip follows the actual remaining site with text warnings at 15 and 5 seconds. Added spatial device pulses, close-range latch sounds and receiver feedback. Eight cached buffers, early and live extensions, an exact timeout race, mission orders, audio and staged holds passed in Chromium. Human listening remains open. |
 | `feature/short-fuse` | Step 139 — After-action review | The [unit log](docs/step140/report.png) records order, timing, margin and the career lead. Replay keeps exact events. Six retry paths, both chapter outcomes, receipt, campaign, story, replay, dispatch and mission regressions passed. Screenshots use staged gameplay. |
 | `feature/short-fuse` | Step 140 — Acceptance | [Acceptance report and reproduction](docs/step140/README.md). Ran 52 continuous routes across all 13 pairs in both orders. Recorded 47 extractions, four combat losses and one driver stop. Three separate diagnostics demonstrated door recovery and a Staff Room first extraction. Passed 28 Chromium suites, archived viewer checks and Linux server mode. Human timing, native desktop and hardware checks remain open. PR #108 is in review. |
+| `feature/mission-branches` | Branch planning | Planned four alternate paths using power, escort, access, restraint and communication systems. Short Fuse remains in review. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
