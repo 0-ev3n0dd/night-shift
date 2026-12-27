@@ -10,6 +10,16 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [The Salvage List](docs/step119.md) links the four career deployments. [Field contracts](docs/step120.md) offer separate jobs and optional bonuses.
 
+## Accessibility
+
+In **Settings**, choose hold or toggle for focus aim. The setting follows your assigned focus button. Pausing, changing weapons and opening the map drop focus. Hold remains the default.
+
+![Settings and reticle preview](docs/step122.png)
+
+Choose red, cyan, yellow or white and a reticle size of 100%, 125% or 150%. Larger strokes leave the accuracy gap unchanged. Customized reticles add a box on the hold-fire warning. Reduced motion and objective markers are independent.
+
+**Guard captions** summarize nearby calls, with a left or right arrow when the sound is clearly off center. They work while muted. Walls, machinery, hearing impairment and ventilation affect which calls get through. The strip shows one call at a time and clears on pause. These captions cover guard speech only.
+
 ## Dock 09 port map
 
 The west terminal occupies the northwest corner of a continuous 12,000 × 6,800 site. Cross the freight yards to reach the bonded warehouse, labs, motor pool, cold chain, refinery, shipyard and export terminal. Three guard shacks cover the inner roads. The nine yellow deployment markers are starting positions. Other exterior doors also work.

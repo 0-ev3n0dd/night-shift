@@ -26,7 +26,7 @@ with sync_playwright() as runner:
           }
           check(6);
           const {x,y,w,h}=buttons[2];
-          mode('settings');uiDraw(100);check(8);
+          mode('settings');uiDraw(100);check(12);
           mode('missions');
           for(let i=0;i<5;i++){selection=i;uiDraw(100);check(6)}
           mode('home');uiDraw(100);
