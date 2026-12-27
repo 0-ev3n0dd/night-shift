@@ -12,9 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Phase 11 branch** — [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) · Steps 126–131 on `feature/phase11-paper-trail`. Step 125 remains deployed.
+**Phase 11 branch** — [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) · Steps 126–132 on `feature/phase11-paper-trail`. Step 125 remains deployed.
 
-**Resume here** — Step 132, retry and replan behavior.
+**Resume here** — Step 133, 50 matched trials, fix playtest report compatibility with 101 rooms, then package and document acceptance.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -36,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | One complete Paper Trail run from briefing to debrief | Steps 126–131 in review |
+| 11. Vertical-slice production | Active | One complete Paper Trail run from briefing to debrief | Steps 126–132 in review |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -383,7 +383,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 129. Tag pursuit and stealth. Use only audible polls to let individual guards follow a trail. Check power loss, the sleeve, masking and stale information.
 - [x] 130. Environmental storytelling and extraction. Give pickup sites and exits recognizable in-world details, physical feedback and distinct sound cues.
 - [x] 131. Debrief and replay. Show how the evidence moved, the fate of the witness and what the player earned. Connect to the replay.
-- [ ] 132. Retry and replanning. Offer a fair comparison of approaches with the same job after defeat while keeping fresh rolls available.
+- [x] 132. Retry and replanning. Offer a fair comparison of approaches with the same job after defeat while keeping fresh rolls available.
 - [ ] 133. End-to-end acceptance. Compare 50 routes with the Step 121 baseline, test visual and campaign transitions and provide a playable build and human playtest checklist.
 
 A release candidate must preserve a direct recovery, a moved case, an interrupted pickup, power changes, optional rescue, quiet and detected extractions, a retry and a handoff to Short Fuse. Record any unresolved defects and distinguish automated runs from human evidence. Campaign expansion remains outside this pass.
@@ -624,5 +624,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase11-paper-trail` | Step 129 — Tag pursuit and stealth | Two consecutive direct polls can shift a single listener’s search along a clear aisle. The remembered point is still the heard position. Masking, vents, obstacles, stale samples, disabled security, the sleeve and outages break the chain. Pursuit, orders, extraction, hearing, awareness, optional intelligence, complications and replay passed. Balance effect pending Step 133. |
 | `feature/phase11-paper-trail` | Step 130 — Environmental storytelling and extraction | Added inspection paint, torn seal, flush exit lights, pickup catches and reader feedback. Chromium handoff checked all nine exits, aborted holds and eight synthesized samples. Audio, custody, witness, orders and missions passed. Step 125 comparison retained simulation state across the renderer timing scenes. This short software run does not establish hardware performance. |
 | `feature/phase11-paper-trail` | Step 131 — Debrief and replay | A [receipt](docs/step11/receipt.png) pairs the seal and recovery history with the existing witness outcome and pay. The route includes courier and rescue events. Updated the real replay fixture to require its two newly visible transfers. Chromium receipt, replay rollover, custody, witness, hostage, conduct, campaign, story, dispatch and moving objectives passed, including a direct rescue into Short Fuse and no second settlement. |
+| `feature/phase11-paper-trail` | Step 132 — Retry and replanning | Retry keeps the job, entry, dispatch window, candidate stops and rain. Replan changes entry and gear. The mission table offers fresh layouts. Six retry scenarios, waybill, conditions, moving objectives, contracts, story, campaign and operators passed. Found an older 98-room playtest reader limit for Step 133. Guards still roll and career injuries and costs still apply. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
