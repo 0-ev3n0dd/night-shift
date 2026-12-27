@@ -3754,7 +3754,7 @@ function tagRate(){
 }
 function tagStep(dt){
  if(!tagAlarm||!exitZone||extracted)return;
- if(!powered(7)){tagAlarm.off=true;return}
+ if(!powered(7)){tagAlarm.off=true;tagAlarm.heard=null;return}
  // Allow three seconds to react after a restart, even when accelerating.
  const rate=tagRate();
  if(tagAlarm.off){tagAlarm.remaining=max(3*rate,tagAlarm.remaining);tagAlarm.off=false;tagAlarm.grace=3}
@@ -3765,7 +3765,10 @@ function tagStep(dt){
  tagAlarm.remaining+=8;if(trial)trial.pulses++;
  const at=pos(p);
  play('caseTag',.14*rate,at,{height:36,wet:.38});
- disturb(at,330+150*(rate-1));
+ const field=acousticField(at);
+ field.previous=tagAlarm.heard;
+ field.listeners=tagAlarm.heard=new WeakMap();
+ disturb(at,330+150*(rate-1),field);
  logIntel('CASE TAG',at)
 }
 function extract(){
@@ -5087,6 +5090,29 @@ function fixtureAim(o,x,y){
  }
  if(target){o.fixture=target;return (target.z-o.z)/best}
 }
+// A guard remembers the sound, but can check a little farther down a
+// clear aisle after two consecutive direct polls. Missing one poll,
+// hearing a vent or losing power breaks the pair. Never sample the
+// carrier's actual heading, velocity, destination or current position.
+function tagSearch(e,field,path){
+ const at=path.at;
+ if(path.via)return at;
+ const last=field.previous?.get(e);
+ field.listeners.set(e,{at:pos(at),time});
+ if(!last)return at;
+ const age=time-last.time,d=dist(last.at,at);
+ if(age<3.9||age>8.2||d<36||d>360||room(last.at)!==room(at))return at;
+ const dx=(at.x-last.at.x)/d,dy=(at.y-last.at.y)/d;
+ if(ray(last.at,dx,dy,d)<d)return at;
+ const reach=min(90,d*2.6/age),nearby=localSolids(at.x,at.y,reach+18);
+ let target=at;
+ for(let k=6;k<=reach;k+=6){
+  const x=at.x+k*dx,y=at.y+k*dy;
+  if(sector(x,y)!==room(at)||nearby.some(r=>touches(x,y,r,17)))break;
+  target={x,y}
+ }
+ return target
+}
 function disturb(at,radius,hear=acousticField(at)){
  for(const e of enemies){
   if(!available(e)||e.stun>0||e.alert||e.role||e.call||engaged(e))continue;
@@ -5095,7 +5121,7 @@ function disturb(at,radius,hear=acousticField(at)){
   if(path.cost>radius)continue;
   noteClue(e,"sound",path.at,1-.57*path.cost/radius);
   e.memory=pos(path.at);e.lastHeard=time;e.listenUntil=time+.22;e.search=2;
-  changeTask(e,'investigate',e.memory,5)
+  changeTask(e,'investigate',hear.listeners?tagSearch(e,hear,path):e.memory,5)
  }
 }
 // Split each board around the impact height. The two halves fall from
