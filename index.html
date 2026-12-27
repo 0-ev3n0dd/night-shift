@@ -2560,7 +2560,7 @@ function cameraFan(cam,height,col){
 function feedDisplay(){
  if(groundJob)prepareGround();
  const z=min(W/1120,H/700);
- c.save();box(0,0,W,H,'#030910e8');c.translate(W/2,H/2);c.scale(z,z);
+ c.save();box(0,0,W,H,'#060c13');c.translate(W/2,H/2);c.scale(z,z);
  label('SECURITY    /    DOCK 09',-516,-290,25,white,'left','Arial');
  label(`LIVE   •   ${using?.toggle?'TAP':'RELEASE'} ${heldLabel('KeyV')} TO EXIT`,516,-290,14,teal,'right');
  for(const [i,cam] of security.cameras.entries()){
@@ -2572,7 +2572,10 @@ function feedDisplay(){
    c.beginPath();c.rect(-163,-188,326,193);c.clip();
    c.scale(.49,.49);c.rotate(-cam.a);c.translate(-cam.x,-cam.y);
    c.drawImage(map,0,0);box(0,0,MW,MH,'#000815ac');
-   for(const d of doors)if(!d.ruined)local(d.hx,d.hy,d.angle,()=>box(0,-8,90,16,d.access?'#ff7952':'#6d9999'));
+   // The furthest clip corner is 508 units from the lens after scaling.
+   // The rotating leaf reaches just over 90 units from its hinge.
+   for(const d of doors)if(!d.ruined&&Math.abs(d.hx-cam.x)<=604&&Math.abs(d.hy-cam.y)<=604)
+    local(d.hx,d.hy,d.angle,()=>box(0,-8,90,16,d.access?'#ff7952':'#6d9999'));
    drawClouds(true);cameraFan(cam,shoulder,teal);
    for(const actor of [p,...enemies,...civilians]){
     const v=viewpoint(actor);
@@ -10613,10 +10616,8 @@ function faceShade(span,vertical){
  }
  return shade
 }
-function structure(r,origin,onScreen){
- let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
- let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
- let height=coverHeight(r);
+function fadeStructure(r,sx,cy){
+ const {x,y,w,h}=r,door=r.type==='door';
  let back=(y+h*.5-p.y)*cy-(x+w*.5-p.x)*sx;
  let side=(x+w*.5-p.x)*cy+(y+h*.5-p.y)*sx;
  let across=(Math.abs(w*cy)+Math.abs(h*sx))*.5;
@@ -10633,6 +10634,12 @@ function structure(r,origin,onScreen){
  let elapsed=max(0,min(.25,(weather-(r.drawTime??weather))/1000));
  r.opacity=r.opacity===undefined?target:target+(r.opacity-target)*Math.exp(-elapsed*19);
  r.drawTime=weather;
+}
+function structure(r,origin,onScreen){
+ let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
+ let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
+ let height=coverHeight(r);
+ fadeStructure(r,sx,cy);
  // Keep opacity history even for structures just outside the viewport.
  // Allow for mounted lights and for doors swinging around a hinge.
  if(onScreen){
@@ -10884,8 +10891,7 @@ function nearbyBlocks(side){
  }
  return blockWindow.parts
 }
-function drawArchitecture(origin,parts,onScreen){
- let sx=sin(p.a),cy=cos(p.a);
+function nearbyArchitecture(parts,sx,cy){
  const sideLimit=W/scaleView()/2+240;
  const list=parts||nearbyBlocks(sideLimit).concat(doors.filter(d=>!d.ruined));
  if(!parts&&traffic?.truck)list.push(...traffic.truck.parts);
@@ -10893,8 +10899,11 @@ function drawArchitecture(origin,parts,onScreen){
   r.depth=((r.cy??r.y+r.h/2)-p.y)*cy-((r.cx??r.x+r.w/2)-p.x)*sx;
   r.side=(r.x+r.w/2-p.x)*cy+(r.y+r.h/2-p.y)*sx
  }
- const visible=list.filter(r=>!(r.panel&&r.source.ruined)&&Math.abs(r.side)<sideLimit&&r.depth>-950&&r.depth<680)
- .sort((a,b)=>a.depth-b.depth);
+ return list.filter(r=>!(r.panel&&r.source.ruined)&&Math.abs(r.side)<sideLimit&&r.depth>-950&&r.depth<680)
+}
+function drawArchitecture(origin,parts,onScreen){
+ const sx=sin(p.a),cy=cos(p.a);
+ const visible=nearbyArchitecture(parts,sx,cy).sort((a,b)=>a.depth-b.depth);
  // Ground cases belong under walls and boots. Airborne cases and
  // cases on furniture need the same foreground clipping as characters.
  for(const b of casings){
@@ -13819,7 +13828,7 @@ function mapBearings(markers){
  if(job&&!job.done&&!job.expired)pin(job,'+',jobInk)
 }
 function floorPlan(print=false,layout=null){
- c.save();if(!layout)box(0,0,W,H,print?'#09131b':'#040d15ef');
+ c.save();if(!layout)box(0,0,W,H,print?'#09131b':'#061019');
  let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+(print?8:-8);
  if(!print){const base=mapBox(layout);z=base.z;x0=base.x;y0=base.y}
  let f=max(layout?8:10,min(20,z*42)),mint='#68ead3';
@@ -14403,8 +14412,22 @@ function frame(now){
  if(state==='review'){replayFrame(dt);requestAnimationFrame(frame);return}if(state!=='live'&&state!=='ready'){uiDraw(now);requestAnimationFrame(frame);return}
  if(state==='ready'){if(armory)drawGear();else deployment();requestAnimationFrame(frame);return}
  if(sample)sample.render=performance.now();
+ // Keep aim smoothing and both shake samples on every live frame.
+ // The simulation shares this random stream with the renderer.
  const aim=frameAim(dt);
- c.save();c.translate(W/2+panX+(Math.random()-.5)*(reduce?0:shake),footLine()+(Math.random()-.5)*(reduce?0:shake));
+ const tx=W/2+panX+(Math.random()-.5)*(reduce?0:shake);
+ const ty=footLine()+(Math.random()-.5)*(reduce?0:shake);
+ if(!training&&(keys.Tab||keys.KeyV&&atConsole())){
+  // The tactical displays cover the whole viewport. Continue wall and door
+  // fades during movement so releasing the map never reveals a stale pose.
+  if(groundJob)prepareGround();
+  const sx=sin(p.a),cy=cos(p.a);
+  for(const r of nearbyArchitecture(null,sx,cy))fadeStructure(r,sx,cy);
+  if(keys.Tab)floorPlan();else feedDisplay();
+  if(sample)finishFrameSample(sample,keys.Tab?'map':'CCTV');
+  requestAnimationFrame(frame);return
+ }
+ c.save();c.translate(tx,ty);
  let z=scaleView();c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
  if(training){
   drawRange(aim);c.restore();rangeHUD();if(wheel)drawWheel();requestAnimationFrame(frame);return
@@ -14417,9 +14440,8 @@ function frame(now){
  let x=(i*137.76+now*.052)%W,y=(i*i*79+now*.53)%H;line(x,y,x+1.5,y+8+i%13,i%4?'#bcdeff1f':'#c4dcff34')
  }
  let v=c.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,hypot(W,H)*.52);v.addColorStop(0,'transparent');v.addColorStop(1,hurt>0?'#bb220aa8':'#00050adc');box(0,0,W,H,v);
- const mapOpen=keys.Tab&&state==='live',feedOpen=!mapOpen&&keys.KeyV&&atConsole();
- if(mapOpen)floorPlan();else if(feedOpen)feedDisplay();else {markers();hud();if(wheel)drawWheel()}
- if(sample)finishFrameSample(sample,mapOpen?'map':feedOpen?'CCTV':'mission');
+ markers();hud();if(wheel)drawWheel();
+ if(sample)finishFrameSample(sample,'mission');
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame);
