@@ -12,7 +12,7 @@ The west terminal occupies the northwest corner of a continuous 12,000 × 6,800 
 
 [View the in-game map at full resolution](docs/dock09.png)
 
-The overview shows facility names, orange objectives and a blue side assignment. Zoom in for individual room names. Scroll over the deployment map to zoom toward a building. During a mission, hold **Tab** and scroll to zoom. Move the mouse to pan the enlarged map. Release **Tab** to return to the operator. The simulation keeps running.
+The overview shows facility names, orange objectives and a blue side assignment. Zoom in for individual room names. Scroll over the [deployment map](docs/step88.png) to zoom toward a building. Pick an offscreen entry from the list or press its number to bring it into view at the same zoom. During a mission, hold **Tab** and scroll to zoom. Move the mouse to pan the enlarged map. Release **Tab** to return to the operator. The simulation keeps running.
 
 ### Find a breaker
 

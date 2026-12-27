@@ -2606,7 +2606,7 @@ function feedDisplay(){
  c.restore()
 }
 const rescueColor='#ffaf70';
-function securityMap(plan,unit,live){
+function securityMap(plan,unit,live,layout=null){
  const online=!live||staffed();
  if(plan.orders&&(!live||!job?.done&&!job?.expired)){
   const [x,y]=sitePool[plan.orders.zone];
@@ -2646,6 +2646,18 @@ function securityMap(plan,unit,live){
  }
  if(plan.exit!==null&&(!live||!exitZone)){
   const at=entryPoint(plan.exit);
+  // In planning, all nine numbered entries must stay clickable. Use a
+  // short leader when X shares the same approach as one of the badges.
+  if(layout){
+   const gate=entries[plan.exit],{dx,dy}=entryNormal(gate);
+   const gap=layout.radius*1.55/layout.z+unit*1.5;
+   if(dist(at,gate)-78<gap){
+    const x=at.x+Math.abs(dy)*gap*(at.x<MW/2?1:-1);
+    const y=at.y+Math.abs(dx)*gap*(at.y<MH/2?1:-1);
+    line(at.x,at.y,x,y,teal,1.5/layout.z);
+    at.x=x;at.y=y
+   }
+  }
   oval(at.x,at.y,unit*1.25,unit*1.25,teal);label('X',at.x,at.y,unit*1.8,'#06111b')
  }
 }
@@ -13726,17 +13738,34 @@ function drawGear(){
  c.restore()
 }
 
+// Measure in CSS pixels before applying the map transform. Keep status
+// text in its column even with a long objective or a custom key name.
+function mapText(text,x,y,size,width,color,align='left',font='Consolas,monospace'){
+ c.font='bold '+size+'px '+font;
+ const measured=c.measureText(text).width;
+ const factor=min(1,width/max(1,measured+3));
+ if(factor>=1)label(text,x,y,size,color,align,font);
+ else{
+  c.save();c.translate(x,y);c.scale(factor,1);
+  label(text,0,0,size,color,align,font);c.restore()
+ }
+}
 function deploymentLayout(){
- let compact=W<750||W/H<1.15,scale=max(.69,min(1.42,W/1200,H/740));
+ let compact=W<750||H<390||W/H<1.15,scale=max(.68,min(1.42,W/1200,H/740));
  let pad=26*scale,top=82*scale,base=H-60*scale;
  let panel=compact?0:min(380*scale,W*.335);
  let bottom=compact?H-129*scale:base;
- let z=min((W-pad*2-panel)/MW,(bottom-top)/MH);
- let x=(W-panel-MW*z)/2,y=top+(bottom-top-MH*z)/2;
+ let gap=compact?0:26*scale,available=W-panel-gap,margin=26*scale;
+ let z=min((available-pad*2)/MW,(bottom-top-margin)/MH);
+ let x=(available-MW*z)/2,y=top+margin+(bottom-top-margin-MH*z)/2;
  let px=compact?pad:W-panel-pad, pw=compact?W-2*pad:panel-10*scale;
  let bh=49*scale,by=compact?H-67*scale:base-bh;
  let row=(by-top-100*scale)/9;
  return {x,y,z,compact,scale,pad,top,base,px,pw,bh,by,row,radius:max(8,min(20,14*scale,75*z))}
+}
+function entryBadge(g){
+ const {dx,dy}=entryNormal(g);
+ return {x:g.x+dx*78,y:g.y+dy*78}
 }
 function hitEntry(x,y){
  let l=deploymentLayout();
@@ -13749,8 +13778,8 @@ function hitEntry(x,y){
  l={...l,...mapView(box)};
  let best=-1,limit=max(14,l.radius*1.55);
  entries.forEach((g,i)=>{
-  let a=entryPoint(i),k=78/dist(a,g);
-  let d=hypot(x-l.x-(g.x+(a.x-g.x)*k)*l.z,y-l.y-(g.y+(a.y-g.y)*k)*l.z);
+  const a=entryBadge(g);
+  const d=hypot(x-l.x-a.x*l.z,y-l.y-a.y*l.z);
   if(d<limit){best=i;limit=d}
  });
  return best
@@ -13759,6 +13788,16 @@ function chooseEntry(i){
  if(deployQueued)return;
  if(i<0||i>=entries.length)return;
  entryIndex=i;
+ if(atlas){
+  // A list or number key can select a route outside the zoomed region.
+  // Reveal that approach, preserving zoom and an already visible selection.
+  const box=mapBox(deploymentLayout()),view=mapView(box);
+  const {x,y}=entryBadge(entries[i]),u=x*view.z+view.x,v=y*view.z+view.y;
+  if(u<box.x+12||u>box.x+box.w-12||v<box.y+12||v>box.y+box.h-12){
+   const center=q=>max(0,min(1,(q*atlas.scale-.5)/(atlas.scale-1)));
+   atlas.u=center(x/MW);atlas.v=center(y/MH)
+  }
+ }
  button.textContent='▶  DEPLOY   /   0'+(i+1)
 }
 function deployment(){
@@ -13779,6 +13818,12 @@ function deployment(){
  label(compact?'DOCK 09':ops[op][0]+'    /    DEPLOYMENT',W-pad,33*s,13*s,gold,'right');
  box(pad,62*s,W-2*pad,1,'#2b414c');
  floorPlan(false,l);
+ const width=MW*z,main=['CASE','CHARGES','RELAY','CLEAR HOSTILES'][op];
+ const site=layoutPlan.zones.length?main+'  /  '+siteNames(layoutPlan):main;
+ const task='+  '+job.title.toUpperCase()+'  /  '+rooms[job.zone][4];
+ const size=max(10,13*s);
+ mapText(site,x,y-17*s,size,width*.48,'#ff9966');
+ mapText(task,x+width,y-17*s,size,width*.49,jobInk,'right');
  if(!compact){
   label('SELECT ENTRY',px,top+14*s,24*s,white,'left','Arial');
   label('Click a marker or press 1–9',px,top+43*s,14*s,dim,'left');
@@ -13793,12 +13838,17 @@ function deployment(){
    label(['SOUTH','SOUTH','SOUTH','WEST','SOUTH','NORTH','SOUTH','WEST','EAST'][i],px+pw-15*s,mid,12*s,color,'right')
   }
   label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
-  label('N ↑    SCROLL TO ZOOM',x,y-10*s,12*s,gold,'left');
-  label('+  '+job.title.toUpperCase()+'   /   '+rooms[job.zone][4],x+MW*z,y-10*s,12*s,jobInk,'right');
-  label(`L  ${kit[6]===6?'Pick or breach':'Hold '+bindLabel('KeyF')+' to breach'}      ×  Barricade      ●  CCTV      ${op===0?'H  Hostage      ':''}X  Extraction      ESC  Briefing`,W/2,H-26*s,13*s,dim);
+  const action=bindLabel('ShiftLeft')+' + '+bindLabel('KeyF')+'  BREACH';
+  const exit=op===0?'    H  HOSTAGE    X  EXTRACTION':op===3?'':'    EXTRACT AT ENTRY';
+  const legend='L  LOCKED    ×  BLOCKED    ●  CCTV'+exit;
+  const fy=H-27*s,fs=max(10,12*s);
+  mapText('N ↑   SCROLL TO ZOOM',x,fy,fs,width*.28,gold);
+  mapText(legend,x+width,fy,fs,width*.69,dim,'right');
+  mapText(action,px,fy,fs,pw*.62,white);
+  mapText('ESC  BACK',px+pw,fy,fs,pw*.35,dim,'right')
  }else{
-  label('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,mint,'left');
-  label('Select 1–9',W-pad,by-26*s,15*s,dim,'right')
+  mapText('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,pw*.48,mint);
+  mapText('1–9  SELECT   /   SCROLL TO ZOOM',W-pad,by-26*s,12*s,pw*.49,dim,'right')
  }
 }
 
@@ -13839,8 +13889,8 @@ function mapFacilities(z,layout,markers,assignment,visible,inside){
  const slots=[];
  const reserve=(x,y,w,h=w)=>slots.push({x:x*z,y:y*z,w,h});
  for(const g of entries){
-  const {dx,dy}=entryNormal(g);
-  reserve(g.x+dx*78,g.y+dy*78,layout?layout.radius*1.5:12)
+  const {x,y}=entryBadge(g);
+  reserve(x,y,layout?layout.radius*1.5:12)
  }
  if(!layout){
   reserve(p.x,p.y,15);
@@ -13866,7 +13916,7 @@ function mapFacilities(z,layout,markers,assignment,visible,inside){
   // Shift signs off entry badges. Never move a door or objective to make room.
   const shift=min((X-x)*z*.32,w*.83);
   for(const [a,b] of [[u,v],[u-shift,v],[u+shift,v],[u,v-4],[u,Y*z+half+3],[u,Y*z+half+7],[u,(y+Y)*z*.5],
-   [x*z-w-3,(y+Y)*z*.5],[X*z+w+3,(y+Y)*z*.5]]){
+   [u,(y+Y)*z*.5-half*2.5],[u,(y+Y)*z*.5+half*2.5]]){
    if(!inside(a,b,w,half)||
     slots.some(t=>Math.abs(t.x-a)<t.w+w+1&&Math.abs(t.y-b)<t.h+half+1))continue;
    slots.push({x:a,y:b,w,h:half});
@@ -13882,20 +13932,23 @@ function floorPlan(print=false,layout=null){
  let f=max(layout?8:10,min(20,z*42)),mint='#68ead3';
  const dossier=!layout&&!print&&manifest&&!manifest.fix?manifest:null;
  if(!layout){
-  const width=W-2*x0,sz=min(14,width/54);
+  const edge=print?x0:min(x0,max(16,W*.075)),width=W-2*edge,sz=max(11,min(15,width/56));
   const top=print?y0-28:y0-64;
-  label(print?'DOCK 09   /   FREIGHT TERMINAL':objective(),x0,top,sz,white,'left','Arial');
-  if(dossier?.copy)label(orderCaption(dossier.copy),W-x0-3.4*f,top,min(f,width/98),orderInk,'right');
-  label('N ↑',W-x0,top,f*1.1,gold,'right');
+  const heading=width-42;
+  if(print)label('DOCK 09   /   FREIGHT TERMINAL',x0,top,min(14,width/54),white,'left','Arial');
+  else mapText(objective(),edge,top,sz,dossier?.copy?heading*.51:heading,white,'left','Arial');
+  if(dossier?.copy)mapText(orderCaption(dossier.copy),W-edge-42,top,max(10,sz-2),heading*.46,orderInk,'right');
+  label('N ↑',W-edge,top,f*1.1,gold,'right');
   if(!print&&job){
    const note=job.done?'COMPLETE':job.expired?'EXPIRED':job.started?jobStatus():rooms[job.zone][4];
-   label('+  '+job.title+'   /   '+note,x0,y0-41,sz,job.done?teal:job.expired?'#ff9676':jobInk,'left');
-   label((job.fieldDone?'DONE':job.missed?'MISSED':'FIELD')+'   /   '+fieldLabel(),x0,y0-20,sz,
-    job.fieldDone?teal:job.missed?'#ff9676':'#bcd1db','left');
-   if(width>690){
-    label(job.done?job.effect:job.expired?'Opportunity closed':siteDeadline(job.id)||job.effect,W-x0,y0-41,sz-1,jobInk,'right');
+   const extra=width>=670,left=extra?width*.55:width;
+   mapText('+  '+job.title+'   /   '+note,edge,y0-41,sz,left,job.done?teal:job.expired?'#ff9676':jobInk);
+   mapText((job.fieldDone?'DONE':job.missed?'MISSED':'FIELD')+'   /   '+fieldLabel(),edge,y0-20,sz,left,
+    job.fieldDone?teal:job.missed?'#ff9676':'#bcd1db');
+   if(extra){
+    mapText(job.done?job.effect:job.expired?'Opportunity closed':siteDeadline(job.id)||job.effect,W-edge,y0-41,sz-1,width*.42,jobInk,'right');
     const qualifier=job.done||job.fieldDone||hostage?.safe?'COMPLETE':detected?'1 OPTIONAL':'GHOST';
-    label('S  /  '+clockText(parTime(layoutPlan,hostage?.safe))+'  ·  60 HP  ·  '+qualifier,W-x0,y0-20,sz-1,gold,'right')
+    mapText('S  /  '+clockText(parTime(layoutPlan,hostage?.safe))+'  ·  60 HP  ·  '+qualifier,W-edge,y0-20,sz-1,width*.42,gold,'right')
    }
   }
  }
@@ -13960,7 +14013,10 @@ function floorPlan(print=false,layout=null){
    layoutPlan.holding===zone&&(layout?point(...sitePool[zone]):hostage?.task==='captive'&&hostage)||
    dossier?.copy?.destination===name&&dossier.copy.path.at(-1));
   const side=pin&&pin.y>b?-1:1;
-  if(pin)b=side>0?Y-69:y+69;
+  if(pin){
+   const inset=min((Y-y)*.27,max(69,(layout?1.1:2.15)*f/z));
+   b=side>0?Y-inset:y+inset
+  }
   local(a,b,X-x===200?-PI/2:0,()=>{
    let scale=min(f/z,(max(Y-y,X-x)-46)/(.65*name.length));
    const bank=banks.find(([house])=>house===zone);
@@ -13982,8 +14038,8 @@ function floorPlan(print=false,layout=null){
   })
  }
  for(let [i,g] of entries.entries()){
-  let {dx,dy}=entryNormal(g);
-  let a=g.x+dx*78,b=g.y+dy*78,r=1.02*f/z;
+  const {x:a,y:b}=entryBadge(g);
+  let r=1.02*f/z;
   // An exit shares an approach with one numbered entry. During the
   // mission the actual exit marker has priority if the badges overlap.
   if(!layout&&!print&&(layoutPlan.exit??(exitZone?entryIndex:-1))===i&&
@@ -14008,7 +14064,7 @@ function floorPlan(print=false,layout=null){
   label(String(i+1),a,b,r*1.06,'#10202a','center','Arial')
  }
  if(!print){
- securityMap(layoutPlan,min(7/z,max(30,4.5/z)),!layout);
+ securityMap(layoutPlan,min(7/z,max(30,4.5/z)),!layout,layout&&{radius:layout.radius,z});
  for(let t of markersOnMap)local(t.x,t.y,0,()=>{
  let a=f/z,color=t===exitZone||t.done?mint:'#ff9563';
  if(t.moving){
@@ -14044,22 +14100,28 @@ function floorPlan(print=false,layout=null){
  c.restore();
  if(!print){
   if(atlas)mapBearings(markersOnMap);
-  const box=mapBox(null);x0=box.x;z=box.z;f=max(10,min(15,z*55));
-  const linked=repeaterOnline(),statusSize=min(12,MW*z/60);
-  if(lockdown)label(lockdownLabel(lockdown),W/2,H-48,statusSize,lockdown.active?'#ff7157':gold);
-  else if(traffic?.diversion)label(freightLabel(traffic.diversion),W/2,H-48,statusSize,freightInk);
+  const edge=min(mapBox(null).x,max(16,W*.075)),width=W-2*edge;
+  const linked=repeaterOnline(),statusSize=max(10,min(13,width/70));
+  if(lockdown)mapText(lockdownLabel(lockdown),W/2,H-48,statusSize,width*.3,lockdown.active?'#ff7157':gold,'center');
+  else if(traffic?.diversion)mapText(freightLabel(traffic.diversion),W/2,H-48,statusSize,width*.3,freightInk,'center');
   if(hostage){
    const status=hostage.safe?'SAFE':!hostage.hp?'DOWN':hostage.task==='captive'?
     rooms[hostage.zone][4]:hostage.escort?.moving?'FOLLOWING':'WAITING';
-   label('H  HOSTAGE  /  '+status,x0,H-48,statusSize,hostage.safe?teal:rescueColor,'left')
+   mapText('H  HOSTAGE  /  '+status,edge,H-48,statusSize,width*.33,hostage.safe?teal:rescueColor)
   }
   const radio=linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE';
   const circuit=tagAlarm?circuits[7].panel.code+'   /   TAG + REPEATER '+(linked?'ON':'OFF'):radio;
-  label(circuit,W-x0,H-48,statusSize,linked?gold:mint,'right')
+  mapText(circuit,W-edge,H-48,statusSize,width*.33,linked?gold:mint,'right');
+  const hint=atlas?'MOVE TO PAN':'SCROLL TO ZOOM';
+  const legend=width<560?hint:'L LOCK   A ALERT LOCK   × BLOCK   ● CCTV   P POST   ϟ POWER     '+hint;
+  mapText('●  YOU',edge,H-24,statusSize,width*.11,mint);
+  mapText(legend,W/2,H-24,statusSize,width*.69,gold,'center');
+  mapText(bindLabel('Tab')+'  /  RELEASE',W-edge,H-24,statusSize,width*.14,white,'right')
+ }else{
+  label('●  START',x0,H-24,f,mint,'left');
+  label('1–9  ENTRY POINTS',W*.5,H-24,min(f,(W-2*x0)/65),gold);
+  label('LEVEL 01',W-x0,H-24,f,white,'right')
  }
- label('●  '+(print?'START':'YOU'),x0,H-24,f,mint,'left');
- label(print?'1–9  ENTRY POINTS':'L LOCK  A ALERT LOCK  × BLOCK  ● CCTV  P POST  ϟ POWER  SCROLL TO ZOOM',W*.5,H-24,min(f,(W-2*x0)/65),gold);
- label(print?'LEVEL 01':`${bindLabel('Tab')}   /   RELEASE`,W-x0,H-24,f,white,'right');
  c.restore()
 }
 
