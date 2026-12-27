@@ -10,15 +10,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Deployed** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) shipped Step 95's route, door and display timing tools. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52086050926) succeeded at `780d0fa`.
 
-**In development** — Step 96 adds a shared character frame, fitted protective gear and revised limb proportions on `feature/phase6-character-rig`.
+**In development** — Steps 96–100 cover anatomy, motion, physical gear and [operator appearance](docs/step100.md) on `feature/phase6-character-rig`.
 
-**In development** — Steps 96–97 share projected anatomy and solve limb bends on `feature/phase6-character-rig`.
-
-**In development** — Steps 96–98 share a character frame, joint constraints and planted-foot motion on `feature/phase6-character-rig`.
-
-**In development** — Steps 96–99 cover anatomy, joints, foot planting and weapon handling on `feature/phase6-character-rig`.
-
-**Resume here** — Step 100, add operator appearance options and show how equipped protection changes the silhouette.
+**Resume here** — Step 101, improve environmental materials and asset detail, beginning with the freight yard. Preserve worker and fallback parity.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -335,7 +329,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 97. Procedural animation and joint placement
 - [x] 98. Locomotion, foot planting and weight transfer
 - [x] 99. Weapon handling and physical equipment animations
-- [ ] 100. Character customization and equipment visualization
+- [x] 100. Character customization and equipment visualization
 - [ ] 101. Environmental textures, materials and asset detail
 - [ ] 102. Lighting, shadows and atmospheric effects
 - [ ] 103. Ballistic impacts, destruction and particle effects
@@ -575,5 +569,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase6-character-rig` | Phase 6, Step 97 — Procedural animation and joint placement | In Chromium the posture sweep and 200 synthetic reach cases passed. Checked reload and swap order, grip attachment, sprint, vault, treatment and probing. Extreme targets beyond shoulder travel are capped. No hardware validation. Next is Step 98. |
 | `feature/phase6-character-rig` | Phase 6, Step 98 — Locomotion, foot planting and weight transfer | Rechecked world-space boot contact, toe direction and weight transfer from 30 to 144 Hz. Movement, sprint, casing, acoustic, vault, shadow and pose tests passed. Cadence and movement speeds retained. Next is Step 99. |
 | `feature/phase6-character-rig` | Phase 6, Step 99 — Weapon handling and physical equipment animations | Tested gear settling at 60, 120, 144 and 240 Hz, guard magazine contact from eight angles in two stances, sprint, grips, reloads, kit distribution, treatment and restraints. Motion is visual and retains existing handling and controls. Next is Step 100. |
+| `feature/phase6-character-rig` | Phase 6, Step 100 — Character customization and equipment visualization | Verified 120 previews, all four presets, storage fallback, cancellation and existing kit controls. [Comparison and frame costs](docs/step100.md) include slower night and firefight medians. Revisit these in Step 105. Next is Step 101. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

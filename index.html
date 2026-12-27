@@ -6019,6 +6019,15 @@ let kit=[0,0,0,1,0,1,0,0],armory=false,previewSlot=0,gearHover=-1,gearAreas=[];
 const presetKey='nightshift.presets.v1',presetCount=4;
 let activePreset=0,selectedPreset=0,presetDrafts=null,presetStorage=true;
 let presets=Array(presetCount).fill(null);
+// Appearance lives beside the kit. The gear array, pocket mask and
+// weight calculations remain compatible with previously saved slots.
+const uniforms=[
+ {name:'Ranger',coat:'#596554',edge:'#a3ac8d',pack:'#414d42',pants:'#39443d'},
+ {name:'Slate',coat:'#4c6376',edge:'#9fb9c7',pack:'#344650',pants:'#303c49'},
+ {name:'Sand',coat:'#957b54',edge:'#e4c792',pack:'#62553d',pants:'#514836'},
+ {name:'Night',coat:'#3a4247',edge:'#818c95',pack:'#282f35',pants:'#232a31'}
+];
+let uniformSlots=Array(presetCount).fill(0),uniformDrafts=null;
 // The optional final value marks empty pockets, vest first, then belt.
 // Omitting it keeps existing fully packed presets byte compatible.
 const pocketMaskIndex=gearOptions.length;
@@ -6044,6 +6053,10 @@ function readGear(key){
  const saved=readGear(presetKey);
  if(Array.isArray(saved?.slots)){
   presets=presets.map((_,i)=>validKit(saved.slots[i])?saved.slots[i]:null);
+  if(Array.isArray(saved.uniforms))uniformSlots=presets.map((config,i)=>{
+   const u=saved.uniforms[i];
+   return config&&Number.isInteger(u)&&uniforms[u]?u:0
+  });
   if(Number.isInteger(saved.active)&&presets[saved.active])activePreset=saved.active;
   else activePreset=Math.max(0,presets.findIndex(Boolean))
  }
@@ -6057,7 +6070,10 @@ function readGear(key){
 function selectPreset(index){
  if(!presetDrafts||index<0||index>=presetCount)return;
  // Each visited slot owns its edits. Empty slots copy the current preview.
- if(!presetDrafts[index])presetDrafts[index]=kit.slice();
+ if(!presetDrafts[index]){
+  presetDrafts[index]=kit.slice();
+  uniformDrafts[index]=uniformDrafts[selectedPreset]
+ }
  kit=presetDrafts[index];
  selectedPreset=index;gearHover=-1;
  previewSlot=Number(gearRow===1)
@@ -11586,6 +11602,12 @@ function panelShape(color,...xy){
  c.closePath();c.fill()
 }
 function operator(o,origin){
+ paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hurt,ammo,charges,primed,goggles,
+  uniform:uniforms[uniformSlots[activePreset]]})
+}
+// The bench passes an isolated pose and disposable feeds. Drawing a
+// preview cannot issue equipment, consume ammo or change a live stance.
+function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hurt,ammo,charges,primed,goggles,uniform,preview=false}){
  const own=o===p,delta=o.a-p.a,cs=cos(delta),sn=sin(delta),rise=Math.sqrt(2/3);
  // Follow the weapon still in hand until it passes onto the sling or belt.
  const handsUp=!own&&surrendered(o)?ramp(time-o.crisis.yielded,0,.42):0;
@@ -11599,7 +11621,7 @@ function operator(o,origin){
  const placing=cuffing||probing||picking||own&&o.action?.wedge;
  const transfer=retrieving||placing?o.action.age/o.action.span*(probing ? .78 : 1):0;
  const lowerKit=retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
- const draw=own?drawProgress()+((.44-slot)*lowerKit):0;
+ const draw=own&&!preview?drawProgress()+((.44-slot)*lowerKit):0;
  const sidearm=own&&draw>=.5;
  const model=own?equipped[Number(sidearm)]:o.loadout?.gun;
  const length=(model?.len||0)+(sidearm?14:0);
@@ -11636,10 +11658,10 @@ function operator(o,origin){
  const push=own?load*(o.loadX*sin(o.a)-o.loadY*cos(o.a)):0;
  const lean=6*dragging+5*brace+6*tuckLegs+2.3*fw-9*kick-4*reaction+steady*2+4*push;
  const shift=-4*tuckLegs+1.8*rt+3.2*sideLoad+.7*balance-7*kick;
- const coat=own?'#596554':o.civilian?'#314c60':'#924936',edge=own?'#a3ac8d':o.civilian?'#688398':'#c68260',dark='#0b1216',belt='#212929',glove='#303a38';
- const pack=own?'#414d42':'#4a352f';
- const aim=own?bearing()-p.a:o.recoil||0;
- const reachLen=own?weaponReach()+2:arm?arm.len+2:0;
+ const coat=own?uniform.coat:o.civilian?'#314c60':'#924936',edge=own?uniform.edge:o.civilian?'#688398':'#c68260',dark='#0b1216',belt='#212929',glove='#303a38';
+ const pack=own?uniform.pack:'#4a352f';
+ const aim=preview?0:own?bearing()-p.a:o.recoil||0;
+ const reachLen=own?length+2:arm?arm.len+2:0;
  const tuck=own?origin.tuck:0;
  const clearance=own?origin.clearance:!arm?0:ray(viewpoint(o),sin(o.a+aim),-cos(o.a+aim),reachLen,gunHeight(o));
  const close=own?0:max(0,(reachLen-clearance)/(reachLen-12));
@@ -11657,7 +11679,7 @@ function operator(o,origin){
  // Stagger the stance and rotate the ribcage over the supporting hip.
  const reachSide=o.peek||0, amount=Math.abs(reachSide)/31, bank=reachSide/31;
  const readyStance=own?1-max(extend,fall,tuck):0;
- const stock=own?shoulderSide():1;
+ const stock=own&&!preview?shoulderSide():1;
  const roll=bank*.33+readyStance*.12-.033*balance,pelvis=reachSide*.46;
  function joint(x,y,h,part='body',depth=false){
   if(own||o.duck||reachSide){
@@ -11730,6 +11752,9 @@ function operator(o,origin){
    }
    box(-3.6,-9,7.2,4,dark);box(-2.1,-8.5,4.2,1.6,'#728079');
    box(-4.5,5,9,4,'#152121');box(-2.9,6,5.8,1.5,own?gold:'#fb5540');
+   if(own&&kit[5]===2){
+    for(const k of [-1,1])box(k*5-1,-5,2,9,'#242d2c')
+   }
    if(own&&kit[6]===4){
     box(-5,-12,10,5,dark);box(-2,-11,4,4,'#69786b');
     for(const k of [-3.5,3.5]){
@@ -11830,7 +11855,7 @@ function operator(o,origin){
    const hip=frame.hip(k);
    const knee=kneeJoint(hip,ankle,k,cs,sn,cameraPitch,rise);
    if(!vault)dot(joint(x,y,0,'boot'),7,3,'#05081080');
-   const pants=o.civilian?'#294051':own?'#39443d':'#443c37';
+   const pants=o.civilian?'#294051':own?uniform.pants:'#443c37';
    const trim=o.civilian?'#4d687c':own?'#697360':'#736557';
    span([ankle[0],ankle[1]+1.6],[toe[0],toe[1]+1.6],9.2,'#080e12');
    limb(ankle,toe,7.4,'#202928');
@@ -12066,7 +12091,7 @@ function operator(o,origin){
      box(-2.5,-5,5,11,dark);box(-2,-4,4,9,'#202c2a');
      const drawing=medical?.packet?.slot===i;
      if(item&&!(drawing&&medical.drawn)){
-      if(wrapKit()){
+      if(wrapKit(kit[6])){
        box(-2,-4,4,8,'#cb7028');box(-2,-2,4,3,'#efdfbc');box(-1,-1,2,1,dark)
       }else{
        box(-2,-4,4,8,'#a63830');box(-1.65,-1.7,3.3,1.2,white);box(-.6,-3,1.2,4,white)
@@ -12081,12 +12106,12 @@ function operator(o,origin){
    local(...beltAnchor(7,5),beltAngle,()=>{
     box(-5,-4,11,10,dark);box(-4,-3,9,8,charges?pack:'#1e2625');
     if(!charges)return;
-    for(let j=0;j<charges-Number(primed||cuffDrawn()||probeDrawn()||picksDrawn()||wedgeDrawn());j++){
-     const x=-3+j*(equipmentCount()===3?3:4);
+    for(let j=0;j<charges-Number(!preview&&(primed||cuffDrawn()||probeDrawn()||picksDrawn()||wedgeDrawn()));j++){
+     const x=-3+j*(equipmentCount(kit[6])===3?3:4);
      if(kit[6]===cuffKit){
       box(x,-6,2.5,9,dark);box(x+.5,-5,1.5,7,'#d3d8c6');box(x,-3,2.5,2,teal);continue
      }
-     box(x,-5,2.5,9,'#192227');box(x,-4,2,2,gearColor());box(x,-1,2,4,'#7d876f')
+     box(x,-5,2.5,9,'#192227');box(x,-4,2,2,gearColor(kit[6]));box(x,-1,2,4,'#7d876f')
     }
     box(-4,3,9,1,edge);
    })
@@ -12095,6 +12120,24 @@ function operator(o,origin){
    local(vestCenter[0],vestCenter[1],vestAngle,()=>{
     // The front or back plate foreshortens toward the side seam.
     c.scale(.57+.43*Math.abs(cs),1-.15*(o.duck||0));
+    // A harness leaves the shirt visible. Heavy plates extend around
+    // the ribs and add a reinforced collar and shoulder guards.
+    if(own&&kit[5]===0){
+     for(const k of [-1,1]){
+      line(k*9,-6,-k*6,9,dark,4.8);
+      line(k*9,-6,-k*6,9,coat,2.7);
+      box(k*7-2,4,4,2,edge)
+     }
+     box(-6,-2,12,7,dark);label('01',0,2,5.6,'#f5e8c3');
+     return
+    }
+    if(own&&kit[5]===2){
+     panelShape(dark,-14,-5,-8,-11,8,-11,14,-5,14,8,9,13,-9,13,-14,8);
+     for(const k of [-1,1]){
+      box(k*11.7-1.5,-3,3,11,coat);
+      for(const y of [-2,2,6])box(k*11.7-1.5,y,3,1,edge)
+     }
+    }
     panelShape(dark,-12,-6,-6,-9,6,-9,12,-6,11,10,8,13,-8,13,-11,10);
     panelShape(pack,-11,-5,-6,-7,6,-7,11,-5,9,10,6,11,-6,11,-9,10);
     panelShape('#0c141956',3,-6,10,-4,8,10,-7,10,3,7);
@@ -12485,6 +12528,10 @@ function operator(o,origin){
     }
     if(sleeveOnTop)fabric(shoulderPt,elbow,10,coat,edge);
     local(...shoulderPt,roll+k*.14,()=>{
+     if(own&&kit[5]===2){
+      panelShape(dark,-6,-3,-4,-6,4,-6,6,-3,6,6,0,8,-6,6);
+      box(-5,1,10,5,pack);box(-4.5,4,9,1,edge)
+     }
      panelShape(dark,-5,-3,-2,-5,3,-5,5,-3,5,3,2,5,-3,5,-5,2);
      panelShape(coat,-4,-2,-2,-4,2,-4,4,-2,4,3,-4,3);
      box(-3,-3.5,5,1,edge);box(-3.5,-.5,7,2,own?gold:o.loadout.band)
@@ -13122,7 +13169,9 @@ function enterHub(atRange=false){
  course=false;reset('hub');armory=false;mode('hub');
  Object.assign(p,{x:atRange===true?460:0,y:atRange===true?-15:238,a:0});
  hubMessage='';
- lockView()
+ // A station can open in the same turn as the hub. Avoid requesting
+ // a late pointer lock that would swallow the first armory click.
+ queueMicrotask(()=>{if(state==='hub')lockView()})
 }
 function lockView(){
  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -13139,19 +13188,19 @@ function useStation(i){
 }
 function closeArmory(save){
  if(save){
-  if(presetDrafts)presets=presetDrafts;
+  if(presetDrafts){presets=presetDrafts;uniformSlots=uniformDrafts}
   activePreset=selectedPreset;
   presets[activePreset]=kit.slice();
   // Write the four slots and equipped index together. Keep the old key
   // as a best-effort mirror for builds that only understand one kit.
   try{
-   localStorage.setItem(presetKey,JSON.stringify({active:activePreset,slots:presets}));
+   localStorage.setItem(presetKey,JSON.stringify({active:activePreset,slots:presets,uniforms:uniformSlots}));
    presetStorage=true;
    hubMessage='PRESET 0'+(activePreset+1)+' EQUIPPED';
    try{localStorage.setItem('nightshift.gear.v1',JSON.stringify(kit.slice(0,pocketMaskIndex)))}catch{}
   }catch{presetStorage=false;hubMessage='SESSION KIT ONLY'}
  }else{kit=kitBackup;selectedPreset=activePreset;hubMessage='CHANGES DISCARDED'}
- presetDrafts=null;
+ presetDrafts=uniformDrafts=null;
  const resume=insideRange();
  if(save){issueKit();reload=cool=0}
  armory=false;mode(resume?'live':'hub');ttl=2;button.blur();lockView()
@@ -13716,6 +13765,7 @@ function openGear(value){
  if(value){
   kitBackup=kit.slice();
   presetDrafts=presets.map(slot=>slot&&slot.slice());
+  uniformDrafts=uniformSlots.slice();
   selectedPreset=activePreset;
   kit=presetDrafts[selectedPreset]=kit.slice()
  }
@@ -13724,7 +13774,12 @@ function openGear(value){
  button.textContent=value?'SAVE & EQUIP   ›':'▶   DEPLOY'
 }
 function gearKey(code){
- if(code==='ArrowUp'||code==='ArrowDown')gearRow=(gearRow+(code==='ArrowDown'?1:gearOptions.length-1))%gearOptions.length;
+ const rows=gearOptions.length+1;
+ if(code==='ArrowUp'||code==='ArrowDown')gearRow=(gearRow+(code==='ArrowDown'?1:rows-1))%rows;
+ else if(gearRow===gearOptions.length){
+  const i=uniformDrafts[selectedPreset],n=uniforms.length;
+  uniformDrafts[selectedPreset]=(i+(code==='ArrowRight'?1:n-1))%n
+ }
  else{
   let n=gearOptions[gearRow].length-1;
   kit[gearRow]=(kit[gearRow]+(code==='ArrowRight'?1:n-1))%n
@@ -13736,6 +13791,7 @@ canvas.onmouseleave=()=>{if(armory)gearHover=-1};
 function hitGear(x,y){return gearAreas.findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)}
 function pickGear(i){
  let a=gearAreas[i];if(!a)return;
+ if(a.row===-6){gearRow=gearOptions.length;uniformDrafts[selectedPreset]=a.option;return}
  if(a.row===-4){togglePocket(a.option);return}
  if(a.row===-5){gearRow=6;gearKey('ArrowRight');return}
  if(a.row===-3){
@@ -14162,9 +14218,30 @@ function benchPreview(){
  return {config,which,gun:buildGun(which,config),active:!which&&active>=2&&active<=4?active:0,
   trying:row>=0&&kit[row]!==hover.option,trialRow:row}
 }
+function benchOperator(config,uniform){
+ const equipped=[buildGun(0,config),buildGun(1,config)],weapon=equipped[0];
+ equipped.forEach((arm,i)=>arm.feed=issueFeed(arm,arm.cap,emptyPockets(config,i)));
+ const charges=equipmentCount(config[6]);
+ const actor={x:0,y:0,a:0,hp:100,duck:0,peek:0,wind:0,respiration:0,loadX:0,loadY:0,
+  medSlots:medicalGear(config[6])?Array.from({length:charges},(_,slot)=>({slot,source:'issue'})):[]};
+ const origin={offset:10.5,tuck:0,reach:weapon.len,slope:0,clearance:weapon.len+5};
+ local(731,306,0,()=>{
+  c.scale(2.02,2.02*pitch());
+  paintCharacter(actor,origin,{p:actor,gun:{steady:0,ready:0,kick:0},kit:config,uniform,preview:true,
+   equipped,weapon,slot:0,swap:0,reload:0,hurt:0,ammo:weapon.cap,charges,primed:false,goggles:false})
+ });
+ const details=[['PRIMARY',weapon.name],['SIDEARM',equipped[1].name],
+  ['ARMOR',gearOptions[5][config[5]+1]],['UTILITY',gearOptions[6][config[6]+1]]];
+ for(const [i,[key,value]] of details.entries()){
+  const y=185+37*i;
+  label(key,852,y,12,'#a8bcc6','left');label(value.toUpperCase(),1081,y,14,white,'right');
+  if(i<3)box(852,y+18,229,1,'#344955')
+ }
+}
 function drawGear(){
  let s=min(W/1130,H/690),x0=(W-1100*s)/2,y0=(H-650*s)/2;
  const mint='#68ead3',dim='#a8bcc6';
+ const choice=gearAreas[gearHover];
  const {config,which,gun:w,active,trying,trialRow}=benchPreview();
  let hints=[
   arsenal[config[0]].kind+'   /   '+arsenal[config[0]].mode,
@@ -14192,7 +14269,8 @@ function drawGear(){
  for(let i=0;i<presetCount;i++){
   const x=150+i*192,selected=i===selectedPreset,hover=area(x,0,184,43,-2,i);
   const config=(presetDrafts||presets)[i];
-  const dirty=config&&(config.length!==presets[i]?.length||config.some((v,k)=>v!==presets[i][k]));
+  const dirty=config&&(config.length!==presets[i]?.length||config.some((v,k)=>v!==presets[i][k])||
+   uniformDrafts&&uniformDrafts[i]!==uniformSlots[i]);
   box(x,0,184,43,hover?'#284650':selected?'#153d40':'#14232d');
   if(selected)box(x,41,184,2,mint);
   label('0'+(i+1),x+20,21,15,selected?mint:dim);
@@ -14203,51 +14281,84 @@ function drawGear(){
   }else label('+ COPY KIT',x+42,21,13,hover?white:dim,'left')
  }
  for(let i=0;i<gearOptions.length;i++){
-  let row=gearOptions[i],y=60+i*68,n=row.length-1,l=572/n;
+  let row=gearOptions[i],y=58+i*63,n=row.length-1,l=572/n;
   label(row[0].toUpperCase(),0,y+7,14,i===gearRow?gold:white,'left');
   label(hints[i],568,y+7,13,dim,'right');
   for(let j=0;j<n;j++){
-   let a=kit[i]===j,hover=area(j*l,y+23,l-6,38,i,j);
-   box(j*l,y+23,l-6,38,hover?'#284650':a?'#153d40':'#172630');
-   if(a)box(j*l,y+59,l-6,2,mint);
+   let a=kit[i]===j,hover=area(j*l,y+20,l-6,35,i,j);
+   box(j*l,y+20,l-6,35,hover?'#284650':a?'#153d40':'#172630');
+   if(a)box(j*l,y+53,l-6,2,mint);
    const cx=j*l+l*.5-3,color=a?mint:hover?white:dim;
    if(i===6){
     const [name,count]=row[j+1].split(' ×');
-    label(j===4?'NVG':j===6?'Picks':name,cx,y+(count?35:42),11,color,'center','Arial');
-    if(count)label('×'+count,cx,y+50,10,color)
-   }else label(row[j+1],cx,y+42,15,color,'center','Arial')
+    label(j===4?'NVG':j===6?'Picks':name,cx,y+(count?31:37),11,color,'center','Arial');
+    if(count)label('×'+count,cx,y+45,10,color)
+   }else label(row[j+1],cx,y+37,15,color,'center','Arial')
   }
  }
+ const row=choice?.row;
+ const wearing=(uniformDrafts||uniformSlots)[selectedPreset];
+ const style=row===-6?choice.option:wearing;
+ const outfit=row===-6||row===5||row===6||row===-5||row===-4||
+  (row===undefined||row===-2)&&[5,6,gearOptions.length].includes(gearRow);
+ label('UNIFORM',0,584,14,gearRow===gearOptions.length?gold:white,'left');
+ for(const [i,item] of uniforms.entries()){
+  const x=102+i*117,hover=area(x,566,111,36,-6,i);
+  box(x,566,111,36,hover?'#284650':i===wearing?'#153d40':'#172630');
+  box(x+9,575,17,17,item.coat);box(x+9,575,17,2,item.edge);
+  if(i===wearing)box(x,600,111,2,mint);
+  label(item.name,x+66,584,14,i===wearing?mint:white,'center','Arial')
+ }
  const left=618;
- label(which?'02    /    SECONDARY':'01    /    WORKBENCH',left,78,14,gold,'left');
- label(w.round+'   /   '+w.mps+' m/s',1100,78,14,mint,'right');
- if(w.tracerEvery)label('TRACER  1 IN '+w.tracerEvery,1100,97,11,dim,'right');
- label(w.name.toUpperCase(),left,118,31,white,'left','Arial');
- label(w.kind.toUpperCase(),1100,118,14,dim,'right');
+ if(outfit){
+  label('OPERATOR   /   01',left,78,14,gold,'left');
+  label(uniforms[style].name.toUpperCase(),left,118,31,white,'left','Arial');
+  label('PRESET   0'+(selectedPreset+1),1100,118,14,mint,'right');
+ }else{
+  label(which?'02    /    SECONDARY':'01    /    WORKBENCH',left,78,14,gold,'left');
+  label(w.round+'   /   '+w.mps+' m/s',1100,78,14,mint,'right');
+  if(w.tracerEvery)label('TRACER  1 IN '+w.tracerEvery,1100,97,11,dim,'right');
+  label(w.name.toUpperCase(),left,118,31,white,'left','Arial');
+  label(w.kind.toUpperCase(),1100,118,14,dim,'right');
+ }
  box(left,145,482,190,'#101f29');
  for(let i=0;i<16;i++)box(left+i*30,145,1,190,'#23333e');
  for(let j=0;j<7;j++)box(left,145+j*30,482,1,'#23333e');
  const hover=area(0,609,190,41,-1,0);
  const rigHint=drawBenchRig(config,area);
- if(which)drawWeapon(w,859,235,205);
- else drawWorkbench(w,area,active);
- if(trying){
+ if(outfit){
+  benchOperator(config,uniforms[style]);
   const grams=preview.total-issueDistribution().total;
-  label('PREVIEW    '+gearOptions[trialRow][config[trialRow]+1].toUpperCase()+'    /    '+(grams>0?'+':'')+grams+' g    /    Click to fit',859,356,13,gold)
- }else if(active){
-  label('Click a mount to cycle parts    /    ← →  Change '+gearOptions[active][0].toLowerCase(),859,356,13,mint)
- }else label(w.info,859,356,13,white);
- let info=[['MAGAZINE',w.cap+(w.pellets?' shells':' rounds')],['FIRE RATE',Math.round(60/w.interval)+' RPM'],['RELOAD',w.load+' s'+(w.pellets?' / shell':'')],['KICK',Math.round(w.recoil*100)+'%'],['MOVE SPEED',Math.round(w.move*100)+'%'],['NOISE RANGE',Math.round(w.noise/1360*100)+'%']];
- if(active===3){
-  info[3]=['MAX FOCUS',w.zoom.toFixed(2)+'×'];
-  info[4]=['90% FOCUS',Math.round(Math.log(10)*1000/w.aim)+' ms']
- }else if(active===4){
-  info[0]=['SWAY',Math.round(w.sway*100)+'%'];
-  info[1]=['RECOVERY',Math.round(w.recovery/arsenal[0].recovery*100)+'%']
- }
- for(let [i,[name,value]] of info.entries()){
-  let x=left+i%3*165,y=383+Math.floor(i/3)*22;
-  label(name,x,y,11,dim,'left');label(value,x+152,y,13,white,'right','Arial')
+  const hint=trying?'Click to fit   /   '+(grams>0?'+':'')+grams+' g':
+   style===wearing?'Uniform saved per preset':'Click to fit '+uniforms[style].name;
+  label(hint,859,360,13,trying||style!==wearing?gold:dim);
+  const slots=side=>{
+   const mask=emptyPockets(config,side);
+   return (side?2:3)-(mask&1)-(mask>>1&1)-(mask>>2&1)
+  };
+  label('PACKED RESERVES',left,394,12,dim,'left');
+  label(slots(0)+' / 3 vest      '+slots(1)+' / 2 belt',1100,394,13,white,'right')
+ }else{
+  if(which)drawWeapon(w,859,235,205);
+  else drawWorkbench(w,area,active);
+  if(trying){
+   const grams=preview.total-issueDistribution().total;
+   label('PREVIEW    '+gearOptions[trialRow][config[trialRow]+1].toUpperCase()+'    /    '+(grams>0?'+':'')+grams+' g    /    Click to fit',859,356,13,gold)
+  }else if(active){
+   label('Click a mount to cycle parts    /    ← →  Change '+gearOptions[active][0].toLowerCase(),859,356,13,mint)
+  }else label(w.info,859,356,13,white);
+  let info=[['MAGAZINE',w.cap+(w.pellets?' shells':' rounds')],['FIRE RATE',Math.round(60/w.interval)+' RPM'],['RELOAD',w.load+' s'+(w.pellets?' / shell':'')],['KICK',Math.round(w.recoil*100)+'%'],['MOVE SPEED',Math.round(w.move*100)+'%'],['NOISE RANGE',Math.round(w.noise/1360*100)+'%']];
+  if(active===3){
+   info[3]=['MAX FOCUS',w.zoom.toFixed(2)+'×'];
+   info[4]=['90% FOCUS',Math.round(Math.log(10)*1000/w.aim)+' ms']
+  }else if(active===4){
+   info[0]=['SWAY',Math.round(w.sway*100)+'%'];
+   info[1]=['RECOVERY',Math.round(w.recovery/arsenal[0].recovery*100)+'%']
+  }
+  for(let [i,[name,value]] of info.entries()){
+   let x=left+i%3*165,y=383+Math.floor(i/3)*22;
+   label(name,x,y,11,dim,'left');label(value,x+152,y,13,white,'right','Arial')
+  }
  }
  box(left,507,482,1,'#364955');
  loadBar(preview,left,512,482,true);

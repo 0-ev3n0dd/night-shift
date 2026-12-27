@@ -2,7 +2,11 @@
 
 **Start here.** [Play Dock 09](https://0-ev3n0dd.github.io/night-shift/) · [Repository](https://github.com/0-ev3n0dd/night-shift) · [Development guide](README.md) · [Deployments](https://github.com/0-ev3n0dd/night-shift/actions)
 
-Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [simulation roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
+Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
+
+## Phase 6 character rendering
+
+See the [character comparison, tests and timings](docs/step100.md). The armory calls the live character painter with a separate pose and disposable feeds. Keep appearance in the preset envelope, outside the packed kit array. Paint calls should never advance the gait or change the live loadout. Use the [roadmap](ROADMAP.md#resume-here) for the next step.
 
 ## Step 95 validation
 

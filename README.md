@@ -57,8 +57,9 @@ Walk north through the striped doorway in the right wing to practice. Walk back 
 
 ### Saved loadouts
 
-Open the armory in the hub or from the free practice wheel. Click a preset or press **1–4** while the armory is open. Your existing kit starts in **01**. Choose **+ Copy Kit** to fill an empty slot with the current preview. Each preset stores both weapons, muzzle, sight, grip, armor, equipment, primary ammunition and which pockets to fill.
+Open the armory in the hub or from the free practice wheel. Click a preset or press **1–4** while the armory is open. Your existing kit starts in **01**. Choose **+ Copy Kit** to fill an empty slot with the current preview. Each preset stores both weapons, muzzle, sight, grip, uniform, armor, equipment, primary ammunition and which pockets to fill.
 
+- Hover over a uniform, armor or equipment choice to preview it on the operator. Select **Ranger**, **Slate**, **Sand** or **Night** in the Uniform row. These colors are cosmetic. The harness, patrol carrier and heavy plates reflect your armor choice.
 - Use the arrow keys or click an option to edit. A gold dot marks a changed preset. Switching slots keeps your pending edits.
 - **Save & Equip** or **Enter** saves all edited slots and equips the highlighted one for training and future deployments.
 - **Cancel** or **Escape** discards all edits from this visit. In free practice your previous weapon and remaining ammunition stay intact.
