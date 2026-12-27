@@ -6,7 +6,11 @@ Night Shift is a playable single-player tactical shooter for desktop browsers. T
 
 ## Phase 11 · Paper Trail
 
-Use the [Phase 11 milestones](ROADMAP.md#phase-11--vertical-slice-production) in sequence. Keep mission index 0 available to unrestricted operators, career chapters and generated contracts. Distinguish an expected courier destination from a linked case location. Preserve seeded layouts and the gameplay random stream in visual changes. Only extraction can settle the career result.
+[Steps 126–133](ROADMAP.md#phase-11--vertical-slice-production) are implemented in [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107). Start with the [acceptance results and open checks](docs/step133/README.md). The extra service-road run proved an unseen extraction on a selected layout. Keep it outside the original 50-run sample.
+
+Keep the shift cache local to the plan. Fresh campaign layouts, new operators and hub visits must not inherit live evidence or escort data. Read the receipt only from the current run. Preserve the 98-room and 101-room playtest formats.
+
+Keep mission index 0 available to unrestricted operators, career chapters and generated contracts. Distinguish an expected courier destination from a linked case location. Preserve seeded layouts and the gameplay random stream in visual changes. Only extraction can settle the career result.
 
 ## Phase 10 release preparation
 

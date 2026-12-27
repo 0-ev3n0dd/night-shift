@@ -110,7 +110,8 @@ with sync_playwright() as runner:
     report = json.loads(result.value.path().read_text())
     assert report['version'] == 95
     route = report['route']
-    assert len(route['rooms']) == 98 and 'open' not in route
+    assert len(route['rooms']) == 101 and 'open' not in route
+    assert route['rooms'] == run("rooms.map(r=>r.slice(0,5))")
     assert route['opens'] == 1 and route['checks'][0][3] == 1
     assert route['actions'][-1][3] == '+' and route['points'][-1][0] == report['elapsed']
     start = report['start']
@@ -266,9 +267,18 @@ with sync_playwright() as runner:
         page.locator('table').wait_for()
         return page.locator('#status').inner_text(), page.locator('table').inner_text()
 
+    # The marine annex added three rooms. Keep older local reports readable
+    # while preventing a false match across floor plans.
+    old = dict(route, rooms=route['rooms'][:98])
+    status, _ = compare(dict(route=old))
+    assert 'Different facility layouts' in status and not page.locator('#review').is_visible()
+    for count in [97, 99, 100, 102]:
+        invalid = dict(route, rooms=(route['rooms']*2)[:count])
+        assert not run('r=>validRoute(r)', dict(report, route=invalid))
     status, table = compare({})
     assert page.get_by_label('Compare return paths').is_visible()
     assert 'same time as run 1' in status and 'Both returns' in status
+    assert 'Witness' in table and 'Detection' in table
     assert 'Rank time target' in table and 'met by' in table and 'Sprinting' in table
     status, table = compare(dict(elapsed=report['elapsed']+10, extractionStart=report['extractionStart']+3,
                                  criteria=dict(pace=False), limit=report['elapsed']+10))
