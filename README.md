@@ -471,7 +471,7 @@ Hold Tab to check the map. Pick a yellow lock, breach it with Shift + F or detou
 
 Review a mission from the debrief before returning to the hub or deploying again. Press **Space** to pause, use **← / →** to jump five seconds and **↑ / ↓** to change playback speed. Click the timeline to seek. **Esc** returns to the debrief.
 
-Press **Tab** in replay for the [route and field log](docs/step92.md). Click the path or a log entry to pause at that moment. Scroll on the map to zoom, drag to pan and use **Page Up / Page Down** to step between events. Press **Tab** again to inspect the same moment in the normal replay.
+Press **Tab** in replay for the [route and field log](docs/step92.md). Click the path or a log entry to pause at that moment. Scroll on the map to zoom, drag to pan and use **Page Up / Page Down** to step between events. Press **Tab** again to inspect the [same moment and area in the detailed replay](docs/step94.md). Both views share zoom and pan.
 
 The recorder holds up to 7,200 samples. On long missions it drops the oldest 240 at a time, so the timeline may begin after 00:00. The hub clears mission history and debris. Your saved kit and records stay available.
 

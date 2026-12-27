@@ -56,6 +56,34 @@ with sync_playwright() as runner:
     page.mouse.move(x-50, y, steps=3)
     page.mouse.up()
     assert evaluate('atlas.u') > zoom and evaluate('replayAt') == seek
+    # Switching modes retains the same fraction of the world, despite
+    # the field log changing the viewport. Panning must never toggle pause.
+    pose = evaluate('[atlas,replayAt,freezeReplay]')
+    page.keyboard.press('Tab')
+    assert evaluate('[atlas,replayAt,freezeReplay]') == pose
+    evaluate("""()=>{
+      expect(!routeReview,'actor view');
+      window.fitCache=replayFloor;
+      frame(last+16);
+      expect(fitCache===replayFloor,'allocated zoom surface');
+      const g=reviewLayout(),s=mapView(g);
+      window.atCursor=[(640-s.x)/s.z,(360-s.y)/s.z]
+    }""")
+    page.mouse.move(640, 360)
+    page.mouse.wheel(0, -100)
+    page.wait_for_function('atlas?.scale===2.25', polling=50, timeout=3000)
+    evaluate("""()=>{
+      const s=mapView(reviewLayout());
+      expect(hypot((640-s.x)/s.z-atCursor[0],(360-s.y)/s.z-atCursor[1])<.001,'cursor anchor')
+    }""")
+    x0 = evaluate('atlas.u')
+    page.mouse.down()
+    page.mouse.move(695, 360, steps=4)
+    page.mouse.up()
+    assert evaluate('atlas.u') < x0 and evaluate('freezeReplay')
+    pose = evaluate('[atlas,replayAt,freezeReplay]')
+    page.keyboard.press('Tab')
+    assert evaluate('[atlas,replayAt,freezeReplay]') == pose
     page.mouse.click(640, 665)
     assert evaluate('Math.abs(replayAt-65.435)<.01')
     page.keyboard.press('ArrowRight')

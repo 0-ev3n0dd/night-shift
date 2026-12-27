@@ -2050,7 +2050,7 @@ function replayFlags(){
  return (keys.Tab?1:0)|(near?.blocked?2:0)|(job?.done?4:0)|(targets[0]?.done?8:0)|
   (targets[1]?.done?16:0)|(exitZone?32:0)|(detected?64:0)|(extracted?128:0)
 }
-let routeReview=null;
+let routeReview=null,replayDrag=null;
 function openRouteReview(){
  const events=[],path=new Path2D();
  let lastStop=-Infinity,lastHit=-Infinity;
@@ -2076,9 +2076,13 @@ function openRouteReview(){
   if(i===track.length-1)add(row.flags&128?'Extracted':returnTo==='won'?'Site secured':failure||'Operator down',
    returnTo==='won'?teal:'#ff8066')
  }
- routeReview={events,path,offset:null,drag:null}
+ routeReview={events,path,offset:null}
 }
 function reviewLayout(){
+ if(!routeReview){
+  const z=min((W-60)/MW,(H-160)/MH);
+  return {z,x:(W-MW*z)/2,y:(H-160-MH*z)/2+70,w:MW*z,h:MH*z}
+ }
  const pad=min(32,W*.035),panel=W>=840?min(295,W*.24):0,gap=panel?22:0;
  const width=W-2*pad-panel-gap,top=72,bottom=H-116;
  const z=min(width/MW,(bottom-top)/MH);
@@ -2101,17 +2105,18 @@ function centerRoute(){
  const center=q=>max(0,min(1,(q*atlas.scale-.5)/(atlas.scale-1)));
  atlas.u=center(x/MW);atlas.v=center(y/MH)
 }
-function routePress(e){
+function replayPress(e){
  const l=reviewLayout(),x=e.clientX,y=e.clientY;
  if(l.panel&&x>=l.left&&x<=l.left+l.panel){
   const index=Math.floor((y-l.top-30)/l.row);
   const mark=routeReview.events[routeOffset(l)+index];
   if(index>=0&&index<l.rows&&mark)seekRoute(mark.t)
- }else if(x>=l.x&&x<=l.x+l.w&&y>=l.y&&y<=l.y+l.h)routeReview.drag={x,y,moved:false}
+ }else if(x>=l.x&&x<=l.x+l.w&&y>=l.y&&y<=l.y+l.h)replayDrag={x,y,moved:false}
 }
-function routeRelease(){
- const drag=routeReview.drag;routeReview.drag=null;
+function replayRelease(){
+ const drag=replayDrag;replayDrag=null;
  if(!drag||drag.moved)return;
+ if(!routeReview){replayKey('Space');return}
  const {x,y,z}=mapView(reviewLayout());
  let closest=14,at=null;
  for(const row of track){
@@ -2121,6 +2126,24 @@ function routeRelease(){
   }
  }
  if(at!==null){replayAt=at;freezeReplay=true;routeReview.offset=null}
+}
+function replayRoomNames(l,x,y,z,frame=null){
+ for(const [a,b,A,B,name] of rooms){
+  if(A-a<240)continue;
+  const size=min(13,(A-a)*z/(name.length*.68+1),(B-b)*z*.28);
+  const w=size*(name.length*.33+.25),u=(a+A)/2;
+  if(size<9||x+u*z-w<l.x||x+u*z+w>l.x+l.w)continue;
+  const inset=size*1.55/z;
+  for(const v of [b+inset,B-inset]){
+   if(y+v*z-size<l.y||y+v*z+size>l.y+l.h)continue;
+   // Leave room for actor markers and direction lines near a wall.
+   if(frame){
+    const close=xy=>Math.abs(xy[0]-u)<w/z+55&&Math.abs(xy[1]-v)<size/z+55;
+    if(frame.agents.some(close)||frame.workers.some(close))continue
+   }
+   label(name,u,v,size/z,'#c7dfeb');break
+  }
+ }
 }
 function replayRouteFrame(i,a,b,f,start,end){
  const l=reviewLayout(),{x,y,z}=mapView(l);
@@ -2145,13 +2168,7 @@ function replayRouteFrame(i,a,b,f,start,end){
  for(const [j,d] of doors.entries())if(a.doors[j]!=null){
   local(d.hx,d.hy,a.doors[j],()=>box(0,-7,90,14,'#f3bf72'))
  }
- if(z>.14)for(const [a,b,A,B,name] of rooms){
-  if(A-a<240)continue;
-  const size=min(13,(A-a)*z/(name.length*.68+1),(B-b)*z*.28);
-  const w=size*(name.length*.33+.25),u=(a+A)/2,v=b+size*1.55/z;
-  if(size<9||x+u*z-w<l.x||x+u*z+w>l.x+l.w||y+v*z-size<l.y||y+v*z+size>l.y+l.h)continue;
-  label(name,u,v,size/z,'#c7dfeb')
- }
+ if(z>.14)replayRoomNames(l,x,y,z);
  c.lineJoin=c.lineCap='round';
  c.strokeStyle='#04141d';c.lineWidth=6/z;c.stroke(routeReview.path);
  c.strokeStyle='#6e8e9e';c.lineWidth=2/z;c.stroke(routeReview.path);
@@ -2209,19 +2226,28 @@ function replayFrame(dt){
  if(replayAt>=end)freezeReplay=true;
  const i=replayIndexAt(replayAt),a=track[i],b=track[i+1]||a;
  let f=(replayAt-a.time)/max(.001,b.time-a.time);
- if(routeReview){
-  if(atlas&&!freezeReplay&&!routeReview.drag){
-   const l=reviewLayout(),v=mapView(l);
-   const x=v.x+v.z*a.agents[0][0],y=v.y+v.z*a.agents[0][1];
-   if(x<l.x||x>l.x+l.w||y<l.y||y>l.y+l.h)centerRoute()
-  }
-  return replayRouteFrame(i,a,b,f,start,end)
+ const l=reviewLayout();
+ if(atlas&&!freezeReplay&&!replayDrag){
+  const v=mapView(l);
+  const x=v.x+v.z*a.agents[0][0],y=v.y+v.z*a.agents[0][1];
+  if(x<l.x||x>l.x+l.w||y<l.y||y>l.y+l.h)centerRoute()
  }
- let z=min((W-60)/MW,(H-160)/MH),x=(W-MW*z)/2,y=(H-160-MH*z)/2+70;
+ if(routeReview)return replayRouteFrame(i,a,b,f,start,end);
+ const {x,y,z}=mapView(l);
  box(0,0,W,H,'#07131c');
- label('AFTER ACTION   /   '+ops[op][0],32,32,16,gold,'left');label(a.goal,W-32,32,14,white,'right');
- c.save();c.translate(x,y);c.scale(z,z);
- replayGround(x,y,z);box(0,0,MW,MH,'#031321a6');rainMap(replayAt);
+ mapText('AFTER ACTION   /   '+ops[op][0],32,32,16,(W-80)*.46,gold);
+ mapText(a.goal,W-32,32,14,(W-80)*.52,white,'right');
+ c.save();
+ if(atlas){c.beginPath();c.rect(l.x,l.y,l.w,l.h);c.clip()}
+ c.translate(x,y);c.scale(z,z);
+ // A zoomed replay needs the source floor at the selected detail level.
+ // Read only the visible crop and keep the fit-view cache independent.
+ if(atlas){
+  const left=(l.x-x)/z,top=(l.y-y)/z,w=l.w/z,h=l.h/z;
+  if(groundJob)prepareGround();
+  c.drawImage(map,left,top,w,h,left,top,w,h)
+ }else replayGround(x,y,z);
+ box(0,0,MW,MH,'#031321a6');rainMap(replayAt);
  if(a.vehicle){
   const t=a.vehicle,next=b.vehicle;
   truckMap({x:t.x,y:next?.trip===t.trip?t.y+(next.y-t.y)*f:t.y})
@@ -2241,7 +2267,8 @@ function replayFrame(dt){
   for(const [x,y] of a.alarm.doors)oval(x,y,48,48,color)
  }
  for(let [j,d] of doors.entries())if(a.doors[j]!==null)local(d.hx,d.hy,a.doors[j],()=>box(0,-8,90,16,gold));
- for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
+ if(atlas)replayRoomNames(l,x,y,z,a);
+ else for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
  c.beginPath();
  for(let j=max(0,i-70);j<=i;j++){
   const xy=track[j].agents[0];c.lineTo(xy[0],xy[1])
@@ -2319,18 +2346,22 @@ function replayFrame(dt){
   c.strokeStyle=gold;c.lineWidth=5;c.stroke()
  }
  c.restore();
+ if(atlas)box(0,H-113,W,52,'#07131cf0');
  if(W>650){
   label('DIRECT',40,H-100,12,gold,'left');label('REPEATER',107,H-100,12,teal,'left')
  }
  label('RADIO   '+a.received+' RECEIVED   /   '+a.dropped+' MISSED',W/2,H-100,min(12,W/31),teal);
- if(event&&W>700)label(event.text,W/2,H-75,14,gold);
+ if(W>700){
+  const note=event?event.text:atlas?'DRAG TO PAN   /   '+atlas.scale.toFixed(1)+'×':'SCROLL TO ZOOM';
+  mapText(note,W/2,H-75,event?14:12,W-455,event?gold:'#adbfcb','center')
+ }
  label('HP  '+a.agents[0][3]+'     /     SHOTS  '+a.shots,32,H-75,13,teal,'left');
  label(clockText(replayAt)+'   /   '+clockText(end),W-32,H-75,14,white,'right');
  replayControls(start,end)
 }
 function replayKey(k){
  if(k==='Tab'){
-  atlas=null;
+  replayDrag=null;
   if(routeReview)routeReview=null;
   else openRouteReview();
   return
@@ -2341,17 +2372,19 @@ function replayKey(k){
   if(idx>=0)seekRoute(list[idx].t);
   return
  }
- if(routeReview&&(k==='Escape'||k==='Backspace'))routeReview=atlas=null;
  if(routeReview&&(k==='ArrowLeft'||k==='ArrowRight'||k==='Space'))routeReview.offset=null;
- if(k==='Escape'||k==='Backspace'){discardReplayFloor();state=returnTo;document.body.className=state;selection=0;buttons=[]}
+ if(k==='Escape'||k==='Backspace'){
+  replayDrag=routeReview=atlas=null;discardReplayFloor();
+  state=returnTo;document.body.className=state;selection=0;buttons=[]
+ }
  if(k==='Space'){
   if(replayAt>=track.at(-1).time)replayAt=track[0].time;
   freezeReplay=!freezeReplay;
-  if(routeReview&&!freezeReplay)centerRoute()
+  if(!freezeReplay)centerRoute()
  }
  if(k==='ArrowLeft'||k==='ArrowRight'){
   replayAt=max(track[0].time,min(track.at(-1).time,replayAt+(k==='ArrowLeft'?-5:5)));
-  if(routeReview)centerRoute()
+  centerRoute()
  }
  if(k==='ArrowUp'||k==='ArrowDown')replaySpeed=min(8,max(.5,replaySpeed*(k==='ArrowUp'?2:.5)))
 }
@@ -4534,7 +4567,7 @@ function truckMap(t){
  if(y+140<MH)box(x+5,y+135,70,min(51,MH-y-135),gold)
 }
 function reset(destination='mission'){
- discardReplayFloor();trial=frameLog=routeReview=null;
+ discardReplayFloor();trial=frameLog=routeReview=replayDrag=null;
  relief=shiftJob=lockdown=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
@@ -5016,8 +5049,8 @@ function mapView(box){
  return {...box,x:x-u*w*(scale-1),y:y-v*h*(scale-1),z:z*scale}
 }
 canvas.onwheel=e=>{
- if(!e.ctrlKey&&e.deltaY&&!wheel&&(routeReview||state==='ready'&&!armory||state==='live'&&!training&&keys.Tab)){
-  const box=routeReview?reviewLayout():mapBox(state==='ready'?deploymentLayout():null);
+ if(!e.ctrlKey&&e.deltaY&&!wheel&&(state==='review'||state==='ready'&&!armory||state==='live'&&!training&&keys.Tab)){
+  const box=state==='review'?reviewLayout():mapBox(state==='ready'?deploymentLayout():null);
   if(routeReview&&box.panel&&e.clientX>=box.left){
    routeReview.offset=max(0,min(routeReview.events.length-box.rows,routeOffset(box)+Math.sign(e.deltaY)));
    e.preventDefault();return
@@ -5140,7 +5173,7 @@ function releaseInput(code){
  }
 }
 function mode(s){
- routeReview=null;deployQueued=false;
+ replayDrag=routeReview=null;deployQueued=false;
  if(s!=='review')discardReplayFloor();
  if(frameLog)frameLog.last=frameLog.view=frameLog.returnFrom=null;
  if(trial)trial.route.open=false;
@@ -5193,10 +5226,10 @@ document.onpointerlockchange=()=>{
 };
 onblur=()=>{if(deployQueued)mode('ready');capturing=bindingStatus='';if(state==='live')mode('paused');else if(state==='hub'){keys={};focus=false;stopMovement()}};
 onmousemove=e=>{
- if(routeReview){
-  const drag=routeReview.drag;
+ if(state==='review'){
+  const drag=replayDrag;
   if(drag){
-   if(!(e.buttons&1))routeReview.drag=null;
+   if(!(e.buttons&1))replayDrag=null;
    else if(hypot(e.clientX-drag.x,e.clientY-drag.y)>3||drag.moved){
     drag.moved=true;
     if(atlas){
@@ -5236,8 +5269,8 @@ canvas.onmousedown=e=>{
   if(e.clientY>H-46)replayKey('Escape');
   else if(e.clientY>H-96){
    const t=track[0].time+(track.at(-1).time-track[0].time)*max(0,min(1,(e.clientX-32)/(W-64)));
-   if(routeReview)seekRoute(t);else replayAt=t
-  }else if(routeReview)routePress(e);
+   if(routeReview)seekRoute(t);else{replayAt=t;centerRoute()}
+  }else if(routeReview||atlas)replayPress(e);
   else replayKey('Space');
   return
  }
@@ -5246,7 +5279,7 @@ canvas.onmousedown=e=>{
  if(e.button===0){if(armory)pickGear(hitGear(e.clientX,e.clientY));else chooseEntry(hitEntry(e.clientX,e.clientY))}
 };
 onmouseup=e=>{
- if(routeReview&&e.button===0){routeRelease();return}
+ if(state==='review'&&e.button===0){replayRelease();return}
  releaseInput('Mouse'+e.button)
 };
 oncontextmenu=e=>e.preventDefault();
