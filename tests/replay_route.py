@@ -34,7 +34,9 @@ with sync_playwright() as runner:
       expect(replayAt===15&&freezeReplay&&canvas.toDataURL()!==first,'toggle');
       const titles=routeReview.events.map(e=>e.title);
       expect(titles.filter(t=>!t.startsWith('Hit  /  ')&&t!=='Door blocked').join()===
-       'Insertion,Detected,First shot,Site complete,Case recovered,Extracted','event log '+titles);
+       'Insertion,Detected,First shot,Site complete,Courier pickup,Case dropped,Case recovered,Extracted','event log '+titles);
+      const pickup=routeReview.events.find(e=>e.title==='Courier pickup');
+      expect(pickup.room===stats.receipt.bill.from&&stats.receipt.recovered>=pickup.t,'wrong transfer');
       expect(routeReview.events.every((e,i,a)=>!i||e.t>=a[i-1].t),'out-of-order log')
     }""")
     page.keyboard.press('Tab')
@@ -105,12 +107,14 @@ with sync_playwright() as runner:
     assert evaluate("state==='won'&&!routeReview&&!atlas&&!replayFloor")
     evaluate("""()=>{
       reset();mode('live');
+      recordHandoff('Vale freed',hostage);
       for(let i=0;i<7350;i++){
        time=i/8;p.x=1600+i%600;
        keys.Tab=i%160===1;near=keys.Tab?{blocked:true}:null;
        capture(true)
       }
       mode('lost');review();replayKey('Tab');freezeReplay=true;
+      expect(!routeReview.events.some(e=>e.title==='Vale freed'),'rolled-off event');
       expect(routeReview.events[0].title==='Recording starts','retained start');
       expect(routeReview.events.some(e=>e.title==='Door blocked')&&routeReview.events.some(e=>e.title==='Map check'),'navigation');
       replayKey('PageUp');expect(replayAt===track[0].time,'rewind');

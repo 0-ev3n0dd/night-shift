@@ -52,12 +52,12 @@ h3{margin:0;font-size:22px}
 #review :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <main>
-<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; 95</header>
+<header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; / &nbsp; PHASE 11</header>
 <section>
 <small>01 &nbsp; / &nbsp; TWO RUNS</small>
 <h1>Is the detour worth it?</h1>
-<p>This local test records your in-game route and map checks. Choose a mission. On your first run, go straight for the main objective. Afterward, open <b>Playtest</b> on the debrief, rate the run and <b>Download JSON</b>.</p>
-<p>Choose <b>Repeat plan</b> and take the blue <b>+</b> assignment this time. Keep the same kit and pace. The map, objectives and entry stay fixed. Guards and events can change.</p>
+<p>This local test records your in-game route and map checks. For <b>Paper Trail</b>, start with a direct case recovery. Check the pickup room and exit on the waybill. Afterward, open <b>Playtest</b> on the debrief, rate the run and <b>Download JSON</b>.</p>
+<p>Choose <b>Repeat plan</b> and change one decision. Try bringing Vale to the exit, taking the blue <b>+</b> assignment or following the service roads. Keep the same kit and entry. Paper Trail repeats the shipment and weather. Guards can react differently.</p>
 <p>If you get stuck, pause and open <b>Playtest report</b>. Note the room and what you tried. Save a second report when you finish. In your notes, mention whether you felt rushed on the way out. For another pair, try the detour first.</p>
 <div class="actions"><a class="launch" href="index.html?playtest=1" target="_blank" rel="noopener">START PLAYTEST &nbsp; ↗</a><a href="index.html">Play without reports</a></div>
 </section>
@@ -101,6 +101,8 @@ function rankTime(r){
  return seconds(r.limit)+' · '+(r.criteria.pace?'met':'missed')+(+margin?' by '+margin+' s':'')
 }
 function planDifference(a,b){
+ if(a.route&&b.route&&JSON.stringify(a.route.rooms)!==JSON.stringify(b.route.rooms))
+  return 'Different facility layouts. Compare individual events.';
  const same=['operation','difficulty','sites','entry','exit','room','task','field','shift']
   .every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
  if(!same)return 'The mission plans differ. Compare individual events.';
@@ -152,6 +154,8 @@ const fields=[
  ['Mission',r=>r.operation+' · '+r.difficulty],
  ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
  ['Outcome',r=>r.outcome+' · '+r.health+' HP'+(r.rank?' · '+r.rank:'')],
+ ['Detection',r=>typeof r.detected==='boolean'?(r.detected?'Spotted':'Unseen'):'—'],
+ ['Witness',r=>r.shift&&typeof r.rescue==='boolean'?(r.rescue?'Rescued':'Not evacuated'):'—'],
  ['Mission time',r=>seconds(r.elapsed)],
  ['Rank time target',rankTime],
  ['Sprinting',r=>seconds(r.secondsSprinting)],
@@ -191,7 +195,8 @@ function validRoute(r){
  const bounded=(a,n)=>Array.isArray(a)&&a.length<=n;
  const coord=(n,limit)=>Number.isFinite(n)&&n>=0&&n<=limit;
  const position=a=>Array.isArray(a)&&coord(a[0],r.elapsed)&&coord(a[1],path.width)&&coord(a[2],path.height);
- return bounded(rooms,98)&&rooms.length===98&&rooms.every(a=>Array.isArray(a)&&
+ // Accept both the legacy port and the three-room marine annex.
+ return bounded(rooms,101)&&[98,101].includes(rooms.length)&&rooms.every(a=>Array.isArray(a)&&
   coord(a[0],path.width)&&coord(a[1],path.height)&&coord(a[2],path.width)&&coord(a[3],path.height)&&
   a[0]<a[2]&&a[1]<a[3]&&typeof a[4]==='string'&&a[4].length<=48)&&
   bounded(points,1537)&&points.length>0&&points.every((a,i)=>position(a)&&(!i||a[0]>=points[i-1][0]))&&

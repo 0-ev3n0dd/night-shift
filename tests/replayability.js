@@ -50,6 +50,16 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null})=>{
       return [charge.id,charge]
     }
     if(!exitZone)return ['case',missionMarkers()[0]];
+    // Separate Step 133 demonstration on the Weigh In → Cold Dock job.
+    // Take service roads around Port Authority and Cold Chain. Ordinary
+    // steering, door operation, vision, hearing and guard updates still run.
+    if(plan==='apron'){
+      if(p.x>9440&&p.y<1930)return ['loading',point(9500,2040)];
+      if(p.x>7250)return ['north road',point(7050,2010)];
+      if(p.y<3990)return ['west road',point(7170,4150)];
+      if(p.x>4760)return ['crossing',point(4620,4090)];
+      if(p.y<6520)return ['apron',point(4660,6640)]
+    }
     if(plan==='rescue'&&hostage.hp&&!hostage.safe){
       if(hostage.task==='captive')return ['rescue',hostage];
       if(!hostage.escort?.moving&&time<followUntil)return ['recall',hostage]
@@ -113,7 +123,7 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null})=>{
     keys.KeyW=keys.ShiftLeft=keys.KeyF=fire=focus=false;
     if(recover)keys.KeyS=false;
     if(p.action)return;
-    if(time>=checkAt){
+    if(plan!=='apron'&&time>=checkAt){
       checkAt=time+.10;
       const visible=enemies.filter(g=>!cleared(g)&&dist(p,g)<440&&sightLine(p,g)&&
         (dist(p,g)<120||g.alert||(g.x-p.x)*sin(p.a)-(g.y-p.y)*cos(p.a)>0));

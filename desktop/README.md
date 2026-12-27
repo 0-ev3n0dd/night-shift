@@ -23,6 +23,10 @@ python tests/desktop_package.py ../playtest/Night-Shift-Linux-x64.zip
 
 The last command needs Linux x64, Chromium and Python Playwright. Use `--target Windows-x64`, `--target Linux-x64`, `--target macOS-Apple-Silicon` or `--target macOS-Intel` on the build command for a subset. Use `--go /path/to/go` if the compiler is outside PATH. Each run also writes the standalone HTML and a SHA-256 list for that set of targets. The script makes local files only.
 
+## Phase 11 playtest
+
+The current build writes `Night-Shift-Paper-Trail.html` and the requested archives. From **Mission Select**, choose **Paper Trail**. See the [acceptance notes](../docs/step133/README.md) for the tested build and outstanding platform checks.
+
 ## Step 125 verification
 
 Built from the [Step 124 game](https://github.com/0-ev3n0dd/night-shift/commit/a094fda) with Go 1.27.5. The same toolchain produced identical checksums on two runs for all four archives and the HTML. The extracted Linux x64 launcher served byte-identical game data. Its integration test checked blocked paths and methods, second-launch handling, the hub, operator export, persistent selection and a playable field contract in Chromium.

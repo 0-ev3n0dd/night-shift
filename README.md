@@ -6,7 +6,7 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [Desktop playtest and build instructions](desktop/README.md) · [Current mission balance](docs/step121/README.md) · [Character comparison](docs/step100.md)
 
-[Paper Trail balance assessment](docs/step63/README.md) · [50-run log](docs/step63/runs.csv)
+[Paper Trail vertical slice](docs/step133/README.md) · [50-run comparison](docs/step133/paper.csv) · [Original assessment](docs/step63/README.md)
 
 [Operator profiles, career rules and the armory](docs/step115.md) · [Finch, Prism and hearing protection](docs/step118.md)
 
@@ -401,7 +401,7 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 ## Planning a mission
 
-Check the briefing before choosing an entrance. Paper Trail starts the case in one of 35 rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. Deploying consumes it, so a retry gets a fresh plan.
+Check the briefing before choosing an entrance. Paper Trail starts the case in one of 35 rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. In Paper Trail, **Retry Same Shift** keeps your entry and job after a loss. **Replan Mission** lets you change equipment and entry. Pick **All Missions** to release the old plan and roll a fresh job. Client contracts keep their assigned plan.
 
 Every briefing offers two optional objectives. The blue **+** marks a task that changes the mission. Hold **F** there to take equipment, start a six-second link or plant a device. A link pauses if you leave the circle, lose sight of the terminal or change rooms. A planted device activates when you leave the circle. The second objective rewards a particular way of playing. **Tab** shows progress on both. Neither is required to finish.
 
@@ -422,6 +422,8 @@ If a door says **Step clear of swing**, back up until the leaf passes. **Reverse
 
 ### Paper Trail
 
+The [Phase 11 playtest](docs/step133/README.md) starts with a waybill. Find the case at the painted inspection bay or follow its transfer. Hold **F** to clip it to your kit. At **X**, hold **F** while the two floor strips light up. Check the seal on the receipt, then open **Replay** and press **Tab** to see the transfer and rescue events.
+
 The briefing shows which shift is underway. Dispatch can start sooner, a shift handover can already be due or a priority truck can be reversing into the yard. The rank time accounts for the distance from the original case site to extraction. Getting the supervisor out adds a minute to that allowance.
 
 To plan an interception in **Paper Trail**, look for the purple clipboard on the **Tab** map. Use **F** at the Dispatch desk to read the original transfer order. You can also hold **F** at the powered Security desk and select **View feeds** to check for delays or a new destination before pickup.
@@ -434,7 +436,7 @@ The ring around **A** on the map marks a moving signal. Out of sight, the batter
 
 Watch for **Tag armed** on the objective line. A completed guard or CCTV sighting that reaches staffed Security arms the case alarm for the rest of the run, even after lockdown ends. Interrupting the radio call can keep it silent. You can still pick up the case and use the planned exit.
 
-At a slow walk, the first double chirp comes five seconds after you start carrying an armed case and repeats every eight seconds. Sprinting makes it louder and can halve those intervals. The countdown updates as you change speed. A nearby guard can investigate the sound. Move away between chirps, put a closed door between you and a patrol, or time a crossing with the rain.
+At a slow walk, the first double chirp comes five seconds after you start carrying an armed case and repeats every eight seconds. Sprinting makes it louder and can halve those intervals. The countdown updates as you change speed. A nearby guard can investigate the sound. After hearing two consecutive chirps directly, the same guard can search farther down a clear aisle. A missed poll, a sound heard only through a vent or a power interruption breaks the trail. Move away between chirps, put a closed door between you and a patrol, or time a crossing with the rain.
 
 Check **Tab** for the tag’s power circuit. Switching off **D1** in Dock Power pauses the alarm. If maintenance restores power, you get at least three seconds of warning. Choose **Cut** at the Security console to silence the tag for the rest of the mission.
 
@@ -466,7 +468,7 @@ Machinery or temporary hearing loss can drown out the call. Nearby guards may st
 
 ### Rescuing the supervisor
 
-**Paper Trail** has an optional second objective. Check the briefing for the holding room and look for the orange **H** on the map. The supervisor wears a white hard hat and an orange vest. A guard starts in that room and may leave on patrol.
+**Rescuing Vale** is optional. When freed, she may mark a possible transfer destination with **?**. This tip does not complete the transfer order objective. A confirmed fix replaces her lead. Check the briefing for the holding room and look for the orange **H** on the map. The supervisor wears a white hard hat and an orange vest. A guard starts in that room and may leave on patrol.
 
 Get close, face the supervisor and tap **F** to **Cut ties**. If several actions are available, hold **F** and choose **Cut ties**. Stay in reach for 1.2 seconds. Moving, turning away or taking fire can interrupt the release. Tap **F** again to cancel. Any kit can do it.
 

@@ -4,9 +4,17 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 11 · Paper Trail
+
+[Steps 126–133](ROADMAP.md#phase-11--vertical-slice-production) are implemented in [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107). Start with the [acceptance results and open checks](docs/step133/README.md). The extra service-road run proved an unseen extraction on a selected layout. Keep it outside the original 50-run sample.
+
+Keep the shift cache local to the plan. Fresh campaign layouts, new operators and hub visits must not inherit live evidence or escort data. Read the receipt only from the current run. Preserve the 98-room and 101-room playtest formats.
+
+Keep mission index 0 available to unrestricted operators, career chapters and generated contracts. Distinguish an expected courier destination from a linked case location. Preserve seeded layouts and the gameplay random stream in visual changes. Only extraction can settle the career result.
+
 ## Phase 10 release preparation
 
-[PR #106](https://github.com/0-ev3n0dd/night-shift/pull/106) closes the numbered implementation plan through Step 125. The original isometric game remains the source for both web and [desktop playtests](desktop/README.md). Review #102 through #106 in order. Only Step 95 has been deployed. Follow [Resume here](ROADMAP.md#resume-here) for open validation. Keep packaged executables and local profiles outside source control.
+[PR #106](https://github.com/0-ev3n0dd/night-shift/pull/106) closes the numbered implementation plan through Step 125. The original isometric game remains the source for both web and [desktop playtests](desktop/README.md). PRs #102 through #106 shipped together at `5efda32`. The current Phase 11 branch is separate. Follow [Resume here](ROADMAP.md#resume-here) for open validation. Keep packaged executables and local profiles outside source control.
 
 [Performance measurements](docs/step124.md) include the full-resolution control. The sight cache stores a single path before fog. Keep the geometry comparison aligned with the inputs to horizontal eye rays when adding new obstacles.
 
