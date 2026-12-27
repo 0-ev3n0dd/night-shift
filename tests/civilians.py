@@ -102,7 +102,8 @@ with sync_playwright() as runner:
       check(track[0].workers[0][2]===1&&!track.at(-1).workers[0][2],'replay mutation');
       review();replayFrame(0);
       reset();check(civilians.every(o=>o.hp&&!o.danger)&&!track.length,'reset');
-      for(op=1;op<4;op++){reset();check(!civilians.length,'other operation')}
+      op=1;reset();check(civilians.length===1&&civilians[0].electrician,'workshop specialist');
+      for(op=2;op<4;op++){reset();check(!civilians.length,'other operation')}
       op=0;reset('hub');check(!civilians.length,'hub');
       reset('range');check(!civilians.length,'training')
     }""")

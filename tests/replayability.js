@@ -27,10 +27,12 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
     maintenance:false,civilianClose:false,events:[],trace:[],diverted:false,priority:false,truck:false,
     rainTravel:0,escortWait:0,nearSupervisor:false,shiftStarted:false,guardChecks:0};
   // Check matching starting conditions across both members of the pair.
-  const initial=JSON.stringify([layoutPlan.sites,layoutPlan.exit,layoutPlan.holding,
+  const startingState=workers=>JSON.stringify([layoutPlan.sites,layoutPlan.exit,layoutPlan.holding,
     doors.map(d=>d.access),layoutPlan.cams,enemies.map(g=>[g.x,g.y,g.a,g.loadout.gun.name,g.traits]),
-    civilians.map(pos),manifest?.stops,manifest?.next,squall,random,seed]);
-  row.fingerprint=[...initial].reduce((s,c)=>Math.imul(s^c.charCodeAt(0),16777619)>>>0,2166136261);
+    workers.map(pos),manifest?.stops,manifest?.next,squall,random,seed]);
+  const fingerprint=workers=>[...startingState(workers)].reduce((s,c)=>Math.imul(s^c.charCodeAt(0),16777619)>>>0,2166136261);
+  row.fingerprint=fingerprint(civilians);
+  if(op===1)row.legacyRoster=fingerprint(civilians.filter(w=>!w.electrician));
   const log=msg=>{row.events.push([stamp(),msg,zone(p)]);if(debug)console.log(time.toFixed(1),msg,Math.round(p.x),Math.round(p.y))};
   let leg='',path=[],target=null,best=Infinity,progress=0,anchor=pos(p),checkAt=0;
   let chosen=null,since=0,blockedAt=0,followUntil=0,rerouteAt=0,nextTrace=0;

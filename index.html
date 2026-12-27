@@ -3899,7 +3899,7 @@ function paperFile(){
   return s
  }
  function task(key,station,action,seconds,ready,finish){
-  const t={key,station,at:station.at,action,seconds,ready,finish,paperTask:true};
+  const t={key,station,at:station.at,action,seconds,ready,finish,fieldTask:true};
   b.tasks.push(t);
   return t
  }
@@ -3968,7 +3968,7 @@ function paperFile(){
 function paperContacts(b){
  for(const w of civilians){
   if(w.hostage||![11,15,17,46,93].includes(w.zone))continue;
-  b.tasks.push({key:'sign',paperTask:true,person:w,at:w,action:'COUNTERSIGN',seconds:2.3,
+  b.tasks.push({key:'sign',fieldTask:true,person:w,at:w,action:'COUNTERSIGN',seconds:2.3,
    ready:()=>b.paper&&civilians.includes(w)&&w.escort&&time>=w.escort.ready&&time>=w.panicUntil&&
     w.task!=='restrained'&&room(w)===w.zone&&!conductReport().violations,
    finish:()=>{
@@ -3978,7 +3978,7 @@ function paperContacts(b){
  }
  const lead=security.inspector;
  if(!lead)return;
- b.tasks.push({key:'interview',paperTask:true,person:lead,at:lead,action:'QUESTION LEAD',seconds:2.6,
+ b.tasks.push({key:'interview',fieldTask:true,person:lead,at:lead,action:'QUESTION LEAD',seconds:2.6,
   ready:()=>!b.statement&&paperLead(b)&&liveSource(b)&&!lead.stun&&!conductReport().violations,
   finish:()=>{
    b.statement=lead;
@@ -4013,9 +4013,10 @@ function paperReady(t){
  const s=t.station;
  return !s.desk.ruined&&dist(p,t.at)<73&&room(p)===s.zone&&!obscured(viewpoint(),t.at)&&t.ready()
 }
-function paperOptions(){
- if(training||op!==0||exitZone||!manifest)return [];
- return stats.branch.tasks.filter(paperReady)
+function fieldOptions(){
+ const tasks=stats.branch?.tasks;
+ if(training||exitZone||!tasks)return [];
+ return tasks.filter(op===0?paperReady:t=>t.ready())
 }
 function openFreightWindow(){
  const b=stats.branch;
@@ -4154,12 +4155,72 @@ function drawPaperStation(s){
   for(let i=0;i<5;i++)box(4+i*3,6,1,3,'#080d12')
  })
 }
+// The electrician belongs to this deployment. Their starting station is
+// deterministic and uses no random draws from the patrol or weapon streams.
+function staffWorkshop(b){
+ const at=patrolPools[13].find(a=>a.free&&dist(a,p)>150&&dist(a,job)>80&&
+  targets.every(t=>dist(t,a)>95)&&enemies.every(g=>dist(g,a)>68));
+ if(!at)return;
+ const worker=shiftCivilian(at,0,13,layoutPlan.roll);
+ worker.electrician=true;civilians.push(worker);
+ b.tech=worker;
+ b.tasks=targets.map(unit=>({
+  fieldTask:true,key:'assign'+unit.id,at:unit,action:'ASSIGN TECH '+unit.id,seconds:1.5,
+  title:'Technician',
+  ready:()=>!fuse&&!b.assigned&&unit.synced&&!unit.done&&inRange(unit)&&
+   !deskFault()&&powered(room(unit))&&techAt(worker,unit)&&!conductReport().violations,
+  finish:()=>{
+   if(worker.escort.moving)escortOrder(worker,false);
+   b.assigned=unit;b.work=0;
+   branchEvent('Technician at '+unit.id,unit);
+   notice='TECH READY   /   DISARM '+targets.find(t=>t!==unit).id+' FIRST';ttl=2.5
+  }
+ }))
+}
+function techAt(w,unit){
+ return w?.hp&&w.escort&&time>=w.escort.ready&&w.task!=='restrained'&&time>=w.panicUntil&&
+  civilians.includes(w)&&dist(w,unit)<122&&room(w)===room(unit)&&clearView(w,unit)&&!obscured(w,unit)
+}
+function techFault(b){
+ if(deskFault())return 'Security link down';
+ if(!powered(room(b.assigned)))return 'Reader offline';
+ if(lockdown)return 'Lockdown'
+}
+function technicianStep(b,dt){
+ const unit=b?.assigned,w=b?.tech;
+ if(!unit||exitZone)return false;
+ if(time<w.escort?.ready&&w.hp&&!w.escort.moving)return false;
+ if(unit.done||w.escort?.moving||!techAt(w,unit)||conductReport().violations){
+  b.assigned=null;
+  if(!unit.done){
+   branchEvent('Technician unavailable',unit,gold);
+   notice='TECH LOST   /   FINISH '+unit.id+' IN PERSON';ttl=2
+  }
+  return false
+ }
+ if(!fuse)return false;
+ const fault=techFault(b);
+ if(!!fault!==!!b.interrupted){
+  b.interrupted=!!fault;
+  branchEvent(fault?'Tech link interrupted':'Tech link restored',unit,fault?gold:teal)
+ }
+ if(fault){b.work=0;return false}
+ b.work+=dt;
+ if(b.work<4-1e-8)return false;
+ b.used='WORKSHOP   /   TECHNICIAN '+unit.id;
+ branchEvent('Technician confirmed '+unit.id,unit);
+ held=0;channel=null;
+ finishObjective(unit,true);return true
+}
 function startBranch(){
  if(op===0)stats.branch=paperFile();
  if(op===2)stats.branch={at:clipboard,action:'FORWARD PACKET',seconds:2.4,events:[],
   home:{...entryPoint(entryIndex),id:'X',done:true}};
  if(op===3)stats.branch={at:security.desk,action:'STAND DOWN',seconds:3,events:[]};
- if(op===1)stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]}
+ if(op===1){
+  stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]};
+  staffWorkshop(stats.branch)
+ }
 }
 function branchEvent(title,at,color=teal){
  const events=stats.branch.events;
@@ -4267,7 +4328,13 @@ function branchHint(){
  if(op===3)return branchFault()||recallAuthority()+'  /  Broadcast from Security';
  if(op===0)return paperHint(b);
  if(op===1){
+  if(b.assigned){
+   const id=b.assigned.id,fault=techFault(b);
+   if(fault)return fault+'  /  Restore link or finish '+id+' locally';
+   return 'Technician at '+id+(fuse?'   /   '+Math.floor(b.work*25)+'%':'   /   Finish the other reader first')
+  }
   if(!fuse){
+   if(b.tech?.escort&&b.tech.hp)return 'Sync halfway and use the wheel to assign the technician beside that unit';
    if(!targets.some(t=>t.synced)){
     const feeds=targets.map(t=>t.id+' '+circuits[room(t)].panel.code).join('  ·  ');
     return 'Silence first alert at breaker   /   '+feeds
@@ -4283,7 +4350,7 @@ function branchHint(){
 function branchBrief(end){
  const text=[
   'Take the case, bring Vale and the Dispatch order to X, or follow the evidence leads on your map.',
-  'Sync one unit halfway, then disarm the other. Finish at powered Security with its card or tools.',
+  'Sync halfway. Assign the Workshop electrician there, or use a Security card or tools for a remote finish.',
   'After 5 s, take the packet to Dispatch with a Terminal or Security card. Leaving breaks the voice trace.',
   'Restrain the supervisor and broadcast at Security. A duty roster and Security card can convince fewer guards.'
  ][op];
@@ -4325,8 +4392,8 @@ function branchMarker(z,x0,y0,clip,markers){
  })
 }
 function nearTask(){
- if(using?.target?.paperTask)return paperOptions().find(t=>t===using.target);
- return standardTask()||paperOptions()[0]
+ if(using?.target?.fieldTask)return fieldOptions().find(t=>t===using.target);
+ return standardTask()||fieldOptions()[0]
 }
 function standardTask(){
  const main=!exitZone&&manifest?.carrying?null:activeTargets().find(inRange);
@@ -4352,7 +4419,9 @@ function chargeGoal(){
  const site=next.id+'  ·  '+rooms[layoutPlan.zones[targets.indexOf(next)]][4];
  if(!fuse)return (failure?'00:00   /   ':'Planned first   /   ')+site;
  const urgency=fuse<=5?'CRITICAL   ':fuse<=15?'HURRY   ':'';
- return urgency+clockText(Math.ceil(fuse))+'   /   '+site
+ const b=stats.branch;
+ const tech=b?.assigned===live?'   ·   Tech '+(techFault(b)?'offline':Math.floor(b.work*25)+'%'):'';
+ return urgency+clockText(Math.ceil(fuse))+'   /   '+site+tech
 }
 function missionGoal(){
  if(exitZone){
@@ -4440,7 +4509,11 @@ function tickOps(dt){
   }
  }
  // Resolve a timeout before a terminal can credit an extension on that tick.
- if(op===1)jobStep(dt);
+ if(op===1){
+  jobStep(dt);
+  // The single countdown above always wins a same-tick timeout.
+  if(technicianStep(stats.branch,dt))return false
+ }
  if(linkTime>0&&!exitZone){
   const b=stats.branch,local=dist(p,targets[0])<=205&&room(p)===room(targets[0]);
   const remote=b?.forward&&!branchFault();
@@ -4476,7 +4549,7 @@ function tickOps(dt){
  let t=nearTask();
  if(t!==channel){held=0;channel=t}
  if(!t||!keys.KeyF||using&&using.target!==t||keys.Tab||reload||swap||fire||p.action||cool>0){held=0;return false}
- const alternate=t===stats.branch||t.paperTask;
+ const alternate=t===stats.branch||t.fieldTask;
  const unit=op===1&&!alternate&&t!==job&&t!==exitZone;
  if(unit&&!held){
   t.resuming=!!t.synced;
@@ -4503,7 +4576,7 @@ function tickOps(dt){
   branchEvent('Freight extraction',t);
   if(trial)trial.exit=entryNames[t.index]
  }
- if(t.paperTask){
+ if(t.fieldTask){
   play('reader',.23,t.at);t.finish();return false
  }
  if(alternate&&op===3){startRecall(t);return false}
@@ -4529,7 +4602,10 @@ function tickOps(dt){
   branchEvent('Remote '+t.id,p);
   play('reader',.22,p)
  }
- if(unit||alternate&&op===1){
+ return finishObjective(t,unit||alternate&&op===1)
+}
+function finishObjective(t,isUnit){
+ if(isUnit){
   t.safeAt=time;
   if(stats.pair){
    stats.pair.safe.push(t.id);
@@ -6419,7 +6495,7 @@ function interactionList(expanded=false){
  }
  const task=standardTask(),desk=atConsole(),d=near;
  if(task)add('task',task,task===stats.branch?'Alternate route':task===job?'Optional objective':'Objective','',handoffPrompt(task));
- for(const t of paperOptions())add('task',t,paperTitle(t),'',t.action);
+ for(const t of fieldOptions())add('task',t,t.title||paperTitle(t),'',t.action);
  if(canFree(hostage))add('freeHostage',hostage,'Hostage','Cut ties');
  if(desk){
   add('cut',consoleDesk,'Security','Cut CCTV, radio & locks');
@@ -6484,7 +6560,7 @@ function interactionList(expanded=false){
  // Keep door, guard, objective and medical actions in their own contexts.
  // A waiting follower can be recalled from inside the extraction zone.
  const atExit=task&&(task===exitZone||task.freight);
- const clerk=list.some(a=>a.target?.person?.civilian);
+ const clerk=list.some(a=>a.target?.person?.civilian)||op===1&&stats.branch?.tech?.escort;
  if((atExit||clerk||!list.length&&!near)&&!checkingMag()&&!keys.ShiftLeft){
   const w=commandTarget();
   if(w&&(!atExit||w.escort&&!w.escort.moving)){
@@ -6528,7 +6604,7 @@ try{
 let pendingUse=null;
 function contextOf(list){
  if(training)return 'range';
- if(list[0]?.target?.paperTask)return 'evidence.'+list[0].target.key;
+ if(list[0]?.target?.fieldTask)return 'evidence.'+list[0].target.key;
  if(list[0]?.id==='listenGrille'||list[0]?.id==='tapGrille')return 'grille';
  if(list[0]?.target?.cart)return 'worktop';
  if(list[0]?.id==='scan')return 'reader';
@@ -6544,7 +6620,7 @@ function contextOf(list){
   default:return 'kit'
  }
 }
-function actionPreference(a){return a.target?.paperTask?'proof.'+a.target.key:a.id}
+function actionPreference(a){return a.target?.fieldTask?'proof.'+a.target.key:a.id}
 function preferred(list){
  const id=preferences.get(contextOf(list));
  return list.find(a=>actionPreference(a)===id)||list[0]
@@ -12033,6 +12109,7 @@ function commandTarget(){
  return best
 }
 function workerStatus(w){
+ if(w.electrician&&!w.escort&&!w.command&&time>=w.panicUntil)return 'Electrician';
  if(time<w.missedUntil)return 'Not heard';
  if(w.escort)return (w.hostage?'Hostage / ':'')+(w.escort.moving?'Following':'Waiting');
  if(w.task==='restrained')return 'Restrained';

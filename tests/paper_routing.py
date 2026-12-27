@@ -26,7 +26,7 @@ with sync_playwright() as runner:
       }
       function use(dt){keys.KeyF=true;time+=dt;const out=tickOps(dt);keys.KeyF=false;return out}
       let b=start(),m=manifest;
-      stand(b.customs);check(!paperOptions().length,'no card');p.badges.add('Freight');
+      stand(b.customs);check(!fieldOptions().length,'no card');p.badges.add('Freight');
       const sheet=JSON.stringify(m.sheet),stops=JSON.stringify(m.stops);
       take('divert',2.4);
       check(m.redirect&&m.copy.destination===rooms[room(m.redirect)][4],'no reroute');

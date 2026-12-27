@@ -10,13 +10,17 @@ with sync_playwright() as runner:
     page.add_init_script("window.requestAnimationFrame=()=>0")
     page.route('http://localhost/', lambda route: route.fulfill(path=GAME))
     page.goto('http://localhost/', timeout=120000)
-    for seed, fingerprint in [(68067, 847734816), (65007, 931157677), (68002, 1849757024)]:
+    # Step 155 adds one Workshop electrician to the initial roster.
+    # Keep the original Step 140 hashes for all other actors and the map.
+    for seed, fingerprint, roster in [(68067, 847734816, 3113189022),
+                                       (65007, 931157677, 2323692971),
+                                       (68002, 1849757024, 2460654290)]:
         # Back away from a moving door. On Staff Room first, try the blue job
         # before either charge, with the same entry, guards and equipment.
         plan = 'direct' if seed == 68067 else 'assignment'
         run = page.evaluate(DRIVER, dict(operation=1, plan=plan, hz=30,
                                          pairSeed=seed, firstCharge=0, recover=True))
-        assert run['fingerprint'] == fingerprint
+        assert run['legacyRoster'] == fingerprint and run['fingerprint'] == roster
         safe = page.evaluate("stats.pair.safe.join('')")
         print(seed, plan, run['task'], run['completed'], run['backsteps'], safe,
               run['outcome'], run['time'], run['leg'], flush=True)
