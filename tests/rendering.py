@@ -187,10 +187,14 @@ if __name__ == '__main__':
     parser.add_argument('--compare', type=Path, required=True)
     parser.add_argument('--runs', type=int, default=0, help='Timed pairs before pixel checks')
     parser.add_argument('--frames', type=int, default=30)
+    parser.add_argument('--timing-only', action='store_true',
+                        help='Compare simulation state and frame times across deliberate art changes')
     parser.add_argument('--browser')
     parser.add_argument('--require-hardware', action='store_true')
     parser.add_argument('--require-worker', action='store_true')
     args = parser.parse_args()
+    if args.timing_only and not args.runs:
+        parser.error('--timing-only needs at least one run')
     if args.runs < 0 or args.frames < 1:
         parser.error('Use nonnegative runs and a positive frame count')
     with sync_playwright() as runner:
@@ -204,8 +208,9 @@ if __name__ == '__main__':
             assert pages[1].evaluate("!!map.getContext('bitmaprenderer')"), 'Worker fallback used'
         if args.runs:
             measure(pages, args.runs, args.frames)
-        ground(pages)
-        verify(pages)
-        edges(pages)
-        annexes(pages)
+        if not args.timing_only:
+            ground(pages)
+            verify(pages)
+            edges(pages)
+            annexes(pages)
         browser.close()

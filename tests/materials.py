@@ -1,7 +1,7 @@
 """Check the deferred and offline ground painters and reusable case finishes."""
 from shutil import which
 from playwright.sync_api import sync_playwright
-from rendering import GAME, ground
+from rendering import GAME, ground, verify, edges, annexes
 
 with sync_playwright() as runner:
     browser = runner.chromium.launch(executable_path=which('chromium'))
@@ -41,6 +41,9 @@ with sync_playwright() as runner:
           if(finish.size!==3)throw Error('missing interior surface')
         }""")
         pages.append(page)
-    assert not errors, errors
     ground(pages)
+    verify(pages)
+    edges(pages)
+    annexes(pages)
+    assert not errors, errors
     browser.close()

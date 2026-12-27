@@ -6,13 +6,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 6, Production quality overhaul
+**Active phase** — Phase 7, Tactical depth
 
 **Deployed** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) shipped Step 95's route, door and display timing tools. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52086050926) succeeded at `780d0fa`.
 
-**In review** — [PR #102](https://github.com/0-ev3n0dd/night-shift/pull/102) · Steps 96–104 include [characters and gear](docs/step100.md), materials, lighting, effects, HUD and menus on `feature/phase6-character-rig`.
+**In review** — [PR #102](https://github.com/0-ev3n0dd/night-shift/pull/102) · Steps 96–105 include [characters and gear](docs/step100.md), materials, lighting, effects, menus and [performance validation](docs/step105.md) on `feature/phase6-character-rig`.
 
-**Resume here** — Step 105, check visual consistency and measure performance against the deployed game.
+**Resume here** — Step 106, integrate electronic locks, keycards and access permissions with existing routes, power and Interact.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -27,8 +27,8 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–95 deployed, hardware and human validation open |
-| 6. Production quality overhaul | Active | Character art and movement, environment, effects and interface | Steps 96–104 in review |
-| 7. Tactical depth | Planned | Access, barricades, coordination, infiltration and planning | Pending |
+| 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
+| 7. Tactical depth | Active | Access, barricades, coordination, infiltration and planning | Pending |
 | 8. Game progression | Planned | Persistent operators, economy and campaign consequences | Pending |
 | 9. Content expansion | Planned | Environments, factions, arsenals and operations | Pending |
 | 10. Release preparation | Planned | Balance, accessibility, saves, performance and distribution | Pending |
@@ -334,15 +334,15 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 102. Lighting, shadows and atmospheric effects
 - [x] 103. Ballistic impacts, destruction and particle effects
 - [x] 104. UI, menus and HUD redesign
-- [ ] 105. Visual consistency and performance validation
+- [x] 105. Visual consistency and performance validation
 
 ## Phase 7 — Tactical depth
 
-- [ ] Electronic locks, keycards and access permissions
-- [ ] Movable furniture and improvised barricades
-- [ ] Advanced enemy coordination and tactical adaptation
-- [ ] Expanded stealth and infiltration methods
-- [ ] More dynamic mission planning and intelligence
+- [ ] 106. Electronic locks, keycards and access permissions
+- [ ] 107. Movable furniture and improvised barricades
+- [ ] 108. Advanced enemy coordination and tactical adaptation
+- [ ] 109. Expanded stealth and infiltration methods
+- [ ] 110. More dynamic mission planning and intelligence
 
 ## Phase 8 — Game progression
 
@@ -574,5 +574,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase6-character-rig` | Phase 6, Step 102 — Lighting, shadows and atmospheric effects | Verified beam falloff, three-light overlap, moving shadows, smoke, outages, ambient changes, night vision and stealth. Two cached beam images require about 0.42 MiB. Recheck frame costs under load in Step 105. Next is Step 103. |
 | `feature/phase6-character-rig` | Phase 6, Step 103 — Ballistic impacts, destruction and particle effects | Verified material scatter, hinge-relative scars, cover destruction, ricochets and tracer timing. Tested the 512-particle transient cap separately from persistent physical fragments. Updated the ammo keyboard check for the new uniform row. Next is Step 104. |
 | `feature/phase6-character-rig` | Phase 6, Step 104 — UI, menus and HUD redesign | Checked menu mouse and keyboard selection at three aspect ratios, all mission previews, HUD, bindings, controls, orders, map, kit and integration. Reviewed the menu, deployment briefing and combat HUD in Chromium. Next is Step 105. |
+| `feature/phase6-character-rig` | Phase 6, Step 105 — Visual consistency and performance validation | Matched the full floor and 42 frames between worker and fallback. Compared 16 paired runs against Step 95. Night vision median gaps rose by 2.45 ms and p95 increased in all four scenes. See [measurements](docs/step105.md). Hardware and human route checks remain open. Next is Step 106. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
