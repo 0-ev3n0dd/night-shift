@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 86 — Tactical map and security feed frame pacing
+**Current milestone** — Phase 5C, Step 87 — Facility overview and room-level navigation
 
 **Deployed** — [PR #98](https://github.com/0-ev3n0dd/night-shift/pull/98) shipped the Step 85 guard response and matched playtest changes. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52043135978) succeeded at `73ef460`. Hardware and human checks remain open.
 
-**In review** — `feature/step86-frame-pacing` avoids rendering a hidden world behind the tactical displays. [Step 86](docs/step86.md) compares frames and simulation state across both views and the return to combat.
+**In review** — `feature/step86-frame-pacing` avoids rendering a hidden world behind the tactical displays. [Step 86](docs/step86.md) compares frames and simulation state across both views and the return to combat. [Step 87](docs/step87.md) separates facility names from room, circuit and duct detail.
 
-**Resume here** — Step 87 · Facility overview and room-level navigation. Separate building names from fine room detail and keep known objectives legible at fit and zoom. Continue with Step 88 for deployment and map control clarity. Keep the [hardware and human validation](docs/step85-followup.md) open separately.
+**Resume here** — Step 88 · Deployment and map control clarity. Verify entry and exit markers, input hints and small displays. Keep the [hardware and human validation](docs/step85-followup.md) open separately.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -161,8 +161,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 84. Phase 5C repeated combat and release assessment (deployed, hardware validation open).
 85. Phase 5C hardware and human playtest validation (deployed, accelerated and human runs open).
 86. Phase 5C tactical map and security feed frame pacing (in review).
-87. Phase 5C facility overview and room-level navigation (next).
-88. Phase 5C deployment and map control clarity (planned).
+87. Phase 5C facility overview and room-level navigation (in review).
+88. Phase 5C deployment and map control clarity (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -292,6 +292,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] [Exercise audio-enabled sessions](docs/step70.md), replay scaling, real Web Audio suspension and replacement, and a 30-minute simulated range session. Include optional first-minute and later timings in local reports.
 - [x] Keep bounded slow-frame context in opt-in playtest reports. Compare the first active minute with later play.
 - [x] Skip hidden world rendering on the live tactical map and CCTV while keeping simulation and fades active.
+- [x] Separate the facility overview from zoomed room and circuit detail. Keep stale case locations private.
 - [ ] Verify pacing on a hardware-accelerated desktop and investigate long-session spikes.
 
 ## Work across every phase
@@ -484,5 +485,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/step85-first-combat` | Phase 5C, Step 85 — First combat and matched playtests (partial) | [Control and follow-up](docs/step85-followup.md) isolate night vision cost and cut post sight checks from 87,546 to 9,795. All 608 posts, 208 withdrawal results, 5,740 worker checks, 28 cover searches and 13 routes matched. Added comparison safeguards for kit, cameras and doors. In review. Accelerated comparison and human feedback remain open. |
 | [#98](https://github.com/0-ev3n0dd/night-shift/pull/98) / `73ef460` | Phase 5C, Step 85 follow-up released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52043135978) succeeded. Game and launcher Git blobs matched the tested release. The Cloud proxy returned HTTP 403 on the public URL. The numbered roadmap ended at 85. Steps 86–88 continue Phase 5C pacing and navigation while physical GPU and human checks remain open. |
 | `feature/step86-frame-pacing` | Phase 5C, Step 86 — Tactical map and security feed frame pacing | [Two software pairs](docs/step86.md) showed map and CCTV median intervals near 17 ms. Map interior, camera tiles, simulation states and the return to combat matched. A solid background replaces the faint world behind the borders. In review. Step 87 addresses map readability. |
+| `feature/step86-frame-pacing` | Phase 5C, Step 87 — Facility overview and room-level navigation | [Map checks](docs/step87.md) found 19 building labels and all 98 rooms at four sizes. Stale intel stayed private. Human route review remains open. Branch only. Next is deployment and map control clarity. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

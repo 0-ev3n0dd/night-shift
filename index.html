@@ -13827,6 +13827,54 @@ function mapBearings(markers){
  for(const t of markers)pin(t,t.id,t===exitZone?teal:'#ff9563');
  if(job&&!job.done&&!job.expired)pin(job,'+',jobInk)
 }
+// The overview uses one name per building. Rooms and their circuit
+// numbers come into focus together when the map has enough space.
+const facilityNames=['WEST TERMINAL','CUSTOMS','WAREHOUSE B','EAST POWER','RAIL DEPOT',
+ 'FABRICATION','GATE 01','GATE 02','GATE 03','DOCK POWER',...districts.map(d=>d.title)];
+function facilityAt(x,y){
+ return footprints.findIndex(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)
+}
+function mapFacilities(z,layout,markers,assignment,visible,inside){
+ const size=max(10,min(14,z*152)),half=size*.72;
+ const slots=[];
+ const reserve=(x,y,w,h=w)=>slots.push({x:x*z,y:y*z,w,h});
+ for(const g of entries){
+  const {dx,dy}=entryNormal(g);
+  reserve(g.x+dx*78,g.y+dy*78,layout?layout.radius*1.5:12)
+ }
+ if(!layout){
+  reserve(p.x,p.y,15);
+  if(manifest&&!manifest.fix&&!manifest.copy&&!transferDesk.ruined)reserve(clipboard.x,clipboard.y,10)
+ }
+ if(layoutPlan.holding!=null&&(layout||hostage?.task==='captive')){
+  const at=layout?point(...sitePool[layoutPlan.holding]):hostage;
+  reserve(at.x,at.y,9)
+ }
+ for(const t of markers)reserve(t.x,t.y,15);
+ if(assignment)reserve(job.x,job.y,12);
+ if(layoutPlan.exit!==null){
+  const at=entryPoint(layoutPlan.exit);
+  reserve(at.x,at.y,9)
+ }
+ for(const [i,[x,y,X,Y]] of footprints.entries()){
+  if(!visible(x,y,X,Y,32))continue;
+  const text=facilityNames[i],w=size*.315*text.length+5;
+  const u=(x+X)*z*.5,v=y*z-half-3;
+  const main=markers.find(t=>facilityAt(t.x,t.y)===i);
+  const secondary=assignment&&facilityAt(job.x,job.y)===i;
+  const color=main?(main.done?teal:'#ff9966'):secondary?jobInk:i===3||i===9?gold:'#c7dfe9';
+  // Shift signs off entry badges. Never move a door or objective to make room.
+  const shift=min((X-x)*z*.32,w*.83);
+  for(const [a,b] of [[u,v],[u-shift,v],[u+shift,v],[u,v-4],[u,Y*z+half+3],[u,Y*z+half+7],[u,(y+Y)*z*.5],
+   [x*z-w-3,(y+Y)*z*.5],[X*z+w+3,(y+Y)*z*.5]]){
+   if(!inside(a,b,w,half)||
+    slots.some(t=>Math.abs(t.x-a)<t.w+w+1&&Math.abs(t.y-b)<t.h+half+1))continue;
+   slots.push({x:a,y:b,w,h:half});
+   box((a-w)/z,(b-half)/z,2*w/z,2*half/z,'#081822ed');
+   label(text,a/z,b/z,size/z,color);break
+  }
+ }
+}
 function floorPlan(print=false,layout=null){
  c.save();if(!layout)box(0,0,W,H,print?'#09131b':'#061019');
  let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+(print?8:-8);
@@ -13852,23 +13900,35 @@ function floorPlan(print=false,layout=null){
   }
  }
  c.save();
+ const clip=!print&&mapBox(layout);
  if(!print){
-  const clip=mapBox(layout);
   c.beginPath();c.rect(clip.x,clip.y,clip.w,clip.h);c.clip();
   const view=mapView(clip);x0=view.x;y0=view.y;z=view.z;
   f=max(f,min(14,z*58))
  }
- const detail=print||z>=.118;
+ const detail=print||atlas&&(z>=.118||atlas.scale===5);
+ const inside=(x,y,w,h)=>print||x0+x-w>=clip.x&&x0+x+w<=clip.x+clip.w&&
+  y0+y-h>=clip.y&&y0+y+h<=clip.y+clip.h;
+ const markersOnMap=layout||print?targets:missionMarkers();
+ const assignment=!print&&job&&!job.done&&!job.expired;
+ const marked=print?[]:markersOnMap.map(t=>room(t));
+ const here=!layout&&!print?room(p):-1;
+ const visible=(x,y,X,Y,pad=2)=>print||!atlas||x0+X*z>=clip.x-pad&&x0+x*z<=clip.x+clip.w+pad&&
+  y0+Y*z>=clip.y-pad&&y0+y*z<=clip.y+clip.h+pad;
  c.translate(x0,y0);c.scale(z,z);
- box(0,0,MW,MH,'#14242f');
- for(let i=0;i<=MW;i+=100)box(i,0,1,MH,'#ffffff12');
- for(let i=0;i<=MH;i+=100)box(0,i,MW,1,'#ffffff12');
- for(let [i,[x,y,X,Y,title]] of rooms.entries()){
-  box(x,y,X-x,Y-y,banks.some(([house])=>house===i)?'#58482f':[5,9,12].includes(i)?'#2a494d':!layout&&i===sector(p.x,p.y)?'#295264':'#243746')
+ box(0,0,MW,MH,print?'#14242f':'#10212d');
+ const grid=detail?100:400,stroke=print?1:1/z,ink=print?'#ffffff12':detail?'#8fb6c30c':'#8fb6c315';
+ for(let i=0;i<=MW;i+=grid)if(visible(i,0,i,MH))box(i,0,stroke,MH,ink);
+ for(let i=0;i<=MH;i+=grid)if(visible(0,i,MW,i))box(0,i,MW,stroke,ink);
+ for(let [i,[x,y,X,Y]] of rooms.entries()){
+  if(!visible(x,y,X,Y))continue;
+  const color=marked.includes(i)?'#674235':assignment&&job.zone===i?'#245572':
+   banks.some(([house])=>house===i)?'#58482f':here===i?'#295f60':[5,9,12].includes(i)?'#2a494d':'#243746';
+  box(x,y,X-x,Y-y,color)
  }
  if(!layout&&!print)rainMap(time);
  for(let a of props){
-  if(!layout&&!print&&a.panel&&a.ruined)continue;
+  if(!layout&&!print&&a.panel&&a.ruined||!visible(a.x,a.y,a.x+a.w,a.y+a.h))continue;
   let wall=a.type==='wall';
   box(a.x,a.y,a.w,a.h,wall?'#adc2ca':'#101f2b');
   if(!wall)box(a.x+4,a.y+4,a.w-8,a.h-8,'#405461')
@@ -13876,7 +13936,7 @@ function floorPlan(print=false,layout=null){
  if(!layout&&!print)truckMap(traffic?.truck);
  for(let d of doors){
   
-  if(!layout&&!print&&d.ruined)continue;
+  if(!layout&&!print&&d.ruined||!visible(d.hx-92,d.hy-92,d.hx+92,d.hy+92))continue;
   if(!layout&&!print&&d.turn){
    local(d.hx,d.hy,d.angle,()=>box(0,-6,90,12,'#8da7b2'))
   }else box(d.x,d.y,d.w,d.h,'#e7e0ce')
@@ -13888,26 +13948,34 @@ function floorPlan(print=false,layout=null){
    label(id,g.x,g.y,11/z,powered(room(g))?'#94efff':'#c5a586')
   }
  }
- const markersOnMap=layout||print?targets:missionMarkers();
  if(dossier)orderMap(dossier,z);
- if(!detail)for(const {title,bounds:[x,y,X]} of districts){
-  label(title,(x+X)/2-(title==='DISTRIBUTION'?205:0),y-115,f/z,'#9ab9c6')
- }
- for(let [x,y,X,Y,name] of rooms){
+ if(!detail)mapFacilities(z,layout,markersOnMap,assignment,visible,inside);
+ if(detail)for(let [zone,[x,y,X,Y,name]] of rooms.entries()){
+  if(!visible(x,y,X,Y,24))continue;
   let a=(x+X)/2,b=(y+Y)/2;
-  const zone=sector(a,b);
-  if(!print&&(markersOnMap.some(t=>room(t)===zone)||job?.zone===zone&&!job.done&&!job.expired||layoutPlan.holding===zone||dossier?.copy?.destination===name))b=Y-90;
+  // Keep text on the emptier side of a pin, with the power code on
+  // the outside. Both labels should pan away as whole words.
+  const pin=!print&&(markersOnMap.find(t=>room(t)===zone)||
+   assignment&&job.zone===zone&&job||
+   layoutPlan.holding===zone&&(layout?point(...sitePool[zone]):hostage?.task==='captive'&&hostage)||
+   dossier?.copy?.destination===name&&dossier.copy.path.at(-1));
+  const side=pin&&pin.y>b?-1:1;
+  if(pin)b=side>0?Y-69:y+69;
   local(a,b,X-x===200?-PI/2:0,()=>{
    let scale=min(f/z,(max(Y-y,X-x)-46)/(.65*name.length));
    const bank=banks.find(([house])=>house===zone);
    const feed=circuits[zone]?.panel;
    if(X-x!==200)scale=min(scale,(X-x-27)/(.62*name.length));
    let w=scale*.64*name.length+20;
+   const vertical=X-x===200;
+   if(!inside(a*z,b*z,(vertical?scale*.75:w/2)*z,(vertical?w/2:scale*.75)*z))return;
    box(-w/2,-scale*.75,w,1.5*scale,'#0d202cf5');label(name,0,0,scale,bank?gold:white);
-   if(!layout&&!print&&feed&&detail){
-    const size=f/z,offset=(b>Y-110?-1:1)*(scale*.83+size*.55);
+   if(!layout&&!print&&feed){
+    const size=f/z,offset=side*(scale*.83+size*.55);
     const text=bank?'ϟ '+bank[3]+'1–'+bank[3]+bank[4].length:feed.code;
     const width=size*(bank?4.7:1.6);
+    if(!inside((a+(vertical?offset:0))*z,(b+(vertical?0:offset))*z,
+     (vertical?size*.55:width/2)*z,(vertical?width/2:size*.55)*z))return;
     box(-width/2,offset-size*.55,width,size*1.1,'#09141c');
     label(text,0,offset,size*.91,powered(zone)?gold:'#ff7658')
    }
@@ -13916,6 +13984,10 @@ function floorPlan(print=false,layout=null){
  for(let [i,g] of entries.entries()){
   let {dx,dy}=entryNormal(g);
   let a=g.x+dx*78,b=g.y+dy*78,r=1.02*f/z;
+  // An exit shares an approach with one numbered entry. During the
+  // mission the actual exit marker has priority if the badges overlap.
+  if(!layout&&!print&&(layoutPlan.exit??(exitZone?entryIndex:-1))===i&&
+    dist(entryPoint(i),g)*z-78*z<1.2*f+(exitZone?1.42*f:7))continue;
   if(layout){
    let active=i===entryIndex,hover=i===hoverEntry;
    let col=active?mint:hover?white:gold;
@@ -13936,7 +14008,7 @@ function floorPlan(print=false,layout=null){
   label(String(i+1),a,b,r*1.06,'#10202a','center','Arial')
  }
  if(!print){
- securityMap(layoutPlan,max(30,4.5/z),!layout);
+ securityMap(layoutPlan,min(7/z,max(30,4.5/z)),!layout);
  for(let t of markersOnMap)local(t.x,t.y,0,()=>{
  let a=f/z,color=t===exitZone||t.done?mint:'#ff9563';
  if(t.moving){
