@@ -3555,8 +3555,22 @@ function drawClipboard(){
   }
  })
 }
+// Vale saw a destination on the original paperwork. That hint cannot
+// award the intel objective, pair the live tag or reveal a courier path.
+function valeLead(){
+ const m=manifest;
+ if(!m||m.copy||m.fix||!m.sheet.path.length)
+  return tagAlarm?'VALE   /   RUNNING SETS THE TAG OFF FASTER':'VALE   /   I’LL FOLLOW YOU';
+ const {destination,earliest,path}=m.sheet;
+ m.tip={destination,earliest,at:pos(path.at(-1))};
+ return 'VALE   /   I SAW '+destination+' ON THE SLIP'
+}
 function orderMap(m,z){
  if(!m.copy){
+  if(m.tip)local(m.tip.at.x,m.tip.at.y,0,()=>{
+   c.scale(1/z,1/z);
+   oval(0,0,10,10,'#120f0c');label('?',0,0,15,rescueColor)
+  });
   if(!transferDesk.ruined)local(clipboard.x,clipboard.y,0,()=>{
    c.scale(1/z,1/z);
    box(-8,-10,16,20,'#101827');box(-6,-8,12,16,orderInk);
@@ -4263,19 +4277,22 @@ function drawDevices(){
  })
 }
 function markers(){
+ const waiting=hostage?.hp&&hostage.escort&&!hostage.escort.moving;
  let list=missionMarkers();
+ // Only an escorted witness can raise an off-screen call for help.
+ if(guide&&waiting&&dist(p,hostage)>96)list=[...list,hostage];
  for(let t of list){
  let dx=t.x-p.x,dy=t.y-p.y,x=(cos(p.a)*dx+sin(p.a)*dy)*scaleView(),y=(cos(p.a)*dy-sin(p.a)*dx)*scaleView()*pitch();
  x+=panX;y+=panY;
  let k=min(1,W*.44/(Math.abs(x)||1),(y<0?H*.47:H*.14)/(Math.abs(y)||1));
  if(!guide||inRange(t)||linkTime&&!exitZone&&dist(p,t)<=205)continue;
- let color=t===exitZone||t.done?teal:gold;
+ let color=t===hostage?rescueColor:t===exitZone||t.done?teal:gold;
  // Keep the physical case and its latch visible beneath the marker.
- const raised=op===0&&k===1&&t!==exitZone&&(!manifest?.moved||manifest.fix&&!manifest.fix.moving);
+ const raised=t!==hostage&&op===0&&k===1&&t!==exitZone&&(!manifest?.moved||manifest.fix&&!manifest.fix.moving);
  local(W/2+x*k,raised?max(24,H*.69+y*k-50):H*.69+y*k,0,()=>{
  if(k<1)local(0,0,atan2(y,x),()=>{line(18,-5,23,0,color,2);line(18,5,23,0,color,2)});
  local(0,0,PI/4,()=>{box(-10,-10,20,20,color);box(-8,-8,16,16,'#07121a')});
- label(t.id,0,0,12,color);
+ label(t===hostage?'H':t.id,0,0,12,color);
  if(dist(p,t)>100){box(-21,17,42,16,'#04101bcc');label(Math.round(dist(p,t)/unitsPerMetre)+' m',0,25,11,white)}
  })
  }
@@ -5488,7 +5505,7 @@ function interactionList(expanded=false){
   return list
  }
  const task=nearTask(),desk=atConsole(),d=near;
- if(task)add('task',task,task===job?'Optional objective':'Objective','',task.action);
+ if(task)add('task',task,task===job?'Optional objective':'Objective','',handoffPrompt(task));
  if(canFree(hostage))add('freeHostage',hostage,'Hostage','Cut ties');
  if(desk){
   add('cut',consoleDesk,'Security','Cut CCTV, radio & locks');
@@ -11308,11 +11325,18 @@ function escortStep(w,dt){
 }
 // Only escorted workers physically inside the active X leave the simulation.
 // Keep rescue optional and never count a waiting or fallen worker.
+function readyAtExit(w){
+ return !!(exitZone&&w.hp&&w.escort?.moving&&time>=w.escort.ready&&dist(w,exitZone)<85&&clearView(w,exitZone))
+}
+function handoffPrompt(t){
+ if(t!==exitZone||!hostage?.hp||!hostage.escort)return t.action;
+ return readyAtExit(hostage)?'EXTRACT WITH VALE':'LEAVE VALE BEHIND'
+}
 function evacuateWorkers(){
  if(!exitZone||!inRange(exitZone))return;
  for(let i=civilians.length-1;i>=0;i--){
   const w=civilians[i];
-  if(!w.hp||!w.escort?.moving||time<w.escort.ready||dist(w,exitZone)>=85||!clearView(w,exitZone))continue;
+  if(!readyAtExit(w))continue;
   civilians.splice(i,1);
   if(w.hostage){w.safe=true;w.escort=null}
   else evacuated++;
@@ -11593,7 +11617,7 @@ function cuffStep(dt){
  if(a.freeing){
   p.action=null;play('snap',.19,e);
   escortOrder(e,true);
-  notice='TIES CUT';ttl=1.1;
+  notice=valeLead();ttl=3.3;
   return
  }
  if(e.civilian){
@@ -16135,8 +16159,12 @@ function floorPlan(print=false,layout=null){
   const top=print?y0-28:y0-64;
   const heading=width-42;
   if(print)label('DOCK 09   /   FREIGHT TERMINAL',x0,top,min(14,width/54),white,'left','Arial');
-  else mapText(objective(),edge,top,sz,dossier?.copy?heading*.51:heading,white,'left','Arial');
+  else mapText(objective(),edge,top,sz,dossier?.copy||dossier?.tip?heading*.51:heading,white,'left','Arial');
   if(dossier?.copy)mapText(orderCaption(dossier.copy),W-edge-42,top,max(10,sz-2),heading*.46,orderInk,'right');
+  else if(dossier?.tip){
+   const tip=dossier.tip;
+   mapText('VALE   /   '+tip.destination+' ?   FROM '+clockText(Math.ceil(tip.earliest)),W-edge-42,top,max(10,sz-2),heading*.46,rescueColor,'right')
+  }
   label('N ↑',W-edge,top,f*1.1,gold,'right');
   if(!print&&job){
    const note=job.done?'COMPLETE':job.expired?'EXPIRED':job.started?jobStatus():rooms[job.zone][4];
@@ -16311,7 +16339,7 @@ function floorPlan(print=false,layout=null){
   }
   if(hostage){
    const status=hostage.safe?'SAFE':!hostage.hp?'DOWN':hostage.task==='captive'?
-    rooms[hostage.zone][4]:hostage.escort?.moving?'FOLLOWING':'WAITING';
+    rooms[hostage.zone][4]:readyAtExit(hostage)?'AT EXIT':hostage.escort?.moving?'FOLLOWING':'WAITING';
    mapText('H  HOSTAGE  /  '+status,edge,H-48,statusSize,width*.33,hostage.safe?teal:rescueColor)
   }
   const radio=linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE';

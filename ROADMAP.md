@@ -12,9 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Phase 11 branch** — [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) · Steps 126–127 on `feature/phase11-paper-trail`. Step 125 remains deployed.
+**Phase 11 branch** — [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) · Steps 126–128 on `feature/phase11-paper-trail`. Step 125 remains deployed.
 
-**Resume here** — Step 128, connect the witness to the shipment and extraction.
+**Resume here** — Step 129, local pursuit from audible tag pulses.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -36,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | One complete Paper Trail run from briefing to debrief | Steps 126–127 in review |
+| 11. Vertical-slice production | Active | One complete Paper Trail run from briefing to debrief | Steps 126–128 in review |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -379,7 +379,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 
 - [x] 126. Operation briefing and shipment identity. Connect Vale, the evidence, the shift and the assigned exit to the rolled plan.
 - [x] 127. Physical custody. Show the same sealed case on site, in transit, during pickup and on the operator.
-- [ ] 128. Witness rescue. Let Vale provide a useful lead, signal when she needs help and give clear feedback on escort readiness.
+- [x] 128. Witness rescue. Let Vale provide a useful lead, signal when she needs help and give clear feedback on escort readiness.
 - [ ] 129. Tag pursuit and stealth. Use only audible polls to let individual guards follow a trail. Check power loss, the sleeve, masking and stale information.
 - [ ] 130. Environmental storytelling and extraction. Give pickup sites and exits recognizable in-world details, physical feedback and distinct sound cues.
 - [ ] 131. Debrief and replay. Show how the evidence moved, the fate of the witness and what the player earned. Connect to the replay.
@@ -620,5 +620,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase11-paper-trail` | Phase 11 planning | Start with the existing Paper Trail loop and keep direct, courier, witness and contract paths viable. Step 126 begins with the briefing. |
 | `feature/phase11-paper-trail` | Step 126 — Operation briefing and shipment identity | The [briefing](docs/step11/briefing.png) now prints the assigned rooms, earliest dispatch, seal and extraction in a freight document. Checked 36 plans and all four shifts with no random or live tracking changes. Order, menu, hostage, story, contract and moving case tests passed. |
 | `feature/phase11-paper-trail` | Step 127 — Physical custody | Added a matching sealed prop, reach and clip animation for standing and crouched recovery and courier carry. Chromium custody, moving objectives, missions, anatomy, models, sprint, webbing, uniforms, extraction and replay passed. Seven interrupted pickups left exactly one case. Checked two poses visually, corner occlusion still needs playtesting. |
+| `feature/phase11-paper-trail` | Step 128 — Witness rescue | Vale shares a planned destination marked ? on the map. A real order or tag fix takes precedence. The escort marker and extraction card reflect lost contact and actual departure eligibility. Witness, hostage, escorts, orders, optional intelligence and missions passed in Chromium. No new key or automatic rescue. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
