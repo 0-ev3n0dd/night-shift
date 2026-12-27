@@ -1,0 +1,51 @@
+pair,scenario,origin,entry,exit,plan,outcome,time,pickup,rank,hp,rescued,doorStops,markers,points,reportBytes,returnOverlapPct
+1,63019,ADMIN,West Transfer,Distribution,direct,won,70.37,9.47,A,100,0,0,5,283,8875,
+1,63019,ADMIN,West Transfer,Distribution,west,won,70.37,9.47,A,100,0,0,5,283,8875,100.0
+2,63002,CUSTOMS,Warehouse B,Export east,direct,won,74.8,17.87,A,100,0,1,6,301,9598,
+2,63002,CUSTOMS,West Transfer,Export east,west,won,83.27,26.93,A,96,0,0,6,334,9970,67.3
+3,63010,OUTBOUND,Distribution,West Transfer,direct,won,78.5,9.43,A,100,0,0,5,315,9629,
+3,63010,OUTBOUND,West Transfer,West Transfer,west,won,124.87,65.87,A,100,0,0,5,501,12851,88.9
+4,63009,BLENDING,Refinery,Distribution,direct,won,61.3,14.8,A,100,0,0,5,247,8560,
+4,63009,BLENDING,West Transfer,Distribution,west,won,99.03,52.47,A,100,0,1,5,398,11194,100.0
+5,63018,CONSOLIDATION,Export east,Security,direct,won,71.33,10.2,A,100,0,0,5,287,9276,
+5,63018,CONSOLIDATION,West Transfer,Security,west,won,128.43,69.2,A,100,0,0,5,515,13215,100.0
+6,63151,LOCKERS,Security,Distribution,direct,won,71.47,6.47,A,86,0,0,7,287,9092,
+6,63151,LOCKERS,Security,Distribution,power,won,99.4,32.47,A,100,0,0,5,399,10982,100.0
+7,63031,PARTS STORE,Receiving,Distribution,direct,won,58,8.2,A,100,0,0,5,233,8235,
+7,63031,PARTS STORE,Receiving,Distribution,power,won,72.37,19.7,A,100,0,0,5,291,9227,100.0
+8,63030,EAST POWER,Warehouse B,Distribution,direct,won,44.1,8.53,A,100,0,0,5,178,7325,
+8,63030,EAST POWER,Warehouse B,Distribution,power,won,79.73,41.2,A,100,0,0,5,320,9743,100.0
+9,63003,FABRICATION,Receiving,West Transfer,direct,won,40.67,12.97,A,96,0,0,6,164,7098,
+9,63003,FABRICATION,Receiving,West Transfer,power,won,42.1,15.73,A,100,0,0,5,170,7200,100.0
+10,63038,INTAKE,Security,Export east,direct,won,82.9,16.47,A,100,0,0,5,333,9998,
+10,63038,INTAKE,Security,Export east,power,won,98.43,30.83,A,100,0,1,6,395,11181,100.0
+11,63011,SORTING,Receiving,Export east,direct,won,70.27,6.63,A,100,0,1,6,282,9308,
+11,63011,SORTING,Receiving,Export east,late,lost,48,,,0,0,0,10,193,7588,
+12,63044,WAREHOUSE B,Warehouse B,West Transfer,direct,won,44.17,6.17,A,92,0,0,6,178,7246,
+12,63044,WAREHOUSE B,Warehouse B,West Transfer,late,won,152.43,118,A,100,0,0,5,611,14831,96.5
+13,63005,WEIGH IN,Distribution,Security,direct,won,66.73,12,A,100,0,1,6,268,9011,
+13,63005,WEIGH IN,Distribution,Security,late,won,178.57,127.93,A,100,0,0,5,716,16795,81.8
+14,63025,COLD DESK,Refinery,Distribution,direct,won,63.93,13.9,A,100,0,0,5,257,8710,
+14,63025,COLD DESK,Refinery,Distribution,late,won,186.53,129,A,100,0,0,5,748,17405,95.3
+15,63016,CHECKPOINT,Export east,Security,direct,won,64.57,9.67,S,100,0,0,3,260,8824,
+15,63016,CHECKPOINT,Export east,Security,late,won,186.47,128.13,A,92,0,0,6,747,17923,62.3
+16,63043,STAFF ROOM,West Transfer,Export east,direct,won,80.2,12.07,A,100,0,0,5,322,9817,
+16,63043,STAFF ROOM,West Transfer,Export east,walk,won,89.17,14.07,A,92,0,1,7,358,10523,100.0
+17,63023,BONDED,Bonded west,Export east,direct,won,58.6,4.97,A,100,0,0,5,236,8394,
+17,63023,BONDED,Bonded west,Export east,walk,won,62.37,6.07,A,100,0,0,5,251,8644,100.0
+18,63022,QUARANTINE,Distribution,Cold dock,direct,won,74.7,21.93,A,94,0,0,6,300,9468,
+18,63022,QUARANTINE,Distribution,Cold dock,walk,won,81.17,27.17,A,100,0,0,5,326,9910,100.0
+19,63013,TOOL CAGE,Export east,West Transfer,direct,won,90.47,11.6,A,39,0,1,12,363,10641,
+19,63013,TOOL CAGE,Export east,West Transfer,walk,won,92.93,11.9,A,100,0,0,5,373,10717,100.0
+20,63051,CABLES,Export east,Security,direct,won,73.93,23.07,A,95,0,0,6,297,9427,
+20,63051,CABLES,Export east,Security,walk,won,79.27,28.77,A,91,0,0,6,318,9793,100.0
+21,63027,GATE 02,Bonded west,Distribution,direct,won,51.73,7.27,A,100,0,0,5,208,7816,
+21,63027,GATE 02,Bonded west,Distribution,rescue,won,86.1,7.27,A,100,0,0,5,346,10274,4.4
+22,63014,RAIL DEPOT,Warehouse B,Export east,direct,won,48.37,11.2,S,100,0,0,3,195,7740,
+22,63014,RAIL DEPOT,Warehouse B,Export east,rescue,won,116.07,11.2,A,28,1,0,20,466,12337,48.5
+23,63103,DIRECTOR,Warehouse B,Security,direct,won,69.03,18.2,A,100,0,0,5,278,9071,
+23,63103,DIRECTOR,Warehouse B,Security,rescue,won,94.93,18.2,S,94,1,0,6,381,10819,39.7
+24,63033,EVIDENCE,Cold dock,Warehouse B,direct,won,57.23,13.73,S,100,0,0,4,230,8228,
+24,63033,EVIDENCE,Cold dock,Warehouse B,rescue,won,73.2,13.73,S,100,1,0,5,294,9314,15.5
+25,63001,COLD DOCK,Cold dock,Distribution,direct,won,71.17,6.6,A,100,0,0,5,286,9248,
+25,63001,COLD DOCK,Cold dock,Distribution,rescue,won,82.97,6.6,A,40,1,0,26,333,10057,96.9
