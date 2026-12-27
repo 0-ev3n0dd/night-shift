@@ -14,7 +14,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Development** — `feature/phase12-paper-trail` · [Phase 11 comparisons](docs/step145/README.md) and [human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Step 146. Build a deployment-local evidence framework for Paper Trail.
+**Resume here** — Step 149. NPC cooperation and negotiation. Seek corroboration from port workers and question a detained supervisor. Respect safety, custody and refusal.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -417,9 +417,9 @@ Give every mission another way to achieve its main goal using existing systems. 
 
 Prove what moved through Dock 09. Let players combine leads in the field, abandon a failing plan and reach extraction with different kinds of evidence. A different spawn, entrance or button label alone does not count as another solution. Give the player enough information to weigh a risk before committing. Keep the existing interaction wheel and avoid a route selection menu.
 
-- [ ] 146. Mission dependencies and consequences. Track proof separately from possession of the physical case. Check every prerequisite until an action completes.
-- [ ] 147. Intelligence and discovery. Distinguish physical records, system snapshots and direct observation. Tie field guidance to what the player has learned.
-- [ ] 148. Primary solutions. Add electronic and offline evidence chains alongside case recovery, courier interception and Vale’s signature.
+- [x] 146. Mission dependencies and consequences. Track proof separately from possession of the physical case. Check every prerequisite until an action completes.
+- [x] 147. Intelligence and discovery. Distinguish physical records, system snapshots and direct observation. Tie field guidance to what the player has learned.
+- [x] 148. Primary solutions. Add electronic and offline evidence chains alongside case recovery, courier interception and Vale’s signature.
 - [ ] 149. NPC cooperation and negotiation. Seek corroboration from port workers and question a detained supervisor. Respect safety, custody and refusal.
 - [ ] 150. Infrastructure. Use real power circuits, freight routing and lockdown controls to alter the handoff.
 - [ ] 151. Escalation and recovery. React to exposure, damage, interrupted transfers and lost cooperation. Preserve another playable path.
@@ -687,5 +687,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/mission-branches` | Step 144 | A restrained supervisor can authenticate one stand-down at Security. A stolen Security card and duty roster give a weaker option. Delayed reception respects combat, morale and outages. Scripted cases saw 19 and 8 comply. Radio, guard, morale, restraints, shifts, relief, conduct and matched post checks passed. |
 | `feature/mission-branches` | Step 145 | Added repeatable plans, live map guidance, bounded playtest events, matched route reports and an offline comparison. [Results and checks](docs/step145/README.md). Seven of ten scripted alternate attempts finished. The eight selected direct and branch reports reproduced byte for byte. Checked wheel cancellation, route failures, career, AI, mission and viewer behavior in Chromium. Human and physical hardware checks remain open. |
 | `main` | Steps 134–145 | Released #108 and #109 at `e0ef9a4`. Packed check, branch controls, witness, integration, story and viewer passed. The combined Pages run superseded the first build. See release verification above. |
+| `feature/phase12-paper-trail` | Steps 146 / 147 / 148 | Separated proofs from cargo. Added Dispatch and Security leads, focused observation, Admin export, Archive recovery and Clearance verification. Chromium checked real desk approaches, stale evidence, power interruptions, retry isolation, reports and original fallback. Human discovery still needs testing. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
