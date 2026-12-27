@@ -23,12 +23,12 @@ with sync_playwright() as runner:
         Object.assign(p,{x:390,y:370,a:PI/2});
         Object.assign(g,{x:429,y:370,a:-PI/2,stun:2,task:'guard',until:100});
         startCuff(g);cuffStep(1);
-        check(!paperOptions().length,'stunned');
+        check(!fieldOptions().length,'stunned');
         g.stun=0;return g
       }
       function use(dt){time+=dt;keys.KeyF=true;tickOps(dt);keys.KeyF=false}
       let b=start(),g=question();
-      check(paperOptions()[0].key==='interview','no question');
+      check(fieldOptions()[0].key==='interview','no question');
       use(1);g.crisis.secured=false;use(2);
       check(!held&&!b.statement,'lost custody');
       g.crisis.secured=true;use(3);
@@ -42,8 +42,8 @@ with sync_playwright() as runner:
       b=start();const w=civilians.find(c=>c.zone===11);
       Object.assign(w,{x:1600,y:1730});Object.assign(p,{x:1600,y:1770,a:0});
       escortOrder(w,true);time+=1;
-      w.task='restrained';check(!paperOptions().length,'coercion');
-      w.task='following';w.panicUntil=time+2;check(!paperOptions().length,'panic');
+      w.task='restrained';check(!fieldOptions().length,'coercion');
+      w.task='following';w.panicUntil=time+2;check(!fieldOptions().length,'panic');
       time+=3;const act=interactionList().find(a=>a.target.person===w);
       check(act&&act.hold==='COUNTERSIGN','worker');
       useInteraction(act,true);tickOps(1);w.x+=180;updateUse(.01);

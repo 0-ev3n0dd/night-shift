@@ -72,6 +72,9 @@ demo = out / 'Paper-Trail-Routes.html'
 demo.write_text(html.replace('Night Shift · Dock 09 playtest', 'Night Shift · Paper Trail routes'))
 (out / 'index.html').write_bytes((project / 'index.html').read_bytes())
 with ZipFile(out / 'Paper-Trail-Playtest.zip', 'w', compression=ZIP_DEFLATED) as z:
+    campaign = (project / 'docs/step158/README.md').read_text()
+    z.writestr('Campaign.md', campaign.replace('../step154/', ''))
+    z.writestr('README.md', (study / 'README.md').read_text().replace('](runs/)', '](examples/)'))
     z.writestr('START.txt', """NIGHT SHIFT   /   PAPER TRAIL
 
 Extract this folder and open index.html in a desktop browser.
@@ -82,9 +85,10 @@ Back up your operator before switching builds. Saves belong to each browser.
 
 Open Paper-Trail-Routes.html to compare five recorded strategies offline.
 Open playtest.html to record and compare your own attempts.
-See README.md for detailed routes and paper.csv for all 50 trials.
+See README.md for Paper Trail and paper.csv for all 50 trials.
+See Campaign.md for Short Fuse, Open Channel and Last Watch.
 """)
-    for path in [project / 'index.html', project / 'playtest.html', demo, study / 'paper.csv', study / 'README.md']:
+    for path in [project / 'index.html', project / 'playtest.html', demo, study / 'paper.csv']:
         z.write(path, path.name)
     for path in sorted((study / 'runs').glob('*.json')):
         z.write(path, 'examples/' + path.name)
