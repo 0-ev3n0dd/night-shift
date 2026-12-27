@@ -61,7 +61,7 @@ def build(dest, go, targets):
             archive(out, [*common, (name, binary, 0o755)])
             sums.append(sha256(out.read_bytes()).hexdigest() + '  ' + out.name)
             print(out, flush=True)
-    html = dest / 'Night-Shift-Paper-Trail.html'
+    html = dest / 'Night-Shift-Short-Fuse.html'
     html.write_bytes(packed)
     sums.append(digest + '  ' + html.name)
     (dest / 'Night-Shift-SHA256.txt').write_text('\n'.join(sums) + '\n')

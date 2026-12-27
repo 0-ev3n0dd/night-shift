@@ -25,7 +25,7 @@ The last command needs Linux x64, Chromium and Python Playwright. Use `--target 
 
 ## Phase 11 playtest
 
-The current build writes `Night-Shift-Paper-Trail.html` and the requested archives. From **Mission Select**, choose **Paper Trail**. See the [acceptance notes](../docs/step133/README.md) for the tested build and outstanding platform checks.
+The current build writes `Night-Shift-Short-Fuse.html` and the requested archives. From **Mission Select**, choose **Short Fuse**. See the [acceptance notes](../docs/step140/README.md) for the tested build and outstanding platform checks.
 
 ## Step 125 verification
 

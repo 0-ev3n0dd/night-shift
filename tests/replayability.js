@@ -1,12 +1,12 @@
 // Headless mission player. No position writes, simulated hits, time skips or NPC overrides.
-async ({site,plan,hz,debug,operation=0,recover=false,present=null})=>{
+async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,firstCharge=0})=>{
   if(!operation&&!siteChoices[0].some(([id])=>site===id))throw Error('Unknown site');
   let random;
   const draw=()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296);
   Math.random=draw;
   // Sample by origin only. Never reject a roster, restriction, exit or outcome.
   let scenario=63000;
-  if(operation)scenario=65000+operation;
+  if(operation)scenario=operation===1&&pairSeed!=null?pairSeed:65000+operation;
   else do{random=++scenario}while(mix(siteChoices[0])[0][0]!==site);
   seed=random=scenario;
   localStorage.clear();pending.length=lastSites.length=0;
@@ -46,7 +46,7 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null})=>{
     }
     if(op===2&&linkTime&&!exitZone)return ['link',targets[0]];
     if(op===1&&!exitZone){
-      const charge=activeTargets()[0];
+      const charge=targets[firstCharge].done?activeTargets()[0]:targets[firstCharge];
       return [charge.id,charge]
     }
     if(!exitZone)return ['case',missionMarkers()[0]];
@@ -218,7 +218,7 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null})=>{
   row.guardChecks=+(row.guardChecks/hz).toFixed(1);
   const result=conductReport(),success=state==='won';
   return {...row,distance:Math.round(row.distance),yard:Math.round(row.yard),rain:+row.rain.toFixed(1),
-    outcome:success?'won':!p.hp?'lost':row.waits>=6?'stalled':'cap',time:stamp(),leg,hp:p.hp,
+    outcome:success?'won':state==='lost'||!p.hp?'lost':row.waits>=6?'stalled':'cap',time:stamp(),leg,hp:p.hp,
     shots:stats.fired,hits:stats.hits,guards:enemies.filter(g=>!g.hp).length,violations:result.violations,
     rescued:result.hostage,workers:result.worker,score:result.score,ghost:success&&!detected,rank:success?medal:null}
 }

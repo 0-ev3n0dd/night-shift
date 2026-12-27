@@ -4,6 +4,14 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 11 · Short Fuse
+
+[Steps 134–140](docs/step140/README.md) are on [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108). Paper Trail shipped on [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52117502181). The Short Fuse candidate still needs a human comparison and separate release.
+
+Keep planning advisory. The selected first pin belongs to the rolled plan. A reader checkpoint, timestamps, timeout and replay events belong to the deployment. The actual first completed unit starts the clock and decides the log. Only a successful chapter extraction advances the lead. Keep field contracts and unrestricted play independent. A timer extension may apply once before expiry. Resolve a simultaneous timeout first.
+
+Run the [acceptance checks](docs/step140/README.md#reproduce) before editing progression or timers. Preserve both route sets, including the door stop. Rotating the camera must leave the unit bases in place. Keep audio and graphics off the simulation random stream.
+
 ## Phase 11 · Paper Trail
 
 [Steps 126–133](ROADMAP.md#phase-11--vertical-slice-production) are implemented in [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107). Start with the [acceptance results and open checks](docs/step133/README.md). The extra service-road run proved an unseen extraction on a selected layout. Keep it outside the original 50-run sample.
@@ -120,8 +128,8 @@ A briefing leads to entry selection and deployment. Pause supports resume, repla
 | Operation | Objective and completion | S-rank time limit |
 | --- | --- | --- |
 | 01 Paper Trail | Hold F to take the case before or after its transfer. Hold F again at the marked exit, chosen from the three entrances farthest from the starting room. | Under the briefing time, plus 60 s for a successful rescue |
-| 02 Short Fuse | Disarm one of twelve possible pairs of charges in either order. Completing the first starts a 90-second fuse. Finish the second before detonation, then extract. | Under 6:00 |
-| 03 Open Channel | Link the relay in one of 30 rooms. Accumulate 25 seconds in that room within 205 world units of the relay. Leaving pauses progress. The relay alerts guards. Extract after completion. | Under 5:30 |
+| 02 Short Fuse | Disarm one of 13 pairs in either order. The first starts 90 seconds, or 120 with the override. Finish the second before expiry and extract at your entry. | Under the briefing target |
+| 03 Open Channel | Hold the relay in its room within 205 units for 25 seconds, or 17 with a recovered key. Leaving pauses progress. An intact radio log suppresses the initial alert. Extract after completion. | Under the briefing target |
 | 04 Last Watch | Clear 40 guards by defeat or surrender. The final two active threats appear on the tactical map. Completion waits for falls and raised hands. No extraction required. | Under 20:00 |
 
 A win starts at B. Meeting the 60 HP threshold or beating the time limit earns A. S requires both plus either optional objective, a rescued supervisor or a Ghost clear. Ghost records a winning run without visual detection. Best rank, fastest time and a Ghost clear are tracked separately per operation and difficulty. Recruit, Operator and Veteran change incoming damage (12, 20, 32) and initial reaction delay. Health starts at 100.
@@ -367,7 +375,7 @@ Keep navigation cues separate from collision. `playerBlocks` is sampled against 
 
 For Phase 5C, Step 64, run `python tests/mission_orders.py` and see the [timing comparison](docs/step64.md). `rollOrders` derives two assignments from the pending layout. Only deployment writes the last pair per operation to `nightshift.orders.<index>`. Preserve this separation when changing the entry screen or training. Keep the site out of the primary rooms, captive room and possible courier stops. A site task shares `nearTask` and the existing hold action. `jobStep` runs alongside the primary timers. Field credit is latched and a broken condition stays missed. The map and debrief read the same state.
 
-Paper Trail uses four schedules. The remaining missions use the original timing. The Paper Trail time target is 90 seconds plus 15 for each started 1,800 units of straight-line distance from the starting room to the exit, plus 60 for a rescued supervisor. The target is fixed at planning except for the rescue bonus. It never fails a mission. Keep the saved record shape unchanged.
+Paper Trail uses four schedules. Short Fuse and Open Channel allow 150 seconds plus 15 for each started 1,500 units between primary sites and 15 for each started 2,400 units from the optional task to the nearest primary site. Open Channel has no inter-site distance. The Paper Trail time target is 90 seconds plus 15 for each started 1,800 units of straight-line distance from the starting room to the exit, plus 60 for a rescued supervisor. The target is fixed at planning except for the rescue bonus. It never fails a mission. Keep the saved record shape unchanged.
 
 For Phase 5C, Step 63, see the [assessment](docs/step63/README.md) and [reproduction guide](docs/step63/method.md). The 50 automated deployments use the packed Step 62 release. Preserve these baseline files and use a new output directory for comparisons. Keep the four driver stalls distinct from combat losses. Check the indicated doors manually before changing collision. Repeat the scheduled event measurements on direct approaches and compare human runs before tuning rank.
 

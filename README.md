@@ -6,6 +6,8 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [Desktop playtest and build instructions](desktop/README.md) · [Current mission balance](docs/step121/README.md) · [Character comparison](docs/step100.md)
 
+[Short Fuse vertical slice](docs/step140/README.md) · [52 matched routes](docs/step140/README.md#scripted-routes)
+
 [Paper Trail vertical slice](docs/step133/README.md) · [50-run comparison](docs/step133/paper.csv) · [Original assessment](docs/step63/README.md)
 
 [Operator profiles, career rules and the armory](docs/step115.md) · [Finch, Prism and hearing protection](docs/step118.md)
@@ -402,6 +404,12 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 ## Planning a mission
 
 Check the briefing before choosing an entrance. Paper Trail starts the case in one of 35 rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. In Paper Trail, **Retry Same Shift** keeps your entry and job after a loss. **Replan Mission** lets you change equipment and entry. Pick **All Missions** to release the old plan and roll a fresh job. Client contracts keep their assigned plan.
+
+In **Short Fuse**, select **A** or **B** on the entry map. Mint traces the approach and amber shows the timed crossing. The plan is a suggestion. Hold **F** at either unit. Once the reader syncs halfway through the hold, you can step away and resume there. Each unit remembers its own progress.
+
+Making one unit safe starts the shared 90-second clock. The HUD names the remaining room. Complete the override assignment for an extra 30 seconds if it is available. Get back to your entry after the second disarm. In chapter two of **The Salvage List**, start with B and extract to carry the radio log into **Open Channel**.
+
+Check the unit log at debrief and press **Tab** in replay to review the route. **Retry Same Pair** keeps both sites, your assignment and entry after a loss. **Replan Mission** lets you try a new entry. Returning to **All Missions** releases a replayed plan. Client jobs stay fixed.
 
 Every briefing offers two optional objectives. The blue **+** marks a task that changes the mission. Hold **F** there to take equipment, start a six-second link or plant a device. A link pauses if you leave the circle, lose sight of the terminal or change rooms. A planted device activates when you leave the circle. The second objective rewards a particular way of playing. **Tab** shows progress on both. Neither is required to finish.
 
