@@ -65,6 +65,24 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
     if(linkTime>=5)return ['dispatch',point(918,461)]
   }
   function goal(){
+    if(['ledger','offline','clerk'].includes(plan)&&!exitZone){
+      const b=stats.branch;
+      if(!b.paper&&!transferDesk.ruined)return ['order',point(918,461)];
+      if(b.partial&&!b.customs.desk.ruined&&powered(b.customs.zone))
+        return ['audit',point(b.customs.at.x,b.customs.at.y+46)];
+      if(plan==='clerk'&&b.paper&&!conductReport().violations){
+        const worker=civilians.find(w=>w.hp&&w.zone===11&&room(w)===11);
+        if(worker)return ['clerk',worker]
+      }
+      if(plan==='offline'&&!security.offline)return ['isolate',security.desk];
+      if(!paperCard('Terminal')){
+        const body=enemies.filter(e=>!e.hp&&!e.searched&&
+          (e.badge==='Security'||e.badge==='Terminal')).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+        if(body)return ['badge',body]
+      }
+      if(b.paper&&paperCard('Terminal')&&!b.admin.desk.ruined&&powered(0))
+        return ['ledger',point(b.admin.at.x,b.admin.at.y+46)]
+    }
     if(plan==='branch'&&!exitZone){
       const route=alternative();
       if(route)return route
@@ -178,7 +196,20 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
     if(leg!==name){
       leg=name;path=[];target=null;progress=time;anchor=pos(p);best=Infinity;log(leg)
     }
-    if(plan==='branch'){
+    if(leg==='ledger'&&nearTask()?.key==='ledger'||leg==='audit'&&nearTask()?.key==='backup'){
+      keys.KeyF=true;return
+    }
+    if(leg==='isolate'&&atConsole()){cutSecurity();return}
+    if(leg==='clerk'&&dist(p,g)<128&&sightLine(p,g)){
+      turn(g);
+      if(!g.escort&&commandTarget()===g){
+        if(canEscort(g))commandWorker(g,'followWorker');
+        else if(!g.command&&time>=g.panicUntil)commandWorker(g,'stopWorker');
+        return
+      }
+      if(nearTask()?.person===g){keys.KeyF=true;return}
+    }
+    if(['branch','ledger','offline','clerk'].includes(plan)){
       if(leg==='order'&&canReadOrder()){readOrder();return}
       if(leg==='badge'&&nearbyBody()===g){handleBody();releaseBody();return}
       if(leg==='stage'&&nearTask()===g){keys.KeyF=true;return}

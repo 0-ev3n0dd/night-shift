@@ -3072,7 +3072,7 @@ function fieldResult(ok){
 // cannot retroactively suppress an alert or count toward the medal.
 function siteDeadline(id){
  switch(id){
-  case 'trace':return 'Before taking the case';
+  case 'trace':return 'Before securing proof';
   case 'isolate':return 'Before first disarm';
   case 'timer':case 'tools':return 'Before final disarm';
   case 'key':case 'mirror':case 'jam':return 'Before linking'
@@ -3375,7 +3375,7 @@ function feedDisplay(){
   });
   for(let j=37;j<230;j+=4)box(x+3,y+j,326,1,'#040d1833')
  }
- const showOrder=manifest&&!manifest.moved,legendY=showOrder?58:88;
+ const showOrder=manifest&&!exitZone&&!manifest.moved,legendY=showOrder?58:88;
  label('ACCESS CONTROL',180,showOrder?24:42,20,white,'left','Arial');
  label('●  YOU',180,legendY,16,teal,'left');label('●  GUARD',306,legendY,16,'#ff7355','left');
  if(showOrder){
@@ -3582,7 +3582,7 @@ function paperBrief(end,mono,txt){
   job.story?'THE SALVAGE LIST   /   CHAPTER 01':'DOCK 09   /   FREIGHT TERMINAL';
  mono(name,1,217,13,teal);
  txt('Vale found a shipment missing from the port log.',1,259,16,white);
- txt('Get her copy of the manifest out of Dock 09.',1,286,16,white);
+ txt('Prove the transfer and get the evidence out.',1,286,16,white);
  mapText(shiftAdvice[layoutPlan.shift],1,326,15,471,gold,'left','Arial');
  if(dispatch)mapText(dispatchTerms(dispatch),right,178,14,w,gold);
  else if(activeOperator)mapText(briefCampaign(),right,178,14,w,teal);
@@ -3632,7 +3632,9 @@ const transferDesk=props.find(r=>r.type==='desk'&&r.x===898&&r.y===379);
 const clipboard={x:transferDesk.x+20,y:transferDesk.y+30};
 const orderInk='#cfadff';
 function transferLeg(m,from){
- for(const at of m.stops){
+ // The printed order stays intact. A reconsignment is only a request.
+ // Recheck the actual route at pickup, then fall back to ordinary stops.
+ for(const at of m.redirect?[m.redirect,...m.stops]:m.stops){
   if(!powered(room(at)))continue;
   const path=manifestRoute(from,at);
   if(path)return {at,path}
@@ -3650,7 +3652,6 @@ function transferOrder(m,printed){
 }
 function canReadOrder(){
  return manifest&&!exitZone&&!stats.branch?.paper&&!transferDesk.ruined&&
-  (!manifest.copy&&!manifest.fix||hostage?.hp)&&
   room(p)===1&&dist(p,clipboard)<73&&!obscured(viewpoint(),clipboard)
 }
 function readOrder(){
@@ -3673,6 +3674,9 @@ function syncTransferOrder(m){
  if(time<m.refresh)return;
  m.refresh=time+2;
  if(!m.copy)logIntel('TRANSFER ORDER',security.desk);
+ if(!stats.branch.snapshot){
+  stats.branch.snapshot=true;branchEvent('Queue captured',security.desk,orderInk)
+ }
  m.copy=transferOrder(m,false)
 }
 function orderCaption(order,feed=false){
@@ -3721,8 +3725,8 @@ function valeLead(){
  return 'VALE   /   I SAW '+destination+' ON THE SLIP'
 }
 function orderMap(m,z){
- if(!m.copy){
-  if(m.tip)local(m.tip.at.x,m.tip.at.y,0,()=>{
+ if(!m.copy||!stats.branch?.paper){
+  if(!m.copy&&m.tip)local(m.tip.at.x,m.tip.at.y,0,()=>{
    c.scale(1/z,1/z);
    oval(0,0,10,10,'#120f0c');label('?',0,0,15,rescueColor)
   });
@@ -3732,7 +3736,7 @@ function orderMap(m,z){
    box(-3,-9,6,4,'#302841');
    for(let j=-2;j<6;j+=3)box(-4,j,8,1,'#302841')
   });
-  return
+  if(!m.copy)return
  }
  const path=m.copy.path;
  if(!path.length)return;
@@ -3784,6 +3788,7 @@ function finishManifest(m,delivered=false){
  const g=m.guard;
  if(m.carrying){
   Object.assign(m.site,delivered?m.to:dropManifest(g));
+  m.delivered=delivered;
   recordHandoff(delivered?'Case delivered':'Case dropped',m.site);
   logIntel(delivered?'CASE DELIVERED':'CASE DROPPED',m.site);
   play('floor',.23,m.site,{height:4})
@@ -3821,12 +3826,13 @@ function courierDuty(g,dt){
  const leg=transferLeg(m,g);
  if(!leg){finishManifest(m);return}
  m.to=leg.at;m.carrying=m.moved=true;
+ if(m.redirect)m.diverted=m.to===m.redirect;
  recordHandoff('Courier pickup',g);
  g.goal=pos(leg.at);g.path=leg.path;g.until=time+16+.65*leg.path.length;
  g.roll.due=g.until+5;
  play('latch',.26,g);logIntel('MANIFEST IN TRANSIT',g)
 }
-function manifestStep(){
+function manifestStep(dt=0){
  const m=manifest;
  if(!m)return;
  if(m.site.done){
@@ -3837,12 +3843,14 @@ function manifestStep(){
   if(transferInterrupted(m))finishManifest(m);
   else if(m.carrying)Object.assign(m.site,pos(m.guard))
  }else if(!m.moved&&time>=m.next)assignManifest(m);
+ if(exitZone)return;
  if(!m.moved){syncTransferOrder(m);return}
  // Sight is immediate. Reading the dispatch slip or the powered desk
  // pairs the same battery tag. Its last fix can be several seconds old.
  const o=viewpoint(),t=m.site,d=dist(o,t);
  const seen=d<400&&(d<85||(t.x-o.x)*sin(p.a)-(t.y-o.y)*cos(p.a)>.215*d)&&
    !obscured(o,t)&&(m.carrying?sightLine(p,m.guard):clearView(o,t));
+ watchTransfer(m,seen,dt);
  if(!earned('trace')&&!m.fix&&!seen&&!(atConsole()&&powered(7))&&
     !(inRange(m.origin)&&!obscured(o,m.origin)))return;
  if(!m.fix){
@@ -3869,12 +3877,285 @@ function dispatchSlip(){
   box(-4,-13,8,4,'#718089')
  })
 }
-function activeTargets(){return exitZone?[exitZone]:targets.filter(t=>!t.done)}
-function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
+function activeTargets(){
+ if(!exitZone)return targets.filter(t=>!t.done);
+ const gate=freightExit();
+ return gate?[exitZone,gate]:[exitZone]
+}
+function inRange(t){return dist(p,t)<(t===exitZone||t.freight?85:73)&&clearView(p,t)}
 // Optional paths are earned in the current deployment. They never mutate
 // the layout, consume the plan RNG, or replace a mandatory target in advance.
+// Paper Trail keeps the real shipment and the operator's evidence separate.
+// A task object belongs to one deployment. The wheel holds that exact object,
+// so changing a prerequisite can cancel a hold but cannot redirect it.
+function paperFile(){
+ const b={at:{...entryPoint(layoutPlan.exit),id:'X'},action:'FILE WITH VALE',seconds:2,
+  events:[],tasks:[],stations:new Map(),watch:0};
+ function station(x,y,offset){
+  const desk=props.find(o=>o.type==='desk'&&o.x===x&&o.y===y);
+  const at={x:x+(offset??desk.w/2),y:y+desk.h-18};
+  const s={desk,at,zone:room(at)};
+  b.stations.set(desk,s);
+  return s
+ }
+ function task(key,station,action,seconds,ready,finish){
+  const t={key,station,at:station.at,action,seconds,ready,finish,paperTask:true};
+  b.tasks.push(t);
+  return t
+ }
+ b.admin=station(412,414);
+ b.archive=station(8547,1704);
+ b.customs=station(4800,485);
+ b.clearance=station(4750,1020,156);
+ // The loading gate uses a live reader on its own circuit. The assigned
+ // handoff remains available at all times, even after the truck leaves.
+ const index=layoutPlan.exit===6?3:6;
+ b.gate={...entryPoint(index),id:'Y',index,zone:index===6?17:15,freight:true,action:'USE FREIGHT GATE'};
+ task('pass',b.clearance,'BOOK FREIGHT',1.8,()=>!b.pass&&paperCard('Freight')&&
+  powered(b.clearance.zone)&&!lockdown,()=>{
+   b.pass=true;branchEvent('Gate booked',b.clearance.at);
+   notice='FREIGHT   /   60 s FROM PROOF';ttl=2.5
+ });
+ task('ledger',b.admin,'COPY LEDGER',3.2,()=>powered(0)&&paperLead(b)&&paperCard('Terminal')&&
+  (!b.partial||!repeaterOnline()),()=>{
+  // A connected export is noisy. Cutting the radio beforehand keeps it local.
+  if(repeaterOnline()){
+   b.audit=true;
+   b.partial=!!(detected||lockdown);
+   branchEvent('Export traced',b.admin.at,gold);
+   signal(b.admin.at,'decoy',p);
+   if(b.partial){
+    branchEvent('Ledger quarantined',b.admin.at,gold);
+    notice='EXPORT FLAGGED   /   VERIFY AT CUSTOMS';ttl=3;return
+   }
+  }
+  fileProof('LEDGER','Admin export',b.admin.at)
+ });
+ task('drive',b.archive,'REMOVE DRIVE',2.4,()=>!b.drive&&!powered(b.archive.zone),()=>{
+  b.drive=true;
+  branchEvent('Backup removed',b.archive.at);
+  notice='BACKUP   /   VERIFY AT CUSTOMS';ttl=2.5
+ });
+ task('backup',b.customs,'VERIFY FILE',2.8,()=>(b.drive||b.partial)&&powered(b.customs.zone),()=>{
+  fileProof(b.drive?'BACKUP':'AUDIT','Customs match',b.customs.at)
+ });
+ task('divert',b.customs,'REROUTE LOAD',2.3,()=>!manifest.moved&&!manifest.redirect&&paperLead(b)&&
+  paperCard('Freight')&&powered(b.customs.zone)&&!deskFault()&&!lockdown,()=>redirectCargo(manifest));
+ task('lock',{at:security.desk,zone:7,desk:consoleDesk},'LOCKDOWN',2.1,()=>
+  !b.lock&&!lockdown&&!deskFault()&&paperLead(b)&&paperCard('Security')&&atConsole(),()=>{
+   // Use the known desk, never the hidden position of a moving courier.
+   requestLockdown({kind:'manual',at:pos(security.desk)});
+   if(!lockdown)return;
+   b.lock=true;
+   branchEvent('Manual lockdown',security.desk,gold);
+   if(manifest.guard){
+    manifest.forced=manifest.carrying;
+    finishManifest(manifest)
+   }
+   signal(security.desk,'decoy',p);
+   notice='LOCKDOWN   /   TRANSFER SUSPENDED';ttl=2
+ });
+ task('trail',b.clearance,'MATCH SEAL',1.8,()=>b.trail&&powered(b.clearance.zone),()=>{
+  fileProof('SURVEILLANCE','Seal matched',b.clearance.at)
+ });
+ task('verify',b.clearance,'VERIFY STATEMENT',2.1,()=>b.statement&&liveSource(b)&&powered(b.clearance.zone),()=>{
+  fileProof('SUPERVISOR','Statement verified',b.clearance.at)
+ });
+ return b
+}
+// Only employees who handle the freight can countersign their own entry.
+// Each conversation follows one actor through the entire wheel and hold.
+function paperContacts(b){
+ for(const w of civilians){
+  if(w.hostage||![11,15,17,46,93].includes(w.zone))continue;
+  b.tasks.push({key:'sign',paperTask:true,person:w,at:w,action:'COUNTERSIGN',seconds:2.3,
+   ready:()=>b.paper&&civilians.includes(w)&&w.escort&&time>=w.escort.ready&&time>=w.panicUntil&&
+    w.task!=='restrained'&&room(w)===w.zone&&!conductReport().violations,
+   finish:()=>{
+    b.signer=w;
+    fileProof('FREIGHT','Worker countersigned',w)
+   }})
+ }
+ const lead=security.inspector;
+ if(!lead)return;
+ b.tasks.push({key:'interview',paperTask:true,person:lead,at:lead,action:'QUESTION LEAD',seconds:2.6,
+  ready:()=>!b.statement&&paperLead(b)&&liveSource(b)&&!lead.stun&&!conductReport().violations,
+  finish:()=>{
+   b.statement=lead;
+   branchEvent('Supervisor statement',lead);
+   if(b.paper&&(b.snapshot||b.trail))fileProof('SUPERVISOR','Order corroborated',lead);
+   else{notice='STATEMENT   /   CONFIRM AT CLEARANCE';ttl=2.5}
+  }})
+}
+function liveSource(b){
+ const g=security.inspector;
+ return g?.hp&&(!b.statement||b.statement===g)&&enemies.includes(g)&&surrendered(g)&&g.crisis?.secured
+}
+function redirectCargo(m){
+ // Freight can only go to an accessible powered loading district.
+ const stops=[11,15,17,19,46,93].filter(z=>z!==room(m.origin)&&z!==layoutPlan.holding&&powered(z)&&sitePool[z])
+  .map(z=>point(...sitePool[z])).sort((a,b)=>dist(a,m.origin)-dist(b,m.origin));
+ const to=stops.find(s=>dist(s,m.stops[0])>16&&manifestRoute(m.origin,s));
+ if(!to){notice='NO FREIGHT ROUTE   /   ORDER UNCHANGED';ttl=2;return}
+ m.redirect=to;
+ m.next=min(m.next,time+8);
+ m.copy=transferOrder(m,false);
+ branchEvent('Redirect to '+m.copy.destination,stats.branch.customs.at);
+ notice='REQUESTED   /   '+m.copy.destination;ttl=2.5
+}
+function paperCard(grade){return p.badges.has(grade)||p.badges.has('Security')}
+function paperLead(b){return b.paper||b.snapshot||b.trail}
+function paperReady(t){
+ if(t.person){
+  const w=t.person;
+  return w.hp&&dist(p,w)<78&&room(p)===room(w)&&clearView(p,w)&&!obscured(viewpoint(),w)&&t.ready()
+ }
+ const s=t.station;
+ return !s.desk.ruined&&dist(p,t.at)<73&&room(p)===s.zone&&!obscured(viewpoint(),t.at)&&t.ready()
+}
+function paperOptions(){
+ if(training||op!==0||exitZone||!manifest)return [];
+ return stats.branch.tasks.filter(paperReady)
+}
+function openFreightWindow(){
+ const b=stats.branch;
+ if(!b||b.departure)return;
+ const backed=['FREIGHT','SURVEILLANCE','BACKUP','AUDIT'].includes(stats.receipt?.proof);
+ if(!backed&&!b.pass&&!(manifest?.diverted&&manifest.delivered&&p.shipment))return;
+ b.departure=time+60;
+ branchEvent('Freight window',p);
+ notice='X OR FREIGHT Y   /   60 s';ttl=3
+}
+function freightExit(){
+ const b=stats.branch;
+ return op===0&&exitZone&&!extracted&&b?.departure>time&&!lockdown&&powered(b.gate.zone)?b.gate:null
+}
+function paperConsequences(b){
+ if(!b)return;
+ if(b.statement&&!liveSource(b)&&!exitZone){
+  branchEvent('Source lost',b.statement,gold);
+  b.statement=null;notice='STATEMENT VOID   /   FIND OTHER PROOF';ttl=2
+ }
+ if(exitZone&&b.departure&&!b.closed&&time>=b.departure){
+  b.closed=true;branchEvent('Freight departed',b.gate,gold);
+  notice='FREIGHT GONE   /   USE X';ttl=2
+ }
+ if(!b.signer||extracted||b.signer.hp&&civilians.includes(b.signer))return;
+ // A countersignature is provisional until its witness survives the run.
+ // The courier continues in real time, so recovery starts at the current case.
+ branchEvent('Countersignature void',b.signer,gold);
+ b.signer=null;b.used=null;stats.receipt.proof=null;exitZone=null;
+ tagAlarm=b.previousAlarm;channel=null;held=0;
+ if(trial)trial.extractionStart=null;
+ notice='SIGNER LOST   /   RECOVER OTHER PROOF';ttl=3
+}
+function fileProof(kind,title,at){
+ const b=stats.branch;
+ b.used=kind+'   /   '+title.toUpperCase();
+ stats.receipt.proof=kind;b.previousAlarm=tagAlarm;
+ branchEvent(title,at);
+ tagAlarm=null;
+ extract();expireSite();fieldStep()
+}
+// A camera feed documents the planned shipment only. Establishing custody
+// by observation needs a moving courier, a focused view and actual distance.
+function watchTransfer(m,seen,dt){
+ const b=stats.branch;
+ if(b.trail)return;
+ const g=m.guard;
+ if(!seen||!m.carrying||!focus||fire||reload||swap||p.action||keys.Tab||keys.KeyV||g.alert||
+    (g.x-p.x)*sin(p.a)-(g.y-p.y)*cos(p.a)<.91*dist(p,g)){
+  b.watch=0;return
+ }
+ if(!b.watch)b.from=pos(g);
+ b.watch+=dt;
+ if(b.watch>=1.8-1e-8&&dist(b.from,g)>=56){
+  b.trail=true;
+  branchEvent('Courier documented',g);
+  notice='SEAL LOGGED   /   VERIFY AT CLEARANCE';ttl=2.5
+ }
+}
+function paperTitle(t){
+ if(t.key==='ledger'&&repeaterOnline())return detected||lockdown?'Audit risk':'Traced';
+ if(t.key==='sign')return 'Protect clerk';
+ if(t.key==='interview')return 'Supervisor';
+ if(t.key==='lock')return 'Alert risk';
+ if(t.key==='pass')return 'Exit Y  /  60s';
+ return 'Evidence'
+}
+function paperHint(b){
+ const here=room(p);
+ const terminal=[...b.stations.values()].find(s=>s.zone===here);
+ if(terminal?.desk.ruined)return 'Records destroyed  /  Follow the original case at A';
+ if(terminal&&terminal!==b.archive&&!powered(here))return 'Reader offline  /  Restore '+circuits[here].panel.code+' or recover the case';
+ if(here===b.archive.zone&&!b.drive&&!powered(here))return 'Backup unlocked  /  Remove the drive before power returns';
+ if(b.partial&&!b.customs.desk.ruined)return 'Flagged export  /  Verify at Customs or cut Security and retry Admin';
+ if(here===b.clearance.zone&&paperCard('Freight')&&!b.pass&&!b.trail&&!b.statement)
+  return 'Book a second exit  /  Freight gate runs for 60 s after proof';
+ if(here===7&&!deskFault()&&paperLead(b)&&!b.lock)return 'Security card  /  Lockdown stops freight and attracts guards';
+ if(here===16&&!b.drive&&!manifest?.moved&&!manifest?.redirect)
+  return 'Routing needs live Security, a Freight card and a record  /  Request before pickup';
+ if(b.statement&&liveSource(b)&&!b.clearance.desk.ruined)return 'Statement recorded  /  Verify at Clearance while supervisor lives';
+ if(liveSource(b)&&dist(p,security.inspector)<120){
+  if(conductReport().violations)return 'Supervisor refuses after misconduct  /  Find other proof';
+  return !paperLead(b)?'Supervisor needs a record or courier sighting':
+   b.paper&&(b.snapshot||b.trail)?'Show both records to verify here':'Question supervisor  /  Verify statement at Clearance'
+ }
+ if(b.paper&&b.tasks.some(t=>t.key==='sign'&&t.person.zone===here&&t.person.hp)){
+  if(conductReport().violations)return 'Workers refuse after misconduct  /  Find other proof';
+  return 'Ask a local freight worker to follow, then countersign here  /  No restraints'
+ }
+ if(here===b.admin.zone&&!b.admin.desk.ruined){
+  if(!paperLead(b))return 'Admin needs Dispatch paperwork or a Security snapshot';
+  if(!paperCard('Terminal'))return 'Admin ledger  /  Find a Terminal or Security card';
+  if(repeaterOnline()&&(detected||lockdown))return 'On alert  /  Export needs Customs verification unless Security goes offline';
+  return repeaterOnline()?'Ledger export alerts nearby guards  /  Cut Security for silence':'Radio down  /  Quiet export available'
+ }
+ if(b.drive&&!b.customs.desk.ruined)return 'Backup in hand  /  Verify at powered Customs';
+ if(b.trail&&!b.clearance.desk.ruined)return 'Courier seal logged  /  Match at powered Clearance';
+ if(here===b.archive.zone)return 'Cut '+circuits[here].panel.code+' to remove the backup drive  /  Verify at Customs';
+ if(witnessRoute())return hostage.escort.moving?'Bring Vale inside X to file the order':'Vale waiting  /  Ask her to follow';
+ if(manifest?.fix?.moving)return 'Focus on the courier for 2 s while they move  /  Match at Clearance';
+ if(b.paper){
+  const hints=[];
+  if(!b.admin.desk.ruined)hints.push('Admin + card');
+  if(!conductReport().violations){
+   const clerk=b.tasks.find(t=>t.key==='sign'&&t.person.hp&&t.person.task!=='restrained');
+   if(clerk)hints.push(rooms[clerk.person.zone][4]+' clerk');
+   if(security.inspector?.hp)hints.push('Cuff supervisor')
+  }
+  if(!b.customs.desk.ruined&&!deskFault()&&!manifest?.moved&&!manifest?.redirect)hints.push('Customs reroute');
+  if(hostage?.hp)hints.push('Vale at X');
+  return hints.join('  ·  ')||'Recover the original shipment'
+ }
+ if(paperLead(b)&&!b.admin.desk.ruined)return 'Admin + Terminal card   ·   Question a detained supervisor';
+ const sources=[];
+ if(!b.admin.desk.ruined){
+  if(!transferDesk.ruined)sources.push('Dispatch order → Admin');
+  if(!deskFault()&&!manifest.moved)sources.push('Security feeds')
+ }
+ if(!b.archive.desk.ruined&&!b.customs.desk.ruined)sources.push('Cut '+circuits[b.archive.zone].panel.code+' for Archive backup');
+ return sources.join('  ·  ')||'Recover the case or observe the courier'
+}
+function drawPaperStation(s){
+ const {at,zone}=s,live=powered(zone);
+ const ink=live?teal:'#b69661',h=channel?.station===s?held:0;
+ local(at.x,at.y,0,()=>{
+  box(-23,-20,49,34,'#05090bb0');box(-24,-22,48,34,'#111a20');
+  box(-23,-21,46,30,'#65757a');box(-21,-19,42,22,'#09151d');
+  if(live){
+   box(-18,-16,3,15,ink);
+   for(let i=0;i<4;i++)box(-12,-16+i*4,[27,19,21,10][i],2,i?'#4e8382':ink);
+   glow(0,-8,27,'#56cdbc36')
+  }else{
+   box(-14,-11,28,6,'#222e33');box(-10,-9,18,2,'#050a10')
+  }
+  box(-21,5,42,6,'#1c3037');box(-20,6,h?40*h:5,3,ink);
+  for(let i=0;i<5;i++)box(4+i*3,6,1,3,'#080d12')
+ })
+}
 function startBranch(){
- if(op===0)stats.branch={at:{...entryPoint(layoutPlan.exit),id:'X'},action:'FILE WITH VALE',seconds:2,events:[]};
+ if(op===0)stats.branch=paperFile();
  if(op===2)stats.branch={at:clipboard,action:'FORWARD PACKET',seconds:2.4,events:[],
   home:{...entryPoint(entryIndex),id:'X',done:true}};
  if(op===3)stats.branch={at:security.desk,action:'STAND DOWN',seconds:3,events:[]};
@@ -3974,17 +4255,17 @@ function branchTask(){
 }
 function branchHint(){
  const b=stats.branch;
- if(!b||exitZone)return '';
+ if(!b)return '';
+ if(exitZone){
+  const witness=b.signer?'Keep the signing clerk alive':'';
+  if(!b.departure||b.closed)return witness;
+  const gate=freightExit()?'Y  '+entryNames[b.gate.index]:lockdown?'Y locked':'Y offline  /  '+circuits[b.gate.zone].panel.code;
+  return (witness?witness+'   ·   ':'')+gate+'  /  '+Math.ceil(max(0,b.departure-time))+' s   ·   X stays open'
+ }
  if(op===2)return branchFault()||(b.forward?'Dispatch live  /  Head for X':'Forward at Dispatch  /  Leaves the voice trace behind');
  if(b.used)return '';
  if(op===3)return branchFault()||recallAuthority()+'  /  Broadcast from Security';
- if(op===0){
-  if(!hostage?.hp)return 'Vale lost  /  Recover the original case';
-  if(!b.paper)return transferDesk.ruined?'Dispatch records lost  /  Recover the case':'Read the Dispatch order and bring Vale to X';
-  if(!witnessRoute())return 'Order collected  /  Free Vale at H';
-  if(!hostage.escort.moving)return 'Vale waiting  /  Ask her to follow';
-  return 'Bring Vale inside X to file the order'
- }
+ if(op===0)return paperHint(b);
  if(op===1){
   if(!fuse){
    if(!targets.some(t=>t.synced)){
@@ -4001,7 +4282,7 @@ function branchHint(){
 }
 function branchBrief(end){
  const text=[
-  'Read the order at Dispatch, then bring Vale to X. If she cannot make it, recover the case.',
+  'Take the case, bring Vale and the Dispatch order to X, or follow the evidence leads on your map.',
   'Sync one unit halfway, then disarm the other. Finish at powered Security with its card or tools.',
   'After 5 s, take the packet to Dispatch with a Terminal or Security card. Leaving breaks the voice trace.',
   'Restrain the supervisor and broadcast at Security. A duty roster and Security card can convince fewer guards.'
@@ -4012,7 +4293,21 @@ function branchBrief(end){
 }
 function branchMarker(z,x0,y0,clip,markers){
  const b=stats.branch;
- if(!b||exitZone||b.used||op===0||branchFault())return;
+ if(!b||exitZone||b.used)return;
+ if(op===0){
+  if(manifest?.fix&&!b.paper&&!transferDesk.ruined)orderMap({copy:null},z);
+  for(const s of b.stations.values()){
+   if(s.desk.ruined)continue;
+   const at=s.at;
+   if(markers.some(t=>dist(at,t)*z<18)||dist(at,p)*z<13)continue;
+   local(at.x,at.y,0,()=>{
+    c.scale(1/z,1/z);
+    box(-5,-5,10,10,'#071722');box(-3,-3,6,6,powered(s.zone)?teal:gold)
+   })
+  }
+  return
+ }
+ if(branchFault())return;
  const x=b.at.x*z+x0,y=b.at.y*z+y0;
  if(x<clip.x||y<clip.y||x>clip.x+clip.w||y>clip.y+clip.h)return;
  const occupied=[p,...markers,...entries.map(entryBadge)];
@@ -4030,7 +4325,11 @@ function branchMarker(z,x0,y0,clip,markers){
  })
 }
 function nearTask(){
- const main=manifest?.carrying?null:activeTargets().find(inRange);
+ if(using?.target?.paperTask)return paperOptions().find(t=>t===using.target);
+ return standardTask()||paperOptions()[0]
+}
+function standardTask(){
+ const main=!exitZone&&manifest?.carrying?null:activeTargets().find(inRange);
  if(main)return main;
  if(job&&!job.started&&!job.done&&!job.expired&&inRange(job))return job;
  return branchTask()
@@ -4056,7 +4355,11 @@ function chargeGoal(){
  return urgency+clockText(Math.ceil(fuse))+'   /   '+site
 }
 function missionGoal(){
- if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
+ if(exitZone){
+  const gate=freightExit();
+  return 'Extract at '+entryNames[exitZone.index??layoutPlan.exit??entryIndex]+
+   (gate?'  ·  Y '+entryNames[gate.index]+' '+Math.ceil(stats.branch.departure-time)+'s':'')
+ }
  if(witnessRoute())return 'Case or Vale at '+entryNames[layoutPlan.exit];
  if(op===3&&stats.branch?.used)return 'Remaining guards  '+enemies.filter(e=>!cleared(e)).length;
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
@@ -4111,11 +4414,13 @@ function tagStep(dt){
 function extract(){
  if(trial)trial.extractionStart=time;
  const exit=layoutPlan.exit??entryIndex;
- exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660])
+ exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660]);
+ if(op===0)openFreightWindow()
 }
 function tickOps(dt){
  if(op!==1)jobStep(dt);
  if(trial&&!exitZone&&op===0)trial.extractionStart=witnessRoute()?trial.extractionStart??time:null;
+ if(op===0)paperConsequences(stats.branch);
  if(op===3)recallTick(stats.branch);
  if(op===3&&enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1))return true;
  if(fuse>0&&!exitZone){
@@ -4171,14 +4476,14 @@ function tickOps(dt){
  let t=nearTask();
  if(t!==channel){held=0;channel=t}
  if(!t||!keys.KeyF||using&&using.target!==t||keys.Tab||reload||swap||fire||p.action||cool>0){held=0;return false}
- const alternate=t===stats.branch;
+ const alternate=t===stats.branch||t.paperTask;
  const unit=op===1&&!alternate&&t!==job&&t!==exitZone;
  if(unit&&!held){
   t.resuming=!!t.synced;
   if(t.resuming)held=.5
  }
  const before=held;
- held+=dt/(alternate?t.seconds:t===job?1.4:t===exitZone?1.25:op===1?(earned('tools')?1.3:2.6):1.1);
+ held+=dt/(alternate?t.seconds:t.freight?3:t===job?1.4:t===exitZone?1.25:op===1?(earned('tools')?1.3:2.6):1.1);
  // The reader stores one checkpoint per unit. Releasing the button,
  // firing or moving away cancels only the unfinished stage.
  if(unit&&!t.synced&&held>=.5-1e-8){
@@ -4191,6 +4496,16 @@ function tickOps(dt){
  }
  if(held<1-1e-8)return false;
  held=0;
+ if(t.freight){
+  // Preserve the plan and record the actual handoff in the receipt.
+  exitZone=t;
+  stats.receipt.out=entryNames[t.index].toUpperCase();
+  branchEvent('Freight extraction',t);
+  if(trial)trial.exit=entryNames[t.index]
+ }
+ if(t.paperTask){
+  play('reader',.23,t.at);t.finish();return false
+ }
  if(alternate&&op===3){startRecall(t);return false}
  if(alternate&&op===2){
   t.used='DISPATCH   /   PACKET FORWARDED';t.forward=t.online=true;
@@ -4231,13 +4546,20 @@ function tickOps(dt){
   return false
  }
  t.done=true;
- if(trial)trial.route.actions.push([...routePoint(time),t.id]);
+ if(trial)trial.route.actions.push([...routePoint(time),t.freight?'X':t.id]);
  if(op===0&&manifest&&t===manifest.site){
+  if(manifest.moved){
+   const path=stats.branch;
+   path.used=manifest.diverted&&manifest.delivered?'CUSTOMS   /   REROUTED CARGO':
+    manifest.delivered?'COURIER   /   DELIVERY RECOVERED':
+    manifest.forced?'LOCKDOWN   /   SEIZED CARGO':'COURIER   /   INTERCEPTED';
+   branchEvent(path.used,manifest.site)
+  }
   p.shipment=manifest.bill;
   stats.receipt.recovered=time;
   play('caseLock',.32,p,{height:32})
  }
- if(t===exitZone){evacuateWorkers();fieldStep();extracted=true;return true}
+ if(t===exitZone){evacuateWorkers();expireSite();fieldStep();extracted=true;return true}
  if(job.field==='desk')fieldResult(security.offline);
  if(op===1&&activeTargets().length){
   if(job.field==='second')fieldResult(t.id==='B');
@@ -4455,7 +4777,7 @@ function recordDoorStop(d,dt,operator,reason){
 function trialReport(form){
  const won=state==='won';
  const path=stats.branch;
- const approach=path?.used||['Original case','Local disarms','Local relay','Sector clearance'][op];
+ const approach=path?.used||(op===0&&!stats.receipt?.recovered&&!extracted?'No proof secured':null)||['Original case','Local disarms','Local relay','Sector clearance'][op];
  const decisions=(path?.events||[]).map(e=>[e.t,Math.round(e.x),Math.round(e.y),e.title]);
  return {...trial,version:95,approach,decisions,route:routeReport(),frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
@@ -4531,6 +4853,10 @@ function closeChapter(violations){
   cipher:op===1?job.fieldDone:s.cipher,buyer:op===2?job.fieldDone:s.buyer};
  const invoice=stats.invoice;
  if(op===0)invoice.line=stats.receipt?.witness?'Vale verified the transfer. Her badge opens Security readers.':lead.witness?'Vale names the ship. Her badge will open Security readers.':'The manifest shows two charges. Vale never made it out.';
+ if(op===0&&stats.receipt?.proof){
+  const proof=stats.receipt.proof;
+  invoice.line=proof+'   /   Two charges identified. '+(lead.witness?'Vale supplied a Security card.':'Vale did not extract.')
+ }
  if(op===1)invoice.line=lead.cipher?'Radio log intact. We can open the relay without an alarm.':'The log burned. A backup cipher is still on site.';
  if(op===2)invoice.line=lead.buyer?'Voice match. The duty supervisor placed the order.':'The buyer broke contact. We still have the supervisor’s name.';
  if(op===3){
@@ -4554,7 +4880,12 @@ function advanceCampaign(won,violations){
   stats.invoice.completed=true;
   return
  }
- career.report={...leads,early:!!(detected||violations),marked:!!(job?.done||job?.fieldDone),
+ // Reuse existing save fields. Only verified evidence earns the post.
+ // An audit or a forced lockdown leaves a trace even after a plan change.
+ const paper=op===0&&stats.branch;
+ const exposed=paper&&(paper.audit||paper.lock);
+ const marked=paper&&['SUPERVISOR','SURVEILLANCE','BACKUP'].includes(stats.receipt?.proof);
+ career.report={...leads,early:!!(detected||violations||exposed),marked:!!(job?.done||job?.fieldDone||marked),
   card:op===0&&!!hostage?.safe}
 }
 function briefCampaign(){
@@ -4718,11 +5049,13 @@ function cargoStamp({origin,bill,moved}){
 function handoffPad(t){
  const progress=channel===t||channel?.at===t?min(1,held):0;
  local(0,0,t.a,()=>{
-  const paint='#70e3ce97';
+  const paint=t.freight?'#ffc355b5':'#70e3ce97';
   c.beginPath();c.arc(0,0,84,0,tau);
   c.setLineDash([26,7]);c.lineWidth=2;c.strokeStyle=paint;c.stroke();c.setLineDash([]);
   for(const k of [-1,1]){
-   line(-19,k*19,19,-k*19,'#86ddc479',7);
+   if(t.freight){
+    line(k*20,-22,0,0,paint,7);line(0,0,0,24,paint,7)
+   }else line(-19,k*19,19,-k*19,'#86ddc479',7);
    for(let j=0;j<2;j++){
     const y=k*(38+10*j);
     line(-14,y,0,y-5,paint,3);line(14,y,0,y-5,paint,3)
@@ -4800,6 +5133,8 @@ function drawDevices(){
   if(dist(at,p)<1400)local(at.x,at.y,0,()=>handoffPad(at))
  }
  if(manifest&&!exitZone)cargoStamp(manifest);
+ if(manifest&&exitZone&&!manifest.site.done&&!manifest.carrying)
+  local(manifest.site.x,manifest.site.y,0,caseAtRest);
  if(manifest?.moved&&!exitZone){
   dispatchSlip();
   if(manifest.carrying||!manifest.fix)return
@@ -4808,10 +5143,10 @@ function drawDevices(){
   if(dist(t,p)<1800)local(t.x,t.y,0,()=>drawCharge(t))
  }
  if(op===1&&!exitZone)return;
- for(let t of exitZone?[exitZone]:targets)local(t.x,t.y,0,()=>{
+ for(let t of exitZone?activeTargets():targets)local(t.x,t.y,0,()=>{
  if(op===0&&manifest&&t===manifest.site){caseAtRest();return}
  let color=t.done||t===exitZone?teal:tagAlarm&&powered(7)?'#ff7157':gold;
- if(op===0&&t===exitZone){handoffPad(t);return}
+ if(op===0&&(t===exitZone||t.freight)){handoffPad(t);return}
  if(t===exitZone||linkTime){
  c.beginPath();c.arc(0,0,t===exitZone?85:205,0,tau);c.strokeStyle='#67ead597';c.setLineDash([13,9]);c.lineWidth=4;c.stroke();c.setLineDash([]);
  if(t===exitZone){for(let i of [-1,1]){glow(i*63,0,55,'#39ffc4');oval(i*63,0,5,5,white)}return}
@@ -4834,7 +5169,7 @@ function markers(){
  if(!guide||inRange(t)||linkTime&&!exitZone&&dist(p,t)<=205)continue;
  let color=t===hostage?rescueColor:t===exitZone||t.done?teal:gold;
  // Keep the physical case and its latch visible beneath the marker.
- const raised=t!==hostage&&(op===0||op===1)&&k===1&&t!==exitZone&&(!manifest?.moved||manifest.fix&&!manifest.fix.moving);
+ const raised=t!==hostage&&(op===0||op===1)&&k===1&&t!==exitZone&&!t.freight&&(!manifest?.moved||manifest.fix&&!manifest.fix.moving);
  local(W/2+x*k,raised?max(24,H*.69+y*k-50):H*.69+y*k,0,()=>{
  if(k<1)local(0,0,atan2(y,x),()=>{line(18,-5,23,0,color,2);line(18,5,23,0,color,2)});
  local(0,0,PI/4,()=>{box(-10,-10,20,20,color);box(-8,-8,16,16,'#07121a')});
@@ -5986,7 +6321,7 @@ function reset(destination='mission'){
   deployCampaign();startBranch()
  }
  if(op===0&&destination!=='boot'){
-  staffFloor();scheduleManifest();scheduleRain();
+  staffFloor();paperContacts(stats.branch);scheduleManifest();scheduleRain();
   const previous=paperShifts.get(layoutPlan);
   if(previous)squall={...previous.rain};
   else paperShifts.set(layoutPlan,{stops:manifest.stops.map(pos),next:manifest.next,rain:{...squall}});
@@ -6082,8 +6417,9 @@ function interactionList(expanded=false){
   }
   return list
  }
- const task=nearTask(),desk=atConsole(),d=near;
+ const task=standardTask(),desk=atConsole(),d=near;
  if(task)add('task',task,task===stats.branch?'Alternate route':task===job?'Optional objective':'Objective','',handoffPrompt(task));
+ for(const t of paperOptions())add('task',t,paperTitle(t),'',t.action);
  if(canFree(hostage))add('freeHostage',hostage,'Hostage','Cut ties');
  if(desk){
   add('cut',consoleDesk,'Security','Cut CCTV, radio & locks');
@@ -6147,8 +6483,9 @@ function interactionList(expanded=false){
  }
  // Keep door, guard, objective and medical actions in their own contexts.
  // A waiting follower can be recalled from inside the extraction zone.
- const atExit=task&&task===exitZone;
- if((atExit||!list.length&&!near)&&!checkingMag()&&!keys.ShiftLeft){
+ const atExit=task&&(task===exitZone||task.freight);
+ const clerk=list.some(a=>a.target?.person?.civilian);
+ if((atExit||clerk||!list.length&&!near)&&!checkingMag()&&!keys.ShiftLeft){
   const w=commandTarget();
   if(w&&(!atExit||w.escort&&!w.escort.moving)){
    const title=workerStatus(w);
@@ -6191,6 +6528,7 @@ try{
 let pendingUse=null;
 function contextOf(list){
  if(training)return 'range';
+ if(list[0]?.target?.paperTask)return 'evidence.'+list[0].target.key;
  if(list[0]?.id==='listenGrille'||list[0]?.id==='tapGrille')return 'grille';
  if(list[0]?.target?.cart)return 'worktop';
  if(list[0]?.id==='scan')return 'reader';
@@ -6206,9 +6544,10 @@ function contextOf(list){
   default:return 'kit'
  }
 }
+function actionPreference(a){return a.target?.paperTask?'proof.'+a.target.key:a.id}
 function preferred(list){
  const id=preferences.get(contextOf(list));
- return list.find(a=>a.id===id)||list[0]
+ return list.find(a=>actionPreference(a)===id)||list[0]
 }
 function sameAction(a,b){
  return a.id===b.id&&a.target===b.target&&a.tap===b.tap&&a.hold===b.hold
@@ -6247,7 +6586,7 @@ function updateUse(dt){
  if((pendingUse.age+=dt)<wheelDelay)return;
  choice=pendingUse.initial;
  wheel={x:0,y:0,door:list.find(a=>a.target?.type==='door')?.target,
-  worker:choice.target?.civilian?choice.target:null};
+  worker:choice.target?.civilian?choice.target:choice.target?.person||null};
  if(canvas.style)canvas.style.cursor='none'
 }
 function commitUse(){
@@ -6259,7 +6598,7 @@ function commitUse(){
  closeWheel();
  if(!a||a.key&&keys[a.key])return;
  if(remember){
-  preferences.set(contextOf(list),a.id);
+  preferences.set(contextOf(list),actionPreference(a));
   try{localStorage.setItem(preferenceKey,JSON.stringify([...preferences]))}catch{}
  }
  useInteraction(a,true)
@@ -9442,8 +9781,8 @@ function closeBehind(e,dt){
 let lockdown=null;
 function facilityBusy(){return report||lockdown||security.alarm>time}
 function requestLockdown(order){
- if(!traffic||!onDesk())return;
- if(op===0&&!earned('sleeve')&&(order.kind==='sight'||order.kind==='camera'))tagAlarm??={remaining:5};
+ if(!traffic||(order.kind==='manual'?deskFault():!onDesk()))return;
+ if(op===0&&!stats.receipt?.proof&&!earned('sleeve')&&(order.kind==='sight'||order.kind==='camera'))tagAlarm??={remaining:5};
  endFreightLock();
  if(lockdown){
   lockdown.until=max(lockdown.until,time+24);
@@ -9471,7 +9810,7 @@ function endLockdown(){
 function lockdownTick(){
  const l=lockdown;
  if(!l)return;
- if(!repeaterOnline()||time>=l.until||(!l.active&&!onDesk())){endLockdown();return}
+ if(!repeaterOnline()||time>=l.until||(!l.active&&l.order.kind!=='manual'&&!onDesk())){endLockdown();return}
  if(l.active||time<l.start)return;
  l.active=true;
  for(const g of l.planned){
@@ -11885,8 +12224,9 @@ function escortStep(w,dt){
    }
   }
   const visible=time-e.seen<.15;
-  const arriving=visible&&exitZone&&dist(e.last,exitZone)<85&&clearView(e.last,exitZone);
-  const goal=arriving?exitZone:e.last;
+  const gate=freightExit(),pad=gate&&dist(e.last,gate)<85?gate:exitZone;
+  const arriving=visible&&pad&&dist(e.last,pad)<85&&clearView(e.last,pad);
+  const goal=arriving?pad:e.last;
   const close=visible&&!arriving&&dist(w,goal)<(w.path.length?53:74)&&clearView(w,goal);
   if(time-e.seen>2.5)waitBehind(w,'ESCORT LOST SIGHT  /  WAITING');
   // Give the nearest follower room to clear the opening. Tight groups
@@ -11917,8 +12257,8 @@ function handoffPrompt(t){
   const action=!t.synced?'DISARM':channel===t&&held?'CONFIRM':'RESUME';
   return action+' '+t.id
  }
- if(t!==exitZone||!hostage?.hp||!hostage.escort)return t.action;
- return readyAtExit(hostage)?'EXTRACT WITH VALE':'LEAVE VALE BEHIND'
+ if(t!==exitZone&&!t.freight||!hostage?.hp||!hostage.escort)return t.action;
+ return readyAtExit(hostage,t)?'EXTRACT WITH VALE':'LEAVE VALE BEHIND'
 }
 function evacuateWorkers(){
  if(!exitZone||!inRange(exitZone))return;
@@ -11930,7 +12270,14 @@ function evacuateWorkers(){
    recordHandoff('Vale safe',w,rescueColor);
    w.safe=true;w.escort=null
   }
-  else evacuated++;
+  else{
+   evacuated++;
+   // A clerk who has already crossed the handoff is safe even if the
+   // operator steps back out of the pad before finishing extraction.
+   if(w===stats.branch?.signer){
+    stats.branch.signer=null;branchEvent('Signer safe',w)
+   }
+  }
   notice=[hostage?.safe?'HOSTAGE SAFE':'',evacuated?'CIVILIANS SAFE  /  '+evacuated:''].filter(Boolean).join('    ');
   ttl=1.7
  }
@@ -12302,7 +12649,9 @@ function pullBody(oldX,oldY){
 // Lock the wheels before raising a worktop. The base remains in place,
 // so a guard beside the bench cannot be swept into a wall by the hinge.
 function worktopReady(b){
- return b?.r.cart&&!b.r.ruined&&!b.turn&&b.ny*cos(p.a)-b.nx*sin(p.a)>.78&&
+ // Wired records stations stay attached to their feed in Paper Trail.
+ // Other operations keep the ordinary movable worktops.
+ return b?.r.cart&&!stats.branch?.stations?.has(b.r)&&!b.r.ruined&&!b.turn&&b.ny*cos(p.a)-b.nx*sin(p.a)>.78&&
   ((b.nx?p.x:p.y)-b.face)*(b.nx||b.ny)<=35
 }
 function startWorktop(r,rolling){
@@ -12526,7 +12875,7 @@ function update(dt){
  for(let e of enemies)if(e.hp)guardThink(e,dt);
  for(const w of civilians)workerStep(w,dt);
  if(civilians.length)evacuateWorkers();
- aidStep(dt);radioTick();shiftTick(dt);manifestStep();trafficStep(dt);
+ aidStep(dt);radioTick();shiftTick(dt);manifestStep(dt);trafficStep(dt);
 }
 // Orthographic projection. Height travels opposite the camera's ground vector.
 readProfile();
@@ -13086,6 +13435,7 @@ function structure(r,origin,onScreen){
     for(const k of [1,w-3])box(x+k,y+i+5,2,2,'#929c9e')
    }
   }
+  if(manifest&&!src.ruined&&stats.branch?.stations?.has(src))drawPaperStation(stats.branch.stations.get(src));
   if(manifest&&src===transferDesk&&!src.ruined)drawClipboard();
   if(!training&&op===2&&src===transferDesk&&!src.ruined)drawUplink();
   if(!training&&!wall){
@@ -15200,7 +15550,12 @@ function drawPlayerAndFire(d,origin,holdFire=false,onScreen=screenBounds()){
   }
   if(origin.fixture&&Math.abs(d-dist(origin,origin.fixture))<6)label(origin.fixture.kind.toUpperCase(),0,-24,11,gold);
   const gap=(weapon.pellets?16:8)-3*gun.steady+gun.heat*4+gun.pace*2+gun.kick*.42;
-  crosshair(gap,holdFire,hit>0)
+  crosshair(gap,holdFire,hit>0);
+  const b=stats.branch;
+  if(manifest?.carrying&&!exitZone&&b?.watch&&!b.trail){
+   const progress=min(1,b.watch/1.8,dist(b.from,manifest.guard)/56);
+   box(-25,22,50,5,'#07141a');box(-24,23,48*progress,3,teal)
+  }
  });
  c.restore()
 }
@@ -16812,7 +17167,7 @@ function floorPlan(print=false,layout=null){
  let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+(print?8:-8);
  if(!print){const base=mapBox(layout);z=base.z;x0=base.x;y0=base.y}
  let f=max(layout?8:10,min(20,z*42)),mint='#68ead3';
- const dossier=!layout&&!print&&manifest&&!manifest.fix?manifest:null;
+ const dossier=!layout&&!print&&!exitZone&&manifest&&!manifest.fix?manifest:null;
  if(!layout){
   const edge=print?x0:min(x0,max(16,W*.075)),width=W-2*edge,sz=max(11,min(15,width/56));
   const top=print?y0-28:y0-64;
@@ -16930,7 +17285,7 @@ function floorPlan(print=false,layout=null){
   let r=1.02*f/z;
   // An exit shares an approach with one numbered entry. During the
   // mission the actual exit marker has priority if the badges overlap.
-  if(!layout&&!print&&(layoutPlan.exit??(exitZone?entryIndex:-1))===i&&
+  if(!layout&&!print&&((layoutPlan.exit??(exitZone?entryIndex:-1))===i||freightExit()?.index===i)&&
     dist(entryPoint(i),g)*z-78*z<1.2*f+(exitZone?1.42*f:7))continue;
   if(layout){
    let active=i===entryIndex,hover=i===hoverEntry;
@@ -16955,7 +17310,7 @@ function floorPlan(print=false,layout=null){
  securityMap(layoutPlan,min(7/z,max(30,4.5/z)),!layout,layout&&{radius:layout.radius,z});
  for(let t of markersOnMap)local(t.x,t.y,0,()=>{
  const lead=layout&&op===1&&targets[plannedFirst.get(layoutPlan)]===t;
- let a=f/z,color=t===exitZone||t.done||lead?mint:'#ff9563';
+ let a=f/z,color=t.freight?gold:t===exitZone||t.done||lead?mint:'#ff9563';
  if(lead){oval(0,0,a*1.9,a*1.9,'#60f7d643')}
  if(t.moving){
   c.beginPath();c.arc(0,0,a*(reduce?2:1.8+.35*sin(time*4)),0,tau);
@@ -17001,7 +17356,7 @@ function floorPlan(print=false,layout=null){
   }
   if(hostage){
    const status=hostage.safe?'SAFE':!hostage.hp?'DOWN':hostage.task==='captive'?
-    rooms[hostage.zone][4]:readyAtExit(hostage)?'AT EXIT':hostage.escort?.moving?'FOLLOWING':'WAITING';
+    rooms[hostage.zone][4]:readyAtExit(hostage)||freightExit()&&readyAtExit(hostage,freightExit())?'AT EXIT':hostage.escort?.moving?'FOLLOWING':'WAITING';
    mapText('H  HOSTAGE  /  '+status,edge,H-48,statusSize,width*.33,hostage.safe?teal:rescueColor)
   }
   const radio=linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE';
@@ -17009,7 +17364,8 @@ function floorPlan(print=false,layout=null){
   mapText(circuit,W-edge,H-48,statusSize,width*.33,linked?gold:mint,'right');
   const hint=atlas?'MOVE TO PAN':'SCROLL TO ZOOM';
   const alternative=branchHint();
-  const legend=width<560?hint:'L LOCK   A ALERT LOCK   × BLOCK   ● CCTV   P POST   ϟ POWER     '+hint;
+  const legend=width<560?hint:manifest&&!exitZone?'■ EVIDENCE   L LOCK   A ALERT   × BLOCK   ● CCTV   ϟ POWER   '+hint:
+   'L LOCK   A ALERT LOCK   × BLOCK   ● CCTV   P POST   ϟ POWER     '+hint;
   mapText('●  YOU',edge,H-24,statusSize,width*.11,mint);
   if(alternative)mapText('ALT  /  '+alternative,W/2,H-70,statusSize,width,teal,'center');
   mapText(legend,W/2,H-24,statusSize,width*.69,gold,'center');
@@ -17141,20 +17497,20 @@ function uiKey(e){
  e.preventDefault();selection=(selection+buttons.length+(k==='ArrowUp'||e.shiftKey?-1:1))%buttons.length
  }else if(['settings','brief'].includes(state)&&['ArrowLeft','ArrowRight'].includes(k)&&buttons[selection]?.value)buttons[selection].fn(k==='ArrowLeft'?-1:1)
 }
-function evidenceReceipt({bill,events,recovered,witness},w){
+function evidenceReceipt({bill,events,recovered,witness,proof,out},w){
  const ink='#202c30',stamp=extracted?'#136655':'#9d3d2f';
  const move=events.find(e=>e.title==='Case dropped'||e.title==='Case delivered');
  const sent=events.some(e=>e.title==='Courier pickup');
  const route=move?(move.title==='Case dropped'?'DROP':'TRANSFER')+'   /   '+move.room:
   sent?'IN TRANSIT':recovered!=null?'DIRECT RECOVERY':'AT ORIGIN';
- const last=extracted?'OUT   /   '+bill.exit:recovered!=null?'LOST IN FIELD':'UNRECOVERED';
+ const last=extracted?'OUT   /   '+(out||bill.exit):recovered!=null||proof?'LOST IN FIELD':'UNRECOVERED';
  box(0,0,w,91,'#d7d3be');box(0,0,5,91,stamp);
  for(let x=7;x<w;x+=7)box(x,0,3,2,'#0b151c');
  printSeal(bill.serial,21,14,72,17,ink);
  label(bill.seal,103,23,15,ink,'left');
- label(witness?'VERIFIED':extracted?'RECEIVED':'MISSING',w-20,23,16,stamp,'right');
+ label(witness||proof&&extracted?'VERIFIED':extracted?'RECEIVED':'MISSING',w-20,23,16,stamp,'right');
  line(21,38,w-21,38,'#858676');
- mapText(witness?'DISPATCH ORDER   /   ORIGINAL LEFT ON SITE':bill.from+'   →   '+route,21,54,13,w-42,ink);
+ mapText(witness||proof?(proof||'DISPATCH ORDER')+'   /   ORIGINAL LEFT ON SITE':bill.from+'   →   '+route,21,54,13,w-42,ink);
  const pickup=recovered==null?'':clockText(recovered)+'   PICKUP    /    ';
  mapText(pickup+last,21,75,13,w-42,stamp)
 }

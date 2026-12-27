@@ -1,0 +1,51 @@
+scenario,fingerprint,plan,origin,exit,outcome,leg,time,shots,hp,violations,rescued,rank,approach,events
+75332,2868886552,direct,COLD DESK,Distribution,lost,case,15.53,30,0,0,0,,No proof secured,
+75332,2868886552,branch,COLD DESK,Distribution,lost,witness,67.23,35,0,0,0,,No proof secured,Order collected
+75332,2868886552,ledger,COLD DESK,Distribution,won,exit,79.97,19,100,0,0,S,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75332,2868886552,offline,COLD DESK,Distribution,lost,exit,72.17,25,0,0,0,,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75332,2868886552,clerk,COLD DESK,Distribution,won,exit,74.57,10,100,0,0,S,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window
+75333,3066420337,direct,GATE 02,Refinery,won,exit,52,11,100,0,0,A,Original case,
+75333,3066420337,branch,GATE 02,Refinery,won,witness,76.07,10,100,0,1,S,VALE / SIGNED TRANSFER ORDER,Order collected
+75333,3066420337,ledger,GATE 02,Refinery,won,exit,77.63,8,100,0,0,A,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75333,3066420337,offline,GATE 02,Refinery,won,exit,72.4,15,100,0,0,A,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75333,3066420337,clerk,GATE 02,Refinery,won,exit,56.7,12,100,0,0,A,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window
+75334,3394691585,direct,BLENDING,Distribution,won,exit,98.4,30,100,0,0,A,Original case,
+75334,3394691585,branch,BLENDING,Distribution,lost,witness,66.07,30,0,0,0,,No proof secured,Order collected
+75334,3394691585,ledger,BLENDING,Distribution,won,exit,82.47,33,100,0,0,A,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75334,3394691585,offline,BLENDING,Distribution,won,exit,84.93,16,100,0,0,A,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75334,3394691585,clerk,BLENDING,Distribution,won,exit,80.3,24,100,0,0,A,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window
+75335,1750201780,direct,TRIAGE,Distribution,won,exit,85.37,28,100,0,0,A,Original case,
+75335,1750201780,branch,TRIAGE,Distribution,won,witness,88.73,20,100,0,1,S,VALE / SIGNED TRANSFER ORDER,Order collected
+75335,1750201780,ledger,TRIAGE,Distribution,won,exit,84.87,26,100,0,0,S,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75335,1750201780,offline,TRIAGE,Distribution,won,exit,93.87,45,94,0,0,S,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75335,1750201780,clerk,TRIAGE,Distribution,won,exit,74.93,18,21,0,0,A,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window
+75336,3745897544,direct,CONSOLIDATION,Receiving,won,exit,140.53,6,16,0,0,A,Original case,
+75336,3745897544,branch,CONSOLIDATION,Receiving,won,witness,36.9,37,94,0,1,S,VALE / SIGNED TRANSFER ORDER,Order collected
+75336,3745897544,ledger,CONSOLIDATION,Receiving,won,exit,68.13,20,94,0,0,A,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75336,3745897544,offline,CONSOLIDATION,Receiving,won,exit,40.9,19,100,0,0,A,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75336,3745897544,clerk,CONSOLIDATION,Receiving,won,exit,25.43,14,100,0,0,A,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window
+75337,1282088535,direct,EAST POWER,West Transfer,stalled,exit,64.5,11,71,0,0,,Original case,
+75337,1282088535,branch,EAST POWER,West Transfer,won,witness,80.17,28,100,0,1,S,VALE / SIGNED TRANSFER ORDER,Order collected
+75337,1282088535,ledger,EAST POWER,West Transfer,won,exit,71.37,25,100,0,0,A,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75337,1282088535,offline,EAST POWER,West Transfer,won,exit,36.57,32,100,0,0,A,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75337,1282088535,clerk,EAST POWER,West Transfer,won,exit,32.1,15,100,0,0,A,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window
+75338,2180348408,direct,COLD DOCK,Export east,won,exit,83.2,4,100,0,0,A,Original case,
+75338,2180348408,branch,COLD DOCK,Export east,won,witness,103.93,28,100,0,1,S,VALE / SIGNED TRANSFER ORDER,Order collected
+75338,2180348408,ledger,COLD DOCK,Export east,won,exit,102.77,29,100,0,0,S,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75338,2180348408,offline,COLD DOCK,Export east,won,exit,96.9,21,100,0,0,S,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75338,2180348408,clerk,COLD DOCK,Export east,lost,exit,29.13,32,0,0,0,,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window
+75339,1328338500,direct,COLD DESK,Export east,won,exit,78.6,10,100,0,0,A,Original case,
+75339,1328338500,branch,COLD DESK,Export east,cap,recall,270.03,17,100,1,0,,No proof secured,Order collected
+75339,1328338500,ledger,COLD DESK,Export east,won,exit,103.73,21,100,0,0,A,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75339,1328338500,offline,COLD DESK,Export east,won,exit,103.27,21,100,0,0,A,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75339,1328338500,clerk,COLD DESK,Export east,won,exit,87.83,19,100,0,0,A,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window
+75340,766845792,direct,LOCKERS,Distribution,lost,exit,78.83,32,0,0,0,,Original case,
+75340,766845792,branch,LOCKERS,Distribution,won,witness,87.17,9,92,0,1,S,VALE / SIGNED TRANSFER ORDER,Order collected
+75340,766845792,ledger,LOCKERS,Distribution,won,exit,82,24,100,0,0,A,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75340,766845792,offline,LOCKERS,Distribution,won,exit,87.43,18,92,0,0,A,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75340,766845792,clerk,LOCKERS,Distribution,won,exit,82.77,22,1,0,0,A,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window / Freight departed
+75341,351783133,direct,CONTROL,Distribution,won,exit,92.73,19,100,0,0,A,Original case,
+75341,351783133,branch,CONTROL,Distribution,won,witness,86.17,17,100,0,1,S,VALE / SIGNED TRANSFER ORDER,Order collected
+75341,351783133,ledger,CONTROL,Distribution,won,exit,82.37,24,100,0,0,S,AUDIT / CUSTOMS MATCH,Order collected / Export traced / Ledger quarantined / Customs match / Freight window
+75341,351783133,offline,CONTROL,Distribution,won,exit,86.97,23,100,0,0,S,LEDGER / ADMIN EXPORT,Order collected / Admin export
+75341,351783133,clerk,CONTROL,Distribution,won,exit,76.6,17,100,0,0,S,FREIGHT / WORKER COUNTERSIGNED,Order collected / Worker countersigned / Freight window

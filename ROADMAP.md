@@ -6,17 +6,15 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 11, Vertical-slice production · Mission branches
+**Active phase** — Phase 12, Deep Mission Branching and Systemic Gameplay · Paper Trail
 
-**Deployed** — [Paper Trail, PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) shipped Steps 126–133 at `225291f` following the [Steps 96–125 release](https://github.com/0-ev3n0dd/night-shift/pull/106). [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52117502181) succeeded. The deployed commit’s game and viewer matched the tested files and loaded in Chromium. Direct public access from Cloud returned 403.
+**Deployed** — [Short Fuse #108](https://github.com/0-ev3n0dd/night-shift/pull/108) and [mission branches #109](https://github.com/0-ev3n0dd/night-shift/pull/109) shipped together through Step 145 at `e0ef9a4`. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743) succeeded. Game and viewer retrieved from the deployed commit matched the tested files and loaded in Chromium. The Cloud proxy blocked direct public access with HTTP 403.
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Short Fuse branch** — [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108) · Steps 134–140 on `feature/short-fuse`. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
+**Development** — [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) · [50 runs and human checks](docs/step154/README.md) · [Phase 11 comparisons](docs/step145/README.md) and [human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Mission branches** — [PR #109](https://github.com/0-ev3n0dd/night-shift/pull/109) · Steps 141–145 on `feature/mission-branches`, based on #108. [Matched routes and human checks](docs/step145/README.md).
-
-**Resume here** — Compare all four branches with human players before retuning. Then resume Open Channel production.
+**Resume here** — Step 155. Short Fuse. Map the two devices, technicians, radio evidence, network power and extraction to a shared set of dependencies. Preserve one authoritative deadline.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -24,7 +22,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Development phases
 
-Phases 1–5 retain the original ten simulation systems and their numbering. Phases 6–11 build on those systems. Later work can proceed while earlier validation remains open.
+Phases 1–5 retain the original ten simulation systems and their numbering. Phases 6–12 build on those systems. Later work can proceed while earlier validation remains open.
 
 | Phase | Priority | Focus | Current state |
 | --- | --- | --- | --- |
@@ -38,7 +36,8 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | Mission branches across Dock 09 | Paper Trail deployed · Steps 134–145 in review |
+| 11. Vertical-slice production | High | Mission branches across Dock 09 | Deployed through Step 145, human checks open |
+| 12. Deep Mission Branching and Systemic Gameplay | Active | Evidence, people, infrastructure and lasting consequences | Paper Trail first |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -412,6 +411,29 @@ Give every mission another way to achieve its main goal using existing systems. 
 - [x] 144. Last Watch. Use restraints, the supervisor and the command net to seek a stand-down. Respect local combat, morale and broken communications.
 - [x] 145. Integration. Exercise alternate completions, interruptions, losses and fallbacks. Check map guidance, replay, career continuity, retries and packaged play.
 
+## Phase 12 — Deep Mission Branching and Systemic Gameplay
+
+### Paper Trail
+
+Prove what moved through Dock 09. Let players combine leads in the field, abandon a failing plan and reach extraction with different kinds of evidence. A different spawn, entrance or button label alone does not count as another solution. Give the player enough information to weigh a risk before committing. Keep the existing interaction wheel and avoid a route selection menu.
+
+- [x] 146. Mission dependencies and consequences. Track proof separately from possession of the physical case. Check every prerequisite until an action completes.
+- [x] 147. Intelligence and discovery. Distinguish physical records, system snapshots and direct observation. Tie field guidance to what the player has learned.
+- [x] 148. Primary solutions. Add electronic and offline evidence chains alongside case recovery, courier interception and Vale’s signature.
+- [x] 149. NPC cooperation and negotiation. Seek corroboration from port workers and question a detained supervisor. Respect safety, custody and refusal.
+- [x] 150. Infrastructure. Use real power circuits, freight routing and lockdown controls to alter the handoff.
+- [x] 151. Escalation and recovery. React to exposure, damage, interrupted transfers and lost cooperation. Preserve another playable path.
+- [x] 152. Alternative extraction. Earn a second way out and preserve a fallback when conditions change.
+- [x] 153. Cross-mission consequences. Carry verified outcomes into Short Fuse on successful career extraction. Isolate contracts and retries.
+- [x] 154. Scripted replayability and balance. Compare matched runs, failures, tradeoffs and reports. [Human validation](docs/step154/README.md#human-checks-still-open) remains open through Step 158.
+
+### Remaining operations
+
+- [ ] 155. Short Fuse. Map the two devices, technicians, radio evidence, network power and extraction to a shared set of dependencies. Preserve one authoritative deadline.
+- [ ] 156. Open Channel. Build competing intelligence sources, buyer identification, handoffs and consequences for losing a source.
+- [ ] 157. Last Watch. Connect accumulated evidence, command authority, squad trust and custody to distinct end states.
+- [ ] 158. Run campaign-wide replayability, performance, save compatibility and human balance checks. Revisit Phase 11 production tasks with the results.
+
 ## Visual development backlog
 
 - [ ] Explore a possible 3D conversion in a separate prototype. Use one Receiving room, the original isometric camera and rigged characters. Compare cover visibility, animation quality, performance and asset production effort with the current game. Evaluate existing engines and a custom renderer before deciding on a full conversion. The original game remains the active build.
@@ -664,5 +686,11 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/mission-branches` | Step 143 | A Terminal or Security card unlocks forwarding after five seconds of relay capture. Dispatch keeps sending during travel, redirects pulses, pauses on power loss and preserves local recovery. Tested missing credentials, outage, destruction, trace loss, chapter transition, orders and integration. |
 | `feature/mission-branches` | Step 144 | A restrained supervisor can authenticate one stand-down at Security. A stolen Security card and duty roster give a weaker option. Delayed reception respects combat, morale and outages. Scripted cases saw 19 and 8 comply. Radio, guard, morale, restraints, shifts, relief, conduct and matched post checks passed. |
 | `feature/mission-branches` | Step 145 | Added repeatable plans, live map guidance, bounded playtest events, matched route reports and an offline comparison. [Results and checks](docs/step145/README.md). Seven of ten scripted alternate attempts finished. The eight selected direct and branch reports reproduced byte for byte. Checked wheel cancellation, route failures, career, AI, mission and viewer behavior in Chromium. Human and physical hardware checks remain open. |
+| `main` | Steps 134–145 | Released #108 and #109 at `e0ef9a4`. Packed check, branch controls, witness, integration, story and viewer passed. The combined Pages run superseded the first build. See release verification above. |
+| `feature/phase12-paper-trail` | Steps 146 / 147 / 148 | Separated proofs from cargo. Added Dispatch and Security leads, focused observation, Admin export, Archive recovery and Clearance verification. Chromium checked real desk approaches, stale evidence, power interruptions, retry isolation, reports and original fallback. Human discovery still needs testing. |
+| `feature/phase12-paper-trail` | Steps 149 | Added local worker countersignatures and supervisor interviews. Physical custody, co-operation, misconduct and the number of independent sources change what can be verified. Chromium passed both contacts, refusal, witness, control and stand-down checks. |
+| `feature/phase12-paper-trail` | Steps 150 / 151 | Customs can redirect the real courier. Manual lockdown can force a drop. Connected exports under alert require verification and a lost signing worker reopens the case. Tested real pickup, lockdown release, interference, fallback, custody, changed conditions and mission complications. Full route timing and human assessment remain open. |
+| `feature/phase12-paper-trail` | Steps 152 / 153 | Added a 60-second powered freight gate with continuous permission checks and X fallback. The actual exit is recorded. Audit traces and lockdowns bring patrols forward in Short Fuse. Corroborated intelligence can mark a post. Chromium passed rescue, gate expiry, outage, campaign, contract isolation and backup checks. No new save fields. |
+| `feature/phase12-paper-trail` | Steps 154 | Recorded [50 matched scripted attempts](docs/step154/README.md) across five strategies. 42 extractions, six losses, one stalled return and one escort timeout. Verified offline playback, all 20 route pairings, 25 regression scripts and matched guard posts. Fixed and checked safe clerk handoff. Wired evidence stations stay fixed during Paper Trail. Ordinary table movement passed separately. Human comparisons remain open. PR #110 is separate from the deployed Step 145 release. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
