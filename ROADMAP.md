@@ -14,9 +14,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Phase 7 branch** — [PR #103](https://github.com/0-ev3n0dd/night-shift/pull/103) · Steps 106–110 on `feature/phase7-tactical-depth`, based on #102. See the [field notes and entry comparison](docs/step110.md) for card access, portable cover, guard coordination, grille interactions and route estimates.
 
-**Phase 8 branch** — [PR #104](https://github.com/0-ev3n0dd/night-shift/pull/104) · Steps 111–112 on `feature/phase8-progression`. Profile 01 keeps unrestricted equipment. Career operators can purchase gear in the armory.
+**Phase 8 branch** — [PR #104](https://github.com/0-ev3n0dd/night-shift/pull/104) · Steps 111–113 on `feature/phase8-progression`. Career operators have independent purchases, mission rewards, resupply costs and conduct penalties.
 
-**Resume here** — Step 113, mission pay and operating costs for career operators. Keep basic equipment available at zero balance.
+**Resume here** — Step 114, carry untreated injuries and limited equipment losses across career operations. Preserve a free kit and keep the unrestricted profile unchanged.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -33,7 +33,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–95 deployed, hardware and human validation open |
 | 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
 | 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
-| 8. Game progression | Active | Persistent operators, economy and campaign consequences | Steps 111–112 in review |
+| 8. Game progression | Active | Persistent operators, economy and campaign consequences | Steps 111–113 in review |
 | 9. Content expansion | Planned | Environments, factions, arsenals and operations | Pending |
 | 10. Release preparation | Planned | Balance, accessibility, saves, performance and distribution | Pending |
 
@@ -352,7 +352,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 
 - [x] 111. Persistent operator profiles
 - [x] 112. Equipment purchasing and unlocking
-- [ ] 113. Mission rewards and operational expenses
+- [x] 113. Mission rewards and operational expenses
 - [ ] 114. Persistent injuries and equipment loss
 - [ ] 115. Campaign progression and consequences
 
@@ -586,5 +586,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase7-tactical-depth` | Phase 7, Step 110 — More dynamic mission planning and intelligence | Validated distances, known camera proximity, lock and footprint clearance and goal endpoints for 180 approaches across 20 plans. Hover, zoom, compact displays, selection, world state and mission entry checks passed. These estimates cannot anticipate future patrols or outages. Next is Step 111. |
 | `feature/phase8-progression` | Phase 8, Step 111 — Persistent operator profiles | Three local profiles share device options and range standings. Operator 01 retains the original save keys. Checked profile isolation, legacy gear and records, mission results, session fallback, malformed saves, remaps, pause and hub integration. Historical totals cannot be inferred from old best scores. Next is Step 112. |
 | `feature/phase8-progression` | Phase 8, Step 112 — Equipment purchasing and unlocking | Career operators receive 1,200 starting credits. Existing presets remain issued. Checked pricing, single checkout across drafts, duplicate items, denied purchases, cancellation, reload, switching, armory, equipment, controls and hub integration. Next is Step 113. |
+| `feature/phase8-progression` | Phase 8, Step 113 — Mission rewards and operational expenses | Tested earnings, bonus eligibility, resupply, armor, conduct charges, failed runs, retry and replay deduplication, purchases, zero balance recovery, range isolation and persistence. Next is Step 114. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

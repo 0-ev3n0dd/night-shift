@@ -2136,6 +2136,7 @@ function serviceRecord(data){
   const value=data?.[key];
   clean[key]=Number.isSafeInteger(value)&&value>=0?value:0
  }
+ clean.income=Number.isSafeInteger(data?.income)?data.income:0;
  return clean
 }
 let career=serviceRecord();
@@ -3712,10 +3713,31 @@ function showTrial(){
  dialog.showModal()
 }
 
+function contractFee(){
+ return [300,420,560][difficulty]+[0,50,50,120][op]
+}
+function settleContract(won){
+ const conduct=conductReport();
+ const pay=won?contractFee():0;
+ const extra=won&&!conduct.violations?
+  (job?.done?85:0)+(job?.fieldDone?60:0)+(detected?0:75)+conduct.hostage*120+
+  min(90,15*conduct.secured+10*conduct.worker):0;
+ const supplies=max(0,equipmentCount()-charges)*15;
+ const operating=Math.ceil(stats.fired/3)+supplies+max(0,armorMax-armor);
+ const fines=conduct.violations*125;
+ const gross=pay+extra;
+ // The contract covers any shortfall. A failed mission cannot lock out
+ // the next deployment, even when the armory budget is empty.
+ const costs=min(balance()+gross,operating+fines);
+ const net=gross-costs;
+ career.income+=net;
+ stats.invoice={pay,extra,costs,net,after:balance(),fines,operating}
+}
 function finish(won){capture(true);
  if(!training&&!stats.recorded){
   stats.recorded=true;
   career.runs++;career.seconds+=Math.floor(time);
+  if(activeOperator)settleContract(won);
   if(won){
    career.wins++;
    if(!detected)career.quiet++;
@@ -15765,7 +15787,22 @@ function conductPanel(x){
   const penalties=[r.workersKilled,r.hostageKilled,r.wounded,r.killed].filter(Boolean).length;
   const bottom=193+(op===0?58:0)+(penalties?42+29*penalties:0);
   const footer=crossfire||r.prior?45+(crossfire?24:0)+(r.prior?24:0):0;
+  const bill=stats.invoice;
+  if(bill)c.scale(1,min(1,548/(bottom+footer+154)));
   box(0,0,w,bottom+footer,'#06121cf5');box(0,0,w,3,accent);
+  if(bill){
+   const top=bottom+footer+9,ink=bill.net<0?red:teal;
+   box(0,top,w,143,'#081923f7');box(0,top,w,2,ink);
+   label('CONTRACT',22,top+24,15,white,'left');
+   label((bill.net>0?'+':'')+bill.net+' CR',right,top+24,19,ink,'right');
+   const lines=[['Mission pay',bill.pay],['Bonuses',bill.extra],
+    [bill.fines?'Resupply and conduct penalties':'Resupply and repairs',-bill.costs],['Available balance',bill.after]];
+   for(let i=0;i<lines.length;i++){
+    const y=top+51+i*24;
+    label(lines[i][0],22,y,14,i===3?white:muted,'left','Arial');
+    label(lines[i][1]+' CR',right,y,14,i===3?gold:white,'right')
+   }
+  }
   label('CONDUCT',22,35,18,white,'left','Arial');
   label(r.violations?r.violations+(r.violations===1?' VIOLATION':' VIOLATIONS'):'NO VIOLATIONS',22,60,13,accent,'left');
   label(r.score+' PTS',right,46,28,accent,'right');
@@ -15940,6 +15977,7 @@ function uiDraw(now){
  if(selection<ops.length)missionPreview(end-426,176,selection)
  }else if(state==='brief'){
  let m=ops[op];mono('OPERATION  '+m[1],0,121,15,gold);big(m[0],180);
+ if(activeOperator)mono('BASE PAY   /   '+contractFee()+' CR',end-210,121,15,teal);
  mapText(m[2],1,247,14,496,white,'left',font);mapText(m[3],1,281,14,496,teal,'left',font);
  const site=siteNames(layoutPlan);
  mono(['CASE   /   '+site,'DISARM   /   '+site,'RELAY   /   '+site,'CLEAR ALL SECTORS'][op],1,317,14);
