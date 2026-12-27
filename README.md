@@ -479,6 +479,8 @@ Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to th
 
 The optional report includes the operator’s in-game route, map checks, confirmed interactions and door stops. Position samples begin a quarter-second apart and get farther apart on long runs. The first 128 map checks retain a location and duration. The total count and time cover all checks. Reports stay local. Ordinary missions do not record this extra path.
 
+Choose two new files to [compare the paths](docs/step91.md) at the same elapsed time. Jump to a map check, blocked door or completed objective to see where each operator was.
+
 Playtest reports separate [mission, tactical map and camera timings](docs/step89.md). First frames back from the map or feeds also count toward the mission view. The night vision, rain and gunfire rows cover mission frames only. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. The comparison shows the first minute of active play separately from later frames and reports the longest gap. Pauses are excluded. [Slow-frame details](docs/step82.md) include up to five intervals of 50 ms or more for each period. The local comparison shows the worst qualifying frame in each period, with time in simulation, scene drawing and the wait between callbacks.
 
 For an [extended session check](docs/step70.md), keep the same window size and leave sound enabled. The report estimates memory for canvas pixels and decoded audio. It counts frames when the browser audio device was running or stopped. A running device can still have audible glitches. Describe those in the notes.
