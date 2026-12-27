@@ -18,7 +18,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Phase 9 branch** — [PR #105](https://github.com/0-ev3n0dd/night-shift/pull/105) · Steps 116–120 on `feature/phase9-content`. Includes [The Salvage List](docs/step119.md) and separate [procedural contracts](docs/step120.md).
 
-**Resume here** — Step 121, compare current mission pacing, entry options, survival, gear costs and progression across operators. Separate scripted checks from human difficulty feedback.
+**Phase 10 branch** — Based on #105 · Step 121 on `feature/phase10-release`. See the [balance report](docs/step121/README.md) for the matched routes, revised times and clearance fees.
+
+**Resume here** — Step 122, add accessibility settings to the existing menu and verify input, visibility and persistence.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -37,7 +39,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 in review |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 in review |
-| 10. Release preparation | Active | Balance, accessibility, saves, performance and distribution | Balance assessment next |
+| 10. Release preparation | Active | Balance, accessibility, saves, performance and distribution | Step 121 in review, manual testing open |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -368,7 +370,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 
 ## Phase 10 — Release preparation
 
-- [ ] 121. Comprehensive balancing
+- [x] 121. Comprehensive balancing
 - [ ] 122. Accessibility and settings
 - [ ] 123. Save management
 - [ ] 124. Performance optimization
@@ -596,5 +598,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase9-content` | Phase 9, Step 118 — New weapons, attachments and equipment | Added the Finch sidearm, Prism optic and passive hearing protection while retaining previous equipment IDs. Verified armory, campaign purchases, save and reload, seven inspection animations, 144 attachment variants, hearing, mass, casings, rig, controls and packing. Finch uses the existing pistol sample with a pitch adjustment. Human balance review remains open. Next is Step 119. |
 | `feature/phase9-content` | Phase 9, Step 119 — Narrative-driven operations | Verified both charge orders, backup cipher, alert suppression, interrupted transmission, post marking, three endings and save restoration. Chromium campaign, contracts, orders, conduct, menu, aftercare and integration checks passed. Final surrender and initial rescue were staged. Next is Step 120. |
 | `feature/phase9-content` | Phase 9, Step 120 — Procedurally generated mission contracts | Checked 60 deterministic plans and staged retries, settlement and save restoration. Menu, story, campaign, orders, contracts, operators, presets, integration, entry planning, map navigation and mission tests passed. Reviewed the table, briefing and debrief in Chromium. Next is Step 121. |
+| `feature/phase10-release` | Phase 10, Step 121 — Comprehensive balancing | Paper Trail saw 46 extractions in 50 automated runs. Six routes across the other missions repeated with identical outcomes after balancing. Last Watch had a death and a driver stall. Verified 200 plans, 12 pay cases, 180 approaches, mission, career, shop and order tests. Human difficulty checks open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

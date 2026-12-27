@@ -2143,7 +2143,6 @@ function drawFX(onScreen){
 }
 
 
-const parSeconds=[null,360,330,1200];
 // These are start offsets. Patrols, dispatch, locks and transfers still have
 // to meet their normal eligibility and travel checks in the live simulation.
 const schedules=[
@@ -2977,7 +2976,15 @@ function jobStep(dt){
 function relaySeconds(){return earned('key')?17:25}
 function fuseSeconds(){return earned('timer')?120:90}
 function parTime(plan=layoutPlan,rescue=false){
- if(op!==0)return parSeconds[op];
+ if(op===3)return 1200;
+ // Keep the time fixed across entry choices. Include the actual story
+ // assignment (a backup cipher can be on the far side of the port).
+ if(op===1||op===2){
+  const a=point(...plan.sites[0]),b=op===1?point(...plan.sites[1]):a;
+  const task=plan===layoutPlan&&job?job:point(...sitePool[plan.orders.zone]);
+  const spread=dist(a,b),detour=min(dist(task,a),dist(task,b));
+  return 150+15*Math.ceil(spread/1500)+15*Math.ceil(detour/2400)
+ }
  const span=dist(point(...plan.sites[0]),entryPoint(plan.exit));
  return 90+15*Math.ceil(span/1800)+(rescue?60:0)
 }
@@ -3838,7 +3845,10 @@ function showTrial(){
 }
 
 function contractFee(){
- return [300,420,560][difficulty]+[0,50,50,120][op]
+ // Clearance covers a full shift of guards. Pay for the operation
+ // regardless of the number of shots, arrests or surrenders.
+ const base=[300,420,560][difficulty];
+ return op===3?base*2:base+(op===0?0:50)
 }
 function carryInjury(){
  const wound=career.injury;

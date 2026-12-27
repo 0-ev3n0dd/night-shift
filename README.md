@@ -392,6 +392,8 @@ If a door says **Step clear of swing**, back up until the leaf passes. **Reverse
 
 **S rank** requires at least 60 HP, finishing under the briefing time and one of the following achievements. Complete either optional objective, rescue the supervisor or finish unseen (Ghost). A win with either the health or time requirement earns A. Other wins earn B. Conduct remains a separate score.
 
+[Dock 09 balance notes](docs/step121/README.md) cover the timed routes. Short Fuse and Open Channel allow extra time for distant objectives. In career play Last Watch pays double the Paper Trail base rate.
+
 ### Paper Trail
 
 The briefing shows which shift is underway. Dispatch can start sooner, a shift handover can already be due or a priority truck can be reversing into the yard. The rank time accounts for the distance from the original case site to extraction. Getting the supervisor out adds a minute to that allowance.
