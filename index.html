@@ -4212,10 +4212,42 @@ function technicianStep(b,dt){
  held=0;channel=null;
  finishObjective(unit,true);return true
 }
+// The mirror listens to the original upload. A broken circuit loses
+// the intercept, never the operator's local upload checkpoint.
+function channelBranch(){
+ const b={at:clipboard,action:'FORWARD PACKET',seconds:2.4,events:[],
+  home:{...entryPoint(entryIndex),id:'X',done:true}};
+ const desk=()=>atConsole()&&!deskFault()&&p.badges.has('Security');
+ b.tasks=[
+  {key:'record',at:security.desk,title:'Security',fieldTask:true,action:'ARM RECORDER',seconds:2,
+   ready:()=>!linkTime&&!b.armed&&desk(),
+   finish:()=>{
+    b.armed=true;branchEvent('Recorder armed',security.desk);
+    notice='RECORDER   /   LINK FOR 10 s';ttl=2.4
+   }},
+  {key:'tape',at:security.desk,title:'Evidence',fieldTask:true,action:'TAKE RECORDING',seconds:2.5,
+   ready:()=>b.tape&&desk(),
+   finish:()=>{
+    b.identity=!!(job.story?.cipher||earned('key'));
+    b.used=b.identity?'SECURITY   /   BUYER IDENTIFIED':'SECURITY   /   ENCRYPTED RECORD';
+    b.forward=b.online=false;
+    branchEvent(b.identity?'Voice decoded':'Recording sealed',security.desk);
+    if(job.field==='steady')fieldResult(false);
+    extract();expireSite();fieldStep()
+   }}
+ ];
+ return b
+}
+function recorderStep(b){
+ if(!b?.armed||exitZone)return;
+ if(b.tape?!consoleDesk.ruined:!deskFault()&&(!linkTime||powered(room(targets[0]))))return;
+ b.armed=b.tape=false;
+ branchEvent('Recorder lost',security.desk,gold);
+ notice='RECORDING LOST   /   RELAY STILL AVAILABLE';ttl=2.5
+}
 function startBranch(){
  if(op===0)stats.branch=paperFile();
- if(op===2)stats.branch={at:clipboard,action:'FORWARD PACKET',seconds:2.4,events:[],
-  home:{...entryPoint(entryIndex),id:'X',done:true}};
+ if(op===2)stats.branch=channelBranch();
  if(op===3)stats.branch={at:security.desk,action:'STAND DOWN',seconds:3,events:[]};
  if(op===1){
   stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]};
@@ -4323,6 +4355,10 @@ function branchHint(){
   const gate=freightExit()?'Y  '+entryNames[b.gate.index]:lockdown?'Y locked':'Y offline  /  '+circuits[b.gate.zone].panel.code;
   return (witness?witness+'   ·   ':'')+gate+'  /  '+Math.ceil(max(0,b.departure-time))+' s   ·   X stays open'
  }
+ if(op===2&&b.armed){
+  if(!b.tape)return 'Recorder armed  /  Keep Security and relay powered for 10 s of upload';
+  return deskFault()||'Collect at Security  /  '+(job.story?.cipher||earned('key')?'Cipher identifies buyer':'Encrypted without cipher')
+ }
  if(op===2)return branchFault()||(b.forward?'Dispatch live  /  Head for X':'Forward at Dispatch  /  Leaves the voice trace behind');
  if(b.used)return '';
  if(op===3)return branchFault()||recallAuthority()+'  /  Broadcast from Security';
@@ -4351,7 +4387,7 @@ function branchBrief(end){
  const text=[
   'Take the case, bring Vale and the Dispatch order to X, or follow the evidence leads on your map.',
   'Sync halfway. Assign the Workshop electrician there, or use a Security card or tools for a remote finish.',
-  'After 5 s, take the packet to Dispatch with a Terminal or Security card. Leaving breaks the voice trace.',
+  'Forward at Dispatch after 5 s, or arm the Security recorder before linking. A cipher can decode the buyer.',
   'Restrain the supervisor and broadcast at Security. A duty roster and Security card can convince fewer guards.'
  ][op];
  if(!text)return;
@@ -4491,6 +4527,7 @@ function tickOps(dt){
  if(trial&&!exitZone&&op===0)trial.extractionStart=witnessRoute()?trial.extractionStart??time:null;
  if(op===0)paperConsequences(stats.branch);
  if(op===3)recallTick(stats.branch);
+ if(op===2)recorderStep(stats.branch);
  if(op===3&&enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1))return true;
  if(fuse>0&&!exitZone){
   const prev=Math.ceil(fuse);fuse-=dt;
@@ -4528,6 +4565,10 @@ function tickOps(dt){
   // the player travels. The original station remains a manual fallback.
   if(local||remote){
    const before=linkTime;linkTime+=dt;
+   if(b?.armed&&!b.tape&&linkTime>=10){
+    b.tape=true;branchEvent('Intercept stored',security.desk);
+    notice='RECORDING READY   /   SECURITY';ttl=2.4
+   }
    if(linkTime>=relaySeconds()){
     linkTime=relaySeconds();
     if(job.field==='steady')fieldResult(true);
@@ -4926,7 +4967,7 @@ function aftercare(won){
 }
 function closeChapter(violations){
  const s=job.story,lead={witness:op===0?!!hostage?.safe:s.witness,
-  cipher:op===1?job.fieldDone:s.cipher,buyer:op===2?job.fieldDone:s.buyer};
+  cipher:op===1?job.fieldDone:s.cipher,buyer:op===2?!!(job.fieldDone||stats.branch?.identity):s.buyer};
  const invoice=stats.invoice;
  if(op===0)invoice.line=stats.receipt?.witness?'Vale verified the transfer. Her badge opens Security readers.':lead.witness?'Vale names the ship. Her badge will open Security readers.':'The manifest shows two charges. Vale never made it out.';
  if(op===0&&stats.receipt?.proof){
@@ -4934,7 +4975,7 @@ function closeChapter(violations){
   invoice.line=proof+'   /   Two charges identified. '+(lead.witness?'Vale supplied a Security card.':'Vale did not extract.')
  }
  if(op===1)invoice.line=lead.cipher?'Radio log intact. We can open the relay without an alarm.':'The log burned. A backup cipher is still on site.';
- if(op===2)invoice.line=lead.buyer?'Voice match. The duty supervisor placed the order.':'The buyer broke contact. We still have the supervisor’s name.';
+ if(op===2)invoice.line=stats.branch?.identity?'The recording identifies the supervisor. His post is marked.':lead.buyer?'Voice match. The duty supervisor placed the order.':'The buyer broke contact. We still have the supervisor’s name.';
  if(op===3){
   const alive=job.fieldDone&&security.inspector?.hp>0;
   career.ending=alive&&!violations&&lead.witness&&lead.buyer?3:alive?2:1;
