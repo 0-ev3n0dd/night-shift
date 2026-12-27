@@ -4240,7 +4240,8 @@ function channelBranch(){
 }
 function recorderStep(b){
  if(!b?.armed||exitZone)return;
- if(b.tape?!consoleDesk.ruined:!deskFault()&&(!linkTime||powered(room(targets[0]))))return;
+ const intact=b.tape?!consoleDesk.ruined:!deskFault()&&(!linkTime||powered(room(targets[0])));
+ if(intact)return;
  b.armed=b.tape=false;
  branchEvent('Recorder lost',security.desk,gold);
  notice='RECORDING LOST   /   RELAY STILL AVAILABLE';ttl=2.5
@@ -4248,7 +4249,7 @@ function recorderStep(b){
 function startBranch(){
  if(op===0)stats.branch=paperFile();
  if(op===2)stats.branch=channelBranch();
- if(op===3)stats.branch={at:security.desk,action:'STAND DOWN',seconds:3,events:[]};
+ if(op===3)stats.branch=watchCommand();
  if(op===1){
   stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]};
   staffWorkshop(stats.branch)
@@ -4258,6 +4259,51 @@ function branchEvent(title,at,color=teal){
  const events=stats.branch.events;
  if(events.length>=24)events.splice(1,1);
  events.push({title,t:time,...pos(at),room:rooms[room(at)]?.[4]||'YARD',color})
+}
+// Local appeals use ordinary room acoustics and survive a repeater outage.
+// A guard can vouch for the operator only once. Never expose listener positions.
+function watchCommand(){
+ const b={at:security.desk,action:'STAND DOWN',seconds:3,events:[],local:0,calls:0};
+ b.tasks=enemies.map(g=>({
+  fieldTask:true,key:'appeal',title:'Custody',person:g,at:g,action:'CALL FOR CALM',seconds:1.9,
+  ready:()=>b.calls<2&&g.hp&&surrendered(g)&&g.crisis?.secured&&!g.crisis.appealed&&
+   !g.stun&&dist(g,p)<68&&enemies.includes(g)&&clearView(p,g)&&!obscured(viewpoint(),g)&&!conductReport().violations,
+  finish:()=>appealToRoom(b,g)
+ }));
+ return b
+}
+function recallGuard(g,authority){
+ if(!available(g)||g.alert||g.stun>0||engaged(g)||g.glimpse>.2||g.pressure>.2||
+    time-g.lastSeen<3||g.call||g.aid)return false;
+ const resistance=.5*g.morale+.3*g.traits.aggression+.2*g.traits.experience;
+ if(resistance>authority)return false;
+ standDown(g);
+ g.crisis={at:pos(g),yielded:time,recall:true};
+ changeTask(g,'surrender',null);
+ feedFor(g);g.rounds=g.reaction=g.peek=0;
+ play('bolt',.22,g,{height:3,delay:.22});
+ return true
+}
+function appealToRoom(b,g){
+ g.crisis.appealed=true;b.calls++;
+ const field=acousticField(g),supervisor=g===security.inspector;
+ const base=supervisor?.58:.38;
+ const proof=(job.story?.buyer ? .09:0)+(job.story?.witness ? .06:0)+(earned('roster') ? .05:0);
+ let count=0;
+ play('say_hold'+(g.id%2?'awb':'rms'),.65,g,{height:50,wet:.4});
+ for(const e of enemies){
+  if(!available(e)||dist(g,e)>490)continue;
+  const cost=field.path(e,490).normal;
+  if(cost>490)continue;
+  if(recallGuard(e,base+proof-.12*cost/490))count++;
+  else if(!e.alert&&!engaged(e)&&!e.call&&!e.aid&&e.stun<=0){
+   noteClue(e,'sound',g,.6);
+   e.memory=pos(g);e.lastHeard=time;e.listenUntil=time+.24
+  }
+ }
+ b.local+=count;
+ branchEvent('Local appeal · '+count+' complied',g,count?teal:gold);
+ notice='LOCAL CALL   /   '+count+' COMPLIED';ttl=2
 }
 // Only the actual, living supervisor can authenticate an order. A stolen
 // card and the duty roster allow a less convincing fallback.
@@ -4288,16 +4334,8 @@ function recallTick(b){
   b.pending.splice(i,1);
   // Check resistance and contact on receipt. There is no sighting,
   // live position broadcast, forced retreat or second transmission.
-  if(!available(g)||g.alert||g.stun>0||engaged(g)||g.glimpse>.2||g.pressure>.2||
-     time-g.lastSeen<3||g.call||g.aid)continue;
-  const resistance=.5*g.morale+.3*g.traits.aggression+.2*g.traits.experience;
   const authority=(b.signed?.67:.43)+(b.roster?.09:0);
-  if(resistance>authority)continue;
-  standDown(g);
-  g.crisis={at:pos(g),yielded:time,recall:true};
-  changeTask(g,'surrender',null);
-  feedFor(g);g.rounds=g.reaction=g.peek=0;
-  b.accepted++;play('bolt',.22,g,{height:3,delay:.22})
+  if(recallGuard(g,authority))b.accepted++
  }
  if(!cut&&b.pending.length)return;
  b.pending=null;
@@ -4360,6 +4398,7 @@ function branchHint(){
   return deskFault()||'Collect at Security  /  '+(job.story?.cipher||earned('key')?'Cipher identifies buyer':'Encrypted without cipher')
  }
  if(op===2)return branchFault()||(b.forward?'Dispatch live  /  Head for X':'Forward at Dispatch  /  Leaves the voice trace behind');
+ if(op===3&&b.calls<2&&fieldOptions().length)return 'Local appeal  /  Only nearby guards hear it. Refusal can draw attention.';
  if(b.used)return '';
  if(op===3)return branchFault()||recallAuthority()+'  /  Broadcast from Security';
  if(op===0)return paperHint(b);
@@ -4388,7 +4427,7 @@ function branchBrief(end){
   'Take the case, bring Vale and the Dispatch order to X, or follow the evidence leads on your map.',
   'Sync halfway. Assign the Workshop electrician there, or use a Security card or tools for a remote finish.',
   'Forward at Dispatch after 5 s, or arm the Security recorder before linking. A cipher can decode the buyer.',
-  'Restrain the supervisor and broadcast at Security. A duty roster and Security card can convince fewer guards.'
+  'Cuff guards for local appeals. The supervisor or a roster and Security card can authorize a wider broadcast.'
  ][op];
  if(!text)return;
  box(0,610,42,23,'#173536');label('ALT',21,622,13,teal);
@@ -4428,8 +4467,12 @@ function branchMarker(z,x0,y0,clip,markers){
  })
 }
 function nearTask(){
- if(using?.target?.fieldTask)return fieldOptions().find(t=>t===using.target);
- return standardTask()||fieldOptions()[0]
+ const tasks=training||exitZone?null:stats.branch?.tasks;
+ if(using?.target?.fieldTask){
+  const t=using.target;
+  return tasks?.includes(t)&&(op===0?paperReady(t):t.ready())?t:undefined
+ }
+ return standardTask()||tasks?.find(op===0?paperReady:t=>t.ready())
 }
 function standardTask(){
  const main=!exitZone&&manifest?.carrying?null:activeTargets().find(inRange);
@@ -4891,10 +4934,14 @@ function recordDoorStop(d,dt,operator,reason){
  }else if(trial.blocks.length<40)trial.blocks.push({door:id,room:rooms[room(p)]?.[4]||'YARD',
   x:Math.round(p.x),y:Math.round(p.y),start:time,end:time,seconds:dt,operator,reason})
 }
+function commandResult(b){
+ if(op!==3||!b?.calls)return b?.used;
+ return (b.used||'CUSTODY')+'   /   '+b.local+' LOCAL'
+}
 function trialReport(form){
  const won=state==='won';
  const path=stats.branch;
- const approach=path?.used||(op===0&&!stats.receipt?.recovered&&!extracted?'No proof secured':null)||['Original case','Local disarms','Local relay','Sector clearance'][op];
+ const approach=commandResult(path)||(op===0&&!stats.receipt?.recovered&&!extracted?'No proof secured':null)||['Original case','Local disarms','Local relay','Sector clearance'][op];
  const decisions=(path?.events||[]).map(e=>[e.t,Math.round(e.x),Math.round(e.y),e.title]);
  return {...trial,version:95,approach,decisions,route:routeReport(),frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
@@ -6601,8 +6648,8 @@ function interactionList(expanded=false){
  // Keep door, guard, objective and medical actions in their own contexts.
  // A waiting follower can be recalled from inside the extraction zone.
  const atExit=task&&(task===exitZone||task.freight);
- const clerk=list.some(a=>a.target?.person?.civilian)||op===1&&stats.branch?.tech?.escort;
- if((atExit||clerk||!list.length&&!near)&&!checkingMag()&&!keys.ShiftLeft){
+ const canDirect=op===1&&stats.branch?.tech?.escort||list.some(a=>a.target?.person?.civilian);
+ if((atExit||canDirect||!list.length&&!near)&&!checkingMag()&&!keys.ShiftLeft){
   const w=commandTarget();
   if(w&&(!atExit||w.escort&&!w.escort.moving)){
    const title=workerStatus(w);
@@ -18142,7 +18189,7 @@ function uiDraw(now){
  const secured=enemies.filter(e=>e.hp&&e.crisis?.secured).length;
  const yielded=enemies.filter(e=>e.hp&&surrendered(e)&&!e.crisis.secured).length;
  mono('SECURED '+secured+'   /   SURRENDERED '+yielded,hostage?298:0,267,14,teal);
- if(stats.branch?.used)mapText(stats.branch.used,0,426,13,end-445,teal);
+ if(commandResult(stats.branch))mapText(commandResult(stats.branch),0,426,13,end-445,teal);
  else mono('REPORTS '+intel.contacts+'   /   DISCOVERIES '+intel.discoveries+'   /   INTERRUPTED '+intel.interrupted,0,426,12,gold);
  conductPanel(end-414);
  if(job){

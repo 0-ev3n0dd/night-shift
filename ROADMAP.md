@@ -14,7 +14,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Development** — `feature/phase12-followups` builds on [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) · [50 runs and human checks](docs/step154/README.md) · [Phase 11 comparisons](docs/step145/README.md) and [human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Step 157. Last Watch. Connect accumulated evidence, command authority, squad trust and custody to distinct end states.
+**Resume here** — Step 158. Run campaign-wide replayability, performance, save compatibility and human balance checks. Revisit Phase 11 production tasks with the results.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -431,7 +431,7 @@ Prove what moved through Dock 09. Let players combine leads in the field, abando
 
 - [x] 155. Short Fuse. Map the two devices, technicians, radio evidence, network power and extraction to a shared set of dependencies. Preserve one authoritative deadline.
 - [x] 156. Open Channel. Build competing intelligence sources, buyer identification, handoffs and consequences for losing a source.
-- [ ] 157. Last Watch. Connect accumulated evidence, command authority, squad trust and custody to distinct end states.
+- [x] 157. Last Watch. Connect accumulated evidence, command authority, squad trust and custody to distinct end states.
 - [ ] 158. Run campaign-wide replayability, performance, save compatibility and human balance checks. Revisit Phase 11 production tasks with the results.
 
 ## Visual development backlog
@@ -694,5 +694,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase12-paper-trail` | Steps 154 | Recorded [50 matched scripted attempts](docs/step154/README.md) across five strategies. 42 extractions, six losses, one stalled return and one escort timeout. Verified offline playback, all 20 route pairings, 25 regression scripts and matched guard posts. Fixed and checked safe clerk handoff. Wired evidence stations stay fixed during Paper Trail. Ordinary table movement passed separately. Human comparisons remain open. PR #110 is separate from the deployed Step 145 release. |
 | `feature/phase12-followups` | Step 155 | Short Fuse now has a Workshop electrician. Escort them to a synced reader and assign the station using the wheel. A four-second confirmation depends on safety and network availability. The existing deadline and actual completion order still control failure and radio evidence. Both orders, outages, panic, recall, loss, fallback, controls, clocks, civilian resets and reader stages passed in Chromium. Live human routes remain open. |
 | `feature/phase12-followups` | Step 156 | Open Channel can arm a Security recorder before linking. The first ten seconds use the relay’s existing progress. Recovering the recording allows extraction and a saved cipher can identify the buyer despite a missed continuous trace. Both identities, lost feed, destroyed desk, local recovery, the existing packet route and career transitions passed. Human tuning remains open. |
+| `feature/phase12-followups` | Step 157 | Last Watch adds up to two local appeals from different restrained guards. Door acoustics, distance, morale, conduct and carried evidence influence responses. Tested radio loss, combat refusal, physical range, cancellation, testimony, call limits and reset in Chromium. Fixed a no-task check after extraction and reran branch controls. Wider comparisons remain in Step 158. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
