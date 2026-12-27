@@ -11,7 +11,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Deployed** — [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) shipped Steps 90–94 and aimed door handling. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52077318504) succeeded at `54ff249`. The game and launcher from the published commit passed local browser checks. The cloud network denied a direct request to the Pages URL.
 
-**On branch** — `feature/step95-validation` adds synchronized return paths, manual door stops and separate measurements for the first frame after the map and CCTV. The [desktop and route results](docs/step95.md) cover software rendering and scripted runs.
+**In review** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) adds synchronized return paths, manual door stops and separate measurements for the first frame after the map and CCTV. The [desktop and route results](docs/step95.md) cover software rendering and scripted runs.
 
 **Resume here** — Step 95 remains open. Run the [desktop protocol](docs/step95.md#reproduce) on accelerated hardware and review [matched player routes](docs/step65.md#human-playtest) for all four operations. Check repeated combat spikes, the Short Fuse return, the Paper Trail alarm and interruptions at doors. Hold ranks and extraction timers until those results are available.
 
@@ -510,6 +510,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/step90-route-review` | Phase 5C, Step 93 — Navigation regression | [50 pairs](docs/step93.md) matched the Step 89 simulation and candidate route reviews opened. The delayed Sorting loss repeated. No balance changes. Branch only. Next is preserving zoom when reviewing actors. |
 | `feature/step90-route-review` | Phase 5C, Step 94 — Zoom continuity in replay | [Checks](docs/step94.md) covered cursor anchoring, dragging, view switches, all 36 entry frames and release of replay resources. The final build reproduced the [50-run log](docs/step93.csv) byte for byte. [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) is open. Physical desktop and human validation remain open. |
 | `feature/step90-route-review` · PR #100 | Door handling follow-up — Aim during controlled swings | Verified wheel and H input, focus, both leans, rifle and pistol alignment, flashlight, reticle, gap clearance and firing on the packed game in Chromium. Automated checks and a visual review at Receiving. Deployed in [PR #100](https://github.com/0-ev3n0dd/night-shift/pull/100) at `54ff249`. |
-| `feature/step95-validation` · `a828922` | Phase 5C, Step 95 — Desktop and navigation validation | [Checks](docs/step95.md) covered four scripted pairs, five door approaches, six paired combat runs and display returns in Chromium. New tools on branch. Physical GPU and human runs remain open. |
+| `feature/step95-validation` · `a828922` | Phase 5C, Step 95 — Desktop and navigation validation | [Checks](docs/step95.md) covered four scripted pairs, five door approaches, six paired combat runs and display returns in Chromium. New tools in [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101). Physical GPU and human runs remain open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
