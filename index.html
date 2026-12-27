@@ -3877,8 +3877,12 @@ function dispatchSlip(){
   box(-4,-13,8,4,'#718089')
  })
 }
-function activeTargets(){return exitZone?[exitZone]:targets.filter(t=>!t.done)}
-function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
+function activeTargets(){
+ if(!exitZone)return targets.filter(t=>!t.done);
+ const gate=freightExit();
+ return gate?[exitZone,gate]:[exitZone]
+}
+function inRange(t){return dist(p,t)<(t===exitZone||t.freight?85:73)&&clearView(p,t)}
 // Optional paths are earned in the current deployment. They never mutate
 // the layout, consume the plan RNG, or replace a mandatory target in advance.
 // Paper Trail keeps the real shipment and the operator's evidence separate.
@@ -3903,6 +3907,15 @@ function paperFile(){
  b.archive=station(8547,1704);
  b.customs=station(4800,485);
  b.clearance=station(4750,1020,156);
+ // The loading gate uses a live reader on its own circuit. The assigned
+ // handoff remains available at all times, even after the truck leaves.
+ const index=layoutPlan.exit===6?3:6;
+ b.gate={...entryPoint(index),id:'Y',index,zone:index===6?17:15,freight:true,action:'BOARD FREIGHT'};
+ task('pass',b.clearance,'BOOK FREIGHT',1.8,()=>!b.pass&&paperCard('Freight')&&
+  powered(b.clearance.zone)&&!lockdown,()=>{
+   b.pass=true;branchEvent('Gate booked',b.clearance.at);
+   notice='FREIGHT   /   60 s FROM PROOF';ttl=2.5
+ });
  task('ledger',b.admin,'COPY LEDGER',3.2,()=>powered(0)&&paperLead(b)&&paperCard('Terminal')&&
   (!b.partial||!repeaterOnline()),()=>{
   // A connected export is noisy. Cutting the radio beforehand keeps it local.
@@ -4004,11 +4017,28 @@ function paperOptions(){
  if(training||op!==0||exitZone||!manifest)return [];
  return stats.branch.tasks.filter(paperReady)
 }
+function openFreightWindow(){
+ const b=stats.branch;
+ if(!b||b.departure)return;
+ const backed=['FREIGHT','SURVEILLANCE','BACKUP','AUDIT'].includes(stats.receipt?.proof);
+ if(!backed&&!b.pass&&!(manifest?.diverted&&manifest.delivered&&p.shipment))return;
+ b.departure=time+60;
+ branchEvent('Freight window',p);
+ notice='X OR FREIGHT Y   /   60 s';ttl=3
+}
+function freightExit(){
+ const b=stats.branch;
+ return op===0&&exitZone&&!extracted&&b?.departure>time&&!lockdown&&powered(b.gate.zone)?b.gate:null
+}
 function paperConsequences(b){
  if(!b)return;
  if(b.statement&&!liveSource(b)&&!exitZone){
   branchEvent('Source lost',b.statement,gold);
   b.statement=null;notice='STATEMENT VOID   /   FIND OTHER PROOF';ttl=2
+ }
+ if(exitZone&&b.departure&&!b.closed&&time>=b.departure){
+  b.closed=true;branchEvent('Freight departed',b.gate,gold);
+  notice='FREIGHT GONE   /   USE X';ttl=2
  }
  if(!b.signer||extracted||b.signer.hp&&civilians.includes(b.signer))return;
  // A countersignature is provisional until its witness survives the run.
@@ -4048,6 +4078,8 @@ function watchTransfer(m,seen,dt){
 function paperHint(b){
  const here=room(p);
  if(b.partial&&!b.customs.desk.ruined)return 'Flagged export  /  Verify at Customs or cut Security and retry Admin';
+ if(here===b.clearance.zone&&paperCard('Freight')&&!b.pass&&!b.trail&&!b.statement)
+  return 'Book a second exit  /  Freight gate runs for 60 s after proof';
  if(here===7&&!deskFault()&&paperLead(b)&&!b.lock)return 'Security card  /  Lockdown stops freight and attracts guards';
  if(here===16&&!b.drive&&!manifest?.moved&&!manifest?.redirect)
   return 'Routing needs live Security, a Freight card and a record  /  Request before pickup';
@@ -4196,7 +4228,12 @@ function branchTask(){
 function branchHint(){
  const b=stats.branch;
  if(!b)return '';
- if(exitZone)return b.signer?'Keep the signing clerk alive through extraction':'';
+ if(exitZone){
+  const witness=b.signer?'Keep the signing clerk alive':'';
+  if(!b.departure||b.closed)return witness;
+  const gate=freightExit()?'Y  '+entryNames[b.gate.index]:lockdown?'Y locked':'Y offline  /  '+circuits[b.gate.zone].panel.code;
+  return (witness?witness+'   ·   ':'')+gate+'  /  '+Math.ceil(max(0,b.departure-time))+' s   ·   X stays open'
+ }
  if(op===2)return branchFault()||(b.forward?'Dispatch live  /  Head for X':'Forward at Dispatch  /  Leaves the voice trace behind');
  if(b.used)return '';
  if(op===3)return branchFault()||recallAuthority()+'  /  Broadcast from Security';
@@ -4289,7 +4326,11 @@ function chargeGoal(){
  return urgency+clockText(Math.ceil(fuse))+'   /   '+site
 }
 function missionGoal(){
- if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
+ if(exitZone){
+  const gate=freightExit();
+  return 'Extract at '+entryNames[exitZone.index??layoutPlan.exit??entryIndex]+
+   (gate?'  ·  Y '+entryNames[gate.index]+' '+Math.ceil(stats.branch.departure-time)+'s':'')
+ }
  if(witnessRoute())return 'Case or Vale at '+entryNames[layoutPlan.exit];
  if(op===3&&stats.branch?.used)return 'Remaining guards  '+enemies.filter(e=>!cleared(e)).length;
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
@@ -4344,7 +4385,8 @@ function tagStep(dt){
 function extract(){
  if(trial)trial.extractionStart=time;
  const exit=layoutPlan.exit??entryIndex;
- exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660])
+ exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660]);
+ if(op===0)openFreightWindow()
 }
 function tickOps(dt){
  if(op!==1)jobStep(dt);
@@ -4412,7 +4454,7 @@ function tickOps(dt){
   if(t.resuming)held=.5
  }
  const before=held;
- held+=dt/(alternate?t.seconds:t===job?1.4:t===exitZone?1.25:op===1?(earned('tools')?1.3:2.6):1.1);
+ held+=dt/(alternate?t.seconds:t.freight?3:t===job?1.4:t===exitZone?1.25:op===1?(earned('tools')?1.3:2.6):1.1);
  // The reader stores one checkpoint per unit. Releasing the button,
  // firing or moving away cancels only the unfinished stage.
  if(unit&&!t.synced&&held>=.5-1e-8){
@@ -4425,6 +4467,13 @@ function tickOps(dt){
  }
  if(held<1-1e-8)return false;
  held=0;
+ if(t.freight){
+  // Preserve the plan and record the actual handoff in the receipt.
+  exitZone=t;
+  stats.receipt.out=entryNames[t.index].toUpperCase();
+  branchEvent('Freight extraction',t);
+  if(trial)trial.exit=entryNames[t.index]
+ }
  if(t.paperTask){
   play('reader',.23,t.at);t.finish();return false
  }
@@ -4468,7 +4517,7 @@ function tickOps(dt){
   return false
  }
  t.done=true;
- if(trial)trial.route.actions.push([...routePoint(time),t.id]);
+ if(trial)trial.route.actions.push([...routePoint(time),t.freight?'X':t.id]);
  if(op===0&&manifest&&t===manifest.site){
   if(manifest.moved){
    const path=stats.branch;
@@ -4775,6 +4824,10 @@ function closeChapter(violations){
   cipher:op===1?job.fieldDone:s.cipher,buyer:op===2?job.fieldDone:s.buyer};
  const invoice=stats.invoice;
  if(op===0)invoice.line=stats.receipt?.witness?'Vale verified the transfer. Her badge opens Security readers.':lead.witness?'Vale names the ship. Her badge will open Security readers.':'The manifest shows two charges. Vale never made it out.';
+ if(op===0&&stats.receipt?.proof){
+  const proof=stats.receipt.proof;
+  invoice.line=proof+'   /   Two charges identified. '+(lead.witness?'Vale supplied a Security card.':'Vale did not extract.')
+ }
  if(op===1)invoice.line=lead.cipher?'Radio log intact. We can open the relay without an alarm.':'The log burned. A backup cipher is still on site.';
  if(op===2)invoice.line=lead.buyer?'Voice match. The duty supervisor placed the order.':'The buyer broke contact. We still have the supervisor’s name.';
  if(op===3){
@@ -4798,7 +4851,12 @@ function advanceCampaign(won,violations){
   stats.invoice.completed=true;
   return
  }
- career.report={...leads,early:!!(detected||violations),marked:!!(job?.done||job?.fieldDone),
+ // Reuse existing save fields. Only verified evidence earns the post.
+ // An audit or a forced lockdown leaves a trace even after a plan change.
+ const paper=op===0&&stats.branch;
+ const exposed=paper&&(paper.audit||paper.lock);
+ const marked=paper&&['SUPERVISOR','SURVEILLANCE','BACKUP'].includes(stats.receipt?.proof);
+ career.report={...leads,early:!!(detected||violations||exposed),marked:!!(job?.done||job?.fieldDone||marked),
   card:op===0&&!!hostage?.safe}
 }
 function briefCampaign(){
@@ -4962,11 +5020,13 @@ function cargoStamp({origin,bill,moved}){
 function handoffPad(t){
  const progress=channel===t||channel?.at===t?min(1,held):0;
  local(0,0,t.a,()=>{
-  const paint='#70e3ce97';
+  const paint=t.freight?'#ffc355b5':'#70e3ce97';
   c.beginPath();c.arc(0,0,84,0,tau);
   c.setLineDash([26,7]);c.lineWidth=2;c.strokeStyle=paint;c.stroke();c.setLineDash([]);
   for(const k of [-1,1]){
-   line(-19,k*19,19,-k*19,'#86ddc479',7);
+   if(t.freight){
+    line(k*20,-22,0,0,paint,7);line(0,0,0,24,paint,7)
+   }else line(-19,k*19,19,-k*19,'#86ddc479',7);
    for(let j=0;j<2;j++){
     const y=k*(38+10*j);
     line(-14,y,0,y-5,paint,3);line(14,y,0,y-5,paint,3)
@@ -5054,10 +5114,10 @@ function drawDevices(){
   if(dist(t,p)<1800)local(t.x,t.y,0,()=>drawCharge(t))
  }
  if(op===1&&!exitZone)return;
- for(let t of exitZone?[exitZone]:targets)local(t.x,t.y,0,()=>{
+ for(let t of exitZone?activeTargets():targets)local(t.x,t.y,0,()=>{
  if(op===0&&manifest&&t===manifest.site){caseAtRest();return}
  let color=t.done||t===exitZone?teal:tagAlarm&&powered(7)?'#ff7157':gold;
- if(op===0&&t===exitZone){handoffPad(t);return}
+ if(op===0&&(t===exitZone||t.freight)){handoffPad(t);return}
  if(t===exitZone||linkTime){
  c.beginPath();c.arc(0,0,t===exitZone?85:205,0,tau);c.strokeStyle='#67ead597';c.setLineDash([13,9]);c.lineWidth=4;c.stroke();c.setLineDash([]);
  if(t===exitZone){for(let i of [-1,1]){glow(i*63,0,55,'#39ffc4');oval(i*63,0,5,5,white)}return}
@@ -5080,7 +5140,7 @@ function markers(){
  if(!guide||inRange(t)||linkTime&&!exitZone&&dist(p,t)<=205)continue;
  let color=t===hostage?rescueColor:t===exitZone||t.done?teal:gold;
  // Keep the physical case and its latch visible beneath the marker.
- const raised=t!==hostage&&(op===0||op===1)&&k===1&&t!==exitZone&&(!manifest?.moved||manifest.fix&&!manifest.fix.moving);
+ const raised=t!==hostage&&(op===0||op===1)&&k===1&&t!==exitZone&&!t.freight&&(!manifest?.moved||manifest.fix&&!manifest.fix.moving);
  local(W/2+x*k,raised?max(24,H*.69+y*k-50):H*.69+y*k,0,()=>{
  if(k<1)local(0,0,atan2(y,x),()=>{line(18,-5,23,0,color,2);line(18,5,23,0,color,2)});
  local(0,0,PI/4,()=>{box(-10,-10,20,20,color);box(-8,-8,16,16,'#07121a')});
@@ -12134,8 +12194,9 @@ function escortStep(w,dt){
    }
   }
   const visible=time-e.seen<.15;
-  const arriving=visible&&exitZone&&dist(e.last,exitZone)<85&&clearView(e.last,exitZone);
-  const goal=arriving?exitZone:e.last;
+  const gate=freightExit(),pad=gate&&dist(e.last,gate)<85?gate:exitZone;
+  const arriving=visible&&pad&&dist(e.last,pad)<85&&clearView(e.last,pad);
+  const goal=arriving?pad:e.last;
   const close=visible&&!arriving&&dist(w,goal)<(w.path.length?53:74)&&clearView(w,goal);
   if(time-e.seen>2.5)waitBehind(w,'ESCORT LOST SIGHT  /  WAITING');
   // Give the nearest follower room to clear the opening. Tight groups
@@ -12166,8 +12227,8 @@ function handoffPrompt(t){
   const action=!t.synced?'DISARM':channel===t&&held?'CONFIRM':'RESUME';
   return action+' '+t.id
  }
- if(t!==exitZone||!hostage?.hp||!hostage.escort)return t.action;
- return readyAtExit(hostage)?'EXTRACT WITH VALE':'LEAVE VALE BEHIND'
+ if(t!==exitZone&&!t.freight||!hostage?.hp||!hostage.escort)return t.action;
+ return readyAtExit(hostage,t)?'EXTRACT WITH VALE':'LEAVE VALE BEHIND'
 }
 function evacuateWorkers(){
  if(!exitZone||!inRange(exitZone))return;
@@ -17180,7 +17241,7 @@ function floorPlan(print=false,layout=null){
   let r=1.02*f/z;
   // An exit shares an approach with one numbered entry. During the
   // mission the actual exit marker has priority if the badges overlap.
-  if(!layout&&!print&&(layoutPlan.exit??(exitZone?entryIndex:-1))===i&&
+  if(!layout&&!print&&((layoutPlan.exit??(exitZone?entryIndex:-1))===i||freightExit()?.index===i)&&
     dist(entryPoint(i),g)*z-78*z<1.2*f+(exitZone?1.42*f:7))continue;
   if(layout){
    let active=i===entryIndex,hover=i===hoverEntry;
@@ -17391,13 +17452,13 @@ function uiKey(e){
  e.preventDefault();selection=(selection+buttons.length+(k==='ArrowUp'||e.shiftKey?-1:1))%buttons.length
  }else if(['settings','brief'].includes(state)&&['ArrowLeft','ArrowRight'].includes(k)&&buttons[selection]?.value)buttons[selection].fn(k==='ArrowLeft'?-1:1)
 }
-function evidenceReceipt({bill,events,recovered,witness,proof},w){
+function evidenceReceipt({bill,events,recovered,witness,proof,out},w){
  const ink='#202c30',stamp=extracted?'#136655':'#9d3d2f';
  const move=events.find(e=>e.title==='Case dropped'||e.title==='Case delivered');
  const sent=events.some(e=>e.title==='Courier pickup');
  const route=move?(move.title==='Case dropped'?'DROP':'TRANSFER')+'   /   '+move.room:
   sent?'IN TRANSIT':recovered!=null?'DIRECT RECOVERY':'AT ORIGIN';
- const last=extracted?'OUT   /   '+bill.exit:recovered!=null||proof?'LOST IN FIELD':'UNRECOVERED';
+ const last=extracted?'OUT   /   '+(out||bill.exit):recovered!=null||proof?'LOST IN FIELD':'UNRECOVERED';
  box(0,0,w,91,'#d7d3be');box(0,0,5,91,stamp);
  for(let x=7;x<w;x+=7)box(x,0,3,2,'#0b151c');
  printSeal(bill.serial,21,14,72,17,ink);
