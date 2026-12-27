@@ -4,6 +4,10 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 8 operator careers
+
+See [career rules and regression checks](docs/step115.md). Keep Operator 01 on the legacy save keys. The active profile owns progression, presets and route history. Only completed mission debriefs settle contracts. Shared settings and range records stay independent.
+
 ## Phase 7 tactical systems
 
 See [entry estimates, guard coordination, card readers, work tables and grilles](docs/step110.md). Keep planning separate from live simulation. The preview uses the original walkable grid and the pending layout. A previous mission can still have altered the live grid while the next briefing is open.

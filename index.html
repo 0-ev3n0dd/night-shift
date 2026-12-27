@@ -2132,9 +2132,15 @@ try{
 }catch{stored=false}
 function serviceRecord(data){
  const clean={};
- for(const key of ['runs','wins','quiet','rescues','seconds']){
+ for(const key of ['runs','wins','quiet','rescues','seconds','cycles']){
   const value=data?.[key];
   clean[key]=Number.isSafeInteger(value)&&value>=0?value:0
+ }
+ clean.next=Number.isInteger(data?.next)&&data.next>=0&&data.next<ops.length?data.next:0;
+ clean.log=Array.isArray(data?.log)?data.log.slice(-6).filter(x=>typeof x==='string'&&/^[1-4][+-]$/.test(x)):[];
+ const report=data?.report;
+ if(clean.next&&typeof report?.early==='boolean'){
+  clean.report={early:report.early,marked:report.marked===true,card:clean.next===1&&report.card===true}
  }
  clean.income=Number.isSafeInteger(data?.income)?data.income:0;
  const injury=data?.injury;
@@ -3750,6 +3756,39 @@ function aftercare(won){
   break
  }
 }
+function advanceCampaign(won,violations){
+ career.log.push(String(op+1)+(won?'+':'-'));
+ if(career.log.length>6)career.log.shift();
+ // A separate contract or a retry never consumes the previous lead.
+ if(!won||op!==career.next)return;
+ career.next=(op+1)%ops.length;
+ if(!career.next){
+  career.cycles++;career.report=null;
+  stats.invoice.completed=true;
+  return
+ }
+ career.report={early:!!(detected||violations),marked:!!(job?.done||job?.fieldDone),
+  card:op===0&&!!hostage?.safe}
+}
+function briefCampaign(){
+ if(op!==career.next)return 'SIDE CONTRACT   /   NEXT   '+ops[career.next][0];
+ const r=career.report;
+ if(!r)return 'CAMPAIGN   /   SHIFT '+(career.cycles+1);
+ return [r.early?'EARLY PATROLS':'LATE PATROLS',r.marked?'POST MARKED':'',r.card?'SECURITY CARD':''].filter(Boolean).join('  ·  ')
+}
+function deployCampaign(){
+ const r=career.report;
+ if(!activeOperator||op!==career.next||!r)return;
+ if(r.card)p.badges.add('Security');
+ // Mark a muster point, never track an individual through the fog.
+ const post=r.marked&&enemies.find(e=>e.home&&e.round);
+ if(post)post.postKnown=true;
+ const delay=r.early?-1:2;
+ for(const e of enemies)if(e.round){
+  e.round.depart+=delay;e.round.check+=delay;
+  e.until+=delay;e.roll.due+=delay
+ }
+}
 function settleContract(won){
  const conduct=conductReport();
  const pay=won?contractFee():0;
@@ -3766,7 +3805,7 @@ function settleContract(won){
  const net=gross-costs;
  career.income+=net;
  stats.invoice={pay,extra,costs,net,after:balance(),fines,operating};
- aftercare(won)
+ advanceCampaign(won,conduct.violations);aftercare(won)
 }
 function finish(won){capture(true);
  if(!training&&!stats.recorded){
@@ -4960,6 +4999,7 @@ function reset(destination='mission'){
  }
  enemies=rollSquad();
  prepareGuards();postOperator();staffPosts();issueBadges();
+ if(destination==='mission')deployCampaign();
  if(op===0&&destination!=='boot'){
   staffFloor();scheduleManifest();scheduleRain();
   if(schedules[layoutPlan.shift].unload)truckAtGate(true)
@@ -15836,7 +15876,7 @@ function conductPanel(x){
    box(0,top,w,143+extra,'#081923f7');
    if(status)mapText(status,22,top+149,13,w-44,gold);
    box(0,top,w,2,ink);
-   label('CONTRACT',22,top+24,15,white,'left');
+   label(bill.completed?'SHIFT COMPLETE':'CONTRACT',22,top+24,15,white,'left');
    label((bill.net>0?'+':'')+bill.net+' CR',right,top+24,19,ink,'right');
    const lines=[['Mission pay',bill.pay],['Bonuses',bill.extra],
     [bill.fines?'Resupply and conduct penalties':'Resupply and repairs',-bill.costs],['Available balance',bill.after]];
@@ -15918,7 +15958,7 @@ function homeIcon(index,x,y,color){
 }
 function uiDraw(now){
  let scale=min(W/1120,H/700),w=W/scale,h=H/scale,x=Math.max(54,(w-1300)*.5),y=(h-700)*.5;
- let home=state==='home',dim='#a9bcc5',font='Arial',dark='#07151d',rec=i=>records[i+'-'+difficulty],done=i=>difficulties.some((_,j)=>records[i+'-'+j]),next=ops.findIndex((_,i)=>!done(i)),count=ops.filter((_,i)=>done(i)).length;
+ let home=state==='home',dim='#a9bcc5',font='Arial',dark='#07151d',rec=i=>records[i+'-'+difficulty],done=i=>difficulties.some((_,j)=>records[i+'-'+j]),next=activeOperator?career.next:ops.findIndex((_,i)=>!done(i)),count=activeOperator?(state==='won'&&stats.invoice?.completed?ops.length:next):ops.filter((_,i)=>done(i)).length;
  c.save();c.scale(scale,scale);
  if(hero?.width){
  let z=max(w/hero.width,h/hero.height);c.drawImage(hero,w-hero.width*z,(h-hero.height*z)/2,hero.width*z,hero.height*z)
@@ -15969,7 +16009,7 @@ function uiDraw(now){
  if(stored){
   for(let i=0;i<4;i++){
    const xx=end-115+i*18;
-   panelShape(done(i)?teal:'#48606b',xx,47,xx+5,35,xx+17,35,xx+12,47)
+   panelShape((activeOperator?i<count:done(i))?teal:'#48606b',xx,47,xx+5,35,xx+17,35,xx+12,47)
   }
   mono(count+'/4',end-34,42,12,teal)
  }else mono('NO STORAGE',end-98,42,12,gold);
@@ -15985,7 +16025,7 @@ function uiDraw(now){
   box(2,319,24,2,gold);
   mono('DIFFICULTY   /   '+difficulties[difficulty].toUpperCase(),37,320,13,'#d8e1e2');
  option('ENTER HUB',350,enterHub);
- option(next===0&&!count?'START CAMPAIGN':next===-1?'REPLAY CAMPAIGN':'CONTINUE   /   '+ops[next][0],400,()=>brief(max(0,next)));
+ option(next===0&&!count?(activeOperator&&career.cycles?'START NEXT SHIFT':'START CAMPAIGN'):next===-1?'REPLAY CAMPAIGN':'CONTINUE   /   '+ops[next][0],400,()=>brief(max(0,next)));
  option('MISSION SELECT',450,()=>mode('missions'));option('FIELD MANUAL',500,manual);
  option('OPERATORS',550,()=>{mode('operators');selection=activeOperator});option('SETTINGS',600,configure)
  }else if(state==='operators'){
@@ -16011,6 +16051,10 @@ function uiDraw(now){
    txt(name,bx+24,v,16,white);
    txt(String(value),end-24,v,17,gold,'Consolas,monospace','right')
   }
+  if(id){
+   mono('SHIFTS   '+service.cycles,bx+24,544,13,teal);
+   txt(service.log.join('  '),end-24,544,14,white,'Consolas,monospace','right')
+  }
   txt('Controls, settings and range leaderboards are shared.',0,600,15,dim)
  }else if(state==='missions'){
  big('MISSION TABLE',133);mono('DOCK 09   /   FREIGHT TERMINAL    /    '+difficulties[difficulty].toUpperCase()+' RECORDS',1,190,14,gold);
@@ -16023,7 +16067,8 @@ function uiDraw(now){
  let m=ops[op];mono('OPERATION  '+m[1],0,121,15,gold);big(m[0],180);
  if(activeOperator){
   mono('BASE PAY   /   '+contractFee()+' CR',end-210,121,15,teal);
-  mono(recoveryStatus(),end-280,152,14,career.injury?gold:teal)
+  mono(recoveryStatus(),end-280,152,14,career.injury?gold:teal);
+  mono(briefCampaign(),520,181,14,op===career.next?teal:gold)
  }
  mapText(m[2],1,247,14,496,white,'left',font);mapText(m[3],1,281,14,496,teal,'left',font);
  const site=siteNames(layoutPlan);

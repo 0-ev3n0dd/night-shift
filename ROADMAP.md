@@ -6,7 +6,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 8, Game progression
+**Active phase** — Phase 9, Content expansion
 
 **Deployed** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) shipped Step 95's route, door and display timing tools. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52086050926) succeeded at `780d0fa`.
 
@@ -14,9 +14,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Phase 7 branch** — [PR #103](https://github.com/0-ev3n0dd/night-shift/pull/103) · Steps 106–110 on `feature/phase7-tactical-depth`, based on #102. See the [field notes and entry comparison](docs/step110.md) for card access, portable cover, guard coordination, grille interactions and route estimates.
 
-**Phase 8 branch** — [PR #104](https://github.com/0-ev3n0dd/night-shift/pull/104) · Steps 111–114 on `feature/phase8-progression`. Career operators retain wounds and risk one paid tool or attachment when downed. Operator 01 retains the original rules.
+**Phase 8 branch** — [PR #104](https://github.com/0-ev3n0dd/night-shift/pull/104) · Steps 111–115 on `feature/phase8-progression`. See [career rules and checks](docs/step115.md). Operator 01 retains the original rules.
 
-**Resume here** — Step 115, connect career mission outcomes to the next briefing, including an end-of-campaign result and persistent replay history.
+**Resume here** — Step 116, add a distinct walkable facility to Dock 09. Verify routes, interiors, patrols and power coverage before adding new enemy types.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -33,8 +33,8 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–95 deployed, hardware and human validation open |
 | 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
 | 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
-| 8. Game progression | Active | Persistent operators, economy and campaign consequences | Steps 111–114 in review |
-| 9. Content expansion | Planned | Environments, factions, arsenals and operations | Pending |
+| 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 in review |
+| 9. Content expansion | Active | Environments, factions, arsenals and operations | Pending |
 | 10. Release preparation | Planned | Balance, accessibility, saves, performance and distribution | Pending |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
@@ -354,23 +354,23 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 112. Equipment purchasing and unlocking
 - [x] 113. Mission rewards and operational expenses
 - [x] 114. Persistent injuries and equipment loss
-- [ ] 115. Campaign progression and consequences
+- [x] 115. Campaign progression and consequences
 
 ## Phase 9 — Content expansion
 
-- [ ] New environments and facilities
-- [ ] Additional factions and enemy archetypes
-- [ ] New weapons, attachments and equipment
-- [ ] Narrative-driven operations
-- [ ] Procedurally generated mission contracts
+- [ ] 116. New environments and facilities
+- [ ] 117. Additional factions and enemy archetypes
+- [ ] 118. New weapons, attachments and equipment
+- [ ] 119. Narrative-driven operations
+- [ ] 120. Procedurally generated mission contracts
 
 ## Phase 10 — Release preparation
 
-- [ ] Comprehensive balancing
-- [ ] Accessibility and settings
-- [ ] Save management
-- [ ] Performance optimization
-- [ ] Desktop packaging and distribution
+- [ ] 121. Comprehensive balancing
+- [ ] 122. Accessibility and settings
+- [ ] 123. Save management
+- [ ] 124. Performance optimization
+- [ ] 125. Desktop packaging and distribution
 
 ## Visual development backlog
 
@@ -588,5 +588,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase8-progression` | Phase 8, Step 112 — Equipment purchasing and unlocking | Career operators receive 1,200 starting credits. Existing presets remain issued. Checked pricing, single checkout across drafts, duplicate items, denied purchases, cancellation, reload, switching, armory, equipment, controls and hub integration. Next is Step 113. |
 | `feature/phase8-progression` | Phase 8, Step 113 — Mission rewards and operational expenses | Tested earnings, bonus eligibility, resupply, armor, conduct charges, failed runs, retry and replay deduplication, purchases, zero balance recovery, range isolation and persistence. Next is Step 114. |
 | `feature/phase8-progression` | Phase 8, Step 114 — Persistent injuries and equipment loss | Verified serialized arm and leg injuries, stabilization and treatment, gradual recovery, one-item loss with free fallback across presets, retained weapons, clock failures, replay deduplication and unrestricted profile isolation. Next is Step 115. |
+| `feature/phase8-progression` | Phase 8, Step 115 — Campaign progression and consequences | The briefing reflects earlier outcomes. Completed shifts, six recent results, rescue access, post intel and patrol timing persist. Packed Chromium campaign, aftercare, contracts, purchases, profiles, integration, conduct, orders, presets, packing, bindings, menu and replay route checks passed. Human economy testing remains open. Next is Step 116. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
