@@ -2144,7 +2144,7 @@ function rosterRecord(i){
  catch{return {}}
 }
 function saveOperatorSession(){
- operatorSlots[activeOperator]={records,career,presets,uniformSlots,activePreset,
+ operatorSlots[activeOperator]={records,career,presets,uniformSlots,purchases,activePreset,
   orders:lastOrders.slice(),sites:lastSites.slice()}
 }
 function switchOperator(i){
@@ -2154,7 +2154,7 @@ function switchOperator(i){
   pending.length=lastOrders.length=lastSites.length=0;
   const saved=operatorSlots[i];
   if(saved){
-   ({records,career,presets,uniformSlots,activePreset}=saved);
+   ({records,career,presets,uniformSlots,purchases,activePreset}=saved);
    Object.assign(lastOrders,saved.orders);Object.assign(lastSites,saved.sites);
    kit=presets[activePreset].slice()
   }else{
@@ -6409,6 +6409,42 @@ function readGear(key){
  catch(error){if(!(error instanceof SyntaxError))presetStorage=false;return null}
 }
 // Import older profiles without touching their saved data until Save.
+// Existing saves stay on the unrestricted first file. Career credits buy
+// permanent access for an operator across all four of their presets.
+const costs=[
+ [0,480,560,950],[0,320],[0,300,180],[0,0,340],[0,150,180],[0,0,400],
+ [0,0,120,150,650,140,250,360,0,0],[0,130,100]
+];
+let purchases;
+function stockCode(row,value){return row*16+value}
+function stockCost(row,value){
+ return !activeOperator||purchases.owned.has(stockCode(row,value))?0:costs[row]?.[value]||0
+}
+function balance(){
+ return max(0,1200+(career.income||0)-purchases.spent)
+}
+function orderCost(slots=presetDrafts||presets){
+ const order=new Set();
+ let total=0;
+ for(const choice of slots)if(choice)for(let i=0;i<costs.length;i++){
+  const code=stockCode(i,choice[i]),price=stockCost(i,choice[i]);
+  if(price&&!order.has(code)){order.add(code);total+=price}
+ }
+ return {order,total}
+}
+function restoreStock(saved){
+ const market=saved?.market;
+ const spent=Number.isSafeInteger(market?.spent)&&market.spent>0?market.spent:0;
+ const owned=new Set(Array.isArray(market?.owned)?market.owned.filter(i=>Number.isInteger(i)&&costs[i>>4]?.[i%16]):[]);
+ purchases={spent,owned};
+ // A valid pre-market preset is already issued. Never bill for migration.
+ for(const code of orderCost(presets).order)owned.add(code)
+}
+function stockLabel(){
+ const {total}=orderCost();
+ if(total>balance())return 'SHORT   '+(total-balance())+' CR';
+ return total?'BUY & EQUIP   /   '+total+' CR':'SAVE & EQUIP   ›'
+}
 function loadOperatorGear(){
  presets=Array(presetCount).fill(null);
  uniformSlots=Array(presetCount).fill(0);
@@ -6428,7 +6464,7 @@ function loadOperatorGear(){
   if(Array.isArray(legacy)&&legacy.length===7)legacy.push(0);
   presets[0]=validKit(legacy)?legacy:initialKit.slice()
  }
- kit=presets[activePreset].slice()
+ kit=presets[activePreset].slice();restoreStock(saved)
 }
 loadOperatorGear();
 function selectPreset(index){
@@ -13920,15 +13956,20 @@ function useStation(i){
 }
 function closeArmory(save){
  if(save){
+  const {order,total}=orderCost();
+  if(total>balance()){play('latch',.18);return}
+  for(const code of order)purchases.owned.add(code);
+  purchases.spent+=total;
   if(presetDrafts){presets=presetDrafts;uniformSlots=uniformDrafts}
   activePreset=selectedPreset;
   presets[activePreset]=kit.slice();
   // Write the four slots and equipped index together. Keep the old key
   // as a best-effort mirror for builds that only understand one kit.
   try{
-   localStorage.setItem(operatorKey(presetKey),JSON.stringify({active:activePreset,slots:presets,uniforms:uniformSlots}));
+   localStorage.setItem(operatorKey(presetKey),JSON.stringify({active:activePreset,slots:presets,uniforms:uniformSlots,
+    market:{spent:purchases.spent,owned:[...purchases.owned]}}));
    presetStorage=true;
-   hubMessage='PRESET 0'+(activePreset+1)+' EQUIPPED';
+   hubMessage=total?'PURCHASED   /   '+total+' CR   /   '+balance()+' LEFT':'PRESET 0'+(activePreset+1)+' EQUIPPED';
    try{localStorage.setItem(operatorKey('nightshift.gear.v1'),JSON.stringify(kit.slice(0,pocketMaskIndex)))}catch{}
   }catch{presetStorage=false;hubMessage='SESSION KIT ONLY'}
  }else{kit=kitBackup;selectedPreset=activePreset;hubMessage='CHANGES DISCARDED'}
@@ -14997,7 +15038,7 @@ function drawGear(){
  const preview=issueDistribution(config);
  label('ARMORY',0,20,25,white,'left','Arial');
  label('LOAD   '+(preview.total/1000).toFixed(3)+' kg',1100,10,15,gold,'right');
- label(presetStorage?'LOCAL PROFILE':'SESSION ONLY',1100,32,11,dim,'right');
+ label(!presetStorage?'SESSION ONLY':activeOperator?'BALANCE  '+balance()+' CR':'UNRESTRICTED',1100,32,11,dim,'right');
  box(0,49,1100,1,'#334856');
  function area(x,y,width,height,row,option){
   let id=gearAreas.length;
@@ -15027,8 +15068,13 @@ function drawGear(){
    let a=kit[i]===j,hover=area(j*l,y+20,l-6,35,i,j);
    box(j*l,y+20,l-6,35,hover?'#284650':a?'#153d40':'#172630');
    if(a)box(j*l,y+53,l-6,2,mint);
+   const price=stockCost(i,j);
    const cx=j*l+l*.5-3,color=a?mint:hover?white:dim;
-   if(i===6){
+   if(price){
+    const item=i===6?['Flash','Medkit','Decoy','Smoke','NVG','Wedge','Picks','Probe','Wrap','Cuffs'][j]:row[j+1];
+    label(item,cx,y+31,i===6?11:14,color,'center','Arial');
+    label(price+' CR',cx,y+45,10,price>balance()?'#ff8468':gold)
+   }else if(i===6){
     const [name,count]=row[j+1].split(' ×');
     label(j===4?'NVG':j===6?'Picks':name,cx,y+(count?31:37),11,color,'center','Arial');
     if(count)label('×'+count,cx,y+45,10,color)
@@ -15108,7 +15154,10 @@ function drawGear(){
  }
  box(0,609,190,41,hover?'#344957':'#182933');label('‹   CANCEL',95,630,15,white);
  label('1–4  Presets     ↑ ↓ ← →  Edit',214,620,13,dim,'left');
- label('Enter saves all edits and equips 0'+(selectedPreset+1),214,640,13,white,'left');
+ const total=orderCost().total;
+ const text=total?'Enter buys '+total+' CR across all presets':'Enter saves all edits and equips 0'+(selectedPreset+1);
+ label(total>balance()?'Over budget. Remove items or cancel.':text,214,640,13,total?gold:white,'left');
+ if(button.textContent!==stockLabel())button.textContent=stockLabel();
  if(button.style){
   for(let [key,v] of Object.entries({X:x0+left*s,Y:y0+598*s,W:482*s,H:52*s})){
    let prop='--deploy'+key,val=Math.round(v)+'px';
@@ -15863,9 +15912,10 @@ function uiDraw(now){
   big('OPERATORS',134);
   mono('LOCAL RECORDS    /    LOADOUTS AND MISSION HISTORY',0,191,14,gold);
   for(let i=0;i<operatorCount;i++){
-   option('OPERATOR  0'+(i+1),246+i*64,()=>switchOperator(i),i===activeOperator?'ACTIVE':'',400)
+   option('0'+(i+1)+(i?'     CAREER':'     UNRESTRICTED'),246+i*64,()=>switchOperator(i),i===activeOperator?'ACTIVE':'',400)
   }
   option('BACK',519,back,'',400);
+  mono(selection===0?'FULL ARMORY ACCESS':selection<operatorCount?'EARN CREDITS AND UNLOCK GEAR':'',0,468,13,teal);
   const id=selection<operatorCount?selection:activeOperator;
   const data=id===activeOperator?{career}:operatorSlots[id]||rosterRecord(id);
   const service=serviceRecord(data.career);
