@@ -14,7 +14,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Development** — `feature/phase12-paper-trail` · [Phase 11 comparisons](docs/step145/README.md) and [human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Step 150. Infrastructure. Use real power circuits, freight routing and lockdown controls to alter the handoff.
+**Resume here** — Step 152. Alternative extraction. Earn a second way out and preserve a fallback when conditions change.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -421,8 +421,8 @@ Prove what moved through Dock 09. Let players combine leads in the field, abando
 - [x] 147. Intelligence and discovery. Distinguish physical records, system snapshots and direct observation. Tie field guidance to what the player has learned.
 - [x] 148. Primary solutions. Add electronic and offline evidence chains alongside case recovery, courier interception and Vale’s signature.
 - [x] 149. NPC cooperation and negotiation. Seek corroboration from port workers and question a detained supervisor. Respect safety, custody and refusal.
-- [ ] 150. Infrastructure. Use real power circuits, freight routing and lockdown controls to alter the handoff.
-- [ ] 151. Escalation and recovery. React to exposure, damage, interrupted transfers and lost cooperation. Preserve another playable path.
+- [x] 150. Infrastructure. Use real power circuits, freight routing and lockdown controls to alter the handoff.
+- [x] 151. Escalation and recovery. React to exposure, damage, interrupted transfers and lost cooperation. Preserve another playable path.
 - [ ] 152. Alternative extraction. Earn a second way out and preserve a fallback when conditions change.
 - [ ] 153. Cross-mission consequences. Carry verified outcomes into Short Fuse on successful career extraction. Isolate contracts and retries.
 - [ ] 154. Replayability and balance. Compare matched runs, failures, tradeoffs, reports and player understanding. Separate automated evidence from human testing.
@@ -689,5 +689,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `main` | Steps 134–145 | Released #108 and #109 at `e0ef9a4`. Packed check, branch controls, witness, integration, story and viewer passed. The combined Pages run superseded the first build. See release verification above. |
 | `feature/phase12-paper-trail` | Steps 146 / 147 / 148 | Separated proofs from cargo. Added Dispatch and Security leads, focused observation, Admin export, Archive recovery and Clearance verification. Chromium checked real desk approaches, stale evidence, power interruptions, retry isolation, reports and original fallback. Human discovery still needs testing. |
 | `feature/phase12-paper-trail` | Steps 149 | Added local worker countersignatures and supervisor interviews. Physical custody, co-operation, misconduct and the number of independent sources change what can be verified. Chromium passed both contacts, refusal, witness, control and stand-down checks. |
+| `feature/phase12-paper-trail` | Steps 150 / 151 | Customs can redirect the real courier. Manual lockdown can force a drop. Connected exports under alert require verification and a lost signing worker reopens the case. Tested real pickup, lockdown release, interference, fallback, custody, changed conditions and mission complications. Full route timing and human assessment remain open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

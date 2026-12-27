@@ -3632,7 +3632,9 @@ const transferDesk=props.find(r=>r.type==='desk'&&r.x===898&&r.y===379);
 const clipboard={x:transferDesk.x+20,y:transferDesk.y+30};
 const orderInk='#cfadff';
 function transferLeg(m,from){
- for(const at of m.stops){
+ // The printed order stays intact. A reconsignment is only a request.
+ // Recheck the actual route at pickup, then fall back to ordinary stops.
+ for(const at of m.redirect?[m.redirect,...m.stops]:m.stops){
   if(!powered(room(at)))continue;
   const path=manifestRoute(from,at);
   if(path)return {at,path}
@@ -3786,6 +3788,7 @@ function finishManifest(m,delivered=false){
  const g=m.guard;
  if(m.carrying){
   Object.assign(m.site,delivered?m.to:dropManifest(g));
+  m.delivered=delivered;
   recordHandoff(delivered?'Case delivered':'Case dropped',m.site);
   logIntel(delivered?'CASE DELIVERED':'CASE DROPPED',m.site);
   play('floor',.23,m.site,{height:4})
@@ -3823,6 +3826,7 @@ function courierDuty(g,dt){
  const leg=transferLeg(m,g);
  if(!leg){finishManifest(m);return}
  m.to=leg.at;m.carrying=m.moved=true;
+ if(m.redirect)m.diverted=m.to===m.redirect;
  recordHandoff('Courier pickup',g);
  g.goal=pos(leg.at);g.path=leg.path;g.until=time+16+.65*leg.path.length;
  g.roll.due=g.until+5;
@@ -3899,12 +3903,18 @@ function paperFile(){
  b.archive=station(8547,1704);
  b.customs=station(4800,485);
  b.clearance=station(4750,1020,156);
- task('ledger',b.admin,'COPY LEDGER',3.2,()=>powered(0)&&paperLead(b)&&paperCard('Terminal'),()=>{
+ task('ledger',b.admin,'COPY LEDGER',3.2,()=>powered(0)&&paperLead(b)&&paperCard('Terminal')&&
+  (!b.partial||!repeaterOnline()),()=>{
   // A connected export is noisy. Cutting the radio beforehand keeps it local.
   if(repeaterOnline()){
    b.audit=true;
+   b.partial=!!(detected||lockdown);
    branchEvent('Export traced',b.admin.at,gold);
-   signal(b.admin.at,'decoy',p)
+   signal(b.admin.at,'decoy',p);
+   if(b.partial){
+    branchEvent('Ledger quarantined',b.admin.at,gold);
+    notice='EXPORT FLAGGED   /   VERIFY AT CUSTOMS';ttl=3;return
+   }
   }
   fileProof('LEDGER','Admin export',b.admin.at)
  });
@@ -3913,8 +3923,24 @@ function paperFile(){
   branchEvent('Backup removed',b.archive.at);
   notice='BACKUP   /   VERIFY AT CUSTOMS';ttl=2.5
  });
- task('backup',b.customs,'VERIFY BACKUP',2.8,()=>b.drive&&powered(b.customs.zone),()=>{
-  fileProof('BACKUP','Customs match',b.customs.at)
+ task('backup',b.customs,'VERIFY FILE',2.8,()=>(b.drive||b.partial)&&powered(b.customs.zone),()=>{
+  fileProof(b.drive?'BACKUP':'AUDIT','Customs match',b.customs.at)
+ });
+ task('divert',b.customs,'REROUTE LOAD',2.3,()=>!manifest.moved&&!manifest.redirect&&paperLead(b)&&
+  paperCard('Freight')&&powered(b.customs.zone)&&!deskFault()&&!lockdown,()=>redirectCargo(manifest));
+ task('lock',{at:security.desk,zone:7,desk:consoleDesk},'LOCKDOWN',2.1,()=>
+  !b.lock&&!lockdown&&!deskFault()&&paperLead(b)&&paperCard('Security')&&atConsole(),()=>{
+   // Use the known desk, never the hidden position of a moving courier.
+   requestLockdown({kind:'manual',at:pos(security.desk)});
+   if(!lockdown)return;
+   b.lock=true;
+   branchEvent('Manual lockdown',security.desk,gold);
+   if(manifest.guard){
+    manifest.forced=manifest.carrying;
+    finishManifest(manifest)
+   }
+   signal(security.desk,'decoy',p);
+   notice='LOCKDOWN   /   TRANSFER SUSPENDED';ttl=2
  });
  task('trail',b.clearance,'MATCH SEAL',1.8,()=>b.trail&&powered(b.clearance.zone),()=>{
   fileProof('SURVEILLANCE','Seal matched',b.clearance.at)
@@ -3952,6 +3978,18 @@ function liveSource(b){
  const g=security.inspector;
  return g?.hp&&(!b.statement||b.statement===g)&&enemies.includes(g)&&surrendered(g)&&g.crisis?.secured
 }
+function redirectCargo(m){
+ // Freight can only go to an accessible staffed loading district.
+ const stops=[11,15,17,19,46,93].filter(z=>z!==room(m.origin)&&z!==layoutPlan.holding&&powered(z)&&sitePool[z])
+  .map(z=>point(...sitePool[z])).sort((a,b)=>dist(a,m.origin)-dist(b,m.origin));
+ const to=stops.find(s=>dist(s,m.stops[0])>16&&manifestRoute(m.origin,s));
+ if(!to){notice='NO FREIGHT ROUTE   /   ORDER UNCHANGED';ttl=2;return}
+ m.redirect=to;
+ m.next=min(m.next,time+8);
+ m.copy=transferOrder(m,false);
+ branchEvent('Redirect to '+m.copy.destination,stats.branch.customs.at);
+ notice='REQUESTED   /   '+m.copy.destination;ttl=2.5
+}
 function paperCard(grade){return p.badges.has(grade)||p.badges.has('Security')}
 function paperLead(b){return b.paper||b.snapshot||b.trail}
 function paperReady(t){
@@ -3966,10 +4004,25 @@ function paperOptions(){
  if(training||op!==0||exitZone||!manifest)return [];
  return stats.branch.tasks.filter(paperReady)
 }
+function paperConsequences(b){
+ if(!b)return;
+ if(b.statement&&!liveSource(b)&&!exitZone){
+  branchEvent('Source lost',b.statement,gold);
+  b.statement=null;notice='STATEMENT VOID   /   FIND OTHER PROOF';ttl=2
+ }
+ if(!b.signer||extracted||b.signer.hp&&civilians.includes(b.signer))return;
+ // A countersignature is provisional until its witness survives the run.
+ // The courier continues in real time, so recovery starts at the current case.
+ branchEvent('Countersignature void',b.signer,gold);
+ b.signer=null;b.used=null;stats.receipt.proof=null;exitZone=null;
+ tagAlarm=b.previousAlarm;channel=null;held=0;
+ if(trial)trial.extractionStart=null;
+ notice='SIGNER LOST   /   RECOVER OTHER PROOF';ttl=3
+}
 function fileProof(kind,title,at){
  const b=stats.branch;
  b.used=kind+'   /   '+title.toUpperCase();
- stats.receipt.proof=kind;
+ stats.receipt.proof=kind;b.previousAlarm=tagAlarm;
  branchEvent(title,at);
  tagAlarm=null;
  extract();expireSite();fieldStep()
@@ -3994,6 +4047,10 @@ function watchTransfer(m,seen,dt){
 }
 function paperHint(b){
  const here=room(p);
+ if(b.partial&&!b.customs.desk.ruined)return 'Flagged export  /  Verify at Customs or cut Security and retry Admin';
+ if(here===7&&!deskFault()&&paperLead(b)&&!b.lock)return 'Security card  /  Lockdown stops freight and attracts guards';
+ if(here===16&&!b.drive&&!manifest?.moved&&!manifest?.redirect)
+  return 'Routing needs live Security, a Freight card and a record  /  Request before pickup';
  if(b.statement&&liveSource(b)&&!b.clearance.desk.ruined)return 'Statement recorded  /  Verify at Clearance while supervisor lives';
  if(liveSource(b)&&dist(p,security.inspector)<120){
   if(conductReport().violations)return 'Supervisor refuses after misconduct  /  Find other proof';
@@ -4008,6 +4065,7 @@ function paperHint(b){
   if(!powered(here))return 'Admin offline  /  Restore '+circuits[here].panel.code;
   if(!paperLead(b))return 'Admin needs Dispatch paperwork or a Security snapshot';
   if(!paperCard('Terminal'))return 'Admin ledger  /  Find a Terminal or Security card';
+  if(repeaterOnline()&&(detected||lockdown))return 'On alert  /  Export needs Customs verification unless Security goes offline';
   return repeaterOnline()?'Ledger export alerts nearby guards  /  Cut Security for silence':'Radio down  /  Quiet export available'
  }
  if(b.drive&&!b.customs.desk.ruined)return 'Backup in hand  /  Verify at powered Customs';
@@ -4015,7 +4073,7 @@ function paperHint(b){
  if(here===b.archive.zone)return 'Cut '+circuits[here].panel.code+' to remove the backup drive  /  Verify at Customs';
  if(witnessRoute())return hostage.escort.moving?'Bring Vale inside X to file the order':'Vale waiting  /  Ask her to follow';
  if(manifest?.fix?.moving)return 'Focus on the courier for 2 s while they move  /  Match at Clearance';
- if(b.paper)return 'Admin + card   ·   Free worker in Receiving   ·   Question cuffed supervisor   ·   Vale at X';
+ if(b.paper)return 'Admin + card   ·   Receiving clerk   ·   Customs reroute   ·   Cuff supervisor   ·   Vale at X';
  if(paperLead(b)&&!b.admin.desk.ruined)return 'Admin + Terminal card   ·   Question a detained supervisor';
  return 'Dispatch order or Security feeds → Admin   ·   Cut '+circuits[b.archive.zone].panel.code+' for Archive backup'
 }
@@ -4137,7 +4195,8 @@ function branchTask(){
 }
 function branchHint(){
  const b=stats.branch;
- if(!b||exitZone)return '';
+ if(!b)return '';
+ if(exitZone)return b.signer?'Keep the signing clerk alive through extraction':'';
  if(op===2)return branchFault()||(b.forward?'Dispatch live  /  Head for X':'Forward at Dispatch  /  Leaves the voice trace behind');
  if(b.used)return '';
  if(op===3)return branchFault()||recallAuthority()+'  /  Broadcast from Security';
@@ -4290,6 +4349,7 @@ function extract(){
 function tickOps(dt){
  if(op!==1)jobStep(dt);
  if(trial&&!exitZone&&op===0)trial.extractionStart=witnessRoute()?trial.extractionStart??time:null;
+ if(op===0)paperConsequences(stats.branch);
  if(op===3)recallTick(stats.branch);
  if(op===3&&enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1))return true;
  if(fuse>0&&!exitZone){
@@ -4410,6 +4470,13 @@ function tickOps(dt){
  t.done=true;
  if(trial)trial.route.actions.push([...routePoint(time),t.id]);
  if(op===0&&manifest&&t===manifest.site){
+  if(manifest.moved){
+   const path=stats.branch;
+   path.used=manifest.diverted&&manifest.delivered?'CUSTOMS   /   REROUTED CARGO':
+    manifest.delivered?'COURIER   /   DELIVERY RECOVERED':
+    manifest.forced?'LOCKDOWN   /   SEIZED CARGO':'COURIER   /   INTERCEPTED';
+   branchEvent(path.used,manifest.site)
+  }
   p.shipment=manifest.bill;
   stats.receipt.recovered=time;
   play('caseLock',.32,p,{height:32})
@@ -9624,7 +9691,7 @@ function closeBehind(e,dt){
 let lockdown=null;
 function facilityBusy(){return report||lockdown||security.alarm>time}
 function requestLockdown(order){
- if(!traffic||!onDesk())return;
+ if(!traffic||(order.kind==='manual'?deskFault():!onDesk()))return;
  if(op===0&&!stats.receipt?.proof&&!earned('sleeve')&&(order.kind==='sight'||order.kind==='camera'))tagAlarm??={remaining:5};
  endFreightLock();
  if(lockdown){
@@ -9653,7 +9720,7 @@ function endLockdown(){
 function lockdownTick(){
  const l=lockdown;
  if(!l)return;
- if(!repeaterOnline()||time>=l.until||(!l.active&&!onDesk())){endLockdown();return}
+ if(!repeaterOnline()||time>=l.until||(!l.active&&l.order.kind!=='manual'&&!onDesk())){endLockdown();return}
  if(l.active||time<l.start)return;
  l.active=true;
  for(const g of l.planned){
