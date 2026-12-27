@@ -6294,7 +6294,7 @@ onmousemove=e=>{
  if(state==='hub'){if(document.pointerLockElement)turnOperator(e.movementX*sensitivity*(focus?.55:1));return}
  if(state!=='live'&&state!=='ready'){let i=uiHit(e);if(i>=0)selection=i;if(canvas.style)canvas.style.cursor=i>=0?'pointer':'';return}
  if(state==='ready'&&armory){gearHover=hitGear(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=gearHover>=0?'pointer':'';return}
- if(state==='ready'){hoverEntry=hitEntry(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=hoverEntry>=0?'pointer':'';return}
+ if(state==='ready'){hoverEntry=hitEntry(e.clientX,e.clientY);if(canvas.style)canvas.style.cursor=hoverEntry>=0||chargePin(e.clientX,e.clientY)>=0?'pointer':'';return}
  if(state==='live'&&(document.pointerLockElement||Math.abs(e.movementX)<160))turnOperator(e.movementX*sensitivity*(focus?.55:1))};
 canvas.onmousedown=e=>{
  restoreOutput();
@@ -6316,7 +6316,13 @@ canvas.onmousedown=e=>{
  }
  if(!ac)beginAudio();let b=buttons[uiHit(e)];if(b&&e.button===0)b.fn(e.clientX<b.x+b.w*.66&&b.value?-1:1);return
  }
- if(e.button===0){if(armory)pickGear(hitGear(e.clientX,e.clientY));else chooseEntry(hitEntry(e.clientX,e.clientY))}
+ if(e.button===0){
+  if(armory)pickGear(hitGear(e.clientX,e.clientY));
+  else{
+   const pin=chargePin(e.clientX,e.clientY);
+   if(pin>=0)plotFirst(pin);else chooseEntry(hitEntry(e.clientX,e.clientY))
+  }
+ }
 };
 onmouseup=e=>{
  if(state==='review'&&e.button===0){replayRelease();return}
@@ -16093,7 +16099,7 @@ function mapText(text,x,y,size,width,color,align='left',font='Consolas,monospace
 // Work backwards from all initial goals once. Use only the original
 // walkable grid and restrictions printed in this briefing. Night shift
 // patrols, moved tables, active alarms and the previous run stay private.
-function approachPlanner(plan){
+function approachPlanner(plan,only=-1){
  const trail=new Int32Array(cells.length),queue=new Int32Array(cells.length);
  let first=0,last=0;
  for(const d of plan.access.keys()){
@@ -16116,12 +16122,12 @@ function approachPlanner(plan){
  const goals=plan.sites.length?plan.sites:[sitePool[plan.orders.zone]];
  const stops=new Map();
  goals.forEach(([x,y],i)=>{
+  if(only>=0&&only!==i)return;
   const a=snap(x,y);
   if(!a)return;
   trail[a.i]=-2;queue[last++]=a.i;stops.set(a,plan.sites.length?'AB'[i]:'+')
  });
- function approach(entry,i){
-  const at=entryPoint(i);
+ function approach(at){
   let a=snap(at.x,at.y);
   if(!a||!trail[a.i])return null;
   let length=dist(at,a),lastStep;
@@ -16154,29 +16160,71 @@ function approachPlanner(plan){
      trail[at]=index+1;queue[last++]=at
     }
    }
-   if(first===last)return entries.map(approach)
+   if(first===last){
+    const routes=entries.map((_,i)=>approach(entryPoint(i)));
+    if(only>=0)return {routes,link:approach(point(...goals[1-only]))};
+    return routes
+   }
   }while(performance.now()<end)
  }
 }
 let briefingRoutes=null;
+// Store the suggestion on this accepted job only. It never gates the
+// first actual disarm, changes entry or includes a live guard position.
+const plannedFirst=new WeakMap();
+function plotFirst(id){
+ plannedFirst.set(layoutPlan,id);
+ if(briefingRoutes?.plan===layoutPlan&&briefingRoutes.pair)
+  briefingRoutes.routes=briefingRoutes.pair[id].routes
+}
+function chargePin(x,y){
+ if(op!==1||armory)return -1;
+ const bounds=mapBox(deploymentLayout());
+ if(x<bounds.x||y<bounds.y||x>bounds.x+bounds.w||y>bounds.y+bounds.h)return -1;
+ const v=mapView(bounds);
+ let best=-1,limit=16;
+ for(const [i,t] of targets.entries()){
+  const d=hypot(x-v.x-t.x*v.z,y-v.y-t.y*v.z);
+  if(d<limit){limit=d;best=i}
+ }
+ return best
+}
 function planApproaches(){
- if(briefingRoutes?.plan!==layoutPlan)briefingRoutes={plan:layoutPlan,advance:approachPlanner(layoutPlan)};
+ const pair=op===1;
+ if(briefingRoutes?.plan!==layoutPlan){
+  briefingRoutes={plan:layoutPlan,advance:approachPlanner(layoutPlan,pair?0:-1)}
+ }
  const cache=briefingRoutes;
  if(cache.advance){
-  cache.routes=cache.advance();
-  if(cache.routes)cache.advance=null
+  const result=cache.advance();
+  if(!result)return;
+  if(pair&&!cache.left){
+   // Reuse the work budget on the next frame for the opposite direction.
+   cache.left=result;cache.advance=approachPlanner(layoutPlan,1);return
+  }
+  cache.advance=null;
+  if(pair){
+   cache.pair=[cache.left,result];
+   const first=plannedFirst.get(layoutPlan)??(job.field==='second'?1:0);
+   plotFirst(first)
+  }else cache.routes=result
  }
  return cache.routes
 }
 function approachLine(z){
- const path=briefingRoutes?.routes?.[hoverEntry>=0?hoverEntry:entryIndex];
+ const cache=briefingRoutes,path=cache?.routes?.[hoverEntry>=0?hoverEntry:entryIndex];
  if(!path)return;
- c.save();c.beginPath();
- for(const [i,point] of path.points.entries()){
-  if(!i)c.moveTo(point.x,point.y);else c.lineTo(point.x,point.y)
+ function trace(route,color,dash){
+  if(!route)return;
+  c.save();c.beginPath();
+  for(const [i,point] of route.points.entries()){
+   if(!i)c.moveTo(point.x,point.y);else c.lineTo(point.x,point.y)
+  }
+  c.lineJoin='round';c.strokeStyle='#071a22c9';c.lineWidth=4/z;c.stroke();
+  c.setLineDash([dash/z,3/z]);c.strokeStyle=color;c.lineWidth=1.75/z;c.stroke();c.restore()
  }
- c.lineJoin='round';c.strokeStyle='#071a22c9';c.lineWidth=4/z;c.stroke();
- c.setLineDash([5/z,3/z]);c.strokeStyle='#72f6d2';c.lineWidth=1.75/z;c.stroke();c.restore()
+ if(cache.pair)trace(cache.pair[1-plannedFirst.get(layoutPlan)].link,'#ff9659',9);
+ trace(path,'#72f6d2',5)
 }
 function deploymentLayout(){
  let compact=W<750||H<390||W/H<1.15,scale=max(.68,min(1.42,W/1200,H/740));
@@ -16248,7 +16296,10 @@ function deployment(){
  const routes=planApproaches(),preview=routes?.[hoverEntry>=0?hoverEntry:entryIndex];
  floorPlan(false,l);
  const width=MW*z,main=['CASE','CHARGES','RELAY','CLEAR HOSTILES'][op];
- const site=layoutPlan.zones.length?main+'  /  '+siteNames(layoutPlan):main;
+ const first=plannedFirst.get(layoutPlan)??(job.field==='second'?1:0);
+ const link=briefingRoutes?.pair?.[1-first].link;
+ const crossing=op===1?'AB'[first]+' → '+'BA'[first]+'   /   '+(link?link.metres+' m   /   90 s':'PLANNING'):'';
+ const site=crossing||(layoutPlan.zones.length?main+'  /  '+siteNames(layoutPlan):main);
  const task='+  '+job.title.toUpperCase()+'  /  '+rooms[job.zone][4];
  const size=max(10,13*s);
  mapText(site,x,y-17*s,size,width*.48,'#ff9966');
@@ -16270,7 +16321,7 @@ function deployment(){
    const info=routes?.[i];
    mapText(side+(info?'   '+info.metres+' m':''),px+pw-15*s,mid,12*s,pw*.3,color,'right')
   }
-  mapText('1–9  SELECT    /    '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,pw,dim);
+  mapText(op===1?'CLICK A OR B TO PLAN THE FIRST STOP':'1–9  SELECT    /    '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,pw,dim);
   const action=bindLabel('ShiftLeft')+' + '+bindLabel('KeyF')+'  BREACH';
   const exit=op===0?'    H  HOSTAGE    X  EXTRACTION':op===3?'':'    EXTRACT AT ENTRY';
   const legend='T/F/S  CARDS   L  LOCK   ×  BLOCKED   ●  CCTV'+exit;
@@ -16282,7 +16333,7 @@ function deployment(){
  }else{
   const routeIndex=hoverEntry>=0?hoverEntry:entryIndex;
   mapText('0'+(routeIndex+1)+'   '+entryNames[routeIndex]+(preview?'  /  '+preview.metres+' m → '+preview.goal:''),px,by-26*s,18*s,pw*.48,mint);
-  mapText('1–9  SELECT   /   SCROLL TO ZOOM',W-pad,by-26*s,12*s,pw*.49,dim,'right')
+  mapText(op===1?'CLICK A OR B TO PLAN FIRST STOP':'1–9  SELECT   /   SCROLL TO ZOOM',W-pad,by-26*s,12*s,pw*.49,dim,'right')
  }
 }
 
@@ -16507,7 +16558,9 @@ function floorPlan(print=false,layout=null){
  if(!print){
  securityMap(layoutPlan,min(7/z,max(30,4.5/z)),!layout,layout&&{radius:layout.radius,z});
  for(let t of markersOnMap)local(t.x,t.y,0,()=>{
- let a=f/z,color=t===exitZone||t.done?mint:'#ff9563';
+ const lead=layout&&op===1&&targets[plannedFirst.get(layoutPlan)]===t;
+ let a=f/z,color=t===exitZone||t.done||lead?mint:'#ff9563';
+ if(lead){oval(0,0,a*1.9,a*1.9,'#60f7d643')}
  if(t.moving){
   c.beginPath();c.arc(0,0,a*(reduce?2:1.8+.35*sin(time*4)),0,tau);
   c.strokeStyle=gold;c.lineWidth=1.5/z;c.stroke()
