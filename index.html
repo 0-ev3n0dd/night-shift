@@ -2509,6 +2509,15 @@ function openRouteReview(){
   if(i===track.length-1)add(row.flags&128?'Extracted':returnTo==='won'?'Site secured':failure||'Operator down',
    returnTo==='won'?teal:'#ff8066')
  }
+ // Preserve a short-lived handoff even between replay samples.
+ if(stats.receipt&&track.length>1){
+  // Keep the final outcome last even when Vale departs on the last tick.
+  const outcome=events.pop();
+  for(const event of stats.receipt.events){
+   if(event.t>=track[0].time&&event.t<=track.at(-1).time)events.push(event)
+  }
+  events.sort((a,b)=>a.t-b.t);events.push(outcome)
+ }
  routeReview={events,path,offset:null}
 }
 function reviewLayout(){
@@ -2586,7 +2595,8 @@ function replayRouteFrame(i,a,b,f,start,end){
  const caption=building&&building!==roomName?building+'  /  '+roomName:roomName;
  const index=routeEventIndex(),mark=routeReview.events[index];
  box(0,0,W,H,'#07121c');
- mapText('ROUTE   /   '+ops[op][0],pad,31,16,W*.41,gold);
+ const seal=stats.receipt?'   /   '+stats.receipt.bill.seal:'';
+ mapText('ROUTE   /   '+ops[op][0]+seal,pad,31,16,W*.41,gold);
  mapText(caption,W-pad,31,15,W*.48,white,'right');
  box(pad,56,W-pad*2,1,'#2b4757');
  c.save();c.beginPath();c.rect(l.x,l.y,l.w,l.h);c.clip();
@@ -2610,6 +2620,19 @@ function replayRouteFrame(i,a,b,f,start,end){
   const [sx,sy]=track[j].agents[0];c.lineTo(sx,sy)
  }
  c.lineTo(px,py);c.strokeStyle=teal;c.lineWidth=3/z;c.stroke();
+ if(stats.receipt){
+  // Only show the portion of the courier journey already played.
+  c.beginPath();
+  for(let j=0;j<=i;j++){
+   const parcel=track[j].parcel;
+   if(parcel?.moving) c.lineTo(parcel.x,parcel.y)
+  }
+  c.setLineDash([5/z,4/z]);c.strokeStyle=gold;c.lineWidth=2/z;c.stroke();c.setLineDash([]);
+  if(a.parcel){
+   const {x,y}=a.parcel;
+   box(x-6/z,y-5/z,12/z,10/z,'#111920');box(x-4/z,y-3/z,8/z,6/z,gold)
+  }
+ }
  for(const event of routeReview.events){
   oval(event.x,event.y,5/z,5/z,'#06121d');
   oval(event.x,event.y,3/z,3/z,event.color)
@@ -3491,13 +3514,19 @@ function paperBrief(end,mono,txt){
  box(x,552,w-40,1,'#344956');
  mapText('FIELD   /   '+job.condition,x,575,14,w-40,jobInk)
 }
+// A one-way transfer and one rescue per run keep this log bounded.
+// Use snapshots: neither a moving guard nor the next job can edit it.
+function recordHandoff(title,at,color=gold){
+ stats.receipt?.events.push({title,...pos(at),room:rooms[room(at)]?.[4]||'YARD',t:time,color})
+}
 function scheduleManifest(){
  const site=targets[0],origin={...pos(site),id:site.id};
  const stops=courierStops(site,layoutPlan.holding);
  const schedule=schedules[layoutPlan.shift];
  manifest={bill:waybill(layoutPlan),site,origin,stops:mix(stops),next:schedule.dispatch+Math.floor(rand()*schedule.spread),
   guard:null,carrying:false,moved:false,fix:null,copy:null,refresh:0};
- manifest.sheet=transferOrder(manifest,true)
+ manifest.sheet=transferOrder(manifest,true);
+ stats.receipt={bill:manifest.bill,events:[]}
 }
 function manifestRoute(from,to){
  const path=route(from,to,true),last=path.at(-1)||from;
@@ -3642,6 +3671,7 @@ function finishManifest(m,delivered=false){
  const g=m.guard;
  if(m.carrying){
   Object.assign(m.site,delivered?m.to:dropManifest(g));
+  recordHandoff(delivered?'Case delivered':'Case dropped',m.site);
   logIntel(delivered?'CASE DELIVERED':'CASE DROPPED',m.site);
   play('floor',.23,m.site,{height:4})
  }
@@ -3678,6 +3708,7 @@ function courierDuty(g,dt){
  const leg=transferLeg(m,g);
  if(!leg){finishManifest(m);return}
  m.to=leg.at;m.carrying=m.moved=true;
+ recordHandoff('Courier pickup',g);
  g.goal=pos(leg.at);g.path=leg.path;g.until=time+16+.65*leg.path.length;
  g.roll.due=g.until+5;
  play('latch',.26,g);logIntel('MANIFEST IN TRANSIT',g)
@@ -3831,6 +3862,7 @@ function tickOps(dt){
  if(trial)trial.route.actions.push([...routePoint(time),t.id]);
  if(op===0&&manifest&&t===manifest.site){
   p.shipment=manifest.bill;
+  stats.receipt.recovered=time;
   play('caseLock',.32,p,{height:32})
  }
  if(t===exitZone){evacuateWorkers();fieldStep();extracted=true;return true}
@@ -11437,7 +11469,10 @@ function evacuateWorkers(){
   const w=civilians[i];
   if(!readyAtExit(w))continue;
   civilians.splice(i,1);
-  if(w.hostage){w.safe=true;w.escort=null}
+  if(w.hostage){
+   recordHandoff('Vale safe',w,rescueColor);
+   w.safe=true;w.escort=null
+  }
   else evacuated++;
   notice=[hostage?.safe?'HOSTAGE SAFE':'',evacuated?'CIVILIANS SAFE  /  '+evacuated:''].filter(Boolean).join('    ');
   ttl=1.7
@@ -11716,6 +11751,7 @@ function cuffStep(dt){
  if(a.freeing){
   p.action=null;play('snap',.19,e);
   escortOrder(e,true);
+  recordHandoff('Vale freed',e,rescueColor);
   notice=valeLead();ttl=3.3;
   return
  }
@@ -16563,6 +16599,23 @@ function uiKey(e){
  e.preventDefault();selection=(selection+buttons.length+(k==='ArrowUp'||e.shiftKey?-1:1))%buttons.length
  }else if(['settings','brief'].includes(state)&&['ArrowLeft','ArrowRight'].includes(k)&&buttons[selection]?.value)buttons[selection].fn(k==='ArrowLeft'?-1:1)
 }
+function evidenceReceipt({bill,events,recovered},w){
+ const ink='#202c30',stamp=extracted?'#136655':'#9d3d2f';
+ const move=events.find(e=>e.title==='Case dropped'||e.title==='Case delivered');
+ const sent=events.some(e=>e.title==='Courier pickup');
+ const route=move?(move.title==='Case dropped'?'DROP':'TRANSFER')+'   /   '+move.room:
+  sent?'IN TRANSIT':recovered!=null?'DIRECT RECOVERY':'AT ORIGIN';
+ const last=extracted?'OUT   /   '+bill.exit:recovered!=null?'LOST IN FIELD':'UNRECOVERED';
+ box(0,0,w,91,'#d7d3be');box(0,0,5,91,stamp);
+ for(let x=7;x<w;x+=7)box(x,0,3,2,'#0b151c');
+ printSeal(bill.serial,21,14,72,17,ink);
+ label(bill.seal,103,23,15,ink,'left');
+ label(extracted?'RECEIVED':'MISSING',w-20,23,16,stamp,'right');
+ line(21,38,w-21,38,'#858676');
+ mapText(bill.from+'   →   '+route,21,54,13,w-42,ink);
+ const pickup=recovered==null?'':clockText(recovered)+'   PICKUP    /    ';
+ mapText(pickup+last,21,75,13,w-42,stamp)
+}
 function conductPanel(x){
  const r=conductReport(),pts=conductPoints,red='#ff9279',muted='#9eb2c1';
  const accent=r.violations?red:teal;
@@ -16575,7 +16628,9 @@ function conductPanel(x){
   const bill=stats.invoice;
   const status=bill&&[career.injury?recoveryStatus():'',bill.lost?'LOST   '+bill.lost.toUpperCase():''].filter(Boolean).join('   ·   ');
   const extra=status?26:0;
-  if(bill)c.scale(1,min(1,548/(bottom+footer+154+extra)));
+  const height=bottom+footer+(bill?154+extra:0);
+  c.scale(1,min(1,548/(height+(stats.receipt?100:0))));
+  if(stats.receipt)local(0,height+9,0,()=>evidenceReceipt(stats.receipt,w));
   box(0,0,w,bottom+footer,'#06121cf5');box(0,0,w,3,accent);
   if(bill){
    const top=bottom+footer+9,ink=bill.net<0?red:teal;
@@ -17048,7 +17103,7 @@ function uiDraw(now){
  if(won&&dispatch)option('NEXT CONTRACT',455,acceptDispatch);
  else if(won)option(next<0?'MISSION RECORDS':'NEXT   /   '+ops[next][0],455,()=>next<0?mode('missions'):brief(next));
  else option('RETRY WITH CURRENT KIT',455,()=>{reset();start()});
- option('REVIEW REPLAY',509,review);option(dispatch&&won?'MISSION TABLE':'REPLAN MISSION',563,()=>dispatch&&won?mode('missions'):brief(op,dispatch),'',212);option('HUB',563,enterHub,'',160,220);
+ option(stats.receipt?'REPLAY   /   TAB FOR ROUTE':'REVIEW REPLAY',509,review);option(dispatch&&won?'MISSION TABLE':'REPLAN MISSION',563,()=>dispatch&&won?mode('missions'):brief(op,dispatch),'',212);option('HUB',563,enterHub,'',160,220);
  if(trial)option('PLAYTEST',509,showTrial,'',158,405)
  }
  if(state!=='bindings'){
