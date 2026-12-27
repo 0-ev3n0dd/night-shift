@@ -7,13 +7,13 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 ## Resume here
 
 **Active phase** — Phase 5C, Mission variability\
-**Current milestone** — Phase 5C, Step 91 — Interactive route comparison
+**Current milestone** — Phase 5C, Step 92 — In-game replay navigation
 
 **Deployed** — [PR #99](https://github.com/0-ev3n0dd/night-shift/pull/99) shipped Steps 86–89. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52060678526) succeeded at `80479e1`.
 
-**In review** — `feature/step90-route-review` adds [bounded recording and route comparison](docs/step91.md) to voluntary playtests.
+**In review** — `feature/step90-route-review` adds [bounded recording and route comparison](docs/step91.md) to voluntary playtests. [Step 92](docs/step92.md) makes the existing mission replay navigable by route and event.
 
-**Resume here** — Step 92 · In-game replay navigation and route review. Keep [hardware checks](docs/step85-followup.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open. Hold rank targets and objective timers until those results are available.
+**Resume here** — Step 93 · Recheck 50 Paper Trail routes against the release with reporting and replay review. Keep [hardware checks](docs/step85-followup.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open. Hold rank targets and objective timers until those results are available.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -166,7 +166,8 @@ Checked items describe implemented behavior. Open items describe remaining work.
 89. Phase 5C playtest timing by display and first frame back (deployed).
 90. Phase 5C local route recording for matched runs (in review).
 91. Phase 5C interactive route comparison and navigation review (in review).
-92. Phase 5C in-game replay navigation and route review (next).
+92. Phase 5C in-game replay navigation and route review (in review).
+93. Phase 5C matched navigation and replay regression across 50 Paper Trail runs (next).
 
 ## Phase 2 — Sensory simulation
 
@@ -290,6 +291,7 @@ Checked items describe implemented behavior. Open items describe remaining work.
 - [x] Close obsolete assignments, check cuff availability on issue and provide an opt-in local comparison of two runs.
 - [x] Record bounded operator routes, map checks and completed interactions for voluntary playtests.
 - [x] Compare player paths and jump to map checks and completed actions on a common timeline.
+- [x] Navigate the standard after-action replay by path, time and recorded events.
 - [ ] Validate rank, navigation, optional task pacing and extraction pressure in human playtests.
 - [x] Compare the four operations against the release, verify navigation and collision optimizations, and check dynamic truck contacts. See [Step 66](docs/step66.md).
 - [x] Check grouped visibility rays, offscreen drawing and frame pacing across weather, night vision and combat. Add local timing summaries to playtest reports.
@@ -499,5 +501,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#99](https://github.com/0-ev3n0dd/night-shift/pull/99) / `80479e1` | Phase 5C, Steps 86–89 released | [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52060678526) reported success and both game and launcher matched the tested blobs. Direct readback returned HTTP 403 in Cloud. |
 | `feature/step90-route-review` | Phase 5C, Step 90 — Local route recording | All eight scripted outcomes and times matched Step 65. Checked repeat, map use, older reports and a 51-minute synthetic path with tests/route_reports.py. Branch only. Next is a local route comparison. |
 | `feature/step90-route-review` | Phase 5C, Step 91 — Interactive route comparison | [Four scripted pairs](docs/step91.md) loaded successfully. Checked the shared timeline, map and door markers, invalid input and legacy tables. Branch only. In-game replay follows. |
+| `feature/step90-route-review` | Phase 5C, Step 92 — Replay navigation | [In-game review](docs/step92.md) verified on the Paper Trail detour and after history rollover. Replay switching matched pixels. Cleanup passed. Branch only. Next is a 50-route regression. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
