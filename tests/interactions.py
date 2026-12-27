@@ -52,8 +52,86 @@ with sync_playwright() as runner:
     key.up("f")
     run(step, 65)
     assert run("!wheel&&p.action.manual&&leaf.turn&&heldLabel('KeyH')==='F'")
+    # The support hand works the latch while the firing hand tracks the sight.
+    assert_aim = """closing=>{
+      if(!p.action?.manual||p.action.closing!==closing)throw Error('lost door grip');
+      const {origin,distance}=frameAim(1/120);
+      const draw=heldWeapon,stroke=line,dot=oval;
+      let yaw,laser=false,reticle=false;
+      try{
+        heldWeapon=(w,profile,point,angle,...rest)=>{
+          if(w===weapon)yaw=angle;
+          draw(w,profile,point,angle,...rest)
+        };
+        line=(...args)=>{if(args[4]==='#ff614b96')laser=true;stroke(...args)};
+        oval=(...args)=>{if(args[4]==='#ffe6da')reticle=true;dot(...args)};
+        drawPlayerAndFire(distance,origin)
+      }finally{heldWeapon=draw;line=stroke;oval=dot}
+      if(!laser||!reticle)throw Error('missing laser or reticle');
+      if(!(Math.abs(yaw+p.a-bearing())<1e-6&&Math.abs(lampBearing()-bearing())<1e-6))
+        throw Error('gun or light diverged from aim');
+      return distance
+    }"""
+    assert run(assert_aim, False) < 140
+    mouse.down(button="right")
+    run(step, 100)
+    assert run("focus&&gun.steady>.95")
+    assert run(assert_aim, False) > 140
     key.press("f")
-    assert run("!keys.KeyH&&!keys.KeyF&&!p.action&&!leaf.kick")
+    assert run("!keys.KeyH&&!keys.KeyF&&!p.action&&!leaf.kick&&focus")
+    angle = run("Math.abs(leaf.turn)")
+    key.press("f")
+    run(step, 28)
+    assert run("p.action?.closing&&focus")
+    assert 0 < run("Math.abs(leaf.turn)") < angle
+    mouse.move(x+12, y+79*scale)
+    assert run("p.a!==0")
+    run(assert_aim, True)
+    key.down("q")
+    run(step, 42)
+    assert run("p.peek < -20")
+    assert run(assert_aim, True) < 140
+    key.up("q")
+    key.press("f")
+    mouse.up(button="right")
+    run(step, 30)
+    key.down("h")
+    key.down("e")
+    heading = run("p.a")
+    key.down("ArrowRight")
+    run(step, 6)
+    key.up("ArrowRight")
+    assert run("p.a") > heading
+    run(step, 95)
+    assert run("p.peek>20&&p.action.manual&&!p.action.closing")
+    key.up("e")
+    key.up("h")
+    mouse.down(button="right")
+    key.down("h")
+    run(step, 40)
+    assert run("focus&&p.action.closing")
+    assert run(assert_aim, True) > 140
+    angle, heading, rounds = run("[leaf.turn,bearing(),ammo]")
+    mouse.click(490, 440)
+    assert run("!p.action&&focus&&shots.length===1")
+    assert run("leaf.turn") == angle
+    assert abs(run("Math.atan2(shots[0].dx,-shots[0].dy)") - heading) < 1e-6
+    assert run("ammo") == rounds - 1
+    run(step, 5)
+    assert run("leaf.turn") == angle
+    key.up("h")
+    mouse.up(button="right")
+    run(setup)
+    key.press("2")
+    run(step, 140)
+    assert run("slot===1")
+    mouse.down(button="right")
+    key.down("h")
+    run(step, 90)
+    assert run(assert_aim, False) < 140
+    mouse.up(button="right")
+    assert run("!focus&&p.action.manual")
+    key.up("h")
     run(setup)
     open_wheel("f")
     assert run("choice.id==='ease'")
@@ -211,4 +289,4 @@ with sync_playwright() as runner:
         key.up("j")
     assert not errors, errors
     browser.close()
-    print("Action wheel, shortcuts, remaps, holds, targets and cancellation passed.")
+    print("Action wheel, aimed door swings, shortcuts, remaps, holds, targets and cancellation passed.")

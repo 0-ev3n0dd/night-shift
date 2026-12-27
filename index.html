@@ -3868,16 +3868,18 @@ function leanLimit(sign,distance,o=p){
  for(let i of [-8,0,8])len=ray({x:o.x-y*i,y:o.y+x*i},x,y,len);
  return max(0,len-9)
 }
+// Easing uses the support hand alone. Other interactions take the gun off target.
+function blocksAim(o){return !!o.action&&!o.action.manual}
 function updatePosture(dt){
  p.peek??=0;p.duck??=0;
  let b=p.brace,t=b&&(b.nx?p.y:p.x);
- let pop=b?.low&&!b.turn&&focus&&!reload&&!p.action;
+ let pop=b?.low&&!b.turn&&focus&&!reload&&!blocksAim(p);
  let target=p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge?1:p.crouch&&!pop?1:0;
  p.duck+=(target-p.duck)*(1-Math.exp(-18*dt));
  let side=Number(!!keys.KeyE)-Number(!!keys.KeyQ);
  let goal=side*31;
  if(!side&&b&&!b.low&&focus)goal=cornerPeek(b,t);
- if(p.action||keys.ShiftLeft||reload||swap||b?.turn)goal=0;
+ if(blocksAim(p)||keys.ShiftLeft||reload||swap||b?.turn)goal=0;
  // A critically damped weight transfer eases both the step and the recovery.
  let err=p.peek-goal,rate=23,v=(p.leanSpeed||0)+rate*err,decay=Math.exp(-rate*dt);
  let s=goal+(err+v*dt)*decay;
@@ -11481,8 +11483,9 @@ function operator(o,origin){
  const tuckLegs=vault?ramp(progress,.1,.32)*(1-ramp(progress,.69,.91)):0;
  const brace=action?.bracing?ramp(progress,0,1):0;
  const dragging=action?.body?ramp(progress,0,.27):0;
- const extend=placing?0:action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
- const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault&&!action.body?extend:0;
+ const extend=placing||action?.manual?0:action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
+ const kick=action?.kick?extend:0;
+ const reach=action?.manual?sin(PI*cycle):action&&!action.kick&&!vault&&!action.body?extend:0;
  const arm=o.loadout?.gun;
  const cycles=o.feed?.job?.cycles||3;
  const loading=own?(reload?reloadProgress():0):o.reload?1-o.reload/(arm.load*(arm.pellets?cycles:1)):0;
@@ -12135,7 +12138,7 @@ function operator(o,origin){
     const mid=blend(shoulderPt,hand,.52);
     if(own){
      // Follow both joints through the lean.
-     const bend=1-reach*.8;
+     const bend=action?.manual&&k>0?1:1-reach*.8;
      elbow=[mid[0]+k*(k<0?5:5-2*max(0,bank))*bend,mid[1]+(7+4*tuck-2*steady)*bend];
      if(run){
       // Support the fore-end farther forward than the trigger hand.
@@ -12285,7 +12288,7 @@ function operator(o,origin){
 const cone=.415,throwDist=610;
 function lampReach(){return throwDist*(1-.82*Math.abs(gun.ready))}
 function lampBearing(){
- let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
+ const hand=blocksAim(p)?sin(PI*p.action.age/p.action.span)*.5:0;
  return bearing()+hand+readyYaw()+(reload?reloadPose(reloadProgress(),weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
 }
 // Rays in a narrow fan share a conservative rectangular footprint in
@@ -12378,7 +12381,7 @@ function cutSilhouette(o,angle,length){
  mask.lineTo(left.x+4,bootY(left));mask.closePath();
  c.clip(mask,'evenodd');
  const arm=o===p?weapon:o.loadout?.gun;
- if(arm&&!surrendered(o)&&!o.reload&&!(o===p&&(reload||swap))&&!o.action){
+ if(arm&&!surrendered(o)&&!o.reload&&!(o===p&&(reload||swap))&&!blocksAim(o)){
   const barrel=new Path2D(),side=o===p&&gun.left?-1:1;
   const x=lean+side*6*u,y=-L*.65;
   const reach=min(40,arm.len)*(1-.25*duck);
@@ -12855,11 +12858,11 @@ function drawPlayerAndFire(d,origin,holdFire=false,onScreen=screenBounds()){
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
   if(checkingMag()||p.checkLift||gun.ready||primed||treatmentPose(p)?.lower>.08||training&&!course&&!downrange())return;
+  if(blocksAim(p)||swap)return;
   const drop=origin.slope*d*Math.SQRT2;
   const tx=-sin(p.a-a)*drop,ty=-d-cos(p.a-a)*drop;
   const muzzle=barrel(origin);
-  if(!swap&&!reload&&!p.action&&d>muzzle)line(tx*muzzle/d,ty*muzzle/d,tx,ty,'#ff614b96',1.1);
-  if(p.action||swap)return;
+  if(!reload&&d>muzzle)line(tx*muzzle/d,ty*muzzle/d,tx,ty,'#ff614b96',1.1);
   c.translate(tx,ty);c.rotate(p.a-a);
   let size=min(1.4,max(.78,H/800))/z;c.scale(size,size/pitch());
   if(reload){

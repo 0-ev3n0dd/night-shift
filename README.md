@@ -453,7 +453,9 @@ To push through a door, crack it with **H**, release, then walk into the panel f
 
 A nearby guard who notices the door moving can step in and brace it. When **BRACED DOOR** appears, hold **F** to kick, stun the guard or back away and wait for them to release. A passing patrol may step clear instead. Seeing the door move alone gives guards no confirmed sighting of you.
 
-Hold **H** near an unlocked door to move it slowly. Release at the angle you want. Hold H again to reverse, or tap F to finish opening a partially open door. Use Q or E to check the gap. A narrow opening can let a shot through before you can fit through it. Guards can see through the same gap and hear more as it widens.
+Near an unlocked door, choose **Ease open** or **Ease shut** on the interaction wheel. Tap **F** to stop. You can also hold **H** and release to stop. Ease again to reverse direction, or choose **Open** to finish opening a partial door.
+
+While opening or closing, hold **right mouse** to focus and use **Q** or **E** to lean. The laser shows when the muzzle clears the door. Firing releases the handle and leaves the door at its current angle. A narrow opening can let a shot through before you can fit through it. Guards can see through the same gap and hear more as it widens.
 
 Patrols can turn back to close a door once the last guard is through. Guards and Security share a limit of two powered locks on interior doors.
 
