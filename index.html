@@ -3680,6 +3680,20 @@ function orderCaption(order,feed=false){
  const prefix=schedule?'FROM ':feed?'AS OF ':'AT ';
  return (feed?'':order.status+' ')+prefix+when+'   →   '+order.destination
 }
+function drawUplink(){
+ const b=stats.branch;
+ const ink=!powered(1)?'#55606a':b?.forward?teal:jobInk;
+ local(clipboard.x,clipboard.y,-.13,()=>{
+  box(-16,-12,33,26,'#050c11');box(-15,-11,31,22,'#47616b');
+  box(-13,-9,27,15,'#0b1b23');
+  for(let i=0;i<6;i++){
+   const h=2+i%3*3;
+   box(-11+4*i,2-h,2,h,powered(1)&&linkTime*6>=relaySeconds()*i?ink:'#284452')
+  }
+  box(-10,8,19,2,ink);
+  if(b?.forward&&powered(1))glow(0,8,17,'#57d4b860')
+ })
+}
 function drawClipboard(){
  local(clipboard.x,clipboard.y,-.13,()=>{
   box(-13,-16,30,39,'#1117199e');box(-15,-18,30,39,'#1c2831');
@@ -3841,6 +3855,7 @@ function manifestStep(){
  }
 }
 function missionMarkers(){
+ if(op===2&&!exitZone&&stats.branch?.forward&&powered(1)&&!transferDesk.ruined)return [stats.branch.home];
  if(!exitZone&&manifest?.moved)return [manifest.fix||manifest.origin];
  return linkTime&&!exitZone?targets:activeTargets()
 }
@@ -3859,6 +3874,8 @@ function inRange(t){return dist(p,t)<(t===exitZone?85:73)&&clearView(p,t)}
 // the layout, consume the plan RNG, or replace a mandatory target in advance.
 function startBranch(){
  if(op===0)stats.branch={at:{...entryPoint(layoutPlan.exit),id:'X'},action:'FILE WITH VALE',seconds:2,events:[]};
+ if(op===2)stats.branch={at:clipboard,action:'FORWARD PACKET',seconds:2.4,events:[],
+  home:{...entryPoint(entryIndex),id:'X',done:true}};
  if(op===1)stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]}
 }
 function branchEvent(title,at,color=teal){
@@ -3873,6 +3890,12 @@ function remoteUnit(){
 }
 // Recheck all dependencies while holding, including power restored by a crew.
 function branchFault(){
+ if(op===2){
+  if(transferDesk.ruined)return 'Dispatch destroyed  /  Finish at relay';
+  if(!powered(1))return 'Dispatch offline  /  Restore power or use relay';
+  if(linkTime<5)return 'Stay at relay for 5 s to copy a packet';
+  if(!p.badges.has('Terminal')&&!p.badges.has('Security'))return 'Find a Terminal or Security card'
+ }
  if(op===1){
   const unit=remoteUnit();
   if(!unit)return 'Sync one unit halfway, then disarm the other';
@@ -3888,11 +3911,14 @@ function branchTask(){
  const b=stats.branch;
  if(!b||exitZone||b.used)return;
  if(op===0&&witnessRoute()&&dist(p,b.at)<85&&clearView(p,b.at)&&readyAtExit(hostage,b.at))return b;
+ if(op===2&&room(p)===1&&dist(p,clipboard)<73&&!obscured(viewpoint(),clipboard)&&!branchFault())return b;
  if(op===1&&atConsole()&&!branchFault())return b
 }
 function branchHint(){
  const b=stats.branch;
- if(!b||exitZone||b.used)return '';
+ if(!b||exitZone)return '';
+ if(op===2)return branchFault()||(b.forward?'Dispatch live  /  Head for X':'Forward at Dispatch  /  Leaves the voice trace behind');
+ if(b.used)return '';
  if(op===0){
   if(!hostage?.hp)return 'Vale lost  /  Recover the original case';
   if(!b.paper)return transferDesk.ruined?'Dispatch records lost  /  Recover the case':'Read the Dispatch order and bring Vale to X';
@@ -3911,8 +3937,12 @@ function branchHint(){
  return ''
 }
 function branchBrief(end){
- if(op>1)return;
- const text=op===0?'Read the order at Dispatch, then bring Vale to X. If she cannot make it, recover the case.':'Sync one unit halfway, then disarm the other. Finish at powered Security with its card or tools.';
+ const text=[
+  'Read the order at Dispatch, then bring Vale to X. If she cannot make it, recover the case.',
+  'Sync one unit halfway, then disarm the other. Finish at powered Security with its card or tools.',
+  'After 5 s carry the packet to powered Dispatch with a Terminal or Security card. Leaving breaks the voice trace.'
+ ][op];
+ if(!text)return;
  mapText('ALT   /   '+text,1,622,14,end,teal,'left','Arial')
 }
 function branchMarker(z){
@@ -3955,6 +3985,10 @@ function missionGoal(){
  if(witnessRoute())return 'Case or Vale at '+entryNames[layoutPlan.exit];
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
  if(op===1)return chargeGoal();
+ if(linkTime&&!exitZone&&stats.branch?.forward&&!branchFault())
+  return 'Dispatch '+Math.floor(100*linkTime/relaySeconds())+'%  /  Head to '+entryNames[entryIndex];
+ if(linkTime>=5&&!exitZone&&op===2&&room(p)!==room(targets[0])&&!branchFault())
+  return 'Relay '+Math.floor(100*linkTime/relaySeconds())+'%  /  Or forward at Dispatch';
  if(linkTime)return (room(p)!==room(targets[0])||dist(p,targets[0])>205?'Return to relay':'Hold '+siteNames(layoutPlan))+'  '+Math.floor(100*linkTime/relaySeconds())+'%';
  if(manifest?.fix&&!targets[0].done){
   const a=manifest.fix;
@@ -4026,17 +4060,36 @@ function tickOps(dt){
  // Resolve a timeout before a terminal can credit an extension on that tick.
  if(op===1)jobStep(dt);
  if(linkTime>0&&!exitZone){
-  if(dist(p,targets[0])<=205&&room(p)===room(targets[0])){
-   const before=Math.floor(linkTime/5);linkTime+=dt;
+  const b=stats.branch,local=dist(p,targets[0])<=205&&room(p)===room(targets[0]);
+  const remote=b?.forward&&!branchFault();
+  if(!local&&job.field==='steady')fieldResult(false);
+  if(b?.forward&&!!remote!==b.online){
+   b.online=!!remote;
+   if(transferDesk.ruined)b.forward=false;
+   notice=remote?'DISPATCH   /   BACK ONLINE':'DISPATCH OFFLINE   /   RETURN TO RELAY';ttl=2;
+   branchEvent(remote?'Dispatch resumed':'Dispatch offline',clipboard,remote?teal:gold)
+  }
+  // One packet, one clock. A working desk can finish the upload while
+  // the player travels. The original station remains a manual fallback.
+  if(local||remote){
+   const before=linkTime;linkTime+=dt;
    if(linkTime>=relaySeconds()){
     linkTime=relaySeconds();
     if(job.field==='steady')fieldResult(true);
+    if(b?.used){
+     if(!remote)b.used='RELAY   /   MANUAL RECOVERY';
+     branchEvent(remote?'Upload complete':'Manual recovery',remote?clipboard:targets[0])
+    }
     extract()
-   }else if(Math.floor(linkTime/5)>before){
-    if(!earned('jam'))signal(earned('mirror')?job:targets[0],'relay',p);
+   }else if(Math.floor(linkTime/5)>Math.floor(before/5)){
+    if(before<5&&b){
+     branchEvent('Packet copied',targets[0]);
+     notice='PACKET COPIED   /   '+bindLabel('Tab')+' FOR OPTIONS';ttl=1.6
+    }
+    if(!earned('jam'))signal(earned('mirror')?job:remote?clipboard:targets[0],'relay',p);
     cue([550])
    }
-  }else if(job.field==='steady')fieldResult(false)
+  }
  }
  let t=nearTask();
  if(t!==channel){held=0;channel=t}
@@ -4061,6 +4114,12 @@ function tickOps(dt){
  }
  if(held<1-1e-8)return false;
  held=0;
+ if(alternate&&op===2){
+  t.used='DISPATCH   /   PACKET FORWARDED';t.forward=t.online=true;
+  branchEvent('Forwarding',clipboard);
+  play('reader',.22,clipboard);notice='DISPATCH ONLINE   /   MOVE TO X';ttl=2;
+  return false
+ }
  if(alternate&&op===0){
   // Both actors stayed at the pad for the entire signing action.
   // The original remains with the courier or at its last location.
@@ -12948,6 +13007,7 @@ function structure(r,origin,onScreen){
    }
   }
   if(manifest&&src===transferDesk&&!src.ruined)drawClipboard();
+  if(!training&&op===2&&src===transferDesk&&!src.ruined)drawUplink();
   if(!training&&!wall){
    const dim=visualDarkness(sector(x+w/2,y+h/2));
    if(dim)box(x,y,w,h,'rgba(2,10,20,'+dim*.52+')')
