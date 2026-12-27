@@ -3919,11 +3919,46 @@ function paperFile(){
  task('trail',b.clearance,'MATCH SEAL',1.8,()=>b.trail&&powered(b.clearance.zone),()=>{
   fileProof('SURVEILLANCE','Seal matched',b.clearance.at)
  });
+ task('verify',b.clearance,'VERIFY STATEMENT',2.1,()=>b.statement&&liveSource(b)&&powered(b.clearance.zone),()=>{
+  fileProof('SUPERVISOR','Statement verified',b.clearance.at)
+ });
  return b
+}
+// Only employees who handle the freight can countersign their own entry.
+// Each conversation follows one actor through the entire wheel and hold.
+function paperContacts(b){
+ for(const w of civilians){
+  if(w.hostage||![11,15,17,46,93].includes(w.zone))continue;
+  b.tasks.push({key:'sign',paperTask:true,person:w,at:w,action:'COUNTERSIGN',seconds:2.3,
+   ready:()=>b.paper&&civilians.includes(w)&&w.escort&&time>=w.escort.ready&&time>=w.panicUntil&&
+    w.task!=='restrained'&&room(w)===w.zone&&!conductReport().violations,
+   finish:()=>{
+    b.signer=w;
+    fileProof('FREIGHT','Worker countersigned',w)
+   }})
+ }
+ const lead=security.inspector;
+ if(!lead)return;
+ b.tasks.push({key:'interview',paperTask:true,person:lead,at:lead,action:'QUESTION LEAD',seconds:2.6,
+  ready:()=>!b.statement&&paperLead(b)&&liveSource(b)&&!lead.stun&&!conductReport().violations,
+  finish:()=>{
+   b.statement=lead;
+   branchEvent('Supervisor statement',lead);
+   if(b.paper&&(b.snapshot||b.trail))fileProof('SUPERVISOR','Order corroborated',lead);
+   else{notice='STATEMENT   /   CONFIRM AT CLEARANCE';ttl=2.5}
+  }})
+}
+function liveSource(b){
+ const g=security.inspector;
+ return g?.hp&&(!b.statement||b.statement===g)&&enemies.includes(g)&&surrendered(g)&&g.crisis?.secured
 }
 function paperCard(grade){return p.badges.has(grade)||p.badges.has('Security')}
 function paperLead(b){return b.paper||b.snapshot||b.trail}
 function paperReady(t){
+ if(t.person){
+  const w=t.person;
+  return w.hp&&dist(p,w)<78&&room(p)===room(w)&&clearView(p,w)&&!obscured(viewpoint(),w)&&t.ready()
+ }
  const s=t.station;
  return !s.desk.ruined&&room(p)===s.zone&&dist(p,t.at)<73&&!obscured(viewpoint(),t.at)&&t.ready()
 }
@@ -3959,6 +3994,16 @@ function watchTransfer(m,seen,dt){
 }
 function paperHint(b){
  const here=room(p);
+ if(b.statement&&liveSource(b)&&!b.clearance.desk.ruined)return 'Statement recorded  /  Verify at Clearance while supervisor lives';
+ if(liveSource(b)&&dist(p,security.inspector)<120){
+  if(conductReport().violations)return 'Supervisor refuses after misconduct  /  Find other proof';
+  return !paperLead(b)?'Supervisor needs a record or courier sighting':
+   b.paper&&(b.snapshot||b.trail)?'Show both records to verify here':'Question supervisor  /  Verify statement at Clearance'
+ }
+ if(b.paper&&b.tasks.some(t=>t.key==='sign'&&t.person.zone===here&&t.person.hp)){
+  if(conductReport().violations)return 'Workers refuse after misconduct  /  Find other proof';
+  return 'Ask a local freight worker to follow, then countersign here  /  No restraints'
+ }
  if(here===b.admin.zone&&!b.admin.desk.ruined){
   if(!powered(here))return 'Admin offline  /  Restore '+circuits[here].panel.code;
   if(!paperLead(b))return 'Admin needs Dispatch paperwork or a Security snapshot';
@@ -3970,7 +4015,8 @@ function paperHint(b){
  if(here===b.archive.zone)return 'Cut '+circuits[here].panel.code+' to remove the backup drive  /  Verify at Customs';
  if(witnessRoute())return hostage.escort.moving?'Bring Vale inside X to file the order':'Vale waiting  /  Ask her to follow';
  if(manifest?.fix?.moving)return 'Focus on the courier for 2 s while they move  /  Match at Clearance';
- if(paperLead(b)&&!b.admin.desk.ruined)return 'Admin + Terminal card for ledger'+(b.paper&&hostage?.hp?'   ·   Vale + order at X':'');
+ if(b.paper)return 'Admin + card   ·   Free worker in Receiving   ·   Question cuffed supervisor   ·   Vale at X';
+ if(paperLead(b)&&!b.admin.desk.ruined)return 'Admin + Terminal card   ·   Question a detained supervisor';
  return 'Dispatch order or Security feeds → Admin   ·   Cut '+circuits[b.archive.zone].panel.code+' for Archive backup'
 }
 function drawPaperStation(s){
@@ -6119,7 +6165,7 @@ function reset(destination='mission'){
   deployCampaign();startBranch()
  }
  if(op===0&&destination!=='boot'){
-  staffFloor();scheduleManifest();scheduleRain();
+  staffFloor();paperContacts(stats.branch);scheduleManifest();scheduleRain();
   const previous=paperShifts.get(layoutPlan);
   if(previous)squall={...previous.rain};
   else paperShifts.set(layoutPlan,{stops:manifest.stops.map(pos),next:manifest.next,rain:{...squall}});
@@ -6217,7 +6263,7 @@ function interactionList(expanded=false){
  }
  const task=standardTask(),desk=atConsole(),d=near;
  if(task)add('task',task,task===stats.branch?'Alternate route':task===job?'Optional objective':'Objective','',handoffPrompt(task));
- for(const t of paperOptions())add('task',t,'Evidence','',t.action);
+ for(const t of paperOptions())add('task',t,t.person?(t.person.civilian?'Freight clerk':'Supervisor'):'Evidence','',t.action);
  if(canFree(hostage))add('freeHostage',hostage,'Hostage','Cut ties');
  if(desk){
   add('cut',consoleDesk,'Security','Cut CCTV, radio & locks');
@@ -6325,6 +6371,7 @@ try{
 let pendingUse=null;
 function contextOf(list){
  if(training)return 'range';
+ if(list[0]?.target?.paperTask)return 'evidence.'+list[0].target.key;
  if(list[0]?.id==='listenGrille'||list[0]?.id==='tapGrille')return 'grille';
  if(list[0]?.target?.cart)return 'worktop';
  if(list[0]?.id==='scan')return 'reader';
@@ -6340,9 +6387,10 @@ function contextOf(list){
   default:return 'kit'
  }
 }
+function actionPreference(a){return a.target?.paperTask?'proof.'+a.target.key:a.id}
 function preferred(list){
  const id=preferences.get(contextOf(list));
- return list.find(a=>a.id===id)||list[0]
+ return list.find(a=>actionPreference(a)===id)||list[0]
 }
 function sameAction(a,b){
  return a.id===b.id&&a.target===b.target&&a.tap===b.tap&&a.hold===b.hold
@@ -6381,7 +6429,7 @@ function updateUse(dt){
  if((pendingUse.age+=dt)<wheelDelay)return;
  choice=pendingUse.initial;
  wheel={x:0,y:0,door:list.find(a=>a.target?.type==='door')?.target,
-  worker:choice.target?.civilian?choice.target:null};
+  worker:choice.target?.civilian?choice.target:choice.target?.person||null};
  if(canvas.style)canvas.style.cursor='none'
 }
 function commitUse(){
@@ -6393,7 +6441,7 @@ function commitUse(){
  closeWheel();
  if(!a||a.key&&keys[a.key])return;
  if(remember){
-  preferences.set(contextOf(list),a.id);
+  preferences.set(contextOf(list),actionPreference(a));
   try{localStorage.setItem(preferenceKey,JSON.stringify([...preferences]))}catch{}
  }
  useInteraction(a,true)
