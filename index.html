@@ -11378,6 +11378,22 @@ function visibleElbow(shoulder,hand,elbow,weight){
  return fitElbow(shoulder,hand,[elbow[0]+weight*(along*dx-bend*dy-ex),
                                 elbow[1]+weight*(along*dy+bend*dx-ey)])
 }
+// Damped motion relative to the carrier. Integrate during simulation so
+// extra map, replay and pause paints never advance the equipment.
+function webbingStep(gait,actor,dt){
+ if(actor.civilian)return;
+ const turn=actor.a-(gait.facing??actor.a);
+ gait.facing=actor.a;
+ const spin=max(-1,min(1,atan2(sin(turn),cos(turn))/(6*dt)));
+ const target=max(-2,min(2,1.25*gait.side-.52*gait.balance-1.6*spin));
+ const load=actor===p?actor.beltMotion??1:1;
+ const frequency=15/max(.8,min(load,1.35));
+ // Exact critically damped response over one interval.
+ const decay=Math.exp(-frequency*dt),dx=(gait.swing||0)-target;
+ const v=(gait.swingSpeed||0)+frequency*dx;
+ gait.swing=target+(dx+v*dt)*decay;
+ gait.swingSpeed=(v-frequency*(dx+v*dt))*decay
+}
 // One boot supports the body while the other advances. Store ground
 // coordinates so neither camera turns nor braking drag the support foot.
 function updateFeet(o,dt,dx,dy){
@@ -11410,6 +11426,7 @@ function updateFeet(o,dt,dx,dy){
  gait.balance+=(support*transfer-gait.balance)*response;
  const sink=pace*(1.45-.91*cos(2*o.phase-1.17)*(2*run-1));
  gait.compression+=(sink-gait.compression)*response;
+ webbingStep(gait,o,dt);
  const t=o.phase/PI%1;
  const weight=min(1,drive/.72);
  const along=o.forward/max(.72,drive),across=o.right/max(.72,drive);
@@ -11914,15 +11931,23 @@ function operator(o,origin){
   const drift=(o.gait?.side||0)*(1-amount*.7),lag=o.gait?.push||0;
   const sway=sin(phase)*stride;
   const beltMotion=own?(p.beltMotion??1):1;
-  const beltSwing=(1.8*drift+.65*sway)*beltMotion,beltDrop=(1.35*lag+.6*stride*cos(phase*2))*beltMotion;
-  if(own)local(hips[0],hips[1],roll*.42,()=>{
+  const pendulum=o.gait?.swing||0;
+  const beltSwing=(.66*drift+.32*sway+pendulum)*beltMotion;
+  const beltDrop=(1.2*lag+.47*stride*cos(phase*2-.57))*beltMotion;
+  const beltAngle=roll*.42-.075*beltSwing;
+  const beltAnchor=(x,y)=>[hips[0]+x*cos(beltAngle)-y*sin(beltAngle)+beltSwing,
+   hips[1]+x*sin(beltAngle)+y*cos(beltAngle)+beltDrop];
+  const guardPouch=k=>joint(shift*.4+balance+k*10+beltSwing,-2,anatomy.hip-5+bob-beltDrop);
+  if(own)local(hips[0],hips[1],beltAngle,()=>{
    box(-10,-1,20,7,'#202a28');box(-8,2,16,3,'#364038');box(-12,-4,24,7,dark);box(-11,-3,22,4,'#36403b');
   });else{
    span(joint(-10,-2,anatomy.hip+bob),joint(10,-2,anatomy.hip+bob),5,dark);
    for(const k of [-1,1]){
-    const top=joint(k*10,-2,anatomy.hip+bob);
-    const bottom=joint(k*10+beltSwing,-2,anatomy.hip-7+bob-beltDrop);
-    limb(top,bottom,6,pack,edge);span(top,blend(top,bottom,.22),5,coat)
+    const top=joint(shift*.4+balance+k*10,-2,anatomy.hip+bob);
+    const bottom=guardPouch(k);
+    limb(top,bottom,6,pack,edge);
+    span(top,blend(top,bottom,.28),5,coat);
+    dot(bottom,1.25,1.2,'#948971')
    }
   }
   let front=cos(delta)<0;
@@ -11933,7 +11958,7 @@ function operator(o,origin){
   const sling=ramp(draw,.025,.49),unseat=ramp(draw,.44,.64),present=ramp(draw,.61,1);
   const primary=equipped[0],secondary=equipped[1];
   const primaryProfile=own?weaponProfile(primary):null;
-  const beltPt=joint(shift*.4+14+beltSwing,-1,anatomy.hip-beltDrop);
+  const beltPt=beltAnchor(14,0);
   // Rigid rotation around a grip. Pitch lowers the muzzle toward the floor,
   // yaw sweeps it past the body. Both hands sample the same moving weapon.
   function carry(pivot,anchor,yaw,dip,cant=0){
@@ -11950,8 +11975,10 @@ function operator(o,origin){
    return (...args)=>blend(rest(...args),point(...args),t)
   }
   const settle=slot&&draw>.46?sin((draw-.46)*24)*Math.exp(-10*(draw-.46)):0;
-  const slingPt=[vestCenter[0]-18+sway-2*settle+2*drift,vestCenter[1]+2+2*sway+settle+2*lag];
-  const rifleYaw=-1.12*sin(PI*sling)-(.22+.54*o.duck+.11*drift+.05*sway)*sling;
+  const inertia=own&&sling?ramp(weaponGrams(primary.index,primary),2200,6300):0;
+  const arc=(1-.38*inertia)*(1.2*pendulum+.6*sway-2*settle);
+  const slingPt=[vestCenter[0]-17+arc,vestCenter[1]+2+1.1*sway+settle+1.5*lag];
+  const rifleYaw=-1.12*sin(PI*sling)-(.22+.54*o.duck-.095*arc)*sling;
   const pistolYaw=1.18*sin(PI*present)+.14*(1-present);
   let primaryPoint=gunPoint,pistolPoint=gunPoint;
   if(own&&sling){
@@ -11992,28 +12019,32 @@ function operator(o,origin){
    else primaryPoint=transition(primaryPoint,show,weight)
   }
   function holster(){
-   local(...beltPt,-.1,()=>{
+   // The retaining strap pivots before the pistol clears the mouth.
+   const open=ramp(draw,.38,.48)*(1-ramp(draw,.66,.78));
+   local(...beltPt,beltAngle-.1,()=>{
     box(-5,1,10,15,dark);box(-4,2,8,12,'#39433b');
     oval(0,1,5,2,'#121c22');line(-4,14,4,14,'#697363',1);
     box(-4,3,2,10,'#64705c');box(-5,4,10,3,belt);
-    box(-4,4,2,2,'#a89968')
+    line(3.5,4,3.5-7*cos(open*1.87),4-7*sin(open*1.87),dark,3);
+    line(3.5,4,3.5-7*cos(open*1.87),4-7*sin(open*1.87),'#657264',1.5);
+    oval(3.5,4,1.1,1.1,'#a89968')
    })
   }
   // Render and reach for the same moving anchors on the carrier and belt.
   function pocketPoint(side,i){
-   const center=side?hips:vestCenter,a=side?roll*.42:vestAngle;
-   const u=side?-7+i*6+beltSwing:(i-1)*6.6,v=side?6+beltDrop:10;
+   if(side)return beltAnchor(-7+i*6,6);
+   const center=vestCenter,a=vestAngle,u=(i-1)*6.6,v=10;
    return [center[0]+u*cos(a)-v*sin(a),center[1]+u*sin(a)+v*cos(a)]
   }
   function medicalPocket(i){
-   return [hips[0]+5+i*5+beltSwing,hips[1]+5+beltDrop]
+   return beltAnchor(5+i*5,5)
   }
   function drawRig(){
    for(const side of [1,0]){
     const f=equipped[side].feed;
     for(let i=0;i<f.slots;i++){
      const n=pocketRounds(f,i),w=side?5.5:6.4;
-     local(...pocketPoint(side,i),side?roll*.42-beltSwing*.06:vestAngle,()=>{
+     local(...pocketPoint(side,i),side?beltAngle:vestAngle,()=>{
       box(-w/2,-4,w,10,dark);box(1-w/2,-3,w-2,7,'#192323');
       if(f.tube||f.cylinder){
        for(let j=0;j<n;j++){
@@ -12031,7 +12062,7 @@ function operator(o,origin){
    }
    if(kit[6]===4)return;
    if(p.medSlots.length){
-    for(const [i,item] of p.medSlots.entries())local(...medicalPocket(i),roll*.42,()=>{
+    for(const [i,item] of p.medSlots.entries())local(...medicalPocket(i),beltAngle,()=>{
      box(-2.5,-5,5,11,dark);box(-2,-4,4,9,'#202c2a');
      const drawing=medical?.packet?.slot===i;
      if(item&&!(drawing&&medical.drawn)){
@@ -12047,7 +12078,7 @@ function operator(o,origin){
     });
     return
    }
-   local(hips[0]+7+beltSwing,hips[1]+5+beltDrop,roll*.42,()=>{
+   local(...beltAnchor(7,5),beltAngle,()=>{
     box(-5,-4,11,10,dark);box(-4,-3,9,8,charges?pack:'#1e2625');
     if(!charges)return;
     for(let j=0;j<charges-Number(primed||cuffDrawn()||probeDrawn()||picksDrawn()||wedgeDrawn());j++){
@@ -12147,18 +12178,26 @@ function operator(o,origin){
    panel(27,29,2.9,4,dark);
    panel(27,29,.65,4,edge)
   }
+  function slingWebbing(a,b,slack){
+   const x=(a[0]+b[0])*.5+pendulum,y=(a[1]+b[1])*.5+slack+lag;
+   c.beginPath();c.moveTo(...a);c.quadraticCurveTo(x,y,...b);
+   c.strokeStyle=dark;c.lineWidth=3.3;c.stroke();
+   c.strokeStyle=own?'#737964':'#6e5949';c.lineWidth=1.65;c.stroke();
+   dot(b,1.9,1.9,dark);dot(b,1.1,1.1,'#87958a')
+  }
   function rifle(){
-   if(!own){if(!o.disarmed)heldWeapon(model,profile,gunPoint,delta+gunAngle,loading);return}
-   const buckle=primaryPoint(9,0,1);
-   const strap=[vestCenter[0]-9,vestCenter[1]-6];
-   const bend=blend(strap,buckle,.5);
-   bend[0]+=drift; bend[1]+=1.4+lag;
-   limb(strap,bend,2.4,'#475043','#81836b');
-   limb(bend,buckle,2.4,'#475043','#81836b');
+   if(!own){
+    if(o.disarmed)return;
+    slingWebbing(frame.socket(-1),gunPoint(9,-1,1),5+3*tilt);
+    heldWeapon(model,profile,gunPoint,delta+gunAngle,loading);return
+   }
+   const strap=[vestCenter[0]-9*cos(vestAngle)+5*sin(vestAngle),
+                vestCenter[1]-9*sin(vestAngle)-5*cos(vestAngle)];
+   slingWebbing(strap,primaryPoint(9,0,1),6-5*sling+2*tilt);
    if(sling>.15){
-    const loop=primaryPoint(30,0,1);
-    const hip=[vestCenter[0]-10,vestCenter[1]+10];
-    limb(hip,loop,1.8,'#475043')
+    c.save();c.globalAlpha*=ramp(sling,.15,.4);
+    slingWebbing(beltAnchor(-10,0),primaryPoint(30,0,1),3-1.4*inertia);
+    c.restore()
    }
    heldWeapon(primary,primaryProfile,primaryPoint,gunAngle+rifleYaw+(sidearm?0:carriedYaw),sidearm?0:loading);
    if(secondary.name==='Rook')revolver();
@@ -12173,7 +12212,7 @@ function operator(o,origin){
    const t=cycleTime;
    const f=own?weapon.feed:o.feed;
    const index=f?.job?.pocket??0;
-   const pouch=own&&f?pocketPoint(sidearm,index):joint(-20+beltSwing,4,26-beltDrop);
+   const pouch=own&&f?pocketPoint(sidearm,index):guardPouch(-1);
    const out=joint(own?-19:-22,13,40);
    const well=rook?drum():gunPoint(sidearm?30:19,-5,-3);
    const bolt=gunPoint(sidearm?32:15,-4,4);
@@ -12384,6 +12423,13 @@ function operator(o,origin){
     span(blend(elbow,hand,.68),blend(elbow,hand,.76),8,'#1c2627');
     if(k<0&&loading)heldAmmo(hand);
     dot(hand,4.7,4.4,dark);dot(hand,3.5,3.2,glove);
+    if(!sleeveOnTop&&!handsUp&&!bound){
+     // The reinforced glove follows the wrist instead of the camera.
+     local(...hand,atan2(hand[1]-elbow[1],hand[0]-elbow[0]),()=>{
+      box(-1.4,-2.5,1.8,5,'#48554f');
+      for(const y of [-1.5,0,1.5])box(.7,y-.42,1.8,.85,'#71776a')
+     })
+    }
     if(run&&k<0&&!sidearm){
      // Gloved fingers close around the handguard below the sight line.
      const a=primaryPoint(24),b=primaryPoint(34);

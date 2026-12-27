@@ -16,7 +16,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **In development** — Steps 96–98 share a character frame, joint constraints and planted-foot motion on `feature/phase6-character-rig`.
 
-**Resume here** — Step 99, connect sling, holster and carried equipment motion to weapon handling.
+**In development** — Steps 96–99 cover anatomy, joints, foot planting and weapon handling on `feature/phase6-character-rig`.
+
+**Resume here** — Step 100, add operator appearance options and show how equipped protection changes the silhouette.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -332,7 +334,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 96. Character model redesign and anatomical proportions
 - [x] 97. Procedural animation and joint placement
 - [x] 98. Locomotion, foot planting and weight transfer
-- [ ] 99. Weapon handling and physical equipment animations
+- [x] 99. Weapon handling and physical equipment animations
 - [ ] 100. Character customization and equipment visualization
 - [ ] 101. Environmental textures, materials and asset detail
 - [ ] 102. Lighting, shadows and atmospheric effects
@@ -572,5 +574,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase6-character-rig` | Phase 6, Step 96 — Character model redesign and anatomical proportions | Checked 1,089 projected poses and reviewed a [character sheet](tests/character_sheet.py). Weapon, handling, sprint, medical, civilian and rig checks passed locally. Hardware costs still need measurement. Next is Step 97. |
 | `feature/phase6-character-rig` | Phase 6, Step 97 — Procedural animation and joint placement | In Chromium the posture sweep and 200 synthetic reach cases passed. Checked reload and swap order, grip attachment, sprint, vault, treatment and probing. Extreme targets beyond shoulder travel are capped. No hardware validation. Next is Step 98. |
 | `feature/phase6-character-rig` | Phase 6, Step 98 — Locomotion, foot planting and weight transfer | Rechecked world-space boot contact, toe direction and weight transfer from 30 to 144 Hz. Movement, sprint, casing, acoustic, vault, shadow and pose tests passed. Cadence and movement speeds retained. Next is Step 99. |
+| `feature/phase6-character-rig` | Phase 6, Step 99 — Weapon handling and physical equipment animations | Tested gear settling at 60, 120, 144 and 240 Hz, guard magazine contact from eight angles in two stances, sprint, grips, reloads, kit distribution, treatment and restraints. Motion is visual and retains existing handling and controls. Next is Step 100. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
