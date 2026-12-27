@@ -9,11 +9,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 **Active phase** — Phase 5C, Mission variability\
 **Current milestone** — Phase 5C, Step 85 — Hardware and human playtest validation (partial)
 
-**Deployed** — [Step 77, PR #96](https://github.com/0-ev3n0dd/night-shift/pull/96) shipped shared navigation offsets and the mission-specific deployment check. [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/51993300796) succeeded at `a00ec01`.
+**Deployed** — [PR #97](https://github.com/0-ev3n0dd/night-shift/pull/97) shipped Steps 78–84 and the original Step 85 validation tools. [GitHub Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52021518042) confirmed publication of `7291f19` on `main`.
 
-**In review** — [PR #97](https://github.com/0-ev3n0dd/night-shift/pull/97) covers Steps 78–84 and [Step 85 validation tools](docs/step85.md). [Six matched pairs](docs/step84.md) on software Canvas showed a slightly lower median interval, but all three fresh combat p95s were higher. The [90-second check](docs/step83.md) recorded uninterrupted audio.
+**In review** — `feature/step85-first-combat` adds [matched playtests and first combat checks](docs/step85-followup.md). It skips unnecessary guard sight checks, records the starting layout and equipment in opt-in reports and separates night vision drawing costs from simulation. The full effect remains enabled.
 
-**Resume here** — Step 85 · Hardware and human playtest validation. Repeat [the paired comparisons and 90-second check](docs/step85.md#desktop-procedure) with `--require-hardware`. Evaluate first-use night vision separately from repeated play. Keep matched direct and detour missions for rank, pacing and extraction pressure. Keep [human navigation and balance feedback](docs/step65.md) separate from scripted checks.
+**Resume here** — Step 85 · Hardware and human playtest validation. Run [desktop validation](docs/step85-followup.md#reproduce) with the hardware check enabled. Compare fresh starts separately from repeats and review [direct and detour missions](docs/step65.md#human-playtest) for rank, navigation, pacing and return pressure. Software diagnostics and scripted routes cannot close those two checks.
 
 Earlier chat labels “Phase 1–3” described three feature releases. The five phases below are the long-term plan. Work in later phases can land early without closing an earlier phase.
 ## Five phases and ten systems
@@ -24,7 +24,7 @@ Earlier chat labels “Phase 1–3” described three feature releases. The five
 | 2. Sensory simulation | Critical | 4 Lighting and stealth · 5 Environmental sound | Integration deployed |
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
-| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Deployed through Step 77, Steps 78–84 and Step 85 tools in review |
+| 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Deployed through Step 84, Step 85 validation in progress |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -152,14 +152,14 @@ Checked items describe implemented behavior. Open items describe remaining work.
 75. Phase 5C first map allocation and rendering delays (deployed, physical GPU testing open).
 76. Phase 5C first-draw hitch reduction and accelerated rendering validation (deployed, physical GPU testing open).
 77. Phase 5C first menu frame, deployment latency and startup memory (deployed, physical GPU testing open).
-78. Phase 5C first live frame and mission entry consistency (in review, physical GPU testing open).
-79. Phase 5C combat frame pacing and first-use stalls (in review, physical GPU testing open).
-80. Phase 5C roof rendering and deferred canvas work (in review, hardware checks open).
-81. Phase 5C repeated mission setup and guard simulation (in review).
-82. Phase 5C long-session frame stall diagnostics (in review).
-83. Phase 5C real-time long-session validation (in review, hardware checks open).
-84. Phase 5C repeated combat and release assessment (in review, hardware validation open).
-85. Phase 5C hardware and human playtest validation (tools in review, accelerated and human runs open).
+78. Phase 5C first live frame and mission entry consistency (deployed, physical GPU testing open).
+79. Phase 5C combat frame pacing and first-use stalls (deployed, physical GPU testing open).
+80. Phase 5C roof rendering and deferred canvas work (deployed, hardware checks open).
+81. Phase 5C repeated mission setup and guard simulation (deployed).
+82. Phase 5C long-session frame stall diagnostics (deployed).
+83. Phase 5C real-time long-session validation (deployed, hardware checks open).
+84. Phase 5C repeated combat and release assessment (deployed, hardware validation open).
+85. Phase 5C hardware and human playtest validation (initial tools deployed, follow-up in review, accelerated and human runs open).
 
 ## Phase 2 — Sensory simulation
 
@@ -476,5 +476,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 83 — Real-time long-session validation | [90-second check](docs/step83.md) measured 1,166 intervals with 54 shots, 1,167 running audio frames and no stopped frames. Verified export, profile isolation and bounded data. Software only. In review. Step 84 compares repeated combat cycles. |
 | [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 84 — Repeated combat and release assessment | [Six matched pairs](docs/step84.md), 2,880 frames, replay and hub returns. Median interval fell from 82.60 to 80.72 ms, p95 rose from 122.95 to 124.80 ms. First cycles were consistently slower at p95. Hardware check rejected SwiftShader. In review. Step 85 needs an accelerated desktop and human feedback. |
 | [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) | Phase 5C, Step 85 — Hardware and human playtest validation (partial) | [Local checks](docs/step85.md) compare rank targets, sprinting and returns, verify the desktop and separate first combat from repeats. Browser tests passed. A second 90-second software run held p95 at 100 ms with 1,174 intervals. The hardware check rejected SwiftShader. In review. Resume with accelerated comparisons and human route pairs. |
+| [#97](https://github.com/0-ev3n0dd/night-shift/pull/97) / `7291f19` | Phase 5C, Steps 78–84 and initial Step 85 tools released | [Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52021518042) succeeded for the merged revision. The Cloud proxy denied the public URL and artifact download. The local tree matched the merge and all 13 scripted route results matched the baseline. |
+| `feature/step85-first-combat` | Phase 5C, Step 85 — First combat and matched playtests (partial) | [Control and follow-up](docs/step85-followup.md) isolate night vision cost and cut post sight checks from 87,546 to 9,795. All 608 posts, 208 withdrawal results, 5,740 worker checks, 28 cover searches and 13 routes matched. Added comparison safeguards for kit, cameras and doors. In review. Accelerated comparison and human feedback remain open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

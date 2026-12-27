@@ -1,0 +1,3 @@
+run,cycle,first,baseline_all_median,baseline_all_p95,baseline_night_median,baseline_night_p95,baseline_day_median,baseline_day_p95,baseline_max,baseline_arrival,candidate_all_median,candidate_all_p95,candidate_night_median,candidate_night_p95,candidate_day_median,candidate_day_p95,candidate_max,candidate_arrival
+1,1,baseline,65.5,90.1,66.15,83.6,64.95,90.8,138.3,27.2,68.05,86.3,68.9,84.2,67.65,92.8,127.6,22.4
+2,1,candidate,68.2,91.3,67.5,77,68.9,91.7,121.1,26.5,69.0,90.2,70.45,92.8,67.95,86.2,121.9,29.7
