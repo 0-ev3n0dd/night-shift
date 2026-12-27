@@ -8108,6 +8108,7 @@ function prepareGuards(){
   e.rounds=e.loadout.gun.cap;e.reload=e.duck=e.peek=e.volleys=0;
   e.order=e.receipt=null;e.orderSerial=e.orderUntil=e.nextRadio=0;
   e.handoff=null;e.speaking=0;
+  e.nextSupport=0;e.overwatch=e.exposure=null;
   e.aid=null;e.nextAid=0;e.spentAid=e.treated=false;
   e.aidPacket={source:'guard',slot:null};
   e.checked=[];e.observed=new WeakSet();e.woundNotice=null;
@@ -9201,6 +9202,54 @@ function guardLean(a,at,sign){
 }
 // A nearby teammate must actually be engaging the same contact before
 // a close-range guard will risk moving forward to a better position.
+// Assistance is local. A handoff gives one guard a task, never a target.
+// Each member still needs their own recognition and a safe line of fire.
+function coveringPartner(g){
+ const link=g.overwatch;
+ if(!link)return false;
+ const b=link.partner;
+ if(time>=link.until||!available(b)||!available(g)||b.stun>0||g.stun>0||
+    g.reload||g.pressure>.56||g.flinch||!g.rounds||!engaged(g)||
+    !(b.reload||b.task==='cover'||b.task==='hold')||dist(g,b)>380){
+  g.overwatch=null;return false
+ }
+ return time>=link.ready
+}
+function requestOverwatch(e){
+ if(!available(e)||e.stun>0||!e.memory||!engaged(e)||time-e.lastSeen>2.2||
+    time<e.nextSupport||e.overwatch&&coveringPartner(e))return;
+ let best,cost=Infinity;
+ for(const g of enemies){
+  if(g===e||!available(g)||g.reload||g.stun>0||g.action||g.flinch||g.aid||
+     g.pressure>.32||g.stress>.72||g.rounds<g.loadout.burst||g.feed?.job||
+     time<g.hesitateUntil||time<g.nextSupport||!g.memory||
+     !['fight','hold','peek'].includes(g.task)||(!g.alert&&time-g.lastSeen>1.8)||
+     dist(e,g)>330||dist(g.memory,e.memory)>96)continue;
+  const score=dist(g,e)+80*g.stress+38*(1-g.traits.experience)+(g.alert?0:70);
+  if(score>=cost||!canConfer(e,g))continue;
+  best=g;cost=score
+ }
+ if(!best)return;
+ const ready=time+.16+.22*(1-best.traits.experience);
+ best.overwatch={partner:e,ready,until:time+2.25};
+ best.nextSupport=e.nextSupport=time+2.9;
+ if(!best.call&&time>=best.speaking)speakGuard(best,'copy')
+}
+// Only distinct bursts at the same cover position count. The guard remembers
+// where they were exposed even after the short flinch has worn off.
+function markExposure(e){
+ if(!e.cover||!e.memory||!['peek','fight','hold'].includes(e.task))return;
+ const at=e.cover.hide,prior=e.exposure;
+ if(prior&&time<prior.until&&dist(prior,at)<65){
+  if(time-prior.last<.45)return;
+  prior.last=time;prior.until=time+6;prior.bursts++;return
+ }
+ e.exposure={...pos(at),last:time,until:time+6,bursts:1}
+}
+function exposedPosition(e,at){
+ const risk=e.exposure;
+ return risk&&risk.bursts>=2&&time<risk.until&&dist(risk,at)<72
+}
 function hasSupport(e,at){
  return enemies.some(b=>b!==e&&b.hp&&b.alert&&b.task==='fight'&&!b.reload&&
   b.stun<=0&&!b.flinch&&time>=b.hesitateUntil&&dist(e,b)<380&&b.memory&&dist(b.memory,at)<110)
@@ -9236,7 +9285,8 @@ function findCover(e,threat){
   }
   const range=dist(a,threat);
   if(range<95||taken(a)||time<e.avoidUntil&&dist(a,e.avoid)<70)continue;
-  const value=travel+Math.abs(range-e.loadout.reach)*(push?1.55:.32);
+  const value=travel+Math.abs(range-e.loadout.reach)*(push?1.55:.32)+
+   (exposedPosition(e,a)?105+110*e.traits.experience:0);
   if(value>=score)continue;
   // Low cover requires a protected crouch and a clear standing shot.
   if(visible(a)){
@@ -9283,7 +9333,9 @@ function seekCover(e){
  const pair=findCover(e,e.memory);
  if(!pair)return false;
  e.cover=pair;e.volleys=0;
- hideGuard(e);e.path=pair.path;return true
+ hideGuard(e);e.path=pair.path;
+ if(dist(e,pair.hide)>35)requestOverwatch(e);
+ return true
 }
 function hideGuard(e){
  e.shots=0;
@@ -9305,6 +9357,7 @@ function guardPosture(e,dt){
 }
 function guardReload(e){
  e.reload=planLoad(e);e.shots=0;
+ if(e.reload)requestOverwatch(e)
 }
 // A near miss is local. It cannot give the squad a sighting or a target
 // position. Count each muzzle report at most once per guard, even for pellets.
@@ -9495,6 +9548,7 @@ function crisisStep(e,dt){
  changeTask(e,'rally',null,1.1+e.stress)
 }
 function pressureGuard(e,amount){
+ markExposure(e);
  // Further close calls can change the decision during the panic window,
  // without restarting it or overriding a committed withdrawal.
  falter(e,amount*(amount>=1?.39:.21));
@@ -9546,9 +9600,8 @@ function guardFire(e,d){
  if(e.rounds&&e.shots<e.burst){e.cd=g.interval*(1+e.pressure*.45);return}
  e.volleys++;e.shots=0;
  e.cd=kit.pause*(1.12-.32*e.traits.aggression+.14*Math.random()+.23*e.stress)+.25*e.pressure+.12*min(2,d/kit.reach);
- // Cover a teammate's move for one additional volley, then withdraw.
- if(e.cover&&e.volleys===1&&e.rounds&&e.pressure<.25&&enemies.some(b=>
-   b!==e&&b.hp&&b.task==='cover'&&b.memory&&dist(b.memory,e.memory)<110&&dist(e,b)<380))return;
+ // Only the guard who acknowledged the handoff stays up for a second burst.
+ if(e.volleys===1&&e.rounds&&e.pressure<.25&&coveringPartner(e))return;
  if(e.cover&&d>85){
   if(e.volleys>=3&&e.rounds){
    e.avoid=pos(e.cover.hide);e.avoidUntil=time+3;
@@ -9942,7 +9995,7 @@ function guardThink(e,dt){
   resumePost(e)
  }
  if(e.task==='fight'&&e.alert&&!e.cover&&!e.reload&&!e.shots&&time>=e.nextCover&&d>105&&
-    wantsCover(e))seekCover(e);
+    wantsCover(e)&&!(coveringPartner(e)&&e.hp>1&&e.pressure<.25&&e.volleys<2))seekCover(e);
  if(e.task==='cover'){
   facePoint(e,e.memory,dt,6);
   if(walkRoute(e,dt,146*e.loadout.gun.move,true)||time>e.until){
@@ -9957,10 +10010,13 @@ function guardThink(e,dt){
   if(e.reload||!e.alert&&time<e.hesitateUntil)return;
   // Stay down through a burst, but break contact if the position is flanked.
   if(!e.alert&&e.pressure>.28&&time<e.until+1.1)return;
-  if(e.pressure>.64&&time>=e.nextCover&&dist(e,e.memory)>110){
+  const compromised=exposedPosition(e,e.cover.hide);
+  if((e.pressure>.64||compromised)&&time>=e.nextCover&&dist(e,e.memory)>110){
    e.avoid=pos(e.cover.hide);e.avoidUntil=time+2;
    if(seekCover(e))return
   }
+  // Respond from a safe hold, keeping normal recognition and aim time.
+  if(!compromised&&e.pressure<.25&&coveringPartner(e))e.until=min(e.until,time);
   // Let the first guard finish rising before another breaks cover.
   if(!e.alert&&time>=e.until&&time<e.until+.38&&enemies.some(b=>
    b!==e&&b.hp&&b.task==='peek'&&dist(e,b)<250))return;
