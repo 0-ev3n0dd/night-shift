@@ -6,7 +6,7 @@ Night Shift is a playable single-player tactical shooter for desktop browsers. T
 
 ## Phase 11 · Mission branches
 
-[Steps 141–145](docs/step145/README.md) are in [PR #109](https://github.com/0-ev3n0dd/night-shift/pull/109) on top of the Short Fuse review branch. Keep both separate from the deployed Paper Trail build until release. If #108 is squashed, rebase only the commits after `66af331` before targeting main.
+[Steps 141–145](docs/step145/README.md) shipped with Short Fuse in the [combined Pages deployment](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743). Human comparison remains open.
 
 Keep `stats.branch` local to a deployment. The advisory plan never commits a choice. Check location, power, inventory and physical presence on every interaction tick. The original route must still be available after an interrupted hold, a missing witness, a damaged console or a refused broadcast. Use one fuse and one upload clock. Check guard eligibility again on radio receipt.
 
@@ -14,7 +14,7 @@ The optional local report adds a short approach label and at most 24 decision ev
 
 ## Phase 11 · Short Fuse
 
-[Steps 134–140](docs/step140/README.md) are on [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108). Paper Trail shipped on [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52117502181). The Short Fuse candidate still needs a human comparison and separate release.
+[Steps 134–140](docs/step140/README.md) shipped in [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108). Paper Trail shipped on [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52117502181). Short Fuse still needs a human comparison.
 
 Keep planning advisory. The selected first pin belongs to the rolled plan. A reader checkpoint, timestamps, timeout and replay events belong to the deployment. The actual first completed unit starts the clock and decides the log. Only a successful chapter extraction advances the lead. Keep field contracts and unrestricted play independent. A timer extension may apply once before expiry. Resolve a simultaneous timeout first.
 

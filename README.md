@@ -6,7 +6,7 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [Desktop playtest and build instructions](desktop/README.md) · [Current mission balance](docs/step121/README.md) · [Character comparison](docs/step100.md)
 
-[Four mission branches and matched replays](docs/step145/README.md) · [Review build](https://github.com/0-ev3n0dd/night-shift/pull/109)
+[Four mission branches and matched replays](docs/step145/README.md) · [Release PR](https://github.com/0-ev3n0dd/night-shift/pull/109)
 
 [Short Fuse vertical slice](docs/step140/README.md) · [52 matched routes](docs/step140/README.md#scripted-routes)
 
