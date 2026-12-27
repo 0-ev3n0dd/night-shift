@@ -12,9 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Short Fuse branch** — [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108) · Steps 134–139 on `feature/short-fuse`. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
+**Short Fuse branch** — [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108) · Steps 134–140 on `feature/short-fuse`. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Step 140, all paired routes, cross-system checks and a playable build.
+**Resume here** — Run the [Short Fuse human comparison](docs/step140/README.md#human-playtest-checklist) on the review build. Keep the 90-second deadline and rank rules pending human evidence. The next mission for a separate production pass is Open Channel.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -36,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | Paper Trail and Short Fuse from briefing to debrief | Paper Trail deployed · Short Fuse Steps 134–139 in review |
+| 11. Vertical-slice production | Active | Paper Trail and Short Fuse from briefing to debrief | Paper Trail deployed · Short Fuse Steps 134–140 in review |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -398,7 +398,7 @@ Make the order of the two sites a meaningful decision. Carry the Paper Trail lea
 - [x] 137. Interrupted work. Retain a completed stage on the correct unit, support tools and keep the clock independent of player actions.
 - [x] 138. Pressure and feedback. Show the remaining room, urgency, extension and failure. Add distinct spatial sounds and accessible visual cues.
 - [x] 139. After-action review. Reconstruct order, timing and radio log outcome. Support same-job retry, replanning and the handoff to Open Channel.
-- [ ] 140. Acceptance. Exercise all 13 pairs in both orders, run continuous routes, check regressions and deliver a playable test build.
+- [x] 140. Acceptance. Exercise all 13 pairs in both orders, run continuous routes, check regressions and deliver a playable test build.
 
 ## Visual development backlog
 
@@ -645,5 +645,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/short-fuse` | Step 137 — Interrupted work | The reader remembers the midpoint on each unit independently. A timeout wins a simultaneous terminal update. Twelve interruption runs across both orders, tool speeds and 30/60/120 Hz passed alongside story, mission, orders and device checks. |
 | `feature/short-fuse` | Step 138 — Pressure and feedback | The objective strip follows the actual remaining site with text warnings at 15 and 5 seconds. Added spatial device pulses, close-range latch sounds and receiver feedback. Eight cached buffers, early and live extensions, an exact timeout race, mission orders, audio and staged holds passed in Chromium. Human listening remains open. |
 | `feature/short-fuse` | Step 139 — After-action review | The [unit log](docs/step140/report.png) records order, timing, margin and the career lead. Replay keeps exact events. Six retry paths, both chapter outcomes, receipt, campaign, story, replay, dispatch and mission regressions passed. Screenshots use staged gameplay. |
+| `feature/short-fuse` | Step 140 — Acceptance | [Acceptance report and reproduction](docs/step140/README.md). Ran 52 continuous routes across all 13 pairs in both orders. Recorded 47 extractions, four combat losses and one driver stop. Three separate diagnostics demonstrated door recovery and a Staff Room first extraction. Passed 28 Chromium suites, archived viewer checks and Linux server mode. Human timing, native desktop and hardware checks remain open. PR #108 is in review. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

@@ -39,6 +39,16 @@ def verify(folder):
             files.set_input_files([first, second])
             review.wait_for()
             report = json.loads(second.read_text())
+            row = page.locator('tr').filter(has_text='Timed crossing')
+            assert row.count() == int(op == 1)
+            if op == 1:
+                assert 'A → B' in row.inner_text() and 's left' in row.inner_text()
+                values = page.evaluate("""()=>[
+                  [[3,0,0,'B'],[24,1,1,'+'],[70,1,1,'A']],
+                  [[9,0,0,'B']],[],[[1,0,0,'B'],[2,1,1,'B']]
+                ].map(actions=>crossing({operation:'SHORT FUSE',task:'timer',route:{actions}}))""")
+                assert values == ['B → A · 67.00 s · 53.00 s left (+30 s)',
+                                  'B safe · second unfinished', 'Neither safe', '—']
             assert float(slider.input_value()) == report['elapsed']
             assert 'END' in page.locator('.runTitle').first.inner_text()
             page.locator('.runTitle input').last.uncheck()

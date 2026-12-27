@@ -1,5 +1,5 @@
 NIGHT SHIFT   /   DOCK 09
-Desktop playtest • Paper Trail, Phase 11
+Desktop playtest • Short Fuse, Phase 11
 
 Extract this folder first. Start NightShift.exe on Windows or NightShift
 on Linux and macOS. A desktop browser is required. Leave the launcher
@@ -11,10 +11,14 @@ The game is embedded in the launcher. It runs offline. The launcher
 listens on this computer only and serves no other files. After playing,
 close the game window and press Ctrl+C in the launcher to stop it.
 
-Choose Mission Select, then Paper Trail. The shipment seal on your waybill
-matches the receipt at debrief. Use Tab for the map and F to interact.
-Retry Same Shift keeps the original shipment. To get a fresh job after a
-loss, choose Replan Mission, then All Missions and select Paper Trail.
+Choose Mission Select, then Short Fuse. Choose an entry and select A
+or B on the plan. Either order works. Hold F to disarm. The reader saves
+one checkpoint per unit. The first disarm starts the shared timer. Make
+both units safe and get back to your entry. Use Tab to check the map.
+Retry Same Pair keeps your plan. Replan Mission lets you change entry.
+In chapter two of The Salvage List, B first saves the radio log for the
+relay job if you get out alive.
+
 The Field Manual explains controls. Settings includes keybindings, toggle
 focus, guard captions, reticle controls and render scale. Try 85% or 75%
 if rain or night vision runs slowly. The default is 100%.

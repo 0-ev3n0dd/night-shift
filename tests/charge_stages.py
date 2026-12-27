@@ -42,4 +42,20 @@ with sync_playwright() as runner:
       }
       return {runs}
     }"""))
+    # Directly exercise the keyboard listener and key-up cancellation. The
+    # browser clock is frozen, so advance the existing task in controlled ticks.
+    for first in (0, 1):
+        page.evaluate("""first=>{
+          reset();mode('live');Object.assign(p,pos(targets[first]))
+        }""", first)
+        page.keyboard.down('f')
+        page.evaluate('tickOps(1.35)')
+        page.keyboard.up('f')
+        page.evaluate('tickOps(.03)')
+        assert page.evaluate("!held&&!keys.KeyF&&channel.synced&&!channel.done&&!fuse")
+        page.keyboard.down('f')
+        page.evaluate('tickOps(1.31)')
+        page.keyboard.up('f')
+        assert page.evaluate("!held&&channel.done&&fuse===90")
+    print('Both keyboard releases and resumes passed')
     browser.close()

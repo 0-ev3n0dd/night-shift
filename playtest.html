@@ -58,6 +58,7 @@ h3{margin:0;font-size:22px}
 <h1>Is the detour worth it?</h1>
 <p>This local test records your in-game route and map checks. For <b>Paper Trail</b>, start with a direct case recovery. Check the pickup room and exit on the waybill. Afterward, open <b>Playtest</b> on the debrief, rate the run and <b>Download JSON</b>.</p>
 <p>Choose <b>Repeat plan</b> and change one decision. Try bringing Vale to the exit, taking the blue <b>+</b> assignment or following the service roads. Keep the same kit and entry. Paper Trail repeats the shipment and weather. Guards can react differently.</p>
+<p>For <b>Short Fuse</b>, disarm A first. Repeat the plan from the same entry and start with B. Compare the crossing and time left on the device, then check how long it took to get back. The first disarm starts the clock.</p>
 <p>If you get stuck, pause and open <b>Playtest report</b>. Note the room and what you tried. Save a second report when you finish. In your notes, mention whether you felt rushed on the way out. For another pair, try the detour first.</p>
 <div class="actions"><a class="launch" href="index.html?playtest=1" target="_blank" rel="noopener">START PLAYTEST &nbsp; ↗</a><a href="index.html">Play without reports</a></div>
 </section>
@@ -150,6 +151,20 @@ function stopLabel(d){
   d.reason==='shut'?'Ease shut stopped':'Door stop · '+seconds(d.seconds);
  return cause+(d.operator?' · in swing':'')
 }
+// Derive timing from the two completed actions. Keep older reports usable.
+function crossing(r){
+ if(r.operation!=='SHORT FUSE'||!r.route)return '—';
+ const units=r.route.actions.filter(a=>a[3]==='A'||a[3]==='B');
+ if(!units.length)return 'Neither safe';
+ const [[start,,,first],next]=units;
+ if(!next)return first+' safe · second unfinished';
+ const [end,,,second]=next;
+ if(first===second||end<start||units.length!==2)return '—';
+ const extended=r.task==='timer'&&r.route.actions.some(a=>a[3]==='+'&&a[0]<=end);
+ const elapsed=end-start,remaining=(extended?120:90)-elapsed;
+ if(remaining<-.01)return '—';
+ return first+' → '+second+' · '+elapsed.toFixed(2)+' s · '+Math.max(0,remaining).toFixed(2)+' s left'+(extended?' (+30 s)':'')
+}
 const fields=[
  ['Mission',r=>r.operation+' · '+r.difficulty],
  ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
@@ -157,6 +172,7 @@ const fields=[
  ['Detection',r=>typeof r.detected==='boolean'?(r.detected?'Spotted':'Unseen'):'—'],
  ['Witness',r=>r.shift&&typeof r.rescue==='boolean'?(r.rescue?'Rescued':'Not evacuated'):'—'],
  ['Mission time',r=>seconds(r.elapsed)],
+ ['Timed crossing',crossing,'pair'],
  ['Rank time target',rankTime],
  ['Sprinting',r=>seconds(r.secondsSprinting)],
  ['Site',r=>r.task+' · '+r.room],
@@ -214,6 +230,7 @@ function routeTime(t){
 function routeEvents(r){
  const {route}=r;
  const labels={A:'Objective A',B:'Objective B','+':'Site completed',X:'Extracted'};
+ if(r.operation==='SHORT FUSE')Object.assign(labels,{A:'A safe',B:'B safe'});
  const events=route.actions.map(([t,x,y,id])=>({t,x,y,id,title:labels[id]}));
  for(const [t,x,y,d] of route.checks)events.push({t,x,y,id:'?',title:'Map · '+seconds(d)});
  for(const d of r.blocks)events.push({t:d.start,x:d.x,y:d.y,id:'!',
@@ -408,7 +425,9 @@ document.querySelector('input[type=file]').onchange=async e=>{
   if(current!==selection)return;
   message.textContent=comparison(...reports);
   for(const [name,read,key] of fields){
-   if(key==='stalls'){
+   if(key==='pair'){
+    if(!reports.some(r=>r.operation==='SHORT FUSE'&&r.route))continue
+   }else if(key==='stalls'){
     if(!reports.some(r=>r.stalls?.first?.length||r.stalls?.later?.length))continue
    }else if(key&&!reports.some(r=>key==='resources'?r.resources:r.frameMs?.[key]))continue;
    const row=table.tBodies[0].insertRow();
