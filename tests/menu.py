@@ -28,7 +28,7 @@ with sync_playwright() as runner:
           const {x,y,w,h}=buttons[2];
           mode('settings');uiDraw(100);check(8);
           mode('missions');
-          for(let i=0;i<4;i++){selection=i;uiDraw(100);check(5)}
+          for(let i=0;i<5;i++){selection=i;uiDraw(100);check(6)}
           mode('home');uiDraw(100);
           return [x+w/2,y+h/2]
         }""")

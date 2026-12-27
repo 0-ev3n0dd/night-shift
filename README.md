@@ -8,6 +8,8 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [Operator profiles, career rules and the armory](docs/step115.md) · [Finch, Prism and hearing protection](docs/step118.md)
 
+[The Salvage List](docs/step119.md) links the four career deployments. [Field contracts](docs/step120.md) offer separate jobs and optional bonuses.
+
 ## Dock 09 port map
 
 The west terminal occupies the northwest corner of a continuous 12,000 × 6,800 site. Cross the freight yards to reach the bonded warehouse, labs, motor pool, cold chain, refinery, shipyard and export terminal. Three guard shacks cover the inner roads. The nine yellow deployment markers are starting positions. Other exterior doors also work.
@@ -531,6 +533,3 @@ Use a development branch in the existing workspace. The helper needs Node.js 18 
 5. Open a pull request. Merge into `main` when ready. Check [deployment status](https://github.com/0-ev3n0dd/night-shift/actions) before refreshing the live game.
 
 The draft is local to its workspace. If the underlying game changes after a pull or branch switch, move the old draft to a safe place before running `node dev.mjs edit` again. Reapply any uncommitted edits to the fresh draft.
-
-
-[The Salvage List](docs/step119.md) links the four career deployments. Follow the field objective to carry leads into the next chapter.

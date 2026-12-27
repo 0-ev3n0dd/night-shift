@@ -6,6 +6,8 @@ Night Shift is a playable single-player tactical shooter for desktop browsers. T
 
 ## Phase 9 content
 
+Keep [story leads](docs/step119.md) and [field contracts](docs/step120.md) separate. Generate offers with their own random source. Preserve the numbered plan through retries and the ordinary mission preview through contract play. Check with `tests/story.py` and `tests/dispatch.py`.
+
 See the [personnel guide](docs/step117.md) and [armory additions](docs/step118.md). Keep the first four arsenal indices for primary weapons. The Finch uses secondary index 2 and arsenal index 6. Ear protection occupies the helmet and shares the single utility slot with NVG. Run `tests/units.py` and `tests/armory_expansion.py` when changing roles, equipment or hearing.
 
 Marine Rescue occupies the former container apron south of Gate 01. All three rooms share the sixth feeder in South Grid. Keep the west service lane and the two truck routes unobstructed. Run `tests/campus.py`, `tests/map_navigation.py`, `tests/rounds.py`, `tests/inspections.py`, `tests/relief.py`, `tests/shifts.py`, `tests/materials.py` and `tests/replay_route.py` after changing the floor plan. Old route logs describe the old map. The same site now rolls a different layout, staffing and mission length.

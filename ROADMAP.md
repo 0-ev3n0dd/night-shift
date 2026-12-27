@@ -6,7 +6,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 9, Content expansion
+**Active phase** — Phase 10, Release preparation
 
 **Deployed** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) shipped Step 95's route, door and display timing tools. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52086050926) succeeded at `780d0fa`.
 
@@ -16,9 +16,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Phase 8 branch** — [PR #104](https://github.com/0-ev3n0dd/night-shift/pull/104) · Steps 111–115 on `feature/phase8-progression`. See [career rules and checks](docs/step115.md). Operator 01 retains the original rules.
 
-**Phase 9 branch** — [PR #105](https://github.com/0-ev3n0dd/night-shift/pull/105) · Steps 116–119 on `feature/phase9-content`. The four career operations now tell [The Salvage List](docs/step119.md). A missed lead opens a recovery route.
+**Phase 9 branch** — [PR #105](https://github.com/0-ev3n0dd/night-shift/pull/105) · Steps 116–120 on `feature/phase9-content`. Includes [The Salvage List](docs/step119.md) and separate [procedural contracts](docs/step120.md).
 
-**Resume here** — Step 120, generate replayable mission contracts with clear stakes. Keep their outcomes separate from The Salvage List and preserve route stability through briefing and retry.
+**Resume here** — Step 121, compare current mission pacing, entry options, survival, gear costs and progression across operators. Separate scripted checks from human difficulty feedback.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -36,8 +36,8 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
 | 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 in review |
-| 9. Content expansion | Active | Environments, factions, arsenals and operations | Steps 116–119 in review |
-| 10. Release preparation | Planned | Balance, accessibility, saves, performance and distribution | Pending |
+| 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 in review |
+| 10. Release preparation | Active | Balance, accessibility, saves, performance and distribution | Balance assessment next |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -364,7 +364,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 117. Additional factions and enemy archetypes
 - [x] 118. New weapons, attachments and equipment
 - [x] 119. Narrative-driven operations
-- [ ] 120. Procedurally generated mission contracts
+- [x] 120. Procedurally generated mission contracts
 
 ## Phase 10 — Release preparation
 
@@ -595,5 +595,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase9-content` | Phase 9, Step 117 — Additional factions and enemy archetypes | Port Security, Quay Contracting and Harbor Response have distinct uniforms, scout, medic and marksman behaviors. Verified eight rosters, role effects, communication, welfare, morale, character and replay tests. Step 116 comparison matched 640 posts, 224 retreats and 5,936 worker samples. Human readability testing remains open. Next is Step 118. |
 | `feature/phase9-content` | Phase 9, Step 118 — New weapons, attachments and equipment | Added the Finch sidearm, Prism optic and passive hearing protection while retaining previous equipment IDs. Verified armory, campaign purchases, save and reload, seven inspection animations, 144 attachment variants, hearing, mass, casings, rig, controls and packing. Finch uses the existing pistol sample with a pitch adjustment. Human balance review remains open. Next is Step 119. |
 | `feature/phase9-content` | Phase 9, Step 119 — Narrative-driven operations | Verified both charge orders, backup cipher, alert suppression, interrupted transmission, post marking, three endings and save restoration. Chromium campaign, contracts, orders, conduct, menu, aftercare and integration checks passed. Final surrender and initial rescue were staged. Next is Step 120. |
+| `feature/phase9-content` | Phase 9, Step 120 — Procedurally generated mission contracts | Checked 60 deterministic plans and staged retries, settlement and save restoration. Menu, story, campaign, orders, contracts, operators, presets, integration, entry planning, map navigation and mission tests passed. Reviewed the table, briefing and debrief in Chromium. Next is Step 121. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
