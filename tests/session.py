@@ -53,6 +53,7 @@ INIT = """async baseline=>{
                          ...Object.values(verb).map(v=>v.buffer)]);
   const surfaces=[canvas,map,grit,annex?.floor,mist,timberSkin];
   if(typeof grain!=='undefined')surfaces.push(grain);
+  if(typeof freightSkin!=='undefined')surfaces.push(freightSkin);
   if(typeof replayFloor!=='undefined')surfaces.push(replayFloor);
   if(typeof parkedFloor!=='undefined')surfaces.push(parkedFloor);
   return {gaps,voices,peak:high,elapsed:ac.currentTime-started,
