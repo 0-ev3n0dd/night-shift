@@ -8397,12 +8397,27 @@ let report=null,transmissions=[],sequence=0;
 function traitRoll(){
  return mix(enemies.map((_,i)=>(i+.5)/enemies.length))
 }
+// Home assignment identifies the employer. Patrol, desk and relief
+// assignments can rotate without changing a person's training or clothing.
+const portUniform={name:'Port Security',coat:'#924936',edge:'#c68260',pack:'#4a352f',pants:'#443c37',trim:'#736557'};
+const quayUniform={name:'Quay Contracting',coat:'#5a4c42',edge:'#cbb187',pack:'#423427',pants:'#363233',trim:'#a8885d'};
+const rescueUniform={name:'Harbor Response',coat:'#8b3e27',edge:'#fb9150',pack:'#383e43',pants:'#27333c',trim:'#a3acb0'};
+function assignUnit(e){
+ const zone=room(e);
+ const response=marine.includes(zone)||impound.includes(zone)||customsHQ.includes(zone);
+ const contractor=[15,16,17,19,20].includes(zone)||[motors,distribution,works,exportHall].some(areas=>areas.includes(zone));
+ e.unit=response?rescueUniform:contractor?quayUniform:portUniform;
+ if(response&&[marine[0],impound[0],customsHQ[0]].includes(zone))e.specialty='medic';
+ else if(e.loadout.reach>=400)e.specialty='marksman';
+ else if(contractor&&e.loadout.reach<200)e.specialty='scout';
+ else e.specialty=null
+}
 function prepareGuards(){
  report=null;
  const roster=mix([...Array(16).fill(0),...Array(8).fill(1),...Array(8).fill(2),...Array(8).fill(3)]);
  const confidence=traitRoll(),aggression=traitRoll(),experience=traitRoll();
  for(let [i,e] of enemies.entries()){
-  e.loadout=guardKits[roster[i%roster.length]];e.disarmed=false;e.feed=null;
+  e.loadout=guardKits[roster[i%roster.length]];e.disarmed=false;e.feed=null;assignUnit(e);
   e.traits={confidence:confidence[i],aggression:aggression[i],experience:experience[i]};
   e.stress=e.hesitateUntil=e.nextHesitation=0;
   e.resolve=.55+.28*e.traits.confidence+.14*e.traits.experience;
@@ -8850,7 +8865,7 @@ function assignTeam(replan=false,order=report){
   for(let e of roster){
    if(e===scout||engaged(e))continue;
    let plan=flankPlan(e,at,report.axis,report.gate,best?.score);
-   if(plan)plan.score+=e.loadout.reach*.28;
+   if(plan)plan.score+=e.specialty==='scout'?0:e.loadout.reach*.28;
    if(plan&&(!best||plan.score<best.score)){runner=e;best=plan}
   }
   if(flanker&&flanker!==runner){flanker.role='pending';changed.add(flanker)}
@@ -9425,6 +9440,7 @@ function endAid(job){
  if(helper.action?.aid)helper.action=null;
  helper.aid=patient.aid=null
 }
+function aidDuration(g){return g.specialty==='medic'?1.8:2.4}
 function aidStep(dt){
  for(const helper of enemies){
   const job=helper.aid;
@@ -9444,8 +9460,8 @@ function aidStep(dt){
    continue
   }
   job.held+=dt;
-  if(!helper.action)helper.action={palm:pos(g),aid:true,age:0,span:2.6};
-  if(job.held<2.4)continue;
+  if(!helper.action)helper.action={palm:pos(g),aid:true,age:0,span:aidDuration(helper)+.2};
+  if(job.held<aidDuration(helper))continue;
   stabilize(g);restoreHealth(g,.6);g.stress=max(0,g.stress-.45);g.morale=min(g.resolve,g.morale+.18);
   g.waitAid=0;g.treated=true;helper.spentAid=true;helper.aidPacket=null;endAid(job);
   logIntel('FIRST AID',g);play('cloth',.34,g,{wet:.24})
@@ -9483,7 +9499,8 @@ function resumePost(e){
 function watchPost(e,dt){
  let flank=e.task==='flank',arrived=dist(e,e.post)<20&&clearView(e,e.post);
  if(!arrived&&time<e.until){
-  if(!walkRoute(e,dt,flank?124:81,false))return;
+  const speed=flank?(e.specialty==='scout'?139:124):81;
+  if(!walkRoute(e,dt,speed,false))return;
  }
  e.post=pos(e);e.goal=null;
  changeTask(e,'watch',null);
@@ -9758,8 +9775,11 @@ function askForAid(e){
 function sendMedicRequest(e){
  const source=pos(e),field=acousticField(source),online=repeaterOnline();
  e.waitAid=time+9;e.nextHelp=time+13;
+ // A trained responder can save about one short walk. Distance and
+ // actual radio or voice reach still decide who can accept the call.
+ const cost=g=>dist(g,e)-(g.specialty==='medic'?65:0);
  const candidates=enemies.filter(g=>g!==e&&canRespond(g)&&!transmissions.some(m=>m.to===g))
-  .sort((a,b)=>dist(a,e)-dist(b,e));
+  .sort((a,b)=>cost(a)-cost(b));
  for(const g of candidates){
   const range=dist(source,g),local=range<360&&field(g)<440;
   if(!local&&!online)continue;
@@ -9882,11 +9902,15 @@ function pressureGuard(e,amount){
   hideGuard(e)
  }
 }
+function marksmanFocus(e,d){
+ if(e.specialty!=='marksman'||!e.cover||e.pressure>.12||e.flinch||e.stress>.4)return 0;
+ return ramp(e.composure,.72,1)*ramp(d,240,390)
+}
 function guardFire(e,d){
  if(!e.rounds||e.reload||e.feed?.job)return;
  const kit=e.loadout,g=kit.gun,origin=viewpoint(e),target=e.track||e.memory;
  const aim=atan2(target.x-origin.x,origin.y-target.y)+e.recoil;
- const spread=kit.spread*(1+.75*severity(e,'arm')+.5*trauma(e)+.35*(e.wind||0))*(1+max(0,d-kit.reach)/450)*(
+ const spread=kit.spread*(1-.18*marksmanFocus(e,d))*(1+.75*severity(e,'arm')+.5*trauma(e)+.35*(e.wind||0))*(1+max(0,d-kit.reach)/450)*(
   1.12-.38*e.composure+.54*e.pressure+.13*e.shots+e.stress*(.48-.3*e.traits.experience));
  // Commit to a burst at the first shot. Distant contacts get shorter bursts.
  if(!e.shots)e.burst=d>kit.reach*1.55?1:kit.burst;
@@ -12193,7 +12217,7 @@ function drawGuard(e,scenery,render=operator){
    c.scale(1,1/pitch());
    const y=-83+16*e.duck;
    box(-32,y-8,64,18,'#051018ee');label('FIRST AID',0,y,10,teal);
-   box(-32,y+8,64*min(1,e.aid.held/2.4),2,teal)
+   box(-32,y+8,64*min(1,e.aid.held/aidDuration(e)),2,teal)
   });
   return
  }
@@ -12527,8 +12551,9 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
  const push=own?load*(o.loadX*sin(o.a)-o.loadY*cos(o.a)):0;
  const lean=6*dragging+5*brace+6*tuckLegs+2.3*fw-9*kick-4*reaction+steady*2+4*push;
  const shift=-4*tuckLegs+1.8*rt+3.2*sideLoad+.7*balance-7*kick;
- const coat=own?uniform.coat:o.civilian?'#314c60':'#924936',edge=own?uniform.edge:o.civilian?'#688398':'#c68260',dark='#0b1216',belt='#212929',glove='#303a38';
- const pack=own?uniform.pack:'#4a352f';
+ const clothes=own?uniform:o.unit||portUniform;
+ const coat=o.civilian?'#314c60':clothes.coat,edge=o.civilian?'#688398':clothes.edge;
+ const dark='#0b1216',belt='#212929',glove='#303a38',pack=clothes.pack;
  const aim=preview?0:own?bearing()-p.a:o.recoil||0;
  const reachLen=own?length+2:arm?arm.len+2:0;
  const tuck=own?origin.tuck:0;
@@ -12632,10 +12657,20 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
      oval(k-1,y-1,.7,.7,'#c9eff3')
     }
    }
+   // Reserve double chevrons for the shift supervisor.
+   if(!own&&o.unit===quayUniform)box(-5,-6,10,1.6,'#ffba56');
+   if(!own&&o.unit===rescueUniform&&o.specialty!=='medic')for(const k of [-1,1])box(4*k-1,-5,2,9,'#d4dad2');
    if(o===security?.inspector){
     for(const y of [-3,1]){
      line(-3,y+2,0,y,'#f4edd9',1.55);line(0,y,3,y+2,'#f4edd9',1.55)
     }
+   }
+   else if(!own&&o.specialty==='medic'){
+    box(-3.5,-1,7,2,white);box(-1,-3.5,2,7,white)
+   }else if(!own&&o.specialty==='scout'){
+    for(const x of [-2,2])line(x-1,3,x+1,-3,'#ffce79',1.65)
+   }else if(!own&&o.specialty==='marksman'){
+    box(-4,-1,8,2,'#ffd69b');box(-1,-1,2,2,dark)
    }
    if(!own&&torchStrength(o)){
     box(-4,-11,8,5,dark);box(-3,-11,6,2,'#b6a778');
@@ -12730,8 +12765,8 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
     if(!kickLeg)dot(shade,4.9,2.25,'#010609a3');
     c.restore()
    }
-   const pants=o.civilian?'#294051':own?uniform.pants:'#443c37';
-   const trim=o.civilian?'#4d687c':own?'#697360':'#736557';
+   const pants=o.civilian?'#294051':clothes.pants;
+   const trim=o.civilian?'#4d687c':own?'#697360':clothes.trim;
    span([ankle[0],ankle[1]+1.6],[toe[0],toe[1]+1.6],9.2,'#080e12');
    limb(ankle,toe,7.4,'#202928');
    span(blend(ankle,toe,.6),toe,5.5,'#39423e');
@@ -16299,6 +16334,7 @@ function uiDraw(now){
   [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
  ];
  rows.forEach(([a,b],i)=>{mono(a,0,184+i*20,min(15,495/a.length),gold);txt(b,324,184+i*20,16)});
+ mono('HELMETS    /    WHITE CROSS   MEDIC      SLASHES   SCOUT      SPLIT BAR   MARKSMAN',0,541,13,gold);
  mono('CYAN RETICLE    /    PROTECT CIVILIANS, HOSTAGES AND GUARDS WHO HAVE SURRENDERED.',0,562,13,'#70dfff');
  mono('CONDUCT    /    RESCUE PEOPLE AND SECURE GUARDS ALIVE. GHOST REQUIRES GOING UNSEEN.',0,585,13,teal);
  option('BACK',600,back)

@@ -331,6 +331,8 @@ Headphones help locate the speaker. Walls muffle calls, and machinery can mask t
 
 ## Patrol checks and reinforcements
 
+[Identify patrols and specialists by their equipment and helmets](docs/step117.md).
+
 Dock 09 has 40 guards. Thirty-seven walk staggered rounds, two hold reserve posts and one staffs Security. Watch a patrol make a pass to learn the route. Guards stop to scan and check in with a short radio click. A disturbance or power cut can pull them away. Once clear, they try to finish the interrupted leg and skip stops they can no longer reach.
 
 Patrol breaks start becoming available 36 seconds into a mission. Watch for a reserve walking up to a checkpoint. The two guards face each other before the patroller steps away for a 12-second break nearby. The reserve watches the next leg until the patroller walks back and takes over. Both can still spot you and hear disturbances.
