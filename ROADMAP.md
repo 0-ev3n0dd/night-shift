@@ -6,7 +6,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 12, Deep Mission Branching and Systemic Gameplay · Campaign validation
+**Active phase** — Phase 12, Deep Mission Branching and Systemic Gameplay · Reopened for Paper Trail at Dock 09
 
 **Deployed** — Phase 12 shipped [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) and [follow-up operations #111](https://github.com/0-ev3n0dd/night-shift/pull/111) at `26863cb`. [GitHub Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52147901351) succeeded.
 
@@ -14,7 +14,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Validation** — [Paper Trail results](docs/step154/README.md) · [Campaign checks](docs/step158/README.md) · [Previous release](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743)
 
-**Resume here** — Step 158. Automated campaign, route, save compatibility, simulation timing and memory checks passed. Compare [human runs](docs/step158/README.md#human-sessions-still-needed) from multiple entrances, particularly the clerk and audit strategies. Check hardware pacing before changing deadlines or rank thresholds. Keep the [Phase 11 comparisons](docs/step145/README.md) available.
+**Resume here** — Step 159. Rebuild Paper Trail around an investigation. Keep work on other operations and locations paused.
+
+**Earlier validation** — Step 158. Automated campaign, route, save compatibility, simulation timing and memory checks passed. Compare [human runs](docs/step158/README.md#human-sessions-still-needed) from multiple entrances, particularly the clerk and audit strategies. Check hardware pacing before changing deadlines or rank thresholds. Keep the [Phase 11 comparisons](docs/step145/README.md) available.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -37,7 +39,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
 | 11. Vertical-slice production | High | Mission branches across Dock 09 | Deployed through Step 145, human checks open |
-| 12. Deep Mission Branching and Systemic Gameplay | Active | Evidence, people, infrastructure and lasting consequences | Steps 146–157 deployed, Step 158 partly verified |
+| 12. Deep Mission Branching and Systemic Gameplay | Active | Evidence, people, infrastructure and lasting consequences | Reopened · Paper Trail investigation, Steps 159–168 |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -436,6 +438,23 @@ Prove what moved through Dock 09. Let players combine leads in the field, abando
   - [x] Reproduce the 50-run Paper Trail comparison, exercise all four campaign handoffs, verify operator backups against the previous release and test the packaged viewer.
   - [x] Check simulation costs, repeated deployments, replay rollover and hub memory in Chromium.
   - [ ] Compare human routes and profile frame pacing on physical desktops. Revisit Phase 11 production tasks with the results.
+
+### Reopened · Dock 09 belongs to Paper Trail
+
+A player followed A, collected the case and walked out. The old comparison proved preselected strategies could finish, but never asked how players discover a strategy. Keep Steps 146–158 as release history. Focus all new mission design on Paper Trail. Preserve access to earlier operations, their saves and the experimental branch history.
+
+**Design test** — An operator who finds the case by accident should have something to investigate. An operator who understands the transfer can earn a short, clean extraction. A player who loses the network, witness and paperwork must still have a physical path. Use existing controls and make every change in the objective explainable.
+
+- [ ] 159. Conceal the original bay across mission selection, briefing, entry route calculations, world guide, HUD and tactical map. Plan from known sources. Compare live and stale knowledge.
+- [ ] 160. Separate physical possession from authenticated proof. Allow investigation before and after pickup. Expose the next step and keep the mission playable after losing every optional source.
+- [ ] 161. Generate distinct circumstances for the accepted shift. Support valid orders, conflicting records, a planted case, a transmitter and scheduled destruction of records. Preserve the same facts on retry.
+- [ ] 162. Make intelligence depend on witnesses, custody and physical access. Use workers, Vale, supervisor, Dispatch, Security, observation and loading vehicles. Give each a distinct cost or limitation.
+- [ ] 163. Integrate the running facility. Make evidence vulnerable to alert escalation and power changes. Interrupt actions on destruction, loss of custody and vehicle departure. Keep snapshots separate from live movement.
+- [ ] 164. Make extraction depend on exposure. Explain the risk before commitment, keep the timed freight alternative, preserve a reliable fallback, and allow clean escapes.
+- [ ] 165. Carry Dock 09 findings through extraction into receipts, replay and existing career outcomes. Check loss, retry, contracts, and backup isolation without redesigning other chapters.
+- [ ] 166. Exercise changed objectives and failure recovery across rolled layouts. Include a blind pickup regression, lost witnesses, destroyed desks, physical fallback and compromised handoffs.
+- [ ] 167. Compare 50 live simulated attempts from several entries. Let the driver use discovered leads for objective selection. Record stalls and bad outcomes alongside wins. Compare matched starts and document any privileged navigation information.
+- [ ] 168. Human discovery and balance. Start without instructions. Ask where the player thinks the shipment is, how they know, what might change and why extraction is available. Compare quick and long routes before adjusting rank or timers. Carry forward Step 158 hardware checks.
 
 ## Visual development backlog
 
