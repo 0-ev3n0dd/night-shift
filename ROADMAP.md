@@ -6,27 +6,23 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 10, Release preparation
+**Active phase** — Phase 11, Vertical-slice production · Paper Trail
 
-**Deployed** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) shipped Step 95's route, door and display timing tools. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52086050926) succeeded at `780d0fa`.
+**Deployed** — [PRs #102–106](https://github.com/0-ev3n0dd/night-shift/pull/106) shipped Steps 96–125 together in `5efda32`. [GitHub Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52100595388) reports success. Cloud access to the public URL returned 403. The deployed commit's game and playtest files matched the tested build and opened in Chromium.
 
-**In review** — [PR #102](https://github.com/0-ev3n0dd/night-shift/pull/102) · Steps 96–105 include [characters and gear](docs/step100.md), materials, lighting, effects, menus and [performance validation](docs/step105.md) on `feature/phase6-character-rig`.
+**Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Phase 7 branch** — [PR #103](https://github.com/0-ev3n0dd/night-shift/pull/103) · Steps 106–110 on `feature/phase7-tactical-depth`, based on #102. See the [field notes and entry comparison](docs/step110.md) for card access, portable cover, guard coordination, grille interactions and route estimates.
+**Phase 11 branch** — `feature/phase11-paper-trail` starts from Step 125. The isometric web build remains the target.
 
-**Phase 8 branch** — [PR #104](https://github.com/0-ev3n0dd/night-shift/pull/104) · Steps 111–115 on `feature/phase8-progression`. See [career rules and checks](docs/step115.md). Operator 01 retains the original rules.
+**Resume here** — Step 126, build the Paper Trail operation briefing and give the evidence a stable identity for this deployment.
 
-**Phase 9 branch** — [PR #105](https://github.com/0-ev3n0dd/night-shift/pull/105) · Steps 116–120 on `feature/phase9-content`. Includes [The Salvage List](docs/step119.md) and separate [procedural contracts](docs/step120.md).
-
-**Phase 10 branch** — [PR #106](https://github.com/0-ev3n0dd/night-shift/pull/106) · Steps 121–125 on `feature/phase10-release`. See [balance](docs/step121/README.md), [accessibility](README.md#accessibility), [operator backups](README.md#operator-backups), [graphics results](docs/step124.md) and [desktop builds](desktop/README.md).
-
-**Resume here** — Step 125 follow-up, validate automatic browser launch on all three platforms and repeat the Linux save transfer on Windows and macOS. Collect accelerated desktop timings at 100% and human routes for all four operations, especially Last Watch. Review PRs #102–106 in order before publishing. This is the end of the numbered implementation plan.
+**Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
 ## Development phases
 
-Phases 1–5 retain the original ten simulation systems and their numbering. Phases 6–10 build on those systems. Later work can proceed while earlier validation remains open.
+Phases 1–5 retain the original ten simulation systems and their numbering. Phases 6–11 build on those systems. Later work can proceed while earlier validation remains open.
 
 | Phase | Priority | Focus | Current state |
 | --- | --- | --- | --- |
@@ -35,11 +31,12 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 3. Human simulation | Critical | 2 Reactive enemy intelligence · 6 Injuries and medical simulation | Partially implemented |
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–95 deployed, hardware and human validation open |
-| 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
-| 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
-| 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 in review |
-| 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 in review |
-| 10. Release preparation | Active | Balance, accessibility, saves, performance and distribution | Steps 121–125 in review, manual testing open |
+| 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 deployed, desktop checks open |
+| 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 deployed |
+| 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
+| 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
+| 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
+| 11. Vertical-slice production | Active | One complete Paper Trail run from briefing to debrief | In development |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -376,6 +373,21 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 124. Performance optimization
 - [x] 125. Desktop packaging and distribution
 
+## Phase 11 — Vertical-slice production
+
+**Paper Trail** is the first complete operation to polish. A player should understand why the manifest matters, recognize the same case when it changes hands, and be able to reconstruct what happened after extraction. Keep the other operations playable. Preserve the original isometric camera, existing controls, operator saves, varied sites and optional rescue.
+
+- [ ] 126. Operation briefing and shipment identity. Connect Vale, the evidence, the shift and the assigned exit to the rolled plan.
+- [ ] 127. Physical custody. Show the same sealed case on site, in transit, during pickup and on the operator.
+- [ ] 128. Witness rescue. Let Vale provide a useful lead, signal when she needs help and give clear feedback on escort readiness.
+- [ ] 129. Tag pursuit and stealth. Use only audible polls to let individual guards follow a trail. Check power loss, the sleeve, masking and stale information.
+- [ ] 130. Environmental storytelling and extraction. Give pickup sites and exits recognizable in-world details, physical feedback and distinct sound cues.
+- [ ] 131. Debrief and replay. Show how the evidence moved, the fate of the witness and what the player earned. Connect to the replay.
+- [ ] 132. Retry and replanning. Offer a fair comparison of approaches with the same job after defeat while keeping fresh rolls available.
+- [ ] 133. End-to-end acceptance. Compare 50 routes with the Step 121 baseline, test visual and campaign transitions and provide a playable build and human playtest checklist.
+
+A release candidate must preserve a direct recovery, a moved case, an interrupted pickup, power changes, optional rescue, quiet and detected extractions, a retry and a handoff to Short Fuse. Record any unresolved defects and distinguish automated runs from human evidence. Campaign expansion remains outside this pass.
+
 ## Visual development backlog
 
 - [ ] Explore a possible 3D conversion in a separate prototype. Use one Receiving room, the original isometric camera and rigged characters. Compare cover visibility, animation quality, performance and asset production effort with the current game. Evaluate existing engines and a custom renderer before deciding on a full conversion. The original game remains the active build.
@@ -604,5 +616,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase10-release` | Phase 10, Step 124 — Performance optimization | At 100% all 42 comparison frames matched Step 123. Reusing the stationary eye mask saves 481 ray casts. At 75% night vision fell from 49.55 to 33.88 ms per frame in cloud Chromium. Verified 16 paired simulations, 215,488 rays, 1,620 architecture edges, shadow, HUD, input, menu and session checks. Physical GPU and full-resolution slow frames remain open. |
 | `feature/phase10-release` | Phase 10, Step 125 — Desktop packaging and distribution | Packaged the game from a094fda for four desktop targets plus standalone HTML. Repeated checksums matched and the Linux server passed real Chromium hub, backup and deployment checks. 29 final regression suites passed. Unsigned builds remain local. Native Windows and macOS launch, automatic browser launch, physical GPU and human routes are unverified. Step 95 remains deployed. |
 | [#106](https://github.com/0-ev3n0dd/night-shift/pull/106) | Step 125 follow-up — save transfer | The extracted Linux launcher from ce65e3c imported a downloaded Operator 03 profile from an independent Chromium origin into Operator 02. The record matched after reload, including the witness lead. Continue native and human validation before a public release. |
+| [#106](https://github.com/0-ev3n0dd/night-shift/pull/106) / `5efda32` | Steps 96–125 deployed to Pages | All five PRs merged in one release. Six preflight suites, packed byte comparisons, GitHub deployment and local Chromium startup passed. Direct public URL verification was blocked by HTTP 403. Desktop distribution remains separate. |
+| `feature/phase11-paper-trail` | Phase 11 planning | Start with the existing Paper Trail loop and keep direct, courier, witness and contract paths viable. Step 126 begins with the briefing. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
