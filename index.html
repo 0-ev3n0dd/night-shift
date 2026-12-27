@@ -1367,7 +1367,7 @@ function soundRandom(){
  return soundSeed/4294967296
 }
 function playVoice(name,level,o,options){
- const foley=name==='caseLock'||name==='reader'||name==='caseTag'||name==='splash'||name==='rattle'||name==='breath'||name==='smokeVent'||name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
+ const foley=name==='unitTick'||name==='unitSeal'||name==='caseLock'||name==='reader'||name==='caseTag'||name==='splash'||name==='rattle'||name==='breath'||name==='smokeVent'||name==='shatter'||name==='caseStep'||name==='caseRoll'||name==='caseTap';
  if(!master||muted||audioStopped()||activeSounds.size>=120||(state!=='live'&&state!=='hub')||(!foley&&!audioBank[name]))return;
  const source=o&&o!==p?pos(o):null;
  const spot=source?spatial(source,options.impact,options.height):null;
@@ -1713,6 +1713,20 @@ function caseSample(name,index){
  const key=name+index;
  if(audioCache.has(key))return audioCache.get(key);
  const hz=24000,step=name==='caseStep',roll=name==='caseRoll';
+ if(name==='unitTick'||name==='unitSeal'){
+  // A piezo pulse at the live unit and a sliding latch with a damped stop.
+  const seal=name==='unitSeal',buf=ac.createBuffer(1,hz*(seal?.25:.12),hz);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+   const t=i/hz,a=tau*(seal?294+9*index:1540+13*index)*t;
+   if(seal){
+    const s=max(0,t-.094),b=tau*(185+6*index)*s;
+    data[i]=.2*sin(a+1.9*sin(a*3.73))*Math.exp(-22*t)+
+     .53*(sin(b)+.45*sin(b*3.2)+.29*sin(b*8.7))*Math.exp(-39*s)
+   }else data[i]=min(1,t*580)*Math.exp(-29*t)*(.64*sin(a)+.19*sin(a*2))
+  }
+  audioCache.set(key,buf);return buf
+ }
  if(name==='caseLock'||name==='reader'){
   // Two sprung catches or a short rising reader response. This is
   // local feedback. The tamper alarm alone broadcasts tracking polls.
@@ -3107,7 +3121,9 @@ function completeJob(){
  job.done=true;
  if(trial){trial.completed=time;trial.route.actions.push([...routePoint(time),'+'])}
  if(earned('sleeve'))tagAlarm=null;
- if(earned('timer')&&fuse>0)fuse+=30;
+ if(earned('timer')&&fuse>0){
+  fuse+=30;play('reader',.23,job,{height:24})
+ }
  if(earned('blackout')&&!security.offline)cutSecurity();
  if(earned('divert')||earned('lure'))signal(job,'decoy',p);
  notice=job.effect.toUpperCase();ttl=2.5;
@@ -3842,10 +3858,21 @@ function objective(){
  const status=!powered(7)?'paused':exitZone?'chirp in '+Math.ceil(tagAlarm.remaining/tagRate()-1e-8)+'s':'armed';
  return goal+'  ·  Tag '+status
 }
+function fuseColor(){return fuse<=5?'#ff796a':fuse<=15?gold:'#ffb48a'}
+function chargeGoal(){
+ const live=targets.find(t=>!t.done),first=plannedFirst.get(layoutPlan);
+ if(!live)return 'Both units safe';
+ const next=fuse||failure==='Charge detonated'?live:targets[first];
+ if(!next)return 'Disarm both units  /  A + B';
+ const site=next.id+'  ·  '+rooms[layoutPlan.zones[targets.indexOf(next)]][4];
+ if(!fuse)return (failure?'00:00   /   ':'Planned first   /   ')+site;
+ const urgency=fuse<=5?'CRITICAL   ':fuse<=15?'HURRY   ':'';
+ return urgency+clockText(Math.ceil(fuse))+'   /   '+site
+}
 function missionGoal(){
  if(exitZone)return 'Extract at '+entryNames[layoutPlan.exit??entryIndex];
  if(op===3)return 'Clear hostiles  '+enemies.filter(cleared).length+'/'+enemies.length;
- if(op===1)return 'Disarm charges  '+(fuse?'1/2   '+clockText(Math.ceil(fuse)):'0/2');
+ if(op===1)return chargeGoal();
  if(linkTime)return (room(p)!==room(targets[0])||dist(p,targets[0])>205?'Return to relay':'Hold '+siteNames(layoutPlan))+'  '+Math.floor(100*linkTime/relaySeconds())+'%';
  if(manifest?.fix&&!targets[0].done){
   const a=manifest.fix;
@@ -3899,8 +3926,15 @@ function tickOps(dt){
  if(op===3&&enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1))return true;
  if(fuse>0&&!exitZone){
   const prev=Math.ceil(fuse);fuse-=dt;
-  if(fuse<=1e-8){held=fuse=0;channel=null;failure='Charge detonated';mode('lost');return true}
-  if(fuse<15&&prev!==Math.ceil(fuse))cue([880])
+  if(fuse<=1e-8){
+   held=fuse=0;channel=null;failure='Charge detonated';mode('lost');return true
+  }
+  if(fuse<=15&&prev!==Math.ceil(fuse)){
+   const live=targets.find(t=>!t.done);
+   play('unitTick',.34,live,{height:10,rate:fuse<=5?1.24:1});
+   // The receiver repeats the last five pulses even across the yard.
+   if(fuse<=5)play('unitTick',.1,p,{delay:.14,rate:.8})
+  }
  }
  // Resolve a timeout before a terminal can credit an extension on that tick.
  if(op===1)jobStep(dt);
@@ -3937,7 +3971,9 @@ function tickOps(dt){
   if(t===exitZone&&before<.54&&held>=.54)play('reader',.18,t,{height:8})
  }
  if(held<1-1e-8)return false;
- held=0;if(t!==manifest?.site)play('snap',.23);
+ held=0;
+ if(unit)play('unitSeal',.34,t,{height:10});
+ else if(t!==manifest?.site)play('snap',.23);
  if(t===job){
   job.started=true;if(trial)trial.started=time;
   if(job.kind==='take')completeJob();
@@ -3955,7 +3991,9 @@ function tickOps(dt){
  if(job.field==='desk')fieldResult(security.offline);
  if(op===1&&activeTargets().length){
   if(job.field==='second')fieldResult(t.id==='B');
-  job.first=time;fuse=fuseSeconds();cue([700,700]);notice='FUSE ARMED   /   '+fuse+' SEC';ttl=2;
+  job.first=time;fuse=fuseSeconds();
+  play('unitTick',.24,t,{delay:.22,height:10});
+  notice=t.id+' SAFE   /   COUNTDOWN STARTED';ttl=2;
   if(!earned('isolate'))signal(t,'decoy',p)
  }else if(op===2){
   linkTime=.01;
@@ -14491,9 +14529,11 @@ function objectiveStrip(width=400){
   c.lineWidth=3;c.strokeStyle=gold;c.strokeRect(-7,-7,14,14)
  });
  label(ops[op][0],62,35,17,white,'left','Arial');
- mapText(objective(),30,61,15,width-38,fuse?gold:'#d1dee3','left','Arial');
+ mapText(objective(),30,61,15,width-38,fuse?fuseColor():'#d1dee3','left','Arial');
  if(fuse||linkTime&&!exitZone){
-  box(32,81,212,3,'#63727a99');box(32,81,212*(fuse?fuse/fuseSeconds():linkTime/relaySeconds()),3,fuse?'#ff795a':teal)
+  const span=min(212,width-43);
+  box(32,81,span,3,'#63727a99');
+  box(32,81,span*(fuse?fuse/fuseSeconds():linkTime/relaySeconds()),3,fuse?fuseColor():teal)
  }
  if(job?.started&&!job.done&&!job.expired)label(jobStatus(),32,123,13,jobInk,'left');
  const grid=circuits[room(p)];

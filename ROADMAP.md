@@ -12,9 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Short Fuse branch** — [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108) · Steps 134–137 on `feature/short-fuse`. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
+**Short Fuse branch** — [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108) · Steps 134–138 on `feature/short-fuse`. [Paper Trail human checks](docs/step133/README.md#human-playtest-checklist) remain open.
 
-**Resume here** — Step 138, deadline feedback and sound.
+**Resume here** — Step 139, after-action review and retry.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -36,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | Paper Trail and Short Fuse from briefing to debrief | Paper Trail deployed · Short Fuse Steps 134–137 in review |
+| 11. Vertical-slice production | Active | Paper Trail and Short Fuse from briefing to debrief | Paper Trail deployed · Short Fuse Steps 134–138 in review |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -396,7 +396,7 @@ Make the order of the two sites a meaningful decision. Carry the Paper Trail lea
 - [x] 135. Route planning. Compare both starting sites and preview the timed leg on the entry map without revealing live guards.
 - [x] 136. Device art and character interaction. Give each unit an identity, animate the operator working and keep safe units visible.
 - [x] 137. Interrupted work. Retain a completed stage on the correct unit, support tools and keep the clock independent of player actions.
-- [ ] 138. Pressure and feedback. Show the remaining room, urgency, extension and failure. Add distinct spatial sounds and accessible visual cues.
+- [x] 138. Pressure and feedback. Show the remaining room, urgency, extension and failure. Add distinct spatial sounds and accessible visual cues.
 - [ ] 139. After-action review. Reconstruct order, timing and radio log outcome. Support same-job retry, replanning and the handoff to Open Channel.
 - [ ] 140. Acceptance. Exercise all 13 pairs in both orders, run continuous routes, check regressions and deliver a playable test build.
 
@@ -643,5 +643,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/short-fuse` | Step 135 — Route planning | The [entry map](docs/step140/planning.png) accepts either pin and separates the approach from the timed leg. Tested 234 approaches and 26 crossings, including zoom, restricted doors and random state. Existing approaches and map navigation passed. Routes use the briefing grid and cannot predict live obstructions. |
 | `feature/short-fuse` | Step 136 — Device art and character interaction | Twin field units with moving clips, countdown, safe state and a handheld reader. Chromium rendered 96 pose combinations without consuming randomness. Safe units persist after both disarms. Models, anatomy, custody, story and mission checks passed. [Pose sheet](docs/step140/reader.png) uses staged positions. |
 | `feature/short-fuse` | Step 137 — Interrupted work | The reader remembers the midpoint on each unit independently. A timeout wins a simultaneous terminal update. Twelve interruption runs across both orders, tool speeds and 30/60/120 Hz passed alongside story, mission, orders and device checks. |
+| `feature/short-fuse` | Step 138 — Pressure and feedback | The objective strip follows the actual remaining site with text warnings at 15 and 5 seconds. Added spatial device pulses, close-range latch sounds and receiver feedback. Eight cached buffers, early and live extensions, an exact timeout race, mission orders, audio and staged holds passed in Chromium. Human listening remains open. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
