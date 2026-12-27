@@ -5425,6 +5425,7 @@ function releaseInput(code){
  }
 }
 function mode(s){
+ if(s!=='ready')briefingRoutes=null;
  replayDrag=routeReview=null;deployQueued=false;
  if(s!=='review')discardReplayFloor();
  if(frameLog)frameLog.last=frameLog.view=frameLog.returnFrom=null;
@@ -7922,7 +7923,8 @@ for(const r of props){
 }
 // Diagonals need both orthogonal neighbors. Keep the same order
 // as dirs for breadth-first ties, including after a wall breaks.
-function linkCell(a){
+const baseSteps=new Uint8Array(cells.length);
+function linkCell(a,initial=false){
  if(!a.free){a.steps=noLinks;return}
  const i=a.i,s=i+strideN,n=i-strideN;
  const east=cells[i+1]?.free,west=cells[i-1]?.free;
@@ -7932,9 +7934,10 @@ function linkCell(a){
  if(south&&west&&cells[s-1]?.free)mask|=32;
  if(north&&east&&cells[n+1]?.free)mask|=64;
  if(north&&west&&cells[n-1]?.free)mask|=128;
- a.steps=exits[mask]
+ a.steps=exits[mask];
+ if(initial)baseSteps[a.i]=mask
 }
-for(const a of cells)linkCell(a);
+for(const a of cells)linkCell(a,true);
 // Rebuild just the opening and its one-cell border, including diagonals.
 function refreshPanelRoute(panel){
  const affected=[];
@@ -15053,6 +15056,94 @@ function mapText(text,x,y,size,width,color,align='left',font='Consolas,monospace
   label(text,0,0,size,color,align,font);c.restore()
  }
 }
+// Work backwards from all initial goals once. Use only the original
+// walkable grid and restrictions printed in this briefing. Night shift
+// patrols, moved tables, active alarms and the previous run stay private.
+function approachPlanner(plan){
+ const trail=new Int32Array(cells.length),queue=new Int32Array(cells.length);
+ let first=0,last=0;
+ for(const d of plan.access.keys()){
+  for(let y=Math.floor((d.y-16)/20);y<=Math.floor((d.y+d.h+16)/20);y++)
+   for(let x=Math.floor((d.x-16)/20);x<=Math.floor((d.x+d.w+16)/20);x++){
+    const a=cells[y*strideN+x];
+    if(overlap(a.x,a.y,d,16))trail[a.i]=-1
+   }
+ }
+ function snap(x,y){
+  let pick,best=Infinity;
+  for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){
+   const a=cells[(Math.floor(y/20)+j)*strideN+Math.floor(x/20)+i];
+   if(!baseSteps[a.i]||trail[a.i]===-1)continue;
+   const distance=(a.x-x)**2+(a.y-y)**2;
+   if(distance<best){best=distance;pick=a}
+  }
+  return pick
+ }
+ const goals=plan.sites.length?plan.sites:[sitePool[plan.orders.zone]];
+ const stops=new Map();
+ goals.forEach(([x,y],i)=>{
+  const a=snap(x,y);
+  if(!a)return;
+  trail[a.i]=-2;queue[last++]=a.i;stops.set(a,plan.sites.length?'AB'[i]:'+')
+ });
+ function approach(entry,i){
+  const at=entryPoint(i);
+  let a=snap(at.x,at.y);
+  if(!a||!trail[a.i])return null;
+  let length=dist(at,a),lastStep;
+  const points=[at,a],nearby=new Set();
+  while(a){
+   // Proximity is a warning, not a prediction of sight through a wall.
+   for(const [x,y] of plan.cams)if((x-a.x)**2+(y-a.y)**2<cameraRange**2)nearby.add(x+MW*y);
+   if(stops.has(a))return {goal:stops.get(a),points,metres:Math.round(length/unitsPerMetre),cameras:nearby.size};
+   const b=cells[trail[a.i]-1];
+   if(!b)return null;
+   const step=b.i-a.i;
+   length+=dist(a,b);
+   if(lastStep===step)points[points.length-1]=b;else points.push(b);
+   lastStep=step;a=b
+  }
+ }
+ return function advance(){
+  const end=performance.now()+1.8;
+  do{
+   const stop=min(first+512,last);
+   while(first<stop){
+    const index=queue[first++];
+    for(const offset of exits[baseSteps[index]]){
+     const at=index+offset;
+     if(trail[at])continue;
+     if(Math.abs(offset)>1&&Math.abs(offset)!==strideN){
+      const row=Math.sign(offset)*strideN;
+      if(trail[index+row]===-1||trail[at-row]===-1)continue
+     }
+     trail[at]=index+1;queue[last++]=at
+    }
+   }
+   if(first===last)return entries.map(approach)
+  }while(performance.now()<end)
+ }
+}
+let briefingRoutes=null;
+function planApproaches(){
+ if(briefingRoutes?.plan!==layoutPlan)briefingRoutes={plan:layoutPlan,advance:approachPlanner(layoutPlan)};
+ const cache=briefingRoutes;
+ if(cache.advance){
+  cache.routes=cache.advance();
+  if(cache.routes)cache.advance=null
+ }
+ return cache.routes
+}
+function approachLine(z){
+ const path=briefingRoutes?.routes?.[hoverEntry>=0?hoverEntry:entryIndex];
+ if(!path)return;
+ c.save();c.beginPath();
+ for(const [i,point] of path.points.entries()){
+  if(!i)c.moveTo(point.x,point.y);else c.lineTo(point.x,point.y)
+ }
+ c.lineJoin='round';c.strokeStyle='#071a22c9';c.lineWidth=4/z;c.stroke();
+ c.setLineDash([5/z,3/z]);c.strokeStyle='#72f6d2';c.lineWidth=1.75/z;c.stroke();c.restore()
+}
 function deploymentLayout(){
  let compact=W<750||H<390||W/H<1.15,scale=max(.68,min(1.42,W/1200,H/740));
  let pad=26*scale,top=82*scale,base=H-60*scale;
@@ -15120,6 +15211,7 @@ function deployment(){
  if(!compact)label('DOCK 09    /    FREIGHT TERMINAL',pad+251*s,34*s,14*s,dim,'left');
  label(compact?'DOCK 09':ops[op][0]+'    /    DEPLOYMENT',W-pad,33*s,13*s,gold,'right');
  box(pad,62*s,W-2*pad,1,'#2b414c');
+ const routes=planApproaches(),preview=routes?.[hoverEntry>=0?hoverEntry:entryIndex];
  floorPlan(false,l);
  const width=MW*z,main=['CASE','CHARGES','RELAY','CLEAR HOSTILES'][op];
  const site=layoutPlan.zones.length?main+'  /  '+siteNames(layoutPlan):main;
@@ -15129,7 +15221,9 @@ function deployment(){
  mapText(task,x+width,y-17*s,size,width*.49,jobInk,'right');
  if(!compact){
   label('SELECT ENTRY',px,top+14*s,24*s,white,'left','Arial');
-  label('Click a marker or press 1–9',px,top+43*s,14*s,dim,'left');
+  const risk=preview?.cameras;
+  const heading=preview?'0'+((hoverEntry>=0?hoverEntry:entryIndex)+1)+' → '+preview.goal+'    /    '+risk+' NEARBY '+(risk===1?'CAMERA':'CAMERAS'):'Click a marker or press 1–9';
+  mapText(heading,px,top+43*s,13*s,pw,preview?(risk?gold:mint):dim);
   for(let [i,name] of entryNames.entries()){
    let active=i===entryIndex,hover=i===hoverEntry;
    let Y=top+66*s+i*row,mid=Y+row*.5;
@@ -15138,9 +15232,11 @@ function deployment(){
    if(active)box(px,Y+1,3*s,row-3,mint);
    label('0'+(i+1),px+16*s,mid,15*s,active?mint:gold,'left');
    label(name,px+57*s,mid,16*s,active?white:color,'left','Arial');
-   label(['SOUTH','SOUTH','SOUTH','WEST','SOUTH','NORTH','SOUTH','WEST','EAST'][i],px+pw-15*s,mid,12*s,color,'right')
+   const side=['S','S','S','W','S','N','S','W','E'][i];
+   const info=routes?.[i];
+   mapText(side+(info?'   '+info.metres+' m':''),px+pw-15*s,mid,12*s,pw*.3,color,'right')
   }
-  label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
+  mapText('1–9  SELECT    /    '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,pw,dim);
   const action=bindLabel('ShiftLeft')+' + '+bindLabel('KeyF')+'  BREACH';
   const exit=op===0?'    H  HOSTAGE    X  EXTRACTION':op===3?'':'    EXTRACT AT ENTRY';
   const legend='T/F/S  CARDS   L  LOCK   ×  BLOCKED   ●  CCTV'+exit;
@@ -15150,7 +15246,8 @@ function deployment(){
   mapText(action,px,fy,fs,pw*.62,white);
   mapText('ESC  BACK',px+pw,fy,fs,pw*.35,dim,'right')
  }else{
-  mapText('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,pw*.48,mint);
+  const routeIndex=hoverEntry>=0?hoverEntry:entryIndex;
+  mapText('0'+(routeIndex+1)+'   '+entryNames[routeIndex]+(preview?'  /  '+preview.metres+' m → '+preview.goal:''),px,by-26*s,18*s,pw*.48,mint);
   mapText('1–9  SELECT   /   SCROLL TO ZOOM',W-pad,by-26*s,12*s,pw*.49,dim,'right')
  }
 }
@@ -15283,12 +15380,14 @@ function floorPlan(print=false,layout=null){
   box(x,y,X-x,Y-y,color)
  }
  if(!layout&&!print)rainMap(time);
- for(let a of props){
+ for(let object of props){
+  const a=layout&&object.cart?{...object,...object.cart}:object;
   if(!layout&&!print&&a.panel&&a.ruined||!visible(a.x,a.y,a.x+a.w,a.y+a.h))continue;
   let wall=a.type==='wall';
   box(a.x,a.y,a.w,a.h,wall?'#adc2ca':'#101f2b');
   if(!wall)box(a.x+4,a.y+4,a.w-8,a.h-8,'#405461')
  }
+ if(layout&&!print)approachLine(z);
  if(!layout&&!print)truckMap(traffic?.truck);
  for(let d of doors){
   

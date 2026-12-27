@@ -4,6 +4,10 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 7 tactical systems
+
+See [entry estimates, guard coordination, card readers, work tables and grilles](docs/step110.md). Keep planning separate from live simulation. The preview uses the original walkable grid and the pending layout. A previous mission can still have altered the live grid while the next briefing is open.
+
 ## Phase 6 rendering and interface
 
 See the [character comparison, tests and timings](docs/step100.md). The armory calls the live character painter with a separate pose and disposable feeds. Keep appearance in the preset envelope, outside the packed kit array. Paint calls should never advance the gait or change the live loadout. Use the [roadmap](ROADMAP.md#resume-here) for the next step.

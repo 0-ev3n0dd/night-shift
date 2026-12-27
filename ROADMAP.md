@@ -6,15 +6,15 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 ## Resume here
 
-**Active phase** — Phase 7, Tactical depth
+**Active phase** — Phase 8, Game progression
 
 **Deployed** — [PR #101](https://github.com/0-ev3n0dd/night-shift/pull/101) shipped Step 95's route, door and display timing tools. [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52086050926) succeeded at `780d0fa`.
 
 **In review** — [PR #102](https://github.com/0-ev3n0dd/night-shift/pull/102) · Steps 96–105 include [characters and gear](docs/step100.md), materials, lighting, effects, menus and [performance validation](docs/step105.md) on `feature/phase6-character-rig`.
 
-**Phase 7 branch** — [PR #103](https://github.com/0-ev3n0dd/night-shift/pull/103) · Steps 106–109 on `feature/phase7-tactical-depth`, based on #102. Local guard handoffs and ventilation-based listening and diversions now build on keycards and movable cover.
+**Phase 7 branch** — [PR #103](https://github.com/0-ev3n0dd/night-shift/pull/103) · Steps 106–110 on `feature/phase7-tactical-depth`, based on #102. See the [field notes and entry comparison](docs/step110.md) for card access, portable cover, guard coordination, grille interactions and route estimates.
 
-**Resume here** — Step 110, compare entry routes and known surveillance risks on the mission planning map.
+**Resume here** — Step 111, persistent operator profiles with a safe upgrade path for existing records, armory presets and settings.
 
 **Open validation from Phase 5C** — The player reported a smooth experience. Keep [accelerated desktop measurements](docs/step95.md#reproduce) and [matched human routes](docs/step65.md#human-playtest) open for all four operations. Recheck sustained combat spikes, the Short Fuse return, the Paper Trail alarm and door interruptions before changing ranks or timers.
 
@@ -30,8 +30,8 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 4. Equipment simulation | High | 8 Inventory and equipment management | Planned equipment milestones deployed through Step 42 |
 | 5. Living environments | High | 9 Non-lethal gameplay and civilians · 10 Living facility | Steps 86–95 deployed, hardware and human validation open |
 | 6. Production quality overhaul | High | Character art and movement, environment, effects and interface | Steps 96–105 in review, desktop checks open |
-| 7. Tactical depth | Active | Access, barricades, coordination, infiltration and planning | Steps 106–109 in review |
-| 8. Game progression | Planned | Persistent operators, economy and campaign consequences | Pending |
+| 7. Tactical depth | High | Access, barricades, coordination, infiltration and planning | Steps 106–110 in review |
+| 8. Game progression | Active | Persistent operators, economy and campaign consequences | Pending |
 | 9. Content expansion | Planned | Environments, factions, arsenals and operations | Pending |
 | 10. Release preparation | Planned | Balance, accessibility, saves, performance and distribution | Pending |
 
@@ -344,15 +344,15 @@ Keep the original isometric camera. Use a shared articulated character model for
 - [x] 107. Movable furniture and improvised barricades
 - [x] 108. Advanced enemy coordination and tactical adaptation
 - [x] 109. Expanded stealth and infiltration methods
-- [ ] 110. More dynamic mission planning and intelligence
+- [x] 110. More dynamic mission planning and intelligence
 
 ## Phase 8 — Game progression
 
-- [ ] Persistent operator profiles
-- [ ] Equipment purchasing and unlocking
-- [ ] Mission rewards and operational expenses
-- [ ] Persistent injuries and equipment loss
-- [ ] Campaign progression and consequences
+- [ ] 111. Persistent operator profiles
+- [ ] 112. Equipment purchasing and unlocking
+- [ ] 113. Mission rewards and operational expenses
+- [ ] 114. Persistent injuries and equipment loss
+- [ ] 115. Campaign progression and consequences
 
 ## Phase 9 — Content expansion
 
@@ -581,5 +581,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase7-tactical-depth` | Phase 7, Step 107 — Movable furniture and improvised barricades | 24 marked work tables can move and lock upright. Verified handling at 30, 60 and 144 Hz, bullet height, objective clearance, collision and path updates, replay snapshots, worker parity, a completed replay and ten transition cycles. Wired and oversized desks stay fixed. Next is Step 108. |
 | `feature/phase7-tactical-depth` | Phase 7, Step 108 — Advanced enemy coordination and tactical adaptation | One nearby teammate with independent knowledge can acknowledge a reload or move. Repeated fire makes exposed positions less attractive for six seconds. Verified handoff timing and cancellation, cover reselection, knowledge boundaries, reaction traits, radio, searches, medical decisions and morale. Next is Step 109. |
 | `feature/phase7-tactical-depth` | Phase 7, Step 109 — Expanded stealth and infiltration methods | All twelve grille ends use Interact to amplify actual footsteps or voices or tap the metal. Local investigations follow the acoustic path. Verified both directions, audibility, cancellation, power loss, stereo returns, map mounts and no shared target or training carryover. Next is Step 110. |
+| `feature/phase7-tactical-depth` | Phase 7, Step 110 — More dynamic mission planning and intelligence | Validated distances, known camera proximity, lock and footprint clearance and goal endpoints for 180 approaches across 20 plans. Hover, zoom, compact displays, selection, world state and mission entry checks passed. These estimates cannot anticipate future patrols or outages. Next is Step 111. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
