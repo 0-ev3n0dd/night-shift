@@ -3895,13 +3895,15 @@ function extract(){
  exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660])
 }
 function tickOps(dt){
- jobStep(dt);
+ if(op!==1)jobStep(dt);
  if(op===3&&enemies.every(e=>e.hp?surrendered(e)&&time-e.crisis.yielded>=.5:(e.fall||0)>=1))return true;
  if(fuse>0&&!exitZone){
   const prev=Math.ceil(fuse);fuse-=dt;
-  if(fuse<=0){failure='Charge detonated';mode('lost');return true}
+  if(fuse<=1e-8){held=fuse=0;channel=null;failure='Charge detonated';mode('lost');return true}
   if(fuse<15&&prev!==Math.ceil(fuse))cue([880])
  }
+ // Resolve a timeout before a terminal can credit an extension on that tick.
+ if(op===1)jobStep(dt);
  if(linkTime>0&&!exitZone){
   if(dist(p,targets[0])<=205&&room(p)===room(targets[0])){
    const before=Math.floor(linkTime/5);linkTime+=dt;
@@ -3918,8 +3920,18 @@ function tickOps(dt){
  const t=nearTask();
  if(t!==channel){held=0;channel=t}
  if(!t||!keys.KeyF||using&&using.target!==t||keys.Tab||reload||swap||fire||p.action||cool>0){held=0;return false}
+ const unit=op===1&&t!==job&&t!==exitZone;
+ if(unit&&!held){
+  t.resuming=!!t.synced;
+  if(t.resuming)held=.5
+ }
  const before=held;
  held+=dt/(t===job?1.4:t===exitZone?1.25:op===1?(earned('tools')?1.3:2.6):1.1);
+ // The reader stores one checkpoint per unit. Releasing the button,
+ // firing or moving away cancels only the unfinished stage.
+ if(unit&&!t.synced&&held>=.5-1e-8){
+  t.synced=true;play('reader',.15,t,{height:10})
+ }
  if(op===0){
   if(t===manifest?.site&&before<.26&&held>=.26)play('cloth',.12,t,{height:8});
   if(t===exitZone&&before<.54&&held>=.54)play('reader',.18,t,{height:8})
@@ -4439,7 +4451,7 @@ function handoffPad(t){
 // Fictional paired telemetry units. Keep the casing in world coordinates
 // and offset the raised face along the same height axis as other props.
 function drawCharge(t){
- const a=t.id==='A',ink='#071119',work=channel===t?held:0;
+ const a=t.id==='A',ink='#071119',work=channel===t&&held?held:t.synced?.5:0;
  const light=t.done?teal:fuse>0?'#ff5842':gold;
  const lift=ramp(work,.1,.43);
  const paint=a?'#d59846':'#d6d2b7';
@@ -11595,6 +11607,10 @@ function readyAtExit(w){
  return !!(exitZone&&w.hp&&w.escort?.moving&&time>=w.escort.ready&&dist(w,exitZone)<85&&clearView(w,exitZone))
 }
 function handoffPrompt(t){
+ if(op===1&&targets.includes(t)){
+  const action=!t.synced?'DISARM':channel===t&&held?'CONFIRM':'RESUME';
+  return action+' '+t.id
+ }
  if(t!==exitZone||!hostage?.hp||!hostage.escort)return t.action;
  return readyAtExit(hostage)?'EXTRACT WITH VALE':'LEAVE VALE BEHIND'
 }
@@ -13192,7 +13208,8 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
  const placing=listening||cuffing||probing||scanning||picking||own&&o.action?.wedge;
  const transfer=retrieving||placing?o.action.age/o.action.span*(probing||listening&&o.action.listen ? .78 : 1):0;
  const liftCase=preview?0:caseProgress(o);
- const unitWork=own&&!preview&&op===1&&held&&targets.includes(channel)?held:0;
+ const unitWork=own&&!preview&&op===1&&held&&targets.includes(channel)
+  ?(channel.resuming?max(0,held*2-1):held):0;
  const reachTime=unitWork||liftCase;
  const grasp=ramp(reachTime,.04,.32)*(1-ramp(reachTime,unitWork?.88:.78,1));
  const lowerKit=own&&reachTime?.76*grasp:own&&o.action?.bench?ramp(o.action.age,0,.22):retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
