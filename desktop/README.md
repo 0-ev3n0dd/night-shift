@@ -27,6 +27,8 @@ The last command needs Linux x64, Chromium and Python Playwright. Use `--target 
 
 Built from the [Step 124 game](https://github.com/0-ev3n0dd/night-shift/commit/a094fda) with Go 1.27.5. The same toolchain produced identical checksums on two runs for all four archives and the HTML. The extracted Linux x64 launcher served byte-identical game data. Its integration test checked blocked paths and methods, second-launch handling, the hub, operator export, persistent selection and a playable field contract in Chromium.
 
+The same test exported a staged Paper Trail win from a separate browser origin and imported the downloaded JSON into a different Linux career slot. After a reload the complete operator record matched, including the witness lead.
+
 The final packed build passed 29 additional regression suites. They covered character poses, equipment, movement, doors, mission flow, operator progression, contracts, replay, navigation, HUD, integration and worker rendering. Each operator entered all four operations, a field contract, the hub and the range in a separate smoke check. These checks verify startup and behavior under scripted input.
 
 Still open before general distribution are native Windows and macOS launch checks, operating system signing, physical GPU measurements, human difficulty and route checks, and review of release rights for all bundled assets. The Linux test used `-serve`, so automatic browser selection remains a manual check on every platform.

@@ -50,6 +50,31 @@ def play(path):
         assert event.value.path().stat().st_size > 100
         page.reload()
         page.wait_for_function("state==='home'&&activeOperator===1&&!groundJob", timeout=90000)
+        # Simulate a web save on a separate origin. Use a real download
+        # and file chooser to transfer it into the extracted Linux build.
+        web = browser.new_page()
+        web.route('http://localhost/', lambda route: route.fulfill(path=GAME))
+        web.goto('http://localhost/', timeout=90000)
+        web.wait_for_function("state==='home'&&!groundJob", timeout=90000)
+        expected = web.evaluate('''()=>{
+          mode('operators');switchOperator(2);op=0;reset();mode('live');
+          time=82;hostage.safe=true;job.done=true;mode('won');mode('home');
+          openArchive();return operatorFile()
+        }''')
+        with web.expect_download() as transfer:
+            web.evaluate('downloadOperator()')
+        page.evaluate('openArchive()')
+        with page.expect_file_chooser() as picker:
+            page.evaluate('chooseOperatorFile()')
+        picker.value.set_files(transfer.value.path())
+        page.wait_for_function("archiveReview?.action==='RESTORE'")
+        assert page.evaluate('career.runs===0')
+        page.evaluate('applyArchive()')
+        page.reload()
+        page.wait_for_function("state==='home'&&activeOperator===1&&!groundJob", timeout=90000)
+        assert page.evaluate('operatorFile()') == dict(expected, slot=1)
+        assert page.evaluate("career.report.witness&&career.wins===1")
+        web.close()
         page.evaluate('mode("missions");acceptDispatch()')
         page.wait_for_function("state==='brief'&&buttons.length>0")
         page.keyboard.press('Enter')
@@ -85,4 +110,4 @@ if __name__ == '__main__':
                 play(args.image)
             finally:
                 server.terminate()
-    print('Verified loopback, asset bytes, second-launch handling, hub, save export, reload and contract deployment.')
+    print('Verified loopback, asset bytes, second-launch handling, hub, save transfer, reload and contract deployment.')
