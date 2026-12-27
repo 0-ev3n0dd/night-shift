@@ -21,6 +21,7 @@ a{color:var(--mint)}
 .launch{display:inline-block;text-decoration:none;font:bold 15px Arial;letter-spacing:1px;color:#08131a;background:var(--gold);padding:16px 22px;margin-top:12px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
 .launch:hover,.launch:focus{background:#ffde94}
 input{max-width:100%}
+summary{color:var(--mint);cursor:pointer;font-weight:bold;padding:4px 0}
 input::file-selector-button{background:#1b3444;color:white;border:1px solid #486676;padding:10px 14px;cursor:pointer;margin-right:12px}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
@@ -55,11 +56,14 @@ h3{margin:0;font-size:22px}
 <header><strong>NIGHT SHIFT &nbsp; / &nbsp; DOCK 09</strong>LOCAL PLAYTEST &nbsp; / &nbsp; PHASE 11</header>
 <section>
 <small>01 &nbsp; / &nbsp; TWO RUNS</small>
-<h1>Is the detour worth it?</h1>
-<p>This local test records your in-game route and map checks. For <b>Paper Trail</b>, start with a direct case recovery. Check the pickup room and exit on the waybill. Afterward, open <b>Playtest</b> on the debrief, rate the run and <b>Download JSON</b>.</p>
-<p>Choose <b>Repeat plan</b> and change one decision. Try bringing Vale to the exit, taking the blue <b>+</b> assignment or following the service roads. Keep the same kit and entry. Paper Trail repeats the shipment and weather. Guards can react differently.</p>
-<p>For <b>Short Fuse</b>, disarm A first. Repeat the plan from the same entry and start with B. Compare the crossing and time left on the device, then check how long it took to get back. The first disarm starts the clock.</p>
-<p>If you get stuck, pause and open <b>Playtest report</b>. Note the room and what you tried. Save a second report when you finish. In your notes, mention whether you felt rushed on the way out. For another pair, try the detour first.</p>
+<h1>Which route worked better?</h1>
+<p>Run the same mission twice with the same entry and kit. Try the main objective first. At debrief open <b>Playtest</b>, save the JSON report and choose <b>Repeat plan</b>. Change one decision and save the second report.</p>
+<details><summary>Alternate routes to try</summary>
+<p><b>Paper Trail</b> · Read the order in Dispatch. Bring Vale to X and file the order together while the case stays on site.</p>
+<p><b>Short Fuse</b> · Sync one unit halfway. Disarm the other, then use a Security card or tools at the Security desk. Keep power on at both ends.</p>
+<p><b>Open Channel</b> · Capture five seconds, then use a Terminal or Security card at Dispatch. Leave the packet uploading while you move to X.</p>
+<p><b>Last Watch</b> · Restrain the supervisor or pair the duty roster with a Security card. Call a stand-down from Security and deal with anyone who refuses.</p></details>
+<p>Reports stay on your device. If a route closes, note why and try the original objective. Compare the decision markers and return times below.</p>
 <div class="actions"><a class="launch" href="index.html?playtest=1" target="_blank" rel="noopener">START PLAYTEST &nbsp; ↗</a><a href="index.html">Play without reports</a></div>
 </section>
 <section>
@@ -80,7 +84,7 @@ h3{margin:0;font-size:22px}
  </div>
  <input type="range" id="cursor" aria-label="Elapsed time for both runs" min="0" step="0.01">
  <div class="runGrid"></div>
- <p class="key">Drag the time bar or choose an event to compare both runs at the same time. S marks the start, + the side assignment and X extraction. Red dots mark door stops. For matched extractions, compare return paths to start both clocks when extraction opens. Point at a room for its name. Lines connect sampled positions.</p>
+ <p class="key">Drag the time bar or choose an event to compare both runs at the same time. S marks the start, ◇ a route decision, + the side assignment and X extraction. Red dots mark door stops. For matched extractions, compare return paths to start both clocks when extraction opens. Point at a room for its name. Lines connect sampled positions.</p>
 </div>
 <table hidden>
 <thead><tr><th>MEASURE</th><th>RUN 1</th><th>RUN 2</th></tr></thead>
@@ -167,6 +171,7 @@ function crossing(r){
 }
 const fields=[
  ['Mission',r=>r.operation+' · '+r.difficulty],
+ ['Approach',r=>r.approach,'approach'],
  ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
  ['Outcome',r=>r.outcome+' · '+r.health+' HP'+(r.rank?' · '+r.rank:'')],
  ['Detection',r=>typeof r.detected==='boolean'?(r.detected?'Spotted':'Unseen'):'—'],
@@ -221,6 +226,9 @@ function validRoute(r){
   checks.every(a=>position(a)&&coord(a[3],r.elapsed+.01))&&
   (r.version===90||bounded(path.returns,128)&&path.returns.every(a=>position(a)&&
    ['map','CCTV'].includes(a[3])&&Number.isSafeInteger(a[4])&&a[4]>=0))&&
+  (r.approach===undefined||typeof r.approach==='string'&&r.approach.length<=80)&&
+  (r.decisions===undefined||bounded(r.decisions,24)&&r.decisions.every(a=>
+   position(a)&&typeof a[3]==='string'&&a[3].length<=64))&&
   bounded(actions,4)&&actions.every(a=>position(a)&&['A','B','+','X'].includes(a[3]))&&
   bounded(r.blocks,40)&&r.blocks.every(d=>d&&position([d.start,d.x,d.y])&&coord(d.seconds,r.elapsed+.01))
 }
@@ -232,6 +240,7 @@ function routeEvents(r){
  const labels={A:'Objective A',B:'Objective B','+':'Site completed',X:'Extracted'};
  if(r.operation==='SHORT FUSE')Object.assign(labels,{A:'A safe',B:'B safe'});
  const events=route.actions.map(([t,x,y,id])=>({t,x,y,id,title:labels[id]}));
+ for(const [t,x,y,title] of r.decisions||[])events.push({t,x,y,id:'◇',title});
  for(const [t,x,y,d] of route.checks)events.push({t,x,y,id:'?',title:'Map · '+seconds(d)});
  for(const d of r.blocks)events.push({t:d.start,x:d.x,y:d.y,id:'!',
   title:stopLabel(d)});
@@ -419,13 +428,15 @@ document.querySelector('input[type=file]').onchange=async e=>{
    if(r.version>=85&&(!['zones','access','cameras','kit'].every(k=>Array.isArray(r.start?.[k]))||
       !('holding' in r.start)))throw Error();
    if(r.version>=90&&!validRoute(r))throw Error();
-   if(r.version<90)delete r.route;
+   if(r.version<90){delete r.route;delete r.approach;delete r.decisions}
    return r
   }));
   if(current!==selection)return;
   message.textContent=comparison(...reports);
   for(const [name,read,key] of fields){
-   if(key==='pair'){
+   if(key==='approach'){
+    if(!reports.some(r=>r.approach))continue
+   }else if(key==='pair'){
     if(!reports.some(r=>r.operation==='SHORT FUSE'&&r.route))continue
    }else if(key==='stalls'){
     if(!reports.some(r=>r.stalls?.first?.length||r.stalls?.later?.length))continue

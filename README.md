@@ -6,6 +6,8 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [Desktop playtest and build instructions](desktop/README.md) · [Current mission balance](docs/step121/README.md) · [Character comparison](docs/step100.md)
 
+[Four mission branches and matched replays](docs/step145/README.md) · [Review build](https://github.com/0-ev3n0dd/night-shift/pull/109)
+
 [Short Fuse vertical slice](docs/step140/README.md) · [52 matched routes](docs/step140/README.md#scripted-routes)
 
 [Paper Trail vertical slice](docs/step133/README.md) · [50-run comparison](docs/step133/paper.csv) · [Original assessment](docs/step63/README.md)
@@ -400,6 +402,19 @@ In a mission, hold right mouse and line up the reticle with a wall light, breake
 - Choose **Primary ammo** in the armory. Standard is the default for existing kits. Barrier penetrates deeper with more recoil. Frangible breaks cover faster with less recoil, little penetration and no ricochets.
 
 Damage lasts for the current deployment. The hub and training range stay intact.
+
+## Choosing a route
+
+The **ALT** line in the briefing and on the **Tab** map describes a second approach. Use **F** or the interaction wheel. These choices happen during play. If a route closes, the original objective remains available.
+
+| Operation | Another way through | What can go wrong |
+| --- | --- | --- |
+| Paper Trail | Read the paper order at Dispatch. Bring Vale to X and file it together. | If you lose the witness, track down the case. |
+| Short Fuse | Sync one unit halfway and disarm the other. Use a Security card or the tools to finish remotely at Security. | Cutting the first unit's power silences its alarm. The remote finish needs power at the desk and remaining unit. |
+| Open Channel | Copy five seconds of data and use a Terminal or Security card at Dispatch. The upload can finish during your return. | Leaving breaks the voice trace. If the desk fails, return to the relay to resume. |
+| Last Watch | Restrain the supervisor and call a stand-down at Security. A roster and Security card give a weaker alternative. | The repeater must stay online. Guards may refuse. Clear the remaining sectors. |
+
+[Compare the routes](docs/step145/README.md#compare-the-same-plan) using recorded runs from all four operations. After a loss, retry the plan or change gear and entry with **Replan Mission**. Choose **All Missions** for a new plan outside a client contract.
 
 ## Planning a mission
 
