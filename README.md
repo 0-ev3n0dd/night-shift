@@ -6,7 +6,7 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [Paper Trail balance assessment](docs/step63/README.md) · [50-run log](docs/step63/runs.csv)
 
-[Operator profiles, career rules and the armory](docs/step115.md)
+[Operator profiles, career rules and the armory](docs/step115.md) · [Finch, Prism and hearing protection](docs/step118.md)
 
 ## Dock 09 port map
 
@@ -83,7 +83,7 @@ Hover over an option in the list to preview the model, load balance and weight d
 Click any of the three vest pouches or two belt pouches below the weapon to leave it empty. Click the **+** in an empty pouch to refill it. Hovering shows how many rounds and grams would change. The totals above the pouches count spares only. Both weapons start loaded.
 
 - Each vest pouch holds one primary magazine or six Forge shells. Magazine bands are teal for Standard, gold for Barrier and coral for Frangible.
-- Each belt pouch holds one P-17 magazine or six Rook rounds. Click the utility item to cycle equipment. Night vision mounts on the helmet.
+- Each belt pouch holds one P-17 or Finch magazine, or six Rook rounds. Click the utility item to cycle equipment. Night vision mounts on the helmet.
 - Empty pouches save weight and can take compatible recovered ammunition. Leave at least one spare for a weapon you plan to reload in practice.
 
 **Save & Equip** saves the arrangement with the preset. **Cancel** discards the edits across all presets. Existing presets start with all five ammo pouches filled.

@@ -25,22 +25,22 @@ with sync_playwright() as runner:
         const check=(ok,msg)=>{if(!ok)throw Error(msg+' '+kit)};
         for(let index=0;index<4;index++){
           kit[0]=index;
-          for(let n=0;n<3;n++){
-            kit[2]=kit[3]=kit[4]=n;
+          for(let n=0;n<4;n++){
+            kit[2]=kit[4]=n%3;kit[3]=n;
             drawGear();
             const areas=gearAreas.filter(a=>a.row===-3);
             check(areas.length===6,'three labels and mounts');
             for(const a of areas){
               check(a.x>=0&&a.x+a.w<=W&&a.y>=0&&a.y+a.h<=H,'bounds');
               check(gearAreas[hitGear(a.x+a.w/2,a.y+a.h/2)]===a,'target');
-              const next=(kit[a.option]+1)%3;
+              const next=(kit[a.option]+1)%(gearOptions[a.option].length-1);
               pickGear(gearAreas.indexOf(a));
               check(kit[a.option]===next&&gearRow===a.option,'cycle');
               gearKey('ArrowLeft')
             }
           }
         }
-        for(let i=0;i<2;i++){
+        for(let i=0;i<3;i++){
           kit[1]=i;previewSlot=1;drawGear();
           check(!gearAreas.some(a=>a.row===-3),'sidearm')
         }

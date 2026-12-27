@@ -1299,6 +1299,7 @@ function exposeEars(source,amount,radius,height){
   if(d>=radius)return;
   let dose=amount*(1-d/radius)**1.6;
   if(d>16&&ray(o,(source.x-o.x)/d,(source.y-o.y)/d,d,headHeight(o),(height-headHeight(o))/d)<d-4)dose*=.19;
+  if(o===p&&kit[6]===earKit)dose*=.35;
   const prior=o.earLoad||0;
   o.earLoad=min(1,prior+dose*(1-.68*prior))
  }
@@ -1495,10 +1496,10 @@ function hearStep(force){
 }
 function reportSound(o,own){
  const arm=own?weapon:o.loadout.gun,name=arm.name,quiet=arm.quiet,brake=arm.muzzle===2;
- const power={'MX-4':.96,Kite:.76,Forge:1.12,Atlas:1.15,'P-17':.69,Rook:1.04}[name];
+ const power={'MX-4':.96,Kite:.76,Forge:1.12,Atlas:1.15,'P-17':.69,Rook:1.04,Finch:.74}[name];
  exposeEars(o,power*(quiet?.024:brake?.31:.21),quiet?155:460,gunHeight(o));
- play((quiet?'sub_':'')+name,power*(quiet?.38:brake?1.11:1),o,
-  {height:gunHeight(o),wet:quiet?.31:brake?.93:.76,reflect:quiet?.1:brake?.28:.21});
+ play((quiet?'sub_':'')+(name==='Finch'?'P-17':name),power*(quiet?.38:brake?1.11:1),o,
+  {height:gunHeight(o),rate:name==='Finch'?1.12:1,wet:quiet?.31:brake?.93:.76,reflect:quiet?.1:brake?.28:.21});
  if(name!=='Forge'&&name!=='Rook')
   play('bolt',quiet?.125:.087,o,{delay:.022,rate:1.55,pan:own?.18:0,wet:.16});
  if(!own&&arm.pellets){
@@ -1797,7 +1798,7 @@ function caseSample(name,index){
  audioCache.set(key,buf);return buf
 }
 function spawnCase(o,arm,a,origin){
- const shell=!!arm.pellets,rook=arm.name==='Rook',pistol=arm.name==='P-17';
+ const shell=!!arm.pellets,rook=arm.name==='Rook',pistol=arm.name==='P-17'||arm.name==='Finch';
  const x=cos(a),y=sin(a),r=shell?2.35:pistol?1.48:1.78;
  // Limit the port to the near side of any cover, including a tucked gun.
  const h=origin.z??gunHeight(o);
@@ -4777,7 +4778,7 @@ function inPane(r,o,dx,dy,z,slope,t){
  const u=(o.x-r.cx+dx*t)*r.u+(o.y-r.cy+dy*t)*r.v,h=z+t*slope;
  return Math.abs(u)<26&&h>40&&h<62
 }
-const penetration={'MX-4':86,Atlas:140,Kite:26,'P-17':23,Rook:54,Forge:10};
+const penetration={'MX-4':86,Atlas:140,Kite:26,'P-17':23,Finch:21,Rook:54,Forge:10};
 function softCover(r){
  return r&&!r.ruined&&r.access!=='sealed'&&r!==consoleDesk&&
   (r.panel||r.type==='desk'||r.type==='door'||r.type==='crate')
@@ -6503,13 +6504,15 @@ const arsenal=[
  {name:'Forge',kind:'Pump shotgun',mode:'PUMP',cap:6,interval:.79,load:.56,damage:.46,...cartridge('12 ga · 00 buck',375),move:.93,recoil:2.4,sway:1.23,recovery:11,len:56,tone:91,noise:1580,pellets:8,info:'Eight pellets per shot. Fire to interrupt shell loading.'},
  {name:'Atlas',tracerEvery:5,kind:'Marksman rifle',mode:'SEMI',cap:12,interval:.37,load:2.06,damage:2,...cartridge('7.62×51 mm',810),move:.9,recoil:1.85,sway:1.45,recovery:13,len:61,tone:118,noise:1600,info:'One hit stops a guard. Slow recovery and high moving sway.'},
  {name:'P-17',kind:'Service pistol',mode:'SEMI',cap:17,interval:.155,load:1.08,damage:.8,...cartridge('9×19 mm',350),move:1.13,recoil:.76,sway:.88,recovery:21,len:29,tone:260,noise:970,info:'Rapid follow-up shots. Three hits to stop a guard.'},
- {name:'Rook',kind:'Heavy revolver',mode:'SEMI',cap:6,interval:.47,load:2.42,damage:2,...cartridge('.357 Magnum',430),move:1.04,recoil:2.1,sway:1.32,recovery:10,len:34,tone:128,noise:1460,info:'One hit stops a guard. Six rounds and heavy recoil.'}
+ {name:'Rook',kind:'Heavy revolver',mode:'SEMI',cap:6,interval:.47,load:2.42,damage:2,...cartridge('.357 Magnum',430),move:1.04,recoil:2.1,sway:1.32,recovery:10,len:34,tone:128,noise:1460,info:'One hit stops a guard. Six rounds and heavy recoil.'},
+ {name:'Finch',kind:'Compact pistol',mode:'SEMI',cap:12,interval:.165,load:.98,damage:.75,...cartridge('9×19 mm',325),move:1.16,recoil:.91,sway:.84,recovery:20,len:26,tone:285,noise:1000,info:'Short slide and fast reload. Two spare magazines.'}
 ];
-const cuffKit=9,cuffTime=.9;
+const cuffKit=9,cuffTime=.9,earKit=10;
+function headset(gear){return gear===4||gear===earKit}
 const gearOptions=[
- ['Primary',...arsenal.slice(0,4).map(g=>g.name)],['Secondary','P-17','Rook'],
- ['Muzzle','Standard','Suppressor','Brake'],['Sight','Iron','Reflex','Scope'],
- ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2','Night vision','Wedge ×2','Lockpicks','Probe','Wrap ×2','Cuffs ×3'],
+ ['Primary',...arsenal.slice(0,4).map(g=>g.name)],['Secondary','P-17','Rook','Finch'],
+ ['Muzzle','Standard','Suppressor','Brake'],['Sight','Iron','Reflex','Scope','Prism'],
+ ['Grip','Standard','Vertical','Angled'],['Armor','Light','Patrol','Heavy'],['Equipment','Flash ×2','Medkit ×2','Decoy ×3','Smoke ×2','Night vision','Wedge ×2','Lockpicks','Probe','Wrap ×2','Cuffs ×3','Ear pro'],
  ['Primary ammo','Standard','Barrier','Frangible']
 ];
 const initialKit=[0,0,0,1,0,1,0,0];
@@ -6550,8 +6553,8 @@ function readGear(key){
 // Existing saves stay on the unrestricted first file. Career credits buy
 // permanent access for an operator across all four of their presets.
 const costs=[
- [0,480,560,950],[0,320],[0,300,180],[0,0,340],[0,150,180],[0,0,400],
- [0,0,120,150,650,140,250,360,0,0],[0,130,100]
+ [0,480,560,950],[0,320,240],[0,300,180],[0,0,340,280],[0,150,180],[0,0,400],
+ [0,0,120,150,650,140,250,360,0,0,180],[0,130,100]
 ];
 let purchases;
 function stockCode(row,value){return row*16+value}
@@ -6620,8 +6623,8 @@ let slot,weapon,equipped,armor,armorMax,charges,tosses,swap,swapLength,gearDelay
 function buildGun(which,config=kit){
  const index=which?config[1]+4:config[0];
  let w={...arsenal[index],index};
- w.zoom=which?1.13:[1.12,1.22,1.47][config[3]];
- w.aim=which?15:[11,16,6][config[3]];
+ w.zoom=which?1.13:[1.12,1.22,1.47,1.34][config[3]];
+ w.aim=which?15:[11,16,6,10][config[3]];
  if(!which){
   w.ammunition=config[7]||0;
   if(w.ammunition===1)w.recoil*=1.18;
@@ -6639,7 +6642,7 @@ function buildGun(which,config=kit){
 // retained tracer follows the cartridge through a tactical reload.
 function issueFeed(arm,count=arm.cap,empty=0){
  const cylinder=arm.name==='Rook',tube=!!arm.pellets;
- const slots=arm.name==='P-17'||cylinder?2:3;
+ const slots=arm.name==='P-17'||arm.name==='Finch'||cylinder?2:3;
  const spare=[],looseOrder=[],loose=tube||cylinder;
  for(let i=0;i<slots;i++)if(!(empty&(1<<i))){
   if(loose)looseOrder.push(i);
@@ -6844,7 +6847,7 @@ function recoverMag(d){
 function drawMag(d){
  c.save();lift(d.h);
  local(d.x,d.y,d.angle,()=>{
-  const w=d.arm.name==='P-17'?13:18;
+  const w=d.arm.index>=4?13:18;
   box(-w/2,-5,w,10,'#04080a');
   box(-w/2+1,-4,w-2,8,'#53616a');
   for(let i=-2;i<=2;i+=2)box(3-w/2,i,w-6,1,'#202a32');
@@ -6890,7 +6893,7 @@ function magHUD(w,h){
     label('V '+down[0]+'   B '+down[1],x+248,row+31,10,white)
    }
   }
-  const location=kit[6]===4?'HELMET':'UTILITY';
+  const location=headset(kit[6])?'HELMET':'UTILITY';
   label(location+'  /  '+gearOptions[6][kit[6]+1].split(' ×')[0].toUpperCase(),x+14,y+257,12,white,'left');
   if(p.medSlots.length){
    for(const [i,item] of p.medSlots.entries()){
@@ -7042,7 +7045,7 @@ function weaponHUD(w,h){
  reserveIcon(f,x-46,y,color);
  label('×'+count,x-33,y,17,color,'left');
  label(weapon.name.toUpperCase(),x-177,y+29,12,white);
- const gear=['FLASH','MEDKIT','DECOY','SMOKE','NVG','WEDGE','LOCKPICKS','PROBE','WRAP','CUFFS'][kit[6]];
+ const gear=['FLASH','MEDKIT','DECOY','SMOKE','NVG','WEDGE','LOCKPICKS','PROBE','WRAP','CUFFS','EAR PRO'][kit[6]];
  const text=kit[6]===4?'NVG  '+(goggles?(overload>.65?'GLARE':'ON'):'OFF'):reusableTool()?gear:gear+'  ×'+charges;
  label(text,x,y+29,12,goggles?teal:charges?gold:'#94a4ac','right');
  if(goggles){
@@ -7445,10 +7448,10 @@ function weaponMotion(dt,dx,dy){
 }
 // Relative handling weights for the six weapon profiles. Camera input is
 // immediate. Only the weapon, sight and weapon-mounted light trail the turn.
-const handling={'MX-4':1,Kite:.75,Forge:1.19,Atlas:1.36,'P-17':.57,Rook:.8};
+const handling={'MX-4':1,Kite:.75,Forge:1.19,Atlas:1.36,'P-17':.57,Rook:.8,Finch:.49};
 function swingWeight(){
  const delta=weapon.feed?loadedDelta(weapon.index,weapon.feed):0;
- return handling[weapon.name]+(weapon.quiet?.12:0)+(weapon.sight===2?.04:0)+delta*.00012
+ return handling[weapon.name]+(weapon.quiet?.12:0)+(weapon.sight===2?.04:weapon.sight===3?.02:0)+delta*.00012
 }
 function turnOperator(delta){
  if(p.action?.probe){
@@ -11043,18 +11046,18 @@ function stopMovement(){
 }
 // Balance values in kg for loaded weapons, fittings, armor and remaining gear.
 // Both weapons stay on the operator, even during a swap.
-const kitMass=[[3.4,2.5,3.8,5.1],[.9,1.3],[0,.45,.12],[0,.2,.65],
- [0,.12,.08],[2,6,11],[.45,.75,.28,.55,.72,.18,.12,.35,.18,.09]];
+const kitMass=[[3.4,2.5,3.8,5.1],[.9,1.3,.68],[0,.45,.12],[0,.2,.65,.36],
+ [0,.12,.08],[2,6,11],[.45,.75,.28,.55,.72,.18,.12,.35,.18,.09,.31]];
 function ammoBand(side,type){return side?teal:[teal,gold,'#f28c79'][type]||teal}
-function gearColor(gear=kit[6]){return ['#edb85d','#d75a46','#63dccc','#b2c4d5','#80edab','#58e4d4','#ffce76','#ff9f49','#7be4db','#d3d8c6'][gear]}
+function gearColor(gear=kit[6]){return ['#edb85d','#d75a46','#63dccc','#b2c4d5','#80edab','#58e4d4','#ffce76','#ff9f49','#7be4db','#d3d8c6','#eca753'][gear]}
 function wrapKit(gear=kit[6]){return gear===8}
 function medicalGear(gear=kit[6]){return gear===1||wrapKit(gear)}
-function reusableTool(gear=kit[6]){return gear===6||gear===7}
+function reusableTool(gear=kit[6]){return gear===6||gear===7||gear===earKit}
 function packetName(){return wrapKit()?'wrap':'medkit'}
 function equipmentCount(gear=kit[6]){return gear===2||gear===cuffKit?3:(gear===4||reusableTool(gear))?1:2}
 // Grams per cartridge and empty detachable magazine, in arsenal order.
 // kitMass already includes one loaded weapon. Only add the difference.
-const roundGrams=[12,12,43,24,12,16],magGrams=[120,105,0,165,80,0];
+const roundGrams=[12,12,43,24,12,16,12],magGrams=[120,105,0,165,80,0,63];
 // Grams relative to the loaded weapon baseline, including its first magazine.
 function loadedDelta(i,f){
  if(!f)return 0;
@@ -11092,7 +11095,7 @@ function loadDistribution(count=charges,arms=equipped,config=kit){
  const drawn=arms&&count&&(primed||gear===cuffKit&&cuffDrawn()||gear===7&&probeDrawn()||gear===6&&picksDrawn()||gear===5&&wedgeDrawn()||medicalGear(gear)&&packetDrawn())?1:0;
  // Recovery is reversible until the stop reaches the pouch.
  grams.transfer+=unit*(drawn+Number(!!arms&&gear===5&&wedgeLifted()));
- grams[gear===4?'helmet':'belt']+=unit*(count-drawn);
+ grams[headset(gear)?'helmet':'belt']+=unit*(count-drawn);
  grams.total=grams.primary+grams.sidearm+grams.vest+grams.belt+grams.helmet+grams.transfer;
  return grams
 }
@@ -12649,6 +12652,12 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
    if(own&&kit[5]===2){
     for(const k of [-1,1])box(k*5-1,-5,2,9,'#242d2c')
    }
+   if(own&&kit[6]===earKit){
+    for(const k of [-1,1]){
+     box(k*9-2.6,-4,5.2,10,dark);box(k*9-1.9,-3,3.8,7,'#738383');
+     box(k*9-1.2,-1.8,2.4,3.6,gearColor(earKit))
+    }
+   }
    if(own&&kit[6]===4){
     box(-5,-12,10,5,dark);box(-2,-11,4,4,'#69786b');
     for(const k of [-3.5,3.5]){
@@ -12995,7 +13004,7 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
      })
     }
    }
-   if(kit[6]===4)return;
+   if(headset(kit[6]))return;
    if(p.medSlots.length){
     for(const [i,item] of p.medSlots.entries())local(...medicalPocket(i),beltAngle,()=>{
      box(-2.5,-5,5,11,dark);box(-2,-4,4,9,'#202c2a');
@@ -14779,8 +14788,8 @@ const profiles=new Map();
 function weaponProfile(w){
  const key=[w.name,w.len,w.muzzle,w.sight,w.grip].join('/');
  if(profiles.has(key))return profiles.get(key);
- const pistol=w.name==='P-17',pump=!!w.pellets,short=w.name==='Kite',long=w.name==='Atlas';
- const length=pistol?178:short?315:pump?395:long?433:373;
+ const compact=w.name==='Finch',pistol=compact||w.name==='P-17',pump=!!w.pellets,short=w.name==='Kite',long=w.name==='Atlas';
+ const length=compact?148:pistol?178:short?315:pump?395:long?433:373;
  const start=pistol?25:-6,unit=(w.len+(pistol?14:0)-(w.quiet?8:0)-start)/length;
  const end=length+(w.quiet?8/unit:0);
  const parts=[],trim=[],model={end,parts,trim,start,unit};
@@ -14794,7 +14803,20 @@ function weaponProfile(w){
  const rect=(width,color,x,y,l,h)=>solid(width,color,x,y,x+l,y,x+l,y+h,x,y+h);
  // Insets live on the side of the previous solid, with no top face.
  const inset=(color,x,y,l,h)=>rect(0,color,x,y,l,h);
- if(pistol){
+ if(compact){
+  solid(13,'black',9,2,54,2,43,55,7,55,2,50);
+  solid(0,'blue',12,14,42,14,34,48,8,48);
+  for(let i=0;i<5;i++)inset('black',14-i,19+i*6,20,2);
+  rect(12,'black',6,52,38,5);parts.at(-1).mag=true;
+  rect(11,'blue',10,0,124,12);
+  rect(6,'steel',45,24,36,5);rect(6,'steel',77,10,5,18);
+  solid(5,'blue',55,11,62,11,65,23,60,23);
+  solid(14,'tan',6,-18,136,-18,148,-11,148,3,6,3);
+  for(let i=0;i<5;i++)inset('blue',12+i*5,-15,2.8,14);
+  inset('black',55,-14,36,10);inset('steel',60,-12,27,6);
+  rect(11,'blue',11,-24,13,6);rect(5,'black',125,-24,8,6);
+  inset('orange',125,-24,5,5)
+ }else if(pistol){
   solid(14,'blue',11,4,63,4,47,69,3,69,0,61);
   solid(0,'black',16,16,52,16,38,62,9,62);
   for(let i=0;i<6;i++)inset('blue',18-i*1.5,22+i*6,26,2);
@@ -14899,6 +14921,14 @@ function weaponProfile(w){
    stripe('orange',129,-46,3,5);
    stripe('black',164,-42,13,12);stripe('steel',166,-40,9,8);screw(170,-36);
    model.sight=[170,-36];model.lens=[110,229,-36,15]
+  }else if(w.sight===3){
+   rect(13,'blue',135,-31,66,10);inset('steel',142,-29,51,3);
+   solid(16,'steel',129,-44,138,-52,190,-52,201,-45,201,-31,129,-31);
+   rect(18,'black',126,-50,8,20);rect(18,'blue',197,-50,9,20);
+   rect(17,'glass',203,-48,3,16);rect(10,'blue',153,-57,16,5);
+   inset('blue',144,-47,37,10);stripe('rim',144,-47,36,2);
+   stripe('orange',151,-41,10,2);screw(142,-27);screw(191,-27);
+   model.sight=[163,-41];model.lens=[127,205,-40,10]
   }else if(w.sight===1){
    rect(14,'black',142,-30,46,8);
    solid(15,'blue',145,-32,165,-39,169,-50,181,-50,185,-30,145,-27);
@@ -14975,8 +15005,9 @@ function heldWeapon(w,profile,g,angle,loading){
  }
  if(front)opening(end,-5,w.quiet?14:8,false);
  if(pistol){
-  bar(19,-28,7,'#b2cccf');bar(159,-29,4,gunColors.orange);
-  line(...at(62,-22,2),...at(109,-22,2),'#24333e',2)
+  const top=w.name==='Finch'?-24:-29;
+  bar(19,top,7,'#b2cccf');bar(end-19,top,4,gunColors.orange);
+  line(...at(62,top+7,2),...at(end-69,top+7,2),'#24333e',2)
  }else{
   const lens=profile.lens;
   for(let x=104;x<rail;x+=12){
@@ -15051,7 +15082,8 @@ function drawWeapon(w,x,y,width,hud=false){
    for(let x=101;x<profile.rail;x+=6)box(x,-23,3,5,metal);
    for(const x of [112,128,195])oval(x,-6,3,3,base);
    if(width>=135)for(const part of profile.trim)shape(colors[part.color],...part.xy)
-  }else box(11,-22,159,3,rim)
+  }else if(w.name==='Finch')box(10,-18,125,2,rim);
+  else box(11,-22,159,3,rim)
  }
  c.restore()
 }
@@ -15079,7 +15111,12 @@ function drawWorkbench(w,area,highlight){
 // Item shapes at workbench scale. The same colors mark gear on the operator.
 function benchItem(gear){
  const paint=gearColor(gear),dark='#081319',metal='#889da1',edge='#c5d4d2';
- if(gear===4){
+ if(gear===earKit){
+  c.beginPath();c.arc(0,2,16,PI,2*PI);c.strokeStyle=metal;c.lineWidth=4;c.stroke();
+  for(const x of [-15,15]){
+   box(x-6,-6,12,20,dark);box(x-4,-4,8,16,metal);box(x-3,0,6,8,paint)
+  }
+ }else if(gear===4){
   box(-17,-15,34,9,dark);box(-7,-19,14,11,metal);box(-4,-19,8,8,'#253c43');
   for(const x of [-12,12]){
    box(x-8,-10,16,16,'#485b61');
@@ -15164,13 +15201,13 @@ function drawBenchRig(config,area){
   label(rounds?(rounds+(arm.pellets?' SH':' RD')):'EMPTY',x+slots*59-4,434,12,rounds?white:gold,'right')
  }
  const gear=config[6],count=equipmentCount(gear),hover=area(943,446,157,53,-5,6);
- label(gear===4?'HELMET':'UTILITY',943,434,12,gear===4?white:gold,'left');
+ label(headset(gear)?'HELMET':'UTILITY',943,434,12,headset(gear)?white:gold,'left');
  label(gear===4?'NVG':gearOptions[6][gear+1].toUpperCase(),1100,434,12,white,'right');
  box(943,447,157,51,hover?'#37474b':'#192c35');
  for(let i=0;i<count;i++)local(1021.5+(i-(count-1)/2)*47,473,0,()=>benchItem(gear));
  if(hover){
   box(943,496,157,2,gold);
-  hint=(gear===4?'Helmet':'Belt')+'   /   Click to cycle equipment   /   '+Math.round(count*kitMass[6][gear]*1000)+' g'
+  hint=(headset(gear)?'Helmet':'Belt')+'   /   Click to cycle equipment   /   '+Math.round(count*kitMass[6][gear]*1000)+' g'
  }
  return hint
 }
@@ -15217,10 +15254,10 @@ function drawGear(){
   arsenal[config[0]].kind+'   /   '+arsenal[config[0]].mode,
   arsenal[config[1]+4].kind+'   /   SEMI',
   ['Standard sound and recoil','52% less hearing range • longer barrel','26% less kick • louder report'][config[2]],
-  ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim'][config[3]],
+  ['1.12× max focus','1.22× max focus • fast aim','1.47× max focus • slower aim','1.34× focus • medium acquisition'][config[3]],
   ['Standard handling','25% faster recovery • slower movement','32% less sway • more recoil'][config[4]],
   ['No protection • +9% speed','20 armor • standard speed','60 armor • −16% speed'][config[5]],
-  ['Stuns exposed guards for 2.7 seconds','2 × 0.75 kg • heal 40 HP • hold for bleeds','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive','Hold '+bindLabel('KeyG')+' at latch • recover on same side','0.12 kg • reusable • Interact at mechanical locks','0.35 kg • under-door camera • pan with look controls','2 × 180 g • stop bleeding in 1 s • no HP gain','3 × 90 g • secure surrendered or stunned guards'][config[6]],
+  ['Stuns exposed guards for 2.7 seconds','2 × 0.75 kg • heal 40 HP • hold for bleeds','Three audible pulses draw guards','Screens sight and CCTV for up to 9 s',bindLabel('KeyG')+' toggles • limited field • light sensitive','Hold '+bindLabel('KeyG')+' at latch • recover on same side','0.12 kg • reusable • Interact at mechanical locks','0.35 kg • under-door camera • pan with look controls','2 × 180 g • stop bleeding in 1 s • no HP gain','3 × 90 g • secure surrendered or stunned guards','Passive • 65% less hearing loss from blasts'][config[6]],
   ['Default penetration and kick','More penetration • 18% more kick','Breaks cover faster • low penetration • no bounce'][config[7]||0]
  ];
  c.save();c.translate(x0,y0);c.scale(s,s);gearAreas=[];
@@ -15261,7 +15298,7 @@ function drawGear(){
    const price=stockCost(i,j);
    const cx=j*l+l*.5-3,color=a?mint:hover?white:dim;
    if(price){
-    const item=i===6?['Flash','Medkit','Decoy','Smoke','NVG','Wedge','Picks','Probe','Wrap','Cuffs'][j]:row[j+1];
+    const item=i===6?['Flash','Medkit','Decoy','Smoke','NVG','Wedge','Picks','Probe','Wrap','Cuffs','Ear pro'][j]:row[j+1];
     label(item,cx,y+31,i===6?11:14,color,'center','Arial');
     label(price+' CR',cx,y+45,10,price>balance()?'#ff8468':gold)
    }else if(i===6){

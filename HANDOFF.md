@@ -6,6 +6,8 @@ Night Shift is a playable single-player tactical shooter for desktop browsers. T
 
 ## Phase 9 content
 
+See the [personnel guide](docs/step117.md) and [armory additions](docs/step118.md). Keep the first four arsenal indices for primary weapons. The Finch uses secondary index 2 and arsenal index 6. Ear protection occupies the helmet and shares the single utility slot with NVG. Run `tests/units.py` and `tests/armory_expansion.py` when changing roles, equipment or hearing.
+
 Marine Rescue occupies the former container apron south of Gate 01. All three rooms share the sixth feeder in South Grid. Keep the west service lane and the two truck routes unobstructed. Run `tests/campus.py`, `tests/map_navigation.py`, `tests/rounds.py`, `tests/inspections.py`, `tests/relief.py`, `tests/shifts.py`, `tests/materials.py` and `tests/replay_route.py` after changing the floor plan. Old route logs describe the old map. The same site now rolls a different layout, staffing and mission length.
 
 ## Phase 8 operator careers
@@ -149,7 +151,7 @@ Gameplay bindings live in `nightshift.bindings.1`. The input handlers translate 
 ### Map, equipment and presentation
 
 - Dock 09 is a 12,000 × 6,800 world with 101 rooms across 20 buildings. Entry order is Security, Cold dock, Receiving, Bonded west, Refinery, Distribution, Warehouse B, West Transfer and Export east. Press 1–9 during planning. Receiving is the default. The floor plans stay fixed. Each deployment changes access, camera positions and patrols. The table, briefing and entry screen share a pending plan until deployment. Local storage keeps the previous objective selection per operation to prevent immediate repeats.
-- MX-4 is the balanced automatic carbine. Kite trades per-hit damage for rate and mobility. Forge fires eight pellets with an interruptible shell reload. Atlas is the slower, high-damage semi-auto. P-17 and Rook are the pistol and heavy revolver. Swapping retains magazine state. Players and guards keep finite reserves within a mission. Training replenishes reserves as needed.
+- MX-4 is the balanced automatic carbine. Kite trades per-hit damage for rate and mobility. Forge fires eight pellets with an interruptible shell reload. Atlas is the slower, high-damage semi-auto. P-17, Finch and Rook are the pistol and heavy revolver. Swapping retains magazine state. Players and guards keep finite reserves within a mission. Training replenishes reserves as needed.
 - X or 1/2 switches between the primary on the left sling and the right hip holster. The draw takes 0.88 seconds and the return takes 1.04 seconds. Both weapons retain their ammunition. Firing and reloading are unavailable until the switch finishes.
 - The armory lists representative muzzle speeds for the fictional loadouts. The player and guards share the same ammunition profiles. Rounds use 36 world units per meter and lose velocity and damage when passing through glass or wood. The swept hit determines both the sound and debris. Run `python tests/impacts.py` for flight time, thin cover, materials, rotating doors, mark limits and range plates.
 - The MX-4, Kite and Atlas use one tracer per five rounds, counted within each magazine for operators and guards. The visible streak is a short exposure of the actual path. Its fade has no collision or damage. Sidearms and shotgun pellets have no tracer effect.

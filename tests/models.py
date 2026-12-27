@@ -149,7 +149,7 @@ with sync_playwright() as runner:
         for(let i=0;i<4;i++){
           kit[0]=i;
           const variants=new Set();
-          for(let m=0;m<3;m++)for(let s=0;s<3;s++)for(let g=0;g<3;g++){
+          for(let m=0;m<3;m++)for(let s=0;s<4;s++)for(let g=0;g<3;g++){
             kit[2]=m;kit[3]=s;kit[4]=g;issueKit();
             const profile=weaponProfile(weapon);
             check(Math.abs(profile.start+profile.end*profile.unit-weaponReach())<1e-6,'muzzle alignment');
@@ -166,7 +166,7 @@ with sync_playwright() as runner:
             c.clearRect(0,0,320,240);
             operator(p,weaponOrigin())
           }
-          check(variants.size===27,'missing attachment variant')
+          check(variants.size===36,'missing attachment variant')
         }
         check(render(guard)===reference,'player kit changed guard');
         for(const loadout of guardKits){
@@ -236,4 +236,4 @@ with sync_playwright() as runner:
       }finally{c=original}
     }""")
     browser.close()
-    print("108 primary variants, grip contact, guard equipment, muzzle lengths and Rook poses passed.")
+    print("144 primary variants, grip contact, guard equipment, muzzle lengths and Rook poses passed.")
