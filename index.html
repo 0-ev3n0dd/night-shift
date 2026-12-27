@@ -2825,7 +2825,16 @@ function rollLayout(index){
  const roll=(zones[0]??0)*73+(holding??0)*17+(exit??0)*7+
   cameraMounts.indexOf(cams[0])*41+doors.indexOf(access.keys().next().value);
  const shift=index===0?roll%schedules.length:0;
- const plan={sites,zones,access,exit,cams,key,holding,shift,roll};
+ // Retrofit two of the four existing locks. Connectivity and the guard
+ // random stream stay identical when comparing the same entry plans.
+ const readers=new Map();
+ const locks=[...access].filter(([,kind])=>kind==='lock');
+ for(const i of [0,2])if(locks[i]){
+  const d=locks[i][0],gate=gates.find(g=>g.d===d);
+  const grade=i===2?'Security':gate.rooms.every(n=>n<terminalRooms)?'Terminal':'Freight';
+  readers.set(d,{gate,grade})
+ }
+ const plan={sites,zones,access,readers,exit,cams,key,holding,shift,roll};
  plan.orders=rollOrders(index,plan);
  return plan
 }
@@ -2847,7 +2856,10 @@ function installLayout(consume){
   lastSites[op]=layoutPlan.zones.join();
   try{localStorage.setItem(layoutPlan.key,lastSites[op])}catch{}
  }
- for(const d of doors)d.access=layoutPlan.access.get(d)||null;
+ for(const d of doors){
+  d.access=layoutPlan.access.get(d)||null;
+  d.reader=layoutPlan.readers.get(d)||null
+ }
  security={desk:{x:480,y:1730},offline:false,exposure:0,alarm:0,
   cameras:layoutPlan.cams.map(mountCamera)}
 }
@@ -3022,8 +3034,9 @@ function securityMap(plan,unit,live,layout=null){
  for(const [d,access] of live?doors.filter(d=>d.access).map(d=>[d,d.access]):plan.access){
   if(live&&traffic?.diversion?.gate.d===d)continue;
   const x=d.x+d.w/2,y=d.y+d.h/2;
-  const col=access==='lock'?gold:'#ff6252';
-  box(x-unit,y-unit,unit*2,unit*2,'#06111b');label(live&&d.secured?'A':access==='lock'?'L':'×',x,y,unit*1.8,col)
+  const reader=live?doorReader(d):plan.readers?.get(d);
+  const col=reader?(live&&cardFits(d)?teal:jobInk):access==='lock'?gold:'#ff6252';
+  box(x-unit,y-unit,unit*2,unit*2,'#06111b');label(reader?reader.grade[0]:live&&d.secured?'A':access==='lock'?'L':'×',x,y,unit*1.8,col)
  }
  if(live&&traffic?.diversion){
   const {gate:{x,y},active}=traffic.diversion;
@@ -4589,7 +4602,7 @@ function strikeCover(b,hit){
     splinterPanel(r,b)
    }
    if(door){
-    r.wedge=null;if((p.action?.probe||p.action?.pick||p.action?.wedge)&&p.action.door===r)p.action=null;
+    r.wedge=null;if((p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)&&p.action.door===r)p.action=null;
     r.access=null;r.secured=r.lockGate=null;r.moving=false;r.open=true;
     solid=solid.filter(s=>s!==r);if(near===r)near=null
    }
@@ -4782,7 +4795,7 @@ function reset(destination='mission'){
  gun={support:0,contact:null,left:false,transfer:0,trail:0,ready:0,present:0,pending:false,tuck:0,yaw:0,velocity:0,rise:0,riseSpeed:0,liftPeak:0,liftTime:0,bob:0,kick:0,heat:0,pace:0,lean:0,steady:0,sway:0};effects=[];
  p=entryPoint(entryIndex);p.earLoad=0;p.fatigue=p.wind=p.respiration=0;stopMovement();p.duck=p.peek=0;p.crouch=false;p.brace=null;
  doors.forEach(d=>{
-  Object.assign(d,{open:false,wedge:null,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,secured:null,lockGate:null,breached:false,hingeReady:0,easeClose:false,crossing:null,blocked:false,playerBlocks:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
+  Object.assign(d,{open:false,wedge:null,reader:null,ruined:false,shattered:false,wear:0,moving:false,pushRate:0,defender:null,secured:null,lockGate:null,breached:false,hingeReady:0,easeClose:false,crossing:null,blocked:false,playerBlocks:false,turn:0,opacity:1,base:d.w===16?PI/2:0,hx:d.x+(d.w===16?8:0),hy:d.y+(d.w===16?0:8)});
   orient(d,0)
  });solid=props.concat(doors);shots=[];issueKit();zoom=1;panX=panY=aimDepth=probeX=probeY=0;near=null;
  time=hit=hurt=reload=cool=shake=step=ttl=0;fire=focus=false;keys={}
@@ -4796,7 +4809,7 @@ function reset(destination='mission'){
   document.querySelector('#trial form').reset();startTrial()
  }
  enemies=rollSquad();
- prepareGuards();postOperator();staffPosts();
+ prepareGuards();postOperator();staffPosts();issueBadges();
  if(op===0&&destination!=='boot'){
   staffFloor();scheduleManifest();scheduleRain();
   if(schedules[layoutPlan.shift].unload)truckAtGate(true)
@@ -4904,7 +4917,9 @@ function interactionList(expanded=false){
    const braced=doorHeld(d)&&d.defender.doorDuty.felt;
    if(d.access==='sealed')add('sealed',d,'Barricade','Check route');
    else{
-    const title=d.wedge?'Wedged door':braced?'Braced door':d.access?(traffic?.diversion?.gate.d===d?'Freight lock':d.secured?'Powered lock':'Mechanical lock'):'Door';
+    const reader=doorReader(d);
+    const title=reader?reader.grade+' reader':d.wedge?'Wedged door':braced?'Braced door':d.access?(traffic?.diversion?.gate.d===d?'Freight lock':d.secured?'Powered lock':'Mechanical lock'):'Door';
+    if(canScan(d)&&!keys.ShiftLeft)add('scan',d,title,cardFits(d)?'Scan card':'Check access');
     if(pickable(d)&&!keys.ShiftLeft)add('pick',d,title,'Pick lock');
     // Sprint replaces Open for this press without changing the saved wheel choice.
     if(keys.ShiftLeft&&!d.open)add('kick',d,title,d.access?'Breach':'Kick');
@@ -4986,6 +5001,7 @@ try{
 let pendingUse=null;
 function contextOf(list){
  if(training)return 'range';
+ if(list[0]?.id==='scan')return 'reader';
  if(list[0]?.id==='pick')return 'lock';
  if(list[0]?.id==='pressure'||list[0]?.id==='heal')return 'bleeding';
  switch(list[0]?.id){
@@ -5287,6 +5303,7 @@ function useInteraction(a,toggle){
   case 'freeHostage':startRelease(d);break;
   case 'stopWorker':case 'coverWorker':case 'followWorker':case 'waitWorker':commandWorker(d,a.id);break;
   case 'probe':startProbe(d);break;
+  case 'scan':startScan(d);break;
   case 'pick':startPicking(d);break;
   case 'wedge':startWedge();break;
   case 'body':handleBody();releaseBody();break;
@@ -5371,7 +5388,7 @@ function mode(s){
  atlas=null;
  using=null;closeWheel();
  if(p){p.dressing=p.care=null;resetInspection()}
- if(p?.action?.cuff||p?.action?.body||p?.action?.pickup||p?.action?.probe||p?.action?.pick||p?.action?.wedge)p.action=null;
+ if(p?.action?.cuff||p?.action?.body||p?.action?.pickup||p?.action?.probe||p?.action?.scan||p?.action?.pick||p?.action?.wedge)p.action=null;
  if(p?.action?.manual)releaseDoor();
  if(state==='live'||state==='hub')stopMovement();
  primed=false;
@@ -5540,7 +5557,7 @@ function gameplayInput(e,physical){
   if(using?.toggle){stopUse();return}
   if(using)return;
   if(p.action?.manual){releaseDoor();return}
-  if(p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge){p.action=null;return}
+  if(p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge){p.action=null;return}
   if(p.dressing){p.dressing=null;return}
   if(keys.KeyV&&atConsole()){cutSecurity();return}
   beginUse();return
@@ -5549,7 +5566,7 @@ function gameplayInput(e,physical){
   p.action=null;return
  }
  keys[action]=true;
- if((p.action?.cuff||p.action?.probe||p.action?.pick||p.action?.wedge)&&['KeyW','KeyA','KeyS','KeyD','Mouse0','Mouse2','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.action=null;
+ if((p.action?.cuff||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)&&['KeyW','KeyA','KeyS','KeyD','Mouse0','Mouse2','KeyX','Digit1','Digit2','KeyR','KeyF','KeyB','KeyH','KeyC','KeyZ','Tab','KeyV','Space','ShiftLeft'].includes(k))p.action=null;
  if(p.action?.pickup&&['Mouse0','Mouse2','KeyX','KeyR','Digit1','Digit2','KeyG','Tab','KeyV','ShiftLeft','KeyF'].includes(k))p.action=null;
  if((action==='KeyX'||action==='KeyR')&&checkingMag()){
   const d=nearestKit();
@@ -5694,10 +5711,57 @@ function latchSide(d){return Math.sign((p.y-d.hy)*d.u-(p.x-d.hx)*d.v)}
 function latchPoint(d,side){
  return point(d.hx+63*d.u-15*side*d.v,d.hy+63*d.v+15*side*d.u)
 }
-// Alert locks belong to the powered security system. Ordinary mission
-// locks can be bypassed locally without opening the door or cutting CCTV.
+// A badge belongs to the guard's original assignment. Moving to another
+// sector, changing shifts or dropping a weapon cannot grant extra clearance.
+function issueBadges(){
+ p.badges=new Set();
+ for(const guard of enemies){
+  const zone=room(guard.home||guard);
+  guard.badge=guard===security.operator||guard===security.inspector?'Security':
+   zone<terminalRooms?'Terminal':'Freight'
+ }
+}
+function takeBadge(g){
+ const badge=g.badge;
+ if(!badge||!p.badges||p.badges.has(badge)||p.badges.has('Security'))return '';
+ p.badges.add(badge);
+ return badge.toUpperCase()+' CARD'
+}
+function doorReader(d){
+ return d.access==='lock'&&!d.secured&&!d.ruined?d.reader:null
+}
+function cardFits(d){
+ const reader=doorReader(d);
+ return !!reader&&(p.badges.has('Security')||p.badges.has(reader.grade))
+}
+function canScan(d){
+ return doorReader(d)&&!d.wedge&&!d.open&&!d.turn&&!d.moving&&!d.defender&&lockPowered(d.reader.gate)
+}
+function startScan(d){
+ if(training||near!==d||p.action||!canScan(d))return;
+ const side=latchSide(d),palm=latchPoint(d,side);
+ if(!latchInReach(side,palm)){notice='MOVE CLOSER TO THE READER';ttl=1;return}
+ if(!cardFits(d)){
+  notice=d.reader.grade==='Security'?'FIND THE SUPERVISOR OR CCTV OPERATOR':'SEARCH OR RESTRAIN A '+d.reader.grade.toUpperCase()+' GUARD';
+  ttl=1.5;return
+ }
+ releaseCover();stopMovement();focus=false;ttl=0;
+ p.action={scan:true,door:d,side,palm,age:0,span:.58};
+ play('cloth',.095,p)
+}
+function scanStep(dt){
+ const a=p.action,d=a.door;
+ if(!p.hp||near!==d||!canScan(d)||!cardFits(d)||latchSide(d)!==a.side||!latchInReach(a.side,a.palm)){
+  p.action=null;return
+ }
+ if((a.age+=dt)<a.span)return;
+ p.action=null;d.access=null;
+ play('latch',.13,a.palm,{rate:1.35});disturb(a.palm,70);
+ notice='ACCESS GRANTED';ttl=.7
+}
+// Picks bypass mechanical cylinders. Electronic strikes have no keyway.
 function pickable(d){
- return kit[6]===6&&d.access==='lock'&&!d.secured&&!d.lockGate&&!d.ruined&&
+ return kit[6]===6&&!doorReader(d)&&d.access==='lock'&&!d.secured&&!d.lockGate&&!d.ruined&&
   !d.wedge&&!d.open&&!d.turn&&!d.moving&&!d.defender
 }
 function latchInReach(side,at){return side&&dist(p,at)<=48&&clearView(p,at)}
@@ -6027,6 +6091,7 @@ function animateDoors(dt){
  if(p.handReturn&&time-p.handReturn.start>.18)p.handReturn=null;
  if(p.action?.cuff)cuffStep(dt);
  else if(p.action?.probe)probeStep(dt);
+ else if(p.action?.scan)scanStep(dt);
  else if(p.action?.pick)pickingStep(dt);
  else if(p.action?.wedge)wedgeStep(dt);
  else if(p.action?.pickup)recoveryStep(dt);
@@ -7521,7 +7586,7 @@ function advanceRounds(dt){
    }
    if(distance>=range||destructible)return false;
    if(body===p){
-    if(p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge)p.action=null;
+    if(p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)p.action=null;
     play(armor?'plate':'body',.88,null,{wet:.21});play('cloth',.28);
     const absorb=min(armor,b.damage);
     interruptInspection();armor-=absorb;plateShock(absorb);p.dressing=p.care=null;
@@ -8128,6 +8193,10 @@ function lockPowered(g){
  return !security.offline&&powered(7)&&g.rooms.every(powered)
 }
 function releaseLocks(){
+ // Reader strikes fail open. Restoration cannot relatch on an occupant.
+ if(!training)for(const [d,reader] of layoutPlan.readers){
+  if(doorReader(d)&&!lockPowered(reader.gate))d.access=null
+ }
  for(const d of doors)if(d.secured&&((d.secured!==lockdown&&d.secured!==report&&d.secured!==traffic?.diversion)||!lockPowered(d.lockGate))){
   if(d.access==='lock')d.access=null;
   d.secured=d.lockGate=null
@@ -10723,7 +10792,9 @@ function cuffStep(dt){
    e.reaction=e.peek=0
   }
   releasePrimary(e);
-  e.crisis.secured=true
+  e.crisis.secured=true;
+  const badge=takeBadge(e);
+  if(badge){notice=badge;ttl=1.7}
  }
  charges--;p.action=null;play('snap',.2,e)
 }
@@ -10771,7 +10842,7 @@ function bodyStep(dt){
  // A roster gives an assigned post, never live tracking.
  const contact=enemies.find(e=>e.hp&&!surrendered(e)&&e.home&&!e.postKnown);
  if(contact)contact.postKnown=true;
- notice=[found?packetName().toUpperCase()+' +1':'',repair?'ARMOR +'+repair:'',contact?'POST MARKED ON '+bindLabel('Tab'):''].filter(Boolean).join('   /   ')||'NO USABLE KIT';
+ notice=[takeBadge(b),found?packetName().toUpperCase()+' +1':'',repair?'ARMOR +'+repair:'',contact?'POST MARKED ON '+bindLabel('Tab'):''].filter(Boolean).join('   /   ')||'NO USABLE KIT';
  ttl=2;play('snap',.21,p)
 }
 function pullBody(oldX,oldY){
@@ -10802,7 +10873,7 @@ function movePlayer(dt){
  const running=keys.ShiftLeft&&!focus&&!fire&&!gun.pending&&!gun.present&&!p.crouch&&!p.brace&&(x||y);
  const rig=loadDistribution(),load=rig.total/1000;
  const tending=p.action?.body;
- const pace=p.action?.cuff||p.action?.probe||p.action?.pick||p.action?.wedge?0:tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
+ const pace=p.action?.cuff||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge?0:tending?(p.action.search||p.action.age<gripTime?0:79):focus?91:running?sprintSpeed(load):177;
  const speed=weapon.move*pace*mobility(p)*
   (p.brace?.54:p.crouch?.56:Math.abs(p.peek)>4?.7:1)/(hypot(x,y)||1);
  const tx=(x*cos(p.a)-y*sin(p.a))*speed,ty=(x*sin(p.a)+y*cos(p.a))*speed;
@@ -11343,7 +11414,11 @@ function structure(r,origin,onScreen){
     for(const sign of [-1,1])line(8,42-sign*29,82,42+sign*29,'#c64632',9)
    }else{
     box(57,28,24,34,'#111c20');
-    if(r.secured){
+    if(doorReader(r)){
+     box(60,32,18,18,'#2a3d44');
+     box(61,53,16,5,cardFits(r)?teal:jobInk);
+     for(const x of [63,68,73])box(x,36,2,9,'#acc5cb')
+    }else if(r.secured){
      box(61,48,16,9,traffic?.diversion?.gate.d===r?freightInk:'#fc7642');
      for(let j=0;j<3;j++)box(62,33+j*4,13,2,'#988561')
     }else{
@@ -11393,7 +11468,7 @@ function structure(r,origin,onScreen){
    if(lit)glow(45,0,34,'#ffb31b9f')
   }
   if(r.access){
-   const color=freight?freightInk:r.secured?'#fc7642':r.access==='lock'?gold:'#ff6147';
+   const color=doorReader(r)?(cardFits(r)?teal:jobInk):freight?freightInk:r.secured?'#fc7642':r.access==='lock'?gold:'#ff6147';
    box(1,-7,88,14,'#131c21');
    for(let x=4;x<84;x+=14)line(x,-6,x+7,6,color,6)
   }
@@ -11853,10 +11928,11 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
  const bound=!own&&o.hp&&o.crisis?.secured?1:binding;
  const medical=own?treatmentPose(o):null;
  const retrieving=own&&o.action?.search&&canRestock(o.action.body);
+ const scanning=own&&o.action?.scan;
  const picking=own&&o.action?.pick;
  const probing=own&&o.action?.probe;
  const cuffing=own&&o.action?.cuff;
- const placing=cuffing||probing||picking||own&&o.action?.wedge;
+ const placing=cuffing||probing||scanning||picking||own&&o.action?.wedge;
  const transfer=retrieving||placing?o.action.age/o.action.span*(probing ? .78 : 1):0;
  const lowerKit=retrieving||placing?ramp(transfer,.08,.3)*(1-ramp(transfer,.81,1)):medical?.lower||0;
  const draw=own&&!preview?drawProgress()+((.44-slot)*lowerKit):0;
@@ -12641,14 +12717,14 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
      hand=blend(hand,pad,press)
     }
     // Draw the tool from the belt. Picks return after working at latch height.
-    const toolReach=picking?min(1,transfer*3,(1-transfer)*4):placing&&action.remove?1-transfer:transfer;
+    const toolReach=picking||scanning?min(1,transfer*3,(1-transfer)*4):placing&&action.remove?1-transfer:transfer;
     if(placing&&(k===1||cuffing)){
      const target=action.palm,reach=cuffing&&target.civilian?15:0;
      const dx=target.x-o.x+reach*sin(target.a||0),dy=target.y-o.y-reach*cos(target.a||0);
      const r=min(1,39/max(1,hypot(dx,dy)));
-     const height=cuffing?21:picking?37+1.4*sin(transfer*36):5;
+     const height=cuffing?21:scanning?42:picking?37+1.4*sin(transfer*36):5;
      const contact=joint((dx*cos(o.a)+dy*sin(o.a))*r,(dx*sin(o.a)-dy*cos(o.a))*r,height,'contact');
-     const belt=medicalPocket(cuffing?1:action.remove?charges:charges-1);
+     const belt=scanning?beltAnchor(10,4):medicalPocket(cuffing?1:action.remove?charges:charges-1);
      const lift=blend(belt,[belt[0]+13,belt[1]-6],ramp(toolReach,.23,.42));
      hand=blend(hand,k===1?blend(lift,contact,ramp(toolReach,.4,.7)):[contact[0]-6,contact[1]],lowerKit)
     }
@@ -12745,6 +12821,9 @@ function paintCharacter(o,origin,{p,gun,equipped,kit,weapon,slot,swap,reload,hur
     if(probing&&k===1&&probeDrawn())local(hand[0],hand[1],0,()=>{
      box(-4,-6,8,10,dark);box(-3,-5,6,6,'#56757f');
      line(0,-5,0,-12,dark,2);oval(0,-12,2,2,'#7edaff')
+    });
+    if(scanning&&k===1&&transfer>.12&&transfer<.89)local(...hand,-.2,()=>{
+     box(-5,-9,10,7,dark);box(-4,-8,8,5,'#dee8e6');box(-4,-7,8,2,'#30627f')
     });
     if(picking&&k===1&&picksDrawn())local(hand[0],hand[1],.17*sin(transfer*36),()=>{
      box(-2,-6,4,8,dark);box(-1,-5,2,5,gold);
@@ -14767,7 +14846,7 @@ function deployment(){
   label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
   const action=bindLabel('ShiftLeft')+' + '+bindLabel('KeyF')+'  BREACH';
   const exit=op===0?'    H  HOSTAGE    X  EXTRACTION':op===3?'':'    EXTRACT AT ENTRY';
-  const legend='L  LOCKED    ×  BLOCKED    ●  CCTV'+exit;
+  const legend='T/F/S  CARDS   L  LOCK   ×  BLOCKED   ●  CCTV'+exit;
   const fy=H-27*s,fs=max(10,12*s);
   mapText('N ↑   SCROLL TO ZOOM',x,fy,fs,width*.28,gold);
   mapText(legend,x+width,fy,fs,width*.69,dim,'right');
@@ -15031,6 +15110,10 @@ function floorPlan(print=false,layout=null){
   const linked=repeaterOnline(),statusSize=max(10,min(13,width/70));
   if(lockdown)mapText(lockdownLabel(lockdown),W/2,H-48,statusSize,width*.3,lockdown.active?'#ff7157':gold,'center');
   else if(traffic?.diversion)mapText(freightLabel(traffic.diversion),W/2,H-48,statusSize,width*.3,freightInk,'center');
+  else if(!layout&&p.badges?.size){
+   const list=p.badges.has('Security')?'SECURITY':[...p.badges].join(' + ').toUpperCase();
+   mapText('CARDS   /   '+list,W/2,H-48,statusSize,width*.3,teal,'center')
+  }
   if(hostage){
    const status=hostage.safe?'SAFE':!hostage.hp?'DOWN':hostage.task==='captive'?
     rooms[hostage.zone][4]:hostage.escort?.moving?'FOLLOWING':'WAITING';
@@ -15091,6 +15174,7 @@ function hud(){
   else msg=''
  }
  if(a?.cuff)msg=(a.freeing?'CUTTING TIES':'RESTRAINING')+'   /   '+bindLabel('KeyF')+' CANCEL';
+ if(a?.scan)msg='READING CARD';
  if(a?.pick)msg='PICKING LOCK   /   '+bindLabel('KeyF')+' CANCEL';
  if(p.action?.wedge)msg=p.action.remove?'RECOVERING WEDGE':'SETTING WEDGE';
  if(p.action?.pickup)msg=p.action.exchange?'SWAPPING PRIMARY KIT':'TAKING AMMUNITION';
@@ -15105,7 +15189,7 @@ function hud(){
  const cx=aiming?w-32-l/2:m,top=card?h-223:aiming?h-190:h*.765;
  box(cx-l/2,top,l,31,'#081014dc');label(msg,cx,top+16,13,warning?freightInk:gold);
  if(p.action?.body)box(cx-l/2,top+30,l*min(1,p.action.age/(p.action.search?p.action.span:gripTime)),3,teal);
- if(p.action?.cuff||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
+ if(p.action?.cuff||p.action?.pickup||p.action?.probe||p.action?.scan||p.action?.pick||p.action?.wedge)box(cx-l/2,top+30,l*p.action.age/p.action.span,3,teal);
  if(p.action?.manual)box(cx-l/2,top+30,l*Math.abs(p.action.door.turn)*2/PI,3,teal);
  if(reload)box(cx-l/2,top+30,l*reloadProgress(),2,gold)
  }
@@ -15467,7 +15551,8 @@ function uiDraw(now){
   [bindLabel('KeyF'),'Tap to repeat your last choice. Hold when prompted.'],
   ['HOLD '+bindLabel('KeyF'),'Point or scroll. Release to use and remember your choice.'],
   ['DOORS',group('ShiftLeft','KeyF')+' together to kick. Hold Interact for options.'],
-  ['GUARDS','Select Search or Drag. Tap Interact again to drop.'],
+  ['GUARDS','Search or restrain for cards. Tap Interact to stop dragging.'],
+  ['CARD READERS','T Terminal / F Freight / S Security. Security opens all readers.'],
   [group('Digit1','Digit2','KeyX','KeyR'),'Primary / Sidearm / Swap / Reload.'],
   [group('KeyI','KeyY','KeyF'),'Hold to inspect weapon and kit / Drop and reload / Recover magazine.'],
   ['KIT WHEEL','Hold Interact away from objects to inspect or change gear.'],
@@ -15479,10 +15564,10 @@ function uiDraw(now){
   [group('Space','KeyZ'),'Cover or turn while moving at edge / Switch shoulder.'],
   [bindLabel('Mouse2')+' IN COVER','Rise or peek just past a corner. Back away to leave.']
  ];
- rows.forEach(([a,b],i)=>{mono(a,0,184+i*22,min(15,495/a.length),gold);txt(b,324,184+i*22,16)});
+ rows.forEach(([a,b],i)=>{mono(a,0,184+i*20,min(15,495/a.length),gold);txt(b,324,184+i*20,16)});
  mono('CYAN RETICLE    /    PROTECT CIVILIANS, HOSTAGES AND GUARDS WHO HAVE SURRENDERED.',0,562,13,'#70dfff');
  mono('CONDUCT    /    RESCUE PEOPLE AND SECURE GUARDS ALIVE. GHOST REQUIRES GOING UNSEEN.',0,585,13,teal);
- option('BACK',607,back)
+ option('BACK',600,back)
  }else{
  let won=state==='won',totalCleared=enemies.filter(cleared).length;
  mono(ops[op][0]+'     /     '+difficulties[difficulty].toUpperCase(),0,117,15,gold);
