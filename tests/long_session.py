@@ -57,13 +57,17 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--require-hardware', action='store_true')
     parser.add_argument('--browser', help='Path to the desktop Chrome or Chromium executable')
+    parser.add_argument('--displays', action='store_true', help='Also check first frames back from the map and CCTV')
     args = parser.parse_args()
     with TemporaryDirectory() as tmp, sync_playwright() as runner:
         path = Path(tmp)/'check.html'
-        export(path, long_session=True)
+        export(path, long_session=True, displays=args.displays)
         browser = runner.chromium.launch(executable_path=args.browser or which('chromium'), headless=False)
         desktop = graphics(browser, browser.new_browser_cdp_session(), args.require_hardware)
         data = check(browser, path)
+        if args.displays:
+            from repeated_views import check as check_displays
+            check_displays(data['displays'])
         # Only the local automation output includes browser driver details.
         data['desktop'] = desktop
         args.output.write_text(json.dumps(data, indent=2)+'\n')

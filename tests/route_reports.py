@@ -7,6 +7,7 @@ from shutil import which
 
 from playwright.sync_api import sync_playwright
 
+from playtest_routes import door_cases
 from replayability import DRIVER, GAME
 from timing import LOG
 
@@ -22,6 +23,13 @@ STRESS = """()=>{
  const {points,opens,checks,interval}=trial.route;
  if(interval!==2||points.length!==1536||opens!==12285||checks.length!==128)throw Error('limits');
  if(points.some(([t],i)=>t!==i*interval)||points[0].join()!==first.join())throw Error('decimation');
+ for(let i=0;i<150;i++){
+  frameLog.last=0;frameLog.end=1;frameLog.view='mission';
+  frameLog.returnFrom=i%2?'map':'CCTV';
+  recordFrame(16)
+ }
+ if(trial.route.returns.length!==128||frameReport().afterMap.samples!==75||
+    frameReport().afterCCTV.samples!==75)throw Error('bounded display returns');
  const form=document.querySelector('#trial form');
  form.querySelector('textarea').value='界'.repeat(900);
  const r=trialReport(form);
@@ -29,7 +37,7 @@ STRESS = """()=>{
  if(JSON.stringify(r.route)!==JSON.stringify(routeReport()))throw Error('mutating snapshot');
  const size=new Blob([JSON.stringify(r)]).size;
  reset();
- if(trial.route.opens||trial.route.points.length!==1||trial.route.actions.length)throw Error('stale path');
+ if(trial.route.returns.length||trial.route.opens||trial.route.points.length!==1||trial.route.actions.length)throw Error('stale path');
  reset('hub');if(trial)throw Error('hub tracking');
  return size
 }"""
@@ -42,7 +50,8 @@ REPORT = """()=>{
 
 def run(folder):
     folder.mkdir(parents=True, exist_ok=True)
-    site = json.loads(LOG.read_text().split('const trials = ')[1].strip().rstrip(';'))[40]['site']
+    base = json.loads(LOG.read_text().split('const trials = ')[1].strip().rstrip(';'))
+    site = base[40]['site']
     with (GAME.parent / 'docs/step65.csv').open() as file:
         previous = {r['run']: r for r in csv.DictReader(file)}
     with sync_playwright() as runner:
@@ -73,6 +82,19 @@ def run(folder):
                 assert set(actions) == set(('AX', 'ABX', 'AX', '')[op]+('+' if plan == 'assignment' else ''))
                 (folder / (name+'.json')).write_text(text)
                 print(name, r['outcome'], r['elapsed'], len(route['points']), actions, flush=True)
+        # Revisit the real door approaches. A stop and a recovery can occur
+        # on adjacent ticks, so compare the door identity and room first.
+        for name, case in door_cases(base):
+            result = page.evaluate(DRIVER, dict(case, recover=True))
+            text = page.evaluate(REPORT)
+            report = json.loads(text)
+            assert report['elapsed'] == float(previous[name]['time']) and report['extracted']
+            assert result['backsteps'] == json.loads(previous[name]['backsteps'])
+            for when, room, door in result['backsteps']:
+                assert any(b['door'] == door and b['room'] == room and b['operator']
+                           and abs(b['start']-when) < .1 for b in report['blocks']), (name, report['blocks'])
+            (folder / (name+'.json')).write_text(text)
+            print(name, report['elapsed'], report['blocks'], flush=True)
         browser.close()
 
 

@@ -483,9 +483,11 @@ Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to th
 
 The optional report includes the operator’s in-game route, map checks, confirmed interactions and door stops. Position samples begin a quarter-second apart and get farther apart on long runs. The first 128 map checks retain a location and duration. The total count and time cover all checks. Reports stay local. Ordinary missions do not record this extra path.
 
-Choose two new files to [compare the paths](docs/step91.md) at the same elapsed time. Jump to a map check, blocked door or completed objective to see where each operator was.
+Choose two new files to [compare the paths](docs/step91.md) at the same elapsed time. Jump to a map check, blocked door or completed objective to see where each operator was. Stops include interrupted manual swings and guard bracing.
 
-Playtest reports separate [mission, tactical map and camera timings](docs/step89.md). First frames back from the map or feeds also count toward the mission view. The night vision, rain and gunfire rows cover mission frames only. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. The comparison shows the first minute of active play separately from later frames and reports the longest gap. Pauses are excluded. [Slow-frame details](docs/step82.md) include up to five intervals of 50 ms or more for each period. The local comparison shows the worst qualifying frame in each period, with time in simulation, scene drawing and the wait between callbacks.
+For two successful extractions on the same plan and kit, choose **Compare return paths** to [start each route when extraction opens](docs/step95.png). The viewer fits both return paths and resets both clocks to zero. Turn it off to review the entire mission. Last Watch has no extraction.
+
+Playtest reports separate [mission, tactical map and camera timings](docs/step89.md). The event list shows where the first frame back occurred and how long it took for up to 128 returns. The timing table counts all returns by source and includes them in the mission view. The night vision, rain and gunfire rows cover mission frames only. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. The comparison shows the first minute of active play separately from later frames and reports the longest gap. Pauses are excluded. [Slow-frame details](docs/step82.md) include up to five intervals of 50 ms or more for each period. The local comparison shows the worst qualifying frame in each period, with time in simulation, scene drawing and the wait between callbacks.
 
 For an [extended session check](docs/step70.md), keep the same window size and leave sound enabled. The report estimates memory for canvas pixels and decoded audio. It counts frames when the browser audio device was running or stopped. A running device can still have audible glitches. Describe those in the notes.
 
@@ -494,6 +496,8 @@ For an [extended session check](docs/step70.md), keep the same window size and l
 The [desktop check](docs/step68.md#reproduce) runs a rain front, night vision and a ten-guard firefight automatically. Open the generated HTML, choose **Run check**, and keep its window focused. **Save results** downloads a local report. The test uses a temporary profile and leaves normal game saves alone.
 
 The [90-second desktop check](docs/step83.md) runs a rainy firefight on the browser’s actual refresh clock. It compares the first minute with the last 30 seconds. Generate the offline file with `python tests/desktop_check.py --long-session Night-Shift-90s.html`. Gunfire plays at reduced volume. Your game saves are left untouched.
+
+For the [combined check](docs/step95.md), use `python tests/desktop_check.py --displays Combat-and-displays.html`. It adds twenty returns from the tactical map and CCTV after combat. Save these results separately from playtest routes.
 
 The [combat and hub check](docs/step71.md#offline-desktop-check) runs three firefights with sound, enters replay and returns to the hub. The report separates setup time from the wait for the first hub frame. The test plays gunfire at reduced volume. Keep the window focused and at the same size for all three runs.
 

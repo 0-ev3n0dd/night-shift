@@ -38,6 +38,26 @@ with sync_playwright() as runner:
         for(let i=0;i<30;i++)update(1/30);
         check(!d.moving&&d.open&&!d.blocked&&!touches(p.x,p.y,d,15),'backstep '+x)
       }
+      deployTest(0);enemies=[];civilians=[];
+      Object.assign(p,{x:1624,y:2002,a:0});
+      update(1/120);
+      const door=near;
+      door.access=null;
+      const hold=()=>{
+        keys.KeyH=true;gripDoor();
+        for(let i=0;i<270;i++){time+=1/120;animateDoors(1/120)}
+        keys.KeyH=false
+      };
+      const guard={x:1610,y:1906,hp:1};
+      enemies=[guard];hold();
+      check(trial.blocks.length===1&&trial.blocks[0].reason==='open'&&!trial.blocks[0].operator,'opening stop');
+      enemies=[];hold();hold();
+      check(door.open&&trial.blocks.length===1,'unobstructed manual swing');
+      enemies=[guard];hold();
+      check(trial.blocks.length===2&&trial.blocks[1].reason==='shut','closing stop');
+      guard.action={bracing:true};guard.stun=0;guard.doorDuty={};door.defender=guard;
+      hold();
+      check(trial.blocks.length===3&&trial.blocks[2].reason==='braced','contested latch');
       for(const [i,id] of [[0,'trace'],[1,'tools'],[1,'timer'],[1,'isolate'],[2,'key'],[2,'mirror'],[2,'jam']]){
         deployTest(i);job.id=id;
         const take=t=>{Object.assign(p,pos(t));keys.KeyF=true;tickOps(2.7);keys.KeyF=false};
@@ -88,7 +108,7 @@ with sync_playwright() as runner:
     with page.expect_download() as result:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
-    assert report['version'] == 90
+    assert report['version'] == 95
     route = report['route']
     assert len(route['rooms']) == 98 and 'open' not in route
     assert route['opens'] == 1 and route['checks'][0][3] == 1
@@ -98,6 +118,9 @@ with sync_playwright() as runner:
     assert len(start['kit']) == 9 and start['access'] == sorted(start['access'])
     assert start['holding'] is not None
     assert report['stalls']['first'][0]['returnFrom'] == 'map'
+    assert report['frameMs']['afterMap'] == report['frameMs']['resume']
+    assert 'afterCCTV' not in report['frameMs']
+    assert len(route['returns']) == 1 and route['returns'][0][3:] == ['map', 50]
     assert report['frameMs']['map'] == dict(samples=1, median=16, p95=16)
     assert report['frameMs']['mission'] == report['frameMs']['resume'] == dict(samples=1, median=50, p95=50)
     assert report['frameMs']['first'] == report['frameMs']['all']
@@ -134,7 +157,7 @@ with sync_playwright() as runner:
       check(row.callbackMs>=row.simulationMs+row.sceneMs-.01&&row.betweenMs>=0,'timers');
       mode('paused');frame(last+7000);mode('live');frame(last+10000);
       check(frameLog.stalls.first.length===1,'pause leaked into stalls');
-      check(!frameReport().resume,'pause counted as map return');
+      check(!frameReport().resume&&!trial.route.returns.length,'pause counted as map return');
       frameLog.elapsed=59990;
       frame(last+123);
       check(frameLog.stalls.first[0].gapMs===123,'first minute boundary');
@@ -156,11 +179,14 @@ with sync_playwright() as runner:
       keys.Tab=true;frame(last+19);
       keys.Tab=false;frame(last+21);
       keys.KeyV=false;frame(last+24);
+      const back=routePoint(time);
       frame(last+78);frame(last+42);
       const totals=frameReport();
       check(totals.CCTV.samples===2&&totals.map.samples===1&&totals.mission.samples===2&&
         totals.resume.samples===1&&totals.resume.median===78&&totals.all.samples===5,'view counts');
       check(frameLog.stalls.first[0].returnFrom==='CCTV','first frame after camera');
+      check(totals.afterCCTV.samples===1&&!totals.afterMap,'wrong display source');
+      check(trial.route.returns.length===1&&trial.route.returns[0].join()===[...back,'CCTV',78].join(),'return event');
       for(let i=0;i<4;i++){
         deployTest(i);
         check(!frameLog.stalls.first.length&&!frameLog.stalls.later.length,'new trial');
@@ -241,6 +267,7 @@ with sync_playwright() as runner:
         return page.locator('#status').inner_text(), page.locator('table').inner_text()
 
     status, table = compare({})
+    assert page.get_by_label('Compare return paths').is_visible()
     assert 'same time as run 1' in status and 'Both returns' in status
     assert 'Rank time target' in table and 'met by' in table and 'Sprinting' in table
     status, table = compare(dict(elapsed=report['elapsed']+10, extractionStart=report['extractionStart']+3,
@@ -249,6 +276,7 @@ with sync_playwright() as runner:
     assert 'missed' in table and 'missed by 0.00' not in table
     for changes in [dict(extracted=False), dict(extractionStart=None), dict(extractionStart=-1)]:
         status, _ = compare(changes)
+        assert not page.get_by_label('Compare return paths').is_visible()
         assert 'return' not in status
         assert page.locator('tr').filter(has_text='Return time').locator('td').last.inner_text() == '—'
     for key, label in [('access', 'door restrictions'), ('cameras', 'camera positions'),
@@ -262,8 +290,10 @@ with sync_playwright() as runner:
             changed[key] = [start[key][0]+1, *start[key][1:]]
         status, _ = compare(dict(start=changed))
         assert label in status and 'Run 2 took' not in status
+        assert not page.get_by_label('Compare return paths').is_visible()
     assert 'plans differ' in compare(dict(entry='Different'))[0]
     assert 'incomplete' in compare(dict(outcome='in progress'))[0]
+    assert not page.get_by_label('Compare return paths').is_visible()
     page.locator('input[type=file]').set_input_files([one])
     assert not page.locator('table').is_visible()
     assert not errors, errors

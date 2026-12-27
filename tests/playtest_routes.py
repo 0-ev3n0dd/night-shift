@@ -43,12 +43,17 @@ def summarize(folder):
             writer.writerow([label, *(row[k] for k in fields), json.dumps(row['backsteps'])])
 
 
+def door_cases(base):
+    cases = [('stall%02d' % i, dict(base[(i-1)*2 + (i == 16)])) for i in [2, 13, 19, 16, 4]]
+    cases[-1][1]['plan'] = 'assignment'
+    return cases
+
+
 if __name__ == '__main__':
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=False)
     base = json.loads(LOG.read_text().split('const trials = ')[1].strip().rstrip(';'))
-    cases = [('stall%02d' % i, dict(base[(i-1)*2 + (i == 16)])) for i in [2, 13, 19, 16, 4]]
-    cases[-1][1]['plan'] = 'assignment'
+    cases = door_cases(base)
     for i in (3, 1, 2, 0):
         for plan in ['direct', 'assignment']:
             # Paper Trail pair 21 offers the sleeve and an armed direct return.

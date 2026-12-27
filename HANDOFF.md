@@ -4,6 +4,10 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [simulation roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Step 95 validation
+
+See [the results and reproduction steps](docs/step95.md). Run `tests/route_reports.py` before `tests/route_viewer.py` with the same output folder. The viewer still accepts version 90 paths. Version 95 adds first frames after tactical displays and labels for manual door interruptions. The optional `--displays` flag on `tests/desktop_check.py` exports a standalone combat and display check. The hardware protocol in `tests/desktop_validation.py` checks the renderer before collecting samples. Keep software diagnostics and scripted routes separate from physical desktop results and player feedback.
+
 ## Original project history
 
 | Milestone | State |

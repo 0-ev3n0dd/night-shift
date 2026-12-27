@@ -38,15 +38,18 @@ CYCLE = """async ()=>{
  }
  // The last interval becomes known only at the next callback.
  frame(now);
- return {samples,frameMs:frameReport(),stalls:frameLog.stalls}
+ return {samples,frameMs:frameReport(),stalls:frameLog.stalls,returns:trial.route.returns}
 }"""
 
 
 def check(data):
     rows = data['samples']
-    for name in ['all', 'mission', 'map', 'CCTV', 'resume']:
+    events = [(r['phase'].split()[0], int(r['gapMs']+.5)) for r in rows if r['phase'].endswith(' return')]
+    assert len(events) == 20 and events == [(view, ms) for _, _, _, view, ms in data['returns']]
+    sources = {'afterMap': 'map return', 'afterCCTV': 'CCTV return'}
+    for name in ['all', 'mission', 'map', 'CCTV', 'resume', *sources]:
         gaps = sorted(min(500, int(row['gapMs']+.5)) for row in rows
-                      if name == 'all' or name == row['view'] or
+                      if name == 'all' or name == row['view'] or sources.get(name) == row['phase'] or
                       (name == 'resume' and row['phase'].endswith(' return')))
         actual = data['frameMs'][name]
         expected = dict(samples=len(gaps), median=gaps[ceil(len(gaps)*.5)-1],

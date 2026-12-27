@@ -3298,7 +3298,15 @@ function recordFrame(now){
   if(frameLog.end!=null){
    frameLog[frameLog.view][bucket]++;
    if(frameLog.view==='mission'){
-    if(frameLog.returnFrom)frameLog.resume[bucket]++;
+    if(frameLog.returnFrom){
+     const source=frameLog.returnFrom;
+     frameLog.resume[bucket]++;
+     (source==='map'?frameLog.afterMap:frameLog.afterCCTV)[bucket]++;
+     // The next update hasn't started yet. Anchor this gap to the
+     // simulation time and position seen on the first frame back.
+     const returns=trial.route.returns;
+     if(returns.length<128)returns.push([...routePoint(time),source,Math.round(gap)])
+    }
     if(frameLog.nightOn)frameLog.night[bucket]++;
     if(frameLog.raining)frameLog.rain[bucket]++;
     if(frameLog.firing)frameLog.gunfire[bucket]++
@@ -3313,7 +3321,7 @@ function recordFrame(now){
  }
  return frameLog
 }
-const timingGroups=['all','night','rain','gunfire','first','later','mission','map','CCTV','resume'];
+const timingGroups=['all','night','rain','gunfire','first','later','mission','map','CCTV','resume','afterMap','afterCCTV'];
 function frameReport(){
  const report={};
  for(const key of timingGroups){
@@ -3355,7 +3363,7 @@ function startTrial(){
   shift:op===0?schedules[layoutPlan.shift].name:null,task:job.id,room:rooms[job.zone][4],field:job.field,
   started:null,completed:null,fieldAt:null,extractionStart:null,pulses:0,tagArmed:null,
   secondsMoving:0,secondsSprinting:0,blocks:[],mapSeconds:0,
-  route:{points:[routePoint(0)],interval:.25,checks:[],opens:0,actions:[]}}
+  route:{points:[routePoint(0)],interval:.25,checks:[],opens:0,actions:[],returns:[]}}
 }
 // Only an opted-in operator's path is exported. Keep the first sample and
 // halve the density on long runs. No live actors or objective positions.
@@ -3392,16 +3400,20 @@ function trialTick(dt,travel){
  if(travel>dt*10)trial.secondsMoving+=dt;
  if(travel>dt*190)trial.secondsSprinting+=dt;
  if(tagAlarm)trial.tagArmed??=time;
- if(!near?.blocked)return;
- const id=doors.indexOf(near),last=trial.blocks.at(-1);
- if(last&&last.door===id&&time-last.end<.35){
-  last.end=time;last.seconds+=dt
+ if(near?.blocked)recordDoorStop(near,dt,!!near.playerBlocks)
+}
+// Automatic swings wait for clearance. A manual swing releases immediately,
+// so record the stop once before the door returns to its last clear angle.
+function recordDoorStop(d,dt,operator,reason){
+ const id=doors.indexOf(d),last=trial.blocks.at(-1);
+ if(!reason&&last&&!last.reason&&last.door===id&&time-last.end<.35){
+  last.end=time;last.seconds+=dt;last.operator||=operator
  }else if(trial.blocks.length<40)trial.blocks.push({door:id,room:rooms[room(p)]?.[4]||'YARD',
-  x:Math.round(p.x),y:Math.round(p.y),start:time,end:time,seconds:dt,operator:!!near.playerBlocks})
+  x:Math.round(p.x),y:Math.round(p.y),start:time,end:time,seconds:dt,operator,reason})
 }
 function trialReport(form){
  const won=state==='won';
- return {...trial,version:90,route:routeReport(),frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
+ return {...trial,version:95,route:routeReport(),frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
   outcome:won?'won':state==='paused'?'in progress':failure||'down',
   rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
@@ -5716,11 +5728,15 @@ function easeDoor(dt){
   if(d.defender)yieldDoor(d.defender,d)
  }else{
   contestDoor(d);
-  if(resistDoor(d)){releaseDoor();return}
+  if(resistDoor(d)){
+   if(trial)recordDoorStop(d,0,false,'braced');
+   releaseDoor();return
+  }
  }
  const angle=a.closing?max(0,Math.abs(old)-step):min(PI/2,Math.abs(old)+step);
  orient(d,d.sign*angle);
  if(doorObstructed(d)){
+  if(trial)recordDoorStop(d,0,touches(p.x,p.y,d,14.99),a.closing?'shut':'open');
   orient(d,old);notice='DOOR BLOCKED';ttl=.8;releaseDoor();return
  }
  if(!a.moved)play('hinge',.085,point(d.cx,d.cy),{wet:.6,rate:.8});

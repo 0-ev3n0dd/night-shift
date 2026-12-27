@@ -30,7 +30,7 @@ def validate(args):
                '--cycles', str(cycles), '--output', path, *browser, *gate)
         reports.append(path)
     live = folder / 'live.json'
-    invoke('long_session.py', '--output', live, *browser, *gate)
+    invoke('long_session.py', '--displays', '--output', live, *browser, *gate)
     invoke('combat_report.py', *reports, '--live', live, '--output', folder / 'paired.csv', *gate)
 
 
