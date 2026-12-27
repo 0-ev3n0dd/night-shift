@@ -12,9 +12,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Phase 11 branch** — `feature/phase11-paper-trail` starts from Step 125. The isometric web build remains the target.
+**Phase 11 branch** — [PR #107](https://github.com/0-ev3n0dd/night-shift/pull/107) · Step 126 on `feature/phase11-paper-trail`. Step 125 remains deployed.
 
-**Resume here** — Step 126, build the Paper Trail operation briefing and give the evidence a stable identity for this deployment.
+**Resume here** — Step 127, carry the stamped case through pickup, guard transport and player equipment. Check interruption and depth.
 
 **Open desktop checks** — Test native launch and save transfer on Windows and macOS, and automatic browser selection on Linux. Only the Linux launcher in server mode has been tested. Desktop playtests are unsigned.
 
@@ -36,7 +36,7 @@ Phases 1–5 retain the original ten simulation systems and their numbering. Pha
 | 8. Game progression | High | Persistent operators, economy and campaign consequences | Steps 111–115 deployed |
 | 9. Content expansion | High | Environments, factions, arsenals and operations | Steps 116–120 deployed |
 | 10. Release preparation | High | Balance, accessibility, saves, performance and distribution | Steps 121–125 deployed, manual testing open |
-| 11. Vertical-slice production | Active | One complete Paper Trail run from briefing to debrief | In development |
+| 11. Vertical-slice production | Active | One complete Paper Trail run from briefing to debrief | Step 126 in review |
 
 Checked items describe implemented behavior. Open items describe remaining work. **Partial** identifies an existing feature that needs further work. Track release status separately in the log.
 
@@ -377,7 +377,7 @@ Keep the original isometric camera. Use a shared articulated character model for
 
 **Paper Trail** is the first complete operation to polish. A player should understand why the manifest matters, recognize the same case when it changes hands, and be able to reconstruct what happened after extraction. Keep the other operations playable. Preserve the original isometric camera, existing controls, operator saves, varied sites and optional rescue.
 
-- [ ] 126. Operation briefing and shipment identity. Connect Vale, the evidence, the shift and the assigned exit to the rolled plan.
+- [x] 126. Operation briefing and shipment identity. Connect Vale, the evidence, the shift and the assigned exit to the rolled plan.
 - [ ] 127. Physical custody. Show the same sealed case on site, in transit, during pickup and on the operator.
 - [ ] 128. Witness rescue. Let Vale provide a useful lead, signal when she needs help and give clear feedback on escort readiness.
 - [ ] 129. Tag pursuit and stealth. Use only audible polls to let individual guards follow a trail. Check power loss, the sleeve, masking and stale information.
@@ -618,5 +618,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | [#106](https://github.com/0-ev3n0dd/night-shift/pull/106) | Step 125 follow-up — save transfer | The extracted Linux launcher from ce65e3c imported a downloaded Operator 03 profile from an independent Chromium origin into Operator 02. The record matched after reload, including the witness lead. Continue native and human validation before a public release. |
 | [#106](https://github.com/0-ev3n0dd/night-shift/pull/106) / `5efda32` | Steps 96–125 deployed to Pages | All five PRs merged in one release. Six preflight suites, packed byte comparisons, GitHub deployment and local Chromium startup passed. Direct public URL verification was blocked by HTTP 403. Desktop distribution remains separate. |
 | `feature/phase11-paper-trail` | Phase 11 planning | Start with the existing Paper Trail loop and keep direct, courier, witness and contract paths viable. Step 126 begins with the briefing. |
+| `feature/phase11-paper-trail` | Step 126 — Operation briefing and shipment identity | The [briefing](docs/step11/briefing.png) now prints the assigned rooms, earliest dispatch, seal and extraction in a freight document. Checked 36 plans and all four shifts with no random or live tracking changes. Order, menu, hostage, story, contract and moving case tests passed. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

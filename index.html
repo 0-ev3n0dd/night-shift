@@ -3401,11 +3401,88 @@ function courierStops(site,holding){
  const options=sitePool.flatMap((xy,z)=>!xy||z===holding||z===room(site)?[]:[point(...xy)]);
  return options.sort((a,b)=>dist(a,site)-dist(b,site)).slice(0,4)
 }
+// The seal is derived from the accepted job. Previewing it must leave
+// the courier's destination and the live random stream untouched.
+function waybill(plan){
+ const serial=10000+(plan.roll*37+plan.holding*97+plan.exit*271)%90000;
+ const shift=schedules[plan.shift];
+ return {seal:'D09-'+serial,serial,from:siteNames(plan),exit:entryNames[plan.exit].toUpperCase(),
+  witness:rooms[plan.holding][4],shift:shift.name.toUpperCase(),earliest:clockText(shift.dispatch)}
+}
+const shiftAdvice=[
+ 'Beat the courier to the case or follow the transfer slip.',
+ 'A courier is due. Check the slip at A if the case has moved.',
+ 'Relief guards are crossing the port. Watch the doorways.',
+ 'A truck is due. A freight gate may close during unloading.'
+];
+function printSeal(id,x,y,w,h,ink){
+ let bits=id,u=0;
+ // Repeat the seal pattern at different sizes on the paper and case.
+ for(let i=0;i<24;i++){
+  const width=1+(bits&1);
+  box(x+u*w/60,y,width*w/60,h,ink);
+  bits=(bits>>>1)^((bits&1)*0xb400);u+=width+1
+ }
+}
+function shippingPaper(x,y,w,bill){
+ const ink='#212f32',faded='#5b6056',red='#a33a26';
+ local(x,y,-.012,()=>{
+  box(-5,7,w+6,167,'#02070caa');
+  box(6,6,w-2,166,'#807869');
+  const paper=c.createLinearGradient(0,0,w,166);
+  paper.addColorStop(0,'#e1d2ae');paper.addColorStop(.53,'#f3e7ca');paper.addColorStop(1,'#d0c5ab');
+  box(0,0,w,166,paper);box(0,0,6,166,'#b79e70');
+  for(let i=0;i<10;i++)oval(13,10+i*16,3,3,'#3b3932');
+  for(let i=0;i<140;i++)box(22+(i*127)%(w-40),5+(i*i*13)%153,i%7+1,.8,'#3a210f18');
+  box(23,13,37,26,ink);label('09',41,26,19,'#f0e1bf');
+  mapText('BONDED FREIGHT',70,22,16,w-218,ink,'left','Arial');
+  label('DUPLICATE MANIFEST',70,37,10,faded,'left');
+  printSeal(bill.serial,w-130,12,110,22,ink);
+  label(bill.seal,w-77,43,11,ink);
+  box(24,53,w-46,2,ink);
+  for(const [i,letter,word,place] of [[0,'A','RECOVER',bill.from],[1,'X','EXTRACT',bill.exit]]){
+   const v=76+i*34;
+   box(25,v-9,19,18,ink);label(letter,34,v,13,'#fff0cb');
+   label(word,53,v,12,faded,'left');
+   mapText(place,123,v,17,w-244,ink,'left','Arial')
+  }
+  box(24,93,w-150,1,'#5a523c62');box(24,128,w-46,1,'#5a523caa');
+  local(w-70,92,-.16,()=>{
+   c.strokeStyle=red;c.lineWidth=2;c.strokeRect(-43,-18,86,36);c.lineWidth=1;c.strokeRect(-39,-14,78,28);
+   label('HOLD',0,1,21,red,'center','Arial');
+   for(let i=0;i<18;i++)box(i*13%74-38,i*7%32-15,4,1,'#f0dfb49b')
+  });
+  mapText('DISPATCH FROM '+bill.earliest+'   /   '+bill.shift,25,147,13,w-52,ink)
+ })
+}
+function paperBrief(end,mono,txt){
+ const b=waybill(layoutPlan),right=519,w=end-right;
+ const name=dispatch?'CONTRACT '+(dispatch.id+1)+'   /   '+dispatch.name:
+  job.story?'THE SALVAGE LIST   /   CHAPTER 01':'DOCK 09   /   FREIGHT TERMINAL';
+ mono(name,1,217,13,teal);
+ txt('Vale found a shipment missing from the port log.',1,259,16,white);
+ txt('Get her copy of the manifest out of Dock 09.',1,286,16,white);
+ mapText(shiftAdvice[layoutPlan.shift],1,326,15,471,gold,'left','Arial');
+ if(dispatch)mapText(dispatchTerms(dispatch),right,178,14,w,gold);
+ else if(activeOperator)mapText(briefCampaign(),right,178,14,w,teal);
+ shippingPaper(right+3,207,w-10,b);
+ box(right,393,w,204,'#08141df5');box(right,393,w,2,jobInk);
+ const x=right+20;
+ mono('OPTIONAL   /   '+rooms[job.zone][4],x,417,13,jobInk);
+ mapText(siteDeadline(job.id),end-18,417,13,w-246,gold,'right','Arial');
+ mapText(job.title,x,446,18,w-40,white,'left','Arial');
+ mapText(job.effect+'  ·  '+(job.kind==='link'?'Stay near the terminal for 6s':job.kind==='plant'?'Leave the marked circle':'Hold '+bindLabel('KeyF')+' at +'),x,470,14,w-40,'#bfd2dd','left','Arial');
+ box(x,488,w-40,1,'#344956');
+ mono('OPTIONAL RESCUE   /   '+b.witness,x,510,13,rescueColor);
+ mapText('Free Vale at H and escort her to X.',x,534,16,w-40,white,'left','Arial');
+ box(x,552,w-40,1,'#344956');
+ mapText('FIELD   /   '+job.condition,x,575,14,w-40,jobInk)
+}
 function scheduleManifest(){
  const site=targets[0],origin={...pos(site),id:site.id};
  const stops=courierStops(site,layoutPlan.holding);
  const schedule=schedules[layoutPlan.shift];
- manifest={site,origin,stops:mix(stops),next:schedule.dispatch+Math.floor(rand()*schedule.spread),
+ manifest={bill:waybill(layoutPlan),site,origin,stops:mix(stops),next:schedule.dispatch+Math.floor(rand()*schedule.spread),
   guard:null,carrying:false,moved:false,fix:null,copy:null,refresh:0};
  manifest.sheet=transferOrder(manifest,true)
 }
@@ -16531,8 +16608,10 @@ function uiDraw(now){
  if(activeOperator){
   mono('BASE PAY   /   '+contractFee()+' CR',end-210,121,15,teal);
   mono(recoveryStatus(),end-280,152,14,career.injury?gold:teal);
-  if(!dispatch)mono(briefCampaign(),520,181,14,op===career.next?teal:gold)
+  if(op&&!dispatch)mono(briefCampaign(),520,181,14,op===career.next?teal:gold)
  }
+ if(op===0)paperBrief(end,mono,txt);
+ else{
  if(dispatch){
   mono('CONTRACT '+(dispatch.id+1)+'   /   '+dispatch.name,1,215,13,teal);
   mapText(dispatchTerms(dispatch),520,181,14,end-520,gold)
@@ -16554,12 +16633,6 @@ function uiDraw(now){
  line(bx+22,367,bx+bw-22,367,'#324656');
  mono('02    /    FIELD',bx+22,392,13,jobInk);
  txt(job.condition,bx+22,420,17);
- if(op===0){
-  mono('H   OPTIONAL RESCUE   /   '+rooms[layoutPlan.holding][4],bx+22,460,13,rescueColor);
-  txt('Free the supervisor and escort them to X.',bx+22,486,15,white);
-  mono(schedules[layoutPlan.shift].name.toUpperCase()+'   /   DISPATCH FROM '+clockText(schedules[layoutPlan.shift].dispatch),bx+22,543,14,gold);
-  txt('Check Dispatch or Security for the current order.',bx+22,570,14,dim)
- }else{
   mono('SECURITY DESK   /   SOUTHWEST',bx+22,490,13,gold);
   txt('Choose Cut to disable CCTV, radio and locks.',bx+22,518,15,teal);
   txt('Hold '+bindLabel('KeyF')+' at the desk to select Feeds.',bx+22,548,14,dim)
