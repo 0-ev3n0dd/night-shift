@@ -1,12 +1,13 @@
 // Headless mission player. No position writes, simulated hits, time skips or NPC overrides.
-async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,firstCharge=0})=>{
-  if(!operation&&!siteChoices[0].some(([id])=>site===id))throw Error('Unknown site');
+async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,firstCharge=0,routeSeed=null})=>{
+  if(routeSeed==null&&!operation&&!siteChoices[0].some(([id])=>site===id))throw Error('Unknown site');
   let random;
   const draw=()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296);
   Math.random=draw;
   // Sample by origin only. Never reject a roster, restriction, exit or outcome.
   let scenario=63000;
-  if(operation)scenario=operation===1&&pairSeed!=null?pairSeed:65000+operation;
+  if(routeSeed!=null)scenario=routeSeed;
+  else if(operation)scenario=operation===1&&pairSeed!=null?pairSeed:65000+operation;
   else do{random=++scenario}while(mix(siteChoices[0])[0][0]!==site);
   seed=random=scenario;
   localStorage.clear();pending.length=lastSites.length=0;
@@ -14,7 +15,7 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
   op=operation;difficulty=1;muted=!present;
   const layout=previewFor(op),origin=point(...(layout.sites[0]||sitePool[11]));
   const nearest=entries.map((_,i)=>i).sort((a,b)=>dist(entryPoint(a),origin)-dist(entryPoint(b),origin))[0];
-  entryIndex=plan==='west'?7:nearest;
+  entryIndex=plan==='west'?7:routeSeed!=null?[7,0,7,0][op]:nearest;
   reset();mode('live');
   const dt=1/hz,zone=o=>rooms[room(o)]?.[4]||'YARD',stamp=()=>+time.toFixed(2);
   const d1=circuits[7].panel;
@@ -37,7 +38,37 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
   if(recover)Object.assign(row,{operation:ops[op][0],task:job.id,room:zone(job),limit:parTime(),
     started:null,completed:null,field:job.field,backsteps:[],fieldAt:null});
   const entering=plan==='late'?110:0;
+  // The branch demonstrations have fixed plans. No time skips,
+  // actor position writes or free credentials.
+  function alternative(){
+    const b=stats.branch;
+    if(op===0){
+      if(!b.paper)return ['order',point(918,461)];
+      if(hostage.task==='captive')return ['rescue',hostage];
+      if(!hostage.escort?.moving)return ['recall',hostage];
+      return ['witness',b.at]
+    }
+    if(op===1){
+      if(!targets[0].synced)return ['stage',targets[0]];
+      if(!targets[1].done)return ['B',targets[1]];
+      if(!earned('tools'))return ['assignment',job];
+      return ['console',security.desk]
+    }
+    if(op===2&&b.forward)return ['home',b.home];
+    if(op===3&&b.used)return;
+    if(!p.badges.has('Security')&&(op===3||!p.badges.has('Terminal'))){
+      const body=enemies.filter(e=>!e.hp&&!e.searched&&
+        (e.badge==='Security'||op===2&&e.badge==='Terminal')).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+      return body?['badge',body]:['security',security.desk]
+    }
+    if(op===3)return job.done?['console',security.desk]:['assignment',job];
+    if(linkTime>=5)return ['dispatch',point(918,461)]
+  }
   function goal(){
+    if(plan==='branch'&&!exitZone){
+      const route=alternative();
+      if(route)return route
+    }
     if(plan==='assignment'&&!job.done&&(!job.started||job.kind==='link'))return ['assignment',job];
     if(plan==='power'&&row.cut===null)return ['D1',d1];
     if(op===3){
@@ -146,6 +177,15 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
     const [name,g]=goal();
     if(leg!==name){
       leg=name;path=[];target=null;progress=time;anchor=pos(p);best=Infinity;log(leg)
+    }
+    if(plan==='branch'){
+      if(leg==='order'&&canReadOrder()){readOrder();return}
+      if(leg==='badge'&&nearbyBody()===g){handleBody();releaseBody();return}
+      if(leg==='stage'&&nearTask()===g){keys.KeyF=true;return}
+      if(['witness','console','dispatch'].includes(leg)&&nearTask()===stats.branch){
+        keys.KeyF=true;return
+      }
+      if((leg==='home'||leg==='witness')&&dist(p,g)<30)return
     }
     if(leg==='link'&&dist(p,g)<160&&room(p)===room(g))return;
     if(op&&nearTask()===g&&g!==job){keys.KeyF=true;return}

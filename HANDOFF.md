@@ -4,6 +4,14 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 11 · Mission branches
+
+[Steps 141–145](docs/step145/README.md) are in [PR #109](https://github.com/0-ev3n0dd/night-shift/pull/109) on top of the Short Fuse review branch. Keep both separate from the deployed Paper Trail build until release. If #108 is squashed, rebase only the commits after `66af331` before targeting main.
+
+Keep `stats.branch` local to a deployment. The advisory plan never commits a choice. Check location, power, inventory and physical presence on every interaction tick. The original route must still be available after an interrupted hold, a missing witness, a damaged console or a refused broadcast. Use one fuse and one upload clock. Check guard eligibility again on radio receipt.
+
+The optional local report adds a short approach label and at most 24 decision events. Preserve historical inputs. Run the [branch checks](docs/step145/README.md#verification) and compare both orders before changing the deadline or rank criteria.
+
 ## Phase 11 · Short Fuse
 
 [Steps 134–140](docs/step140/README.md) are on [PR #108](https://github.com/0-ev3n0dd/night-shift/pull/108). Paper Trail shipped on [Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52117502181). The Short Fuse candidate still needs a human comparison and separate release.
@@ -127,10 +135,10 @@ A briefing leads to entry selection and deployment. Pause supports resume, repla
 
 | Operation | Objective and completion | S-rank time limit |
 | --- | --- | --- |
-| 01 Paper Trail | Hold F to take the case before or after its transfer. Hold F again at the marked exit, chosen from the three entrances farthest from the starting room. | Under the briefing time, plus 60 s for a successful rescue |
-| 02 Short Fuse | Disarm one of 13 pairs in either order. The first starts 90 seconds, or 120 with the override. Finish the second before expiry and extract at your entry. | Under the briefing target |
-| 03 Open Channel | Hold the relay in its room within 205 units for 25 seconds, or 17 with a recovered key. Leaving pauses progress. An intact radio log suppresses the initial alert. Extract after completion. | Under the briefing target |
-| 04 Last Watch | Clear 40 guards by defeat or surrender. The final two active threats appear on the tactical map. Completion waits for falls and raised hands. No extraction required. | Under 20:00 |
+| 01 Paper Trail | Take the case before or after transfer, or file the Dispatch order with Vale at X. Hold F at the marked exit, chosen from the three entrances farthest from the starting room. | Under the briefing time, plus 60 s for a successful rescue |
+| 02 Short Fuse | Disarm one of 13 pairs in either order. The first starts 90 seconds, or 120 with the override. Finish the second locally or remotely before expiry and extract at your entry. | Under the briefing target |
+| 03 Open Channel | Hold the relay in its room within 205 units for 25 seconds, or 17 with a recovered key. Leaving pauses progress unless a powered Dispatch desk is forwarding the packet. An intact radio log suppresses the initial alert. Extract after completion. | Under the briefing target |
+| 04 Last Watch | Clear 40 guards by defeat or surrender, including guards who accept a stand-down. The final two active threats appear on the tactical map. Completion waits for falls and raised hands. No extraction required. | Under 20:00 |
 
 A win starts at B. Meeting the 60 HP threshold or beating the time limit earns A. S requires both plus either optional objective, a rescued supervisor or a Ghost clear. Ghost records a winning run without visual detection. Best rank, fastest time and a Ghost clear are tracked separately per operation and difficulty. Recruit, Operator and Veteran change incoming damage (12, 20, 32) and initial reaction delay. Health starts at 100.
 

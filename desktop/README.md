@@ -23,6 +23,10 @@ python tests/desktop_package.py ../playtest/Night-Shift-Linux-x64.zip
 
 The last command needs Linux x64, Chromium and Python Playwright. Use `--target Windows-x64`, `--target Linux-x64`, `--target macOS-Apple-Silicon` or `--target macOS-Intel` on the build command for a subset. Use `--go /path/to/go` if the compiler is outside PATH. Each run also writes the standalone HTML and a SHA-256 list for that set of targets. The script makes local files only.
 
+## Mission branches browser kit
+
+Run `python desktop/branch_playtest.py ../Night-Shift-Branches` from the project root to build the browser archive and interactive route comparison for [Steps 141–145](../docs/step145/README.md). Extract the archive before opening `index.html`. Open `Mission-Routes.html` to compare the eight selected reports.
+
 ## Phase 11 playtest
 
 The current build writes `Night-Shift-Short-Fuse.html` and the requested archives. From **Mission Select**, choose **Short Fuse**. See the [acceptance notes](../docs/step140/README.md) for the tested build and outstanding platform checks.
