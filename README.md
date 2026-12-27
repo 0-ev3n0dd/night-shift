@@ -453,7 +453,9 @@ To push through a door, crack it with **H**, release, then walk into the panel f
 
 A nearby guard who notices the door moving can step in and brace it. When **BRACED DOOR** appears, hold **F** to kick, stun the guard or back away and wait for them to release. A passing patrol may step clear instead. Seeing the door move alone gives guards no confirmed sighting of you.
 
-Hold **H** near an unlocked door to move it slowly. Release at the angle you want. Hold H again to reverse, or tap F to finish opening a partially open door. Use Q or E to check the gap. A narrow opening can let a shot through before you can fit through it. Guards can see through the same gap and hear more as it widens.
+Near an unlocked door, choose **Ease open** or **Ease shut** on the interaction wheel. Tap **F** to stop. You can also hold **H** and release to stop. Ease again to reverse direction, or choose **Open** to finish opening a partial door.
+
+While opening or closing, hold **right mouse** to focus and use **Q** or **E** to lean. The laser shows when the muzzle clears the door. Firing releases the handle and leaves the door at its current angle. A narrow opening can let a shot through before you can fit through it. Guards can see through the same gap and hear more as it widens.
 
 Patrols can turn back to close a door once the last guard is through. Guards and Security share a limit of two powered locks on interior doors.
 
@@ -471,11 +473,17 @@ Hold Tab to check the map. Pick a yellow lock, breach it with Shift + F or detou
 
 Review a mission from the debrief before returning to the hub or deploying again. Press **Space** to pause, use **← / →** to jump five seconds and **↑ / ↓** to change playback speed. Click the timeline to seek. **Esc** returns to the debrief.
 
+Press **Tab** in replay for the [route and field log](docs/step92.md). Click the path or a log entry to pause at that moment. Scroll on the map to zoom, drag to pan and use **Page Up / Page Down** to step between events. Press **Tab** again to inspect the [same moment and area in the detailed replay](docs/step94.md). Both views share zoom and pan.
+
 The recorder holds up to 7,200 samples. On long missions it drops the oldest 240 at a time, so the timeline may begin after 00:00. The hub clears mission history and debris. Your saved kit and records stay available.
 
 ## Optional playtest
 
 Open [playtest.html](playtest.html) next to the game, or add `?playtest=1` to the game URL. Pause for a report or finish the mission and choose **Playtest**. Download the JSON before leaving, then use **Repeat plan** to try the other route. The launcher compares two files locally, including sprint duration, the rank time target and the return trip. It flags differences in starting equipment, cameras, hostage location and door restrictions. Older reports still open with a warning about missing data. See [matching runs and hardware validation](docs/step85-followup.md). [Session guide and automated results](docs/step65.md).
+
+The optional report includes the operator’s in-game route, map checks, confirmed interactions and door stops. Position samples begin a quarter-second apart and get farther apart on long runs. The first 128 map checks retain a location and duration. The total count and time cover all checks. Reports stay local. Ordinary missions do not record this extra path.
+
+Choose two new files to [compare the paths](docs/step91.md) at the same elapsed time. Jump to a map check, blocked door or completed objective to see where each operator was.
 
 Playtest reports separate [mission, tactical map and camera timings](docs/step89.md). First frames back from the map or feeds also count toward the mission view. The night vision, rain and gunfire rows cover mission frames only. Lower values mean shorter waits between frames. Timing stays local and adds no gameplay overlay. The comparison shows the first minute of active play separately from later frames and reports the longest gap. Pauses are excluded. [Slow-frame details](docs/step82.md) include up to five intervals of 50 ms or more for each period. The local comparison shows the worst qualifying frame in each period, with time in simulation, scene drawing and the wait between callbacks.
 

@@ -57,7 +57,7 @@ with sync_playwright() as runner:
       atlas={u:1,v:1,scale:4};keys.Tab=true;
       mapBearings([{x:600,y:600,id:'A'}]);label=save;
       check(badges.includes('A')&&badges.includes('●'),'bearings');
-      frame(last);trialTick(1,0);
+      frame(last);time+=1;trialTick(1,0);
       recordFrame(last+16);
       const storm=squall,location=pos(p);
       Object.assign(p,{x:1830,y:2560});goggles=true;
@@ -88,7 +88,11 @@ with sync_playwright() as runner:
     with page.expect_download() as result:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
-    assert report['version'] == 89
+    assert report['version'] == 90
+    route = report['route']
+    assert len(route['rooms']) == 98 and 'open' not in route
+    assert route['opens'] == 1 and route['checks'][0][3] == 1
+    assert route['actions'][-1][3] == '+' and route['points'][-1][0] == report['elapsed']
     start = report['start']
     assert len(start['access']) == 7 and len(start['cameras']) == 5 and min(start['cameras']) >= 0
     assert len(start['kit']) == 9 and start['access'] == sorted(start['access'])
@@ -183,37 +187,42 @@ with sync_playwright() as runner:
     def file(name):
         return dict(name=name, mimeType='application/json', buffer=json.dumps(report).encode())
     one = file('one.json')
+    report['version'] = 89
+    del report['route']
+    page.locator('input[type=file]').set_input_files([one, file('v89.json')])
+    page.locator('table').wait_for()
+    assert 'Map checks' in page.locator('table').inner_text()
     report['version'] = 85
     for k in ['mission', 'resume', 'map']:
         del report['frameMs'][k]
-    page.locator('input').set_input_files([one, file('v85.json')])
+    page.locator('input[type=file]').set_input_files([one, file('v85.json')])
     page.locator('table').wait_for()
     assert 'Older reports' not in page.locator('#status').inner_text()
     assert 'First frame back' in page.locator('table').inner_text()
     assert 'back from map' in page.locator('table').inner_text()
     report['version'] = 82
     del report['start']
-    page.locator('input').set_input_files([one, file('v82.json')])
+    page.locator('input[type=file]').set_input_files([one, file('v82.json')])
     page.locator('table').wait_for()
     assert 'Older reports' in page.locator('#status').inner_text()
     report['version'] = 70
     del report['stalls']
     legacy = file('legacy.json')
-    page.locator('input').set_input_files([dict(name='slow.json', mimeType='application/json',
+    page.locator('input[type=file]').set_input_files([dict(name='slow.json', mimeType='application/json',
                                                buffer=json.dumps(slow).encode()), legacy])
     page.locator('table').wait_for()
     assert '624 ms at' in page.locator('table').inner_text()
     assert 'Between callbacks' in page.locator('table').inner_text()
     del report['resources']
     report['version'] = 67
-    page.locator('input').set_input_files([one, file('old.json')])
+    page.locator('input[type=file]').set_input_files([one, file('old.json')])
     page.locator('table').wait_for()
     assert 'Canvas pixels' in page.locator('table').inner_text()
     report['version'] = 65
     del report['frameMs']
     report['feedback']['notes'] = '<img src=x>'
     report['elapsed'] += 8
-    page.locator('input').set_input_files([one, file('two.json')])
+    page.locator('input[type=file]').set_input_files([one, file('two.json')])
     page.locator('table').wait_for()
     assert '16 / 50 ms · 2 frames' in page.locator('table').inner_text()
     assert '8.00 seconds longer' in page.locator('#status').inner_text()
@@ -222,7 +231,11 @@ with sync_playwright() as runner:
     def compare(changes):
         # Compare the downloaded report against a controlled variation.
         other = dict(report, **changes)
-        page.locator('input').set_input_files([one, dict(name='other.json', mimeType='application/json',
+        if 'elapsed' in changes:
+            route = report['route']
+            endpoint = [other['elapsed'], *route['points'][-1][1:]]
+            other['route'] = dict(route, points=route['points']+[endpoint])
+        page.locator('input[type=file]').set_input_files([one, dict(name='other.json', mimeType='application/json',
                                                         buffer=json.dumps(other).encode())])
         page.locator('table').wait_for()
         return page.locator('#status').inner_text(), page.locator('table').inner_text()
@@ -251,7 +264,7 @@ with sync_playwright() as runner:
         assert label in status and 'Run 2 took' not in status
     assert 'plans differ' in compare(dict(entry='Different'))[0]
     assert 'incomplete' in compare(dict(outcome='in progress'))[0]
-    page.locator('input').set_input_files([one])
+    page.locator('input[type=file]').set_input_files([one])
     assert not page.locator('table').is_visible()
     assert not errors, errors
     browser.close()

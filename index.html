@@ -39,7 +39,7 @@ body:not(.ready) main{display:none}
   <label>Where did you get stuck or feel rushed?
    <textarea name="notes" maxlength="900" rows="3" placeholder="Room, door, objective or sound cue…"></textarea>
   </label>
-  <small>The report contains mission stats, blocked doors and your answers. It stays on this device. Download before leaving to keep a copy.</small>
+  <small>The report contains your in-game route, map checks, blocked doors, mission stats and answers. It stays on this device. Download before leaving to keep a copy.</small>
   <div class="actions"><button type="button" id="saveTrial">Download JSON</button><button type="button" id="samePlan">Repeat plan</button><button>Back</button></div>
  </form>
 </dialog>
@@ -2003,7 +2003,7 @@ function capture(force=false){
  const diversion=job&&{...pos(job.gate),active:job.active};
  const parcel=manifest&&!manifest.site.done&&{...pos(manifest.site),moving:manifest.carrying};
  const goal=objective();
- track.push({time,parcel,alarm,diversion,vehicle,smoke,posts,checks,rotation,inspection,shift,
+ track.push({time,flags:replayFlags(),parcel,alarm,diversion,vehicle,smoke,posts,checks,rotation,inspection,shift,
   event:intel.event,links,received:intel.received,dropped:intel.dropped,workers,agents,
   shots:stats.fired,doors:replayDoors(prev?.doors),goal:prev?.goal===goal?prev.goal:goal});
  if(track.length>7200)track.splice(0,240)
@@ -2044,17 +2044,210 @@ function replayIndexAt(t){
  }
  return lo
 }
+// A route is derived only when requested, from the retained replay. One
+// status word per sample also works after the oldest samples roll off.
+function replayFlags(){
+ return (keys.Tab?1:0)|(near?.blocked?2:0)|(job?.done?4:0)|(targets[0]?.done?8:0)|
+  (targets[1]?.done?16:0)|(exitZone?32:0)|(detected?64:0)|(extracted?128:0)
+}
+let routeReview=null,replayDrag=null;
+function openRouteReview(){
+ const events=[],path=new Path2D();
+ let lastStop=-Infinity,lastHit=-Infinity;
+ for(const [i,row] of track.entries()){
+  const [x,y,,hp]=row.agents[0],t=row.time;
+  const add=(title,color)=>events.push({x,y,t,title,color,room:rooms[sector(x,y)]?.[4]||'YARD'});
+  if(!i){
+   path.moveTo(x,y);
+   add(t<.01?'Insertion':'Recording starts',teal);
+   continue
+  }
+  path.lineTo(x,y);
+  const prev=track[i-1],changed=row.flags&~prev.flags;
+  if(changed&1)add('Map check','#9cc0d9');
+  if(changed&2&&t-lastStop>.75){add('Door blocked',gold);lastStop=t}
+  if(changed&64)add('Detected','#ff936b');
+  if(row.shots&&!prev.shots)add('First shot',gold);
+  if(hp<prev.agents[0][3]&&t-lastHit>2){add('Hit  /  '+max(0,Math.ceil(hp))+' HP','#ff8066');lastHit=t}
+  if(changed&4)add('Site complete',jobInk);
+  if(changed&8)add(['Case recovered','Charge A disarmed','Relay connected'][op],gold);
+  if(changed&16)add('Charge B disarmed',gold);
+  if(changed&32&&op===2)add('Extraction open',teal);
+  if(i===track.length-1)add(row.flags&128?'Extracted':returnTo==='won'?'Site secured':failure||'Operator down',
+   returnTo==='won'?teal:'#ff8066')
+ }
+ routeReview={events,path,offset:null}
+}
+function reviewLayout(){
+ if(!routeReview){
+  const z=min((W-60)/MW,(H-160)/MH);
+  return {z,x:(W-MW*z)/2,y:(H-160-MH*z)/2+70,w:MW*z,h:MH*z}
+ }
+ const pad=min(32,W*.035),panel=W>=840?min(295,W*.24):0,gap=panel?22:0;
+ const width=W-2*pad-panel-gap,top=72,bottom=H-116;
+ const z=min(width/MW,(bottom-top)/MH);
+ const x=pad+(width-MW*z)/2,y=top+(bottom-top-MH*z)/2;
+ const row=max(42,min(62,(bottom-top-30)/7));
+ return {x,y,z,w:MW*z,h:MH*z,pad,panel,left:W-pad-panel,top,bottom,row,rows:max(1,Math.floor((bottom-top-30)/row))}
+}
+function routeEventIndex(){
+ return routeReview.events.findLastIndex(e=>e.t<=replayAt)
+}
+function routeOffset(l){
+ return max(0,min(routeReview.events.length-l.rows,routeReview.offset??routeEventIndex()-Math.floor(l.rows/2)))
+}
+function seekRoute(t){
+ replayAt=t;freezeReplay=true;routeReview.offset=null;centerRoute()
+}
+function centerRoute(){
+ if(!atlas)return;
+ const [x,y]=track[replayIndexAt(replayAt)].agents[0];
+ const center=q=>max(0,min(1,(q*atlas.scale-.5)/(atlas.scale-1)));
+ atlas.u=center(x/MW);atlas.v=center(y/MH)
+}
+function replayPress(e){
+ const l=reviewLayout(),x=e.clientX,y=e.clientY;
+ if(l.panel&&x>=l.left&&x<=l.left+l.panel){
+  const index=Math.floor((y-l.top-30)/l.row);
+  const mark=routeReview.events[routeOffset(l)+index];
+  if(index>=0&&index<l.rows&&mark)seekRoute(mark.t)
+ }else if(x>=l.x&&x<=l.x+l.w&&y>=l.y&&y<=l.y+l.h)replayDrag={x,y,moved:false}
+}
+function replayRelease(){
+ const drag=replayDrag;replayDrag=null;
+ if(!drag||drag.moved)return;
+ if(!routeReview){replayKey('Space');return}
+ const {x,y,z}=mapView(reviewLayout());
+ let closest=14,at=null;
+ for(const row of track){
+  const [u,v]=row.agents[0],d=hypot(x+u*z-drag.x,y+v*z-drag.y);
+  if(d<closest||at!==null&&d===closest&&Math.abs(row.time-replayAt)<Math.abs(at-replayAt)){
+   closest=d;at=row.time
+  }
+ }
+ if(at!==null){replayAt=at;freezeReplay=true;routeReview.offset=null}
+}
+function replayRoomNames(l,x,y,z,frame=null){
+ for(const [a,b,A,B,name] of rooms){
+  if(A-a<240)continue;
+  const size=min(13,(A-a)*z/(name.length*.68+1),(B-b)*z*.28);
+  const w=size*(name.length*.33+.25),u=(a+A)/2;
+  if(size<9||x+u*z-w<l.x||x+u*z+w>l.x+l.w)continue;
+  const inset=size*1.55/z;
+  for(const v of [b+inset,B-inset]){
+   if(y+v*z-size<l.y||y+v*z+size>l.y+l.h)continue;
+   // Leave room for actor markers and direction lines near a wall.
+   if(frame){
+    const close=xy=>Math.abs(xy[0]-u)<w/z+55&&Math.abs(xy[1]-v)<size/z+55;
+    if(frame.agents.some(close)||frame.workers.some(close))continue
+   }
+   label(name,u,v,size/z,'#c7dfeb');break
+  }
+ }
+}
+function replayRouteFrame(i,a,b,f,start,end){
+ const l=reviewLayout(),{x,y,z}=mapView(l);
+ const {pad,top,bottom,panel,left,row,rows}=l;
+ const [u,v]=a.agents[0],[U,V]=b.agents[0],px=u+(U-u)*f,py=v+(V-v)*f;
+ const zone=sector(px,py),roomName=rooms[zone]?.[4]||'YARD',building=facilityNames[facilityAt(px,py)];
+ const caption=building&&building!==roomName?building+'  /  '+roomName:roomName;
+ const index=routeEventIndex(),mark=routeReview.events[index];
+ box(0,0,W,H,'#07121c');
+ mapText('ROUTE   /   '+ops[op][0],pad,31,16,W*.41,gold);
+ mapText(caption,W-pad,31,15,W*.48,white,'right');
+ box(pad,56,W-pad*2,1,'#2b4757');
+ c.save();c.beginPath();c.rect(l.x,l.y,l.w,l.h);c.clip();
+ c.translate(x,y);c.scale(z,z);
+ box(0,0,MW,MH,'#0e2230');
+ for(let j=0;j<MW;j+=400)box(j,0,1/z,MH,'#b3d8ff10');
+ for(let j=0;j<MH;j+=400)box(0,j,MW,1/z,'#b3d8ff10');
+ for(const [j,[x,y,X,Y]] of rooms.entries()){
+  box(x,y,X-x,Y-y,j===zone?'#275455':'#223b4b')
+ }
+ for(const r of props)if(r.type==='wall')box(r.x,r.y,r.w,r.h,'#839ead');
+ for(const [j,d] of doors.entries())if(a.doors[j]!=null){
+  local(d.hx,d.hy,a.doors[j],()=>box(0,-7,90,14,'#f3bf72'))
+ }
+ if(z>.14)replayRoomNames(l,x,y,z);
+ c.lineJoin=c.lineCap='round';
+ c.strokeStyle='#04141d';c.lineWidth=6/z;c.stroke(routeReview.path);
+ c.strokeStyle='#6e8e9e';c.lineWidth=2/z;c.stroke(routeReview.path);
+ c.beginPath();
+ for(let j=0;j<=i;j++){
+  const [sx,sy]=track[j].agents[0];c.lineTo(sx,sy)
+ }
+ c.lineTo(px,py);c.strokeStyle=teal;c.lineWidth=3/z;c.stroke();
+ for(const event of routeReview.events){
+  oval(event.x,event.y,5/z,5/z,'#06121d');
+  oval(event.x,event.y,3/z,3/z,event.color)
+ }
+ oval(px,py,11/z,11/z,'#07161e');
+ oval(px,py,8/z,8/z,teal);oval(px,py,4/z,4/z,'#07161e');
+ c.restore();
+ if(panel){
+  label('FIELD LOG',left,top+9,13,white,'left');
+  label('PGUP / PGDN',left+panel,top+9,11,'#9cb4c4','right');
+  const offset=routeOffset(l);
+  const count=routeReview.events.length;
+  if(count>rows){
+   box(left+panel-3,top+30,3,row*rows,'#385063');
+   box(left+panel-3,top+30+row*rows*offset/count,3,row*rows*rows/count,teal)
+  }
+  for(let j=0;j<rows;j++){
+   const event=routeReview.events[j+offset];if(!event)break;
+   const y=top+30+row*j,active=event.t===mark.t;
+   box(left,y,panel-(count>rows?7:0),row-3,active?'#1b4146':'#112430');
+   box(left,y,3,row-3,event.color);
+   mapText(clockText(event.t),left+13,y+row*.31,12,48,event.color);
+   mapText(event.title,left+69,y+row*.31,14,panel-80,white,'left','Arial');
+   mapText(event.room,left+69,y+row*.69,11,panel-80,'#b0ccd7')
+  }
+ }
+ const width=W-pad*2;
+ const clock=clockText(replayAt)+' / '+clockText(end);
+ const status=panel?(freezeReplay?'PAUSED':'PLAYING')+'  ·  '+a.agents[0][3]+' HP':clockText(mark.t)+' '+mark.title;
+ mapText(clock+'    '+status,pad,H-84,13,width*.45,panel?teal:mark.color);
+ mapText(atlas?'DRAG TO PAN    /    CLICK ROUTE TO SEEK':'SCROLL TO ZOOM    /    CLICK ROUTE TO SEEK',W-pad,H-84,12,width*.52,'#b0ccd7','right');
+ replayControls(start,end)
+}
+function replayControls(start,end){
+ const fill=(replayAt-start)/max(.001,end-start);
+ box(32,H-57,W-64,4,'#203340');box(32,H-57,(W-64)*fill,4,gold);
+ if(routeReview){
+  for(const e of routeReview.events)box(32+(W-64)*(e.t-start)/max(.001,end-start)-1,H-61,2,12,e.color);
+  oval(32+(W-64)*fill,H-55,6,6,white)
+ }
+ const hint='SPACE  '+(freezeReplay?'PLAY':'PAUSE')+'     ← →  SEEK     ↑ ↓  SPEED  '+replaySpeed+'×     TAB  '+(routeReview?'REPLAY':'ROUTE')+'     ESC  RETURN';
+ mapText(hint,W/2,H-26,min(14,max(11,W/62)),W-48,white,'center')
+}
 function replayFrame(dt){
  let start=track[0].time,end=track.at(-1).time;
  if(!freezeReplay)replayAt=min(end,replayAt+dt*replaySpeed);
  if(replayAt>=end)freezeReplay=true;
  const i=replayIndexAt(replayAt),a=track[i],b=track[i+1]||a;
  let f=(replayAt-a.time)/max(.001,b.time-a.time);
- let z=min((W-60)/MW,(H-160)/MH),x=(W-MW*z)/2,y=(H-160-MH*z)/2+70;
+ const l=reviewLayout();
+ if(atlas&&!freezeReplay&&!replayDrag){
+  const v=mapView(l);
+  const x=v.x+v.z*a.agents[0][0],y=v.y+v.z*a.agents[0][1];
+  if(x<l.x||x>l.x+l.w||y<l.y||y>l.y+l.h)centerRoute()
+ }
+ if(routeReview)return replayRouteFrame(i,a,b,f,start,end);
+ const {x,y,z}=mapView(l);
  box(0,0,W,H,'#07131c');
- label('AFTER ACTION   /   '+ops[op][0],32,32,16,gold,'left');label(a.goal,W-32,32,14,white,'right');
- c.save();c.translate(x,y);c.scale(z,z);
- replayGround(x,y,z);box(0,0,MW,MH,'#031321a6');rainMap(replayAt);
+ mapText('AFTER ACTION   /   '+ops[op][0],32,32,16,(W-80)*.46,gold);
+ mapText(a.goal,W-32,32,14,(W-80)*.52,white,'right');
+ c.save();
+ if(atlas){c.beginPath();c.rect(l.x,l.y,l.w,l.h);c.clip()}
+ c.translate(x,y);c.scale(z,z);
+ // A zoomed replay needs the source floor at the selected detail level.
+ // Read only the visible crop and keep the fit-view cache independent.
+ if(atlas){
+  const left=(l.x-x)/z,top=(l.y-y)/z,w=l.w/z,h=l.h/z;
+  if(groundJob)prepareGround();
+  c.drawImage(map,left,top,w,h,left,top,w,h)
+ }else replayGround(x,y,z);
+ box(0,0,MW,MH,'#031321a6');rainMap(replayAt);
  if(a.vehicle){
   const t=a.vehicle,next=b.vehicle;
   truckMap({x:t.x,y:next?.trip===t.trip?t.y+(next.y-t.y)*f:t.y})
@@ -2074,7 +2267,8 @@ function replayFrame(dt){
   for(const [x,y] of a.alarm.doors)oval(x,y,48,48,color)
  }
  for(let [j,d] of doors.entries())if(a.doors[j]!==null)local(d.hx,d.hy,a.doors[j],()=>box(0,-8,90,16,gold));
- for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
+ if(atlas)replayRoomNames(l,x,y,z,a);
+ else for(let [x,y,X,Y,title] of rooms)if(X-x>200)label(title,(x+X)/2,(y+Y)/2,39,'#bbd7e882');
  c.beginPath();
  for(let j=max(0,i-70);j<=i;j++){
   const xy=track[j].agents[0];c.lineTo(xy[0],xy[1])
@@ -2152,20 +2346,46 @@ function replayFrame(dt){
   c.strokeStyle=gold;c.lineWidth=5;c.stroke()
  }
  c.restore();
+ if(atlas)box(0,H-113,W,52,'#07131cf0');
  if(W>650){
   label('DIRECT',40,H-100,12,gold,'left');label('REPEATER',107,H-100,12,teal,'left')
  }
  label('RADIO   '+a.received+' RECEIVED   /   '+a.dropped+' MISSED',W/2,H-100,min(12,W/31),teal);
- if(event&&W>700)label(event.text,W/2,H-75,14,gold);
+ if(W>700){
+  const note=event?event.text:atlas?'DRAG TO PAN   /   '+atlas.scale.toFixed(1)+'×':'SCROLL TO ZOOM';
+  mapText(note,W/2,H-75,event?14:12,W-455,event?gold:'#adbfcb','center')
+ }
  label('HP  '+a.agents[0][3]+'     /     SHOTS  '+a.shots,32,H-75,13,teal,'left');
  label(clockText(replayAt)+'   /   '+clockText(end),W-32,H-75,14,white,'right');
- box(32,H-57,W-64,4,'#203340');box(32,H-57,(W-64)*(replayAt-start)/max(end-start,.001),4,gold);
- label('SPACE  '+(freezeReplay?'PLAY':'PAUSE')+'     ← →  SEEK     ↑ ↓  SPEED  '+replaySpeed+'×     ESC  RETURN',W/2,H-26,min(14,W/52),white)
+ replayControls(start,end)
 }
 function replayKey(k){
- if(k==='Escape'||k==='Backspace'){discardReplayFloor();state=returnTo;document.body.className=state;selection=0;buttons=[]}
- if(k==='Space'){if(replayAt>=track.at(-1).time)replayAt=track[0].time;freezeReplay=!freezeReplay}
- if(k==='ArrowLeft'||k==='ArrowRight')replayAt=max(track[0].time,min(track.at(-1).time,replayAt+(k==='ArrowLeft'?-5:5)));
+ if(k==='Tab'){
+  replayDrag=null;
+  if(routeReview)routeReview=null;
+  else openRouteReview();
+  return
+ }
+ if(routeReview&&(k==='PageUp'||k==='PageDown')){
+  const list=routeReview.events;
+  const idx=k==='PageUp'?list.findLastIndex(e=>e.t<replayAt):list.findIndex(e=>e.t>replayAt);
+  if(idx>=0)seekRoute(list[idx].t);
+  return
+ }
+ if(routeReview&&(k==='ArrowLeft'||k==='ArrowRight'||k==='Space'))routeReview.offset=null;
+ if(k==='Escape'||k==='Backspace'){
+  replayDrag=routeReview=atlas=null;discardReplayFloor();
+  state=returnTo;document.body.className=state;selection=0;buttons=[]
+ }
+ if(k==='Space'){
+  if(replayAt>=track.at(-1).time)replayAt=track[0].time;
+  freezeReplay=!freezeReplay;
+  if(!freezeReplay)centerRoute()
+ }
+ if(k==='ArrowLeft'||k==='ArrowRight'){
+  replayAt=max(track[0].time,min(track.at(-1).time,replayAt+(k==='ArrowLeft'?-5:5)));
+  centerRoute()
+ }
  if(k==='ArrowUp'||k==='ArrowDown')replaySpeed=min(8,max(.5,replaySpeed*(k==='ArrowUp'?2:.5)))
 }
 let music=true,nextBeat=0,beat=0;
@@ -2358,7 +2578,8 @@ function jobStatus(){
  return (inLinkRange()?'Copying':'Paused  /  Return to terminal')+'  '+Math.floor(job.progress/6*100)+'%'
 }
 function completeJob(){
- job.done=true;if(trial)trial.completed=time;
+ job.done=true;
+ if(trial){trial.completed=time;trial.route.actions.push([...routePoint(time),'+'])}
  if(earned('sleeve'))tagAlarm=null;
  if(earned('timer')&&fuse>0)fuse+=30;
  if(earned('blackout')&&!security.offline)cutSecurity();
@@ -2983,6 +3204,7 @@ function tickOps(dt){
   return false
  }
  t.done=true;
+ if(trial)trial.route.actions.push([...routePoint(time),t.id]);
  if(t===exitZone){evacuateWorkers();fieldStep();extracted=true;return true}
  if(job.field==='desk')fieldResult(security.offline);
  if(op===1&&activeTargets().length){
@@ -3132,10 +3354,41 @@ function startTrial(){
   sites:layoutPlan.zones.map(z=>rooms[z][4]),exit:op===3?null:entryNames[layoutPlan.exit??entryIndex],
   shift:op===0?schedules[layoutPlan.shift].name:null,task:job.id,room:rooms[job.zone][4],field:job.field,
   started:null,completed:null,fieldAt:null,extractionStart:null,pulses:0,tagArmed:null,
-  secondsMoving:0,secondsSprinting:0,blocks:[],mapSeconds:0}
+  secondsMoving:0,secondsSprinting:0,blocks:[],mapSeconds:0,
+  route:{points:[routePoint(0)],interval:.25,checks:[],opens:0,actions:[]}}
+}
+// Only an opted-in operator's path is exported. Keep the first sample and
+// halve the density on long runs. No live actors or objective positions.
+function routePoint(at){
+ return [at,Math.round(p.x),Math.round(p.y)]
+}
+function recordRoute(dt){
+ const route=trial.route,points=route.points;
+ if(time+1e-8>=points.length*route.interval){
+  if(points.length===1536){
+   for(let i=1;i<768;i++)points[i]=points[2*i];
+   points.length=768;route.interval*=2
+  }
+  points.push(routePoint(time))
+ }
+ if(!keys.Tab){route.open=false;return}
+ trial.mapSeconds+=dt;
+ if(!route.open){
+  route.open=true;
+  route.opens++;
+  if(route.opens<=128)route.checks.push([...routePoint(max(0,time-dt)),0])
+ }
+ if(route.opens<=128)route.checks.at(-1)[3]+=dt
+}
+function routeReport(){
+ const {open,...route}=trial.route;
+ const points=route.points.slice();
+ if(points.at(-1)[0]===time)points.pop();
+ points.push(routePoint(time));
+ return {...route,points,rooms:rooms.map(r=>r.slice(0,5)),width:MW,height:MH}
 }
 function trialTick(dt,travel){
- if(keys.Tab)trial.mapSeconds+=dt;
+ recordRoute(dt);
  if(travel>dt*10)trial.secondsMoving+=dt;
  if(travel>dt*190)trial.secondsSprinting+=dt;
  if(tagAlarm)trial.tagArmed??=time;
@@ -3148,7 +3401,7 @@ function trialTick(dt,travel){
 }
 function trialReport(form){
  const won=state==='won';
- return {...trial,version:89,frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
+ return {...trial,version:90,route:routeReport(),frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
   outcome:won?'won':state==='paused'?'in progress':failure||'down',
   rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
@@ -3163,7 +3416,7 @@ function showTrial(){
   clockText(time)+'  ·  '+Math.ceil(p.hp)+' HP  ·  '+(report.rank?'RANK '+medal:'TARGET '+clockText(report.limit))+
   '  ·  '+trial.blocks.length+' DOOR STOPS\n'+job.title.toUpperCase()+'  /  '+status+'     FIELD  /  '+(job.fieldDone?'DONE':job.missed?'MISSED':'OPEN');
  document.getElementById('saveTrial').onclick=()=>{
-  const data=JSON.stringify(trialReport(form),(key,v)=>typeof v==='number'?+v.toFixed(2):v,2);
+  const data=JSON.stringify(trialReport(form),(key,v)=>typeof v==='number'?+v.toFixed(2):v);
   const a=document.createElement('a');
   a.download='night-shift-'+(op+1)+'-'+Date.now()+'.json';
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.click();
@@ -3615,16 +3868,18 @@ function leanLimit(sign,distance,o=p){
  for(let i of [-8,0,8])len=ray({x:o.x-y*i,y:o.y+x*i},x,y,len);
  return max(0,len-9)
 }
+// Easing uses the support hand alone. Other interactions take the gun off target.
+function blocksAim(o){return !!o.action&&!o.action.manual}
 function updatePosture(dt){
  p.peek??=0;p.duck??=0;
  let b=p.brace,t=b&&(b.nx?p.y:p.x);
- let pop=b?.low&&!b.turn&&focus&&!reload&&!p.action;
+ let pop=b?.low&&!b.turn&&focus&&!reload&&!blocksAim(p);
  let target=p.action?.cuff||p.action?.body||p.action?.pickup||p.action?.probe||p.action?.pick||p.action?.wedge?1:p.crouch&&!pop?1:0;
  p.duck+=(target-p.duck)*(1-Math.exp(-18*dt));
  let side=Number(!!keys.KeyE)-Number(!!keys.KeyQ);
  let goal=side*31;
  if(!side&&b&&!b.low&&focus)goal=cornerPeek(b,t);
- if(p.action||keys.ShiftLeft||reload||swap||b?.turn)goal=0;
+ if(blocksAim(p)||keys.ShiftLeft||reload||swap||b?.turn)goal=0;
  // A critically damped weight transfer eases both the step and the recovery.
  let err=p.peek-goal,rate=23,v=(p.leanSpeed||0)+rate*err,decay=Math.exp(-rate*dt);
  let s=goal+(err+v*dt)*decay;
@@ -4314,7 +4569,7 @@ function truckMap(t){
  if(y+140<MH)box(x+5,y+135,70,min(51,MH-y-135),gold)
 }
 function reset(destination='mission'){
- discardReplayFloor();trial=frameLog=null;
+ discardReplayFloor();trial=frameLog=routeReview=replayDrag=null;
  relief=shiftJob=lockdown=null;
  using=null;closeWheel();
  radioActivity=paActivity=0;
@@ -4796,8 +5051,12 @@ function mapView(box){
  return {...box,x:x-u*w*(scale-1),y:y-v*h*(scale-1),z:z*scale}
 }
 canvas.onwheel=e=>{
- if(!e.ctrlKey&&e.deltaY&&!wheel&&(state==='ready'&&!armory||state==='live'&&!training&&keys.Tab)){
-  const box=mapBox(state==='ready'?deploymentLayout():null);
+ if(!e.ctrlKey&&e.deltaY&&!wheel&&(state==='review'||state==='ready'&&!armory||state==='live'&&!training&&keys.Tab)){
+  const box=state==='review'?reviewLayout():mapBox(state==='ready'?deploymentLayout():null);
+  if(routeReview&&box.panel&&e.clientX>=box.left){
+   routeReview.offset=max(0,min(routeReview.events.length-box.rows,routeOffset(box)+Math.sign(e.deltaY)));
+   e.preventDefault();return
+  }
   const locked=state==='live'&&document.pointerLockElement===canvas;
   const u=locked?(atlas?.u??p.x/MW):(e.clientX-box.x)/box.w;
   const v=locked?(atlas?.v??p.y/MH):(e.clientY-box.y)/box.h;
@@ -4897,7 +5156,7 @@ function releaseInput(code){
   if(a.key)k=a.key
  }else if(k&&k===using?.key)return;
  if(!k)return;
- if(k==='Tab')atlas=null;
+ if(k==='Tab'&&state==='live'){atlas=null;if(trial)trial.route.open=false}
  if(p.dressing?.key===k)p.dressing=null;
  if(k==='KeyB')releaseBody();
  if(k==='KeyF')doorInput(true);
@@ -4916,9 +5175,10 @@ function releaseInput(code){
  }
 }
 function mode(s){
- deployQueued=false;
+ replayDrag=routeReview=null;deployQueued=false;
  if(s!=='review')discardReplayFloor();
  if(frameLog)frameLog.last=frameLog.view=frameLog.returnFrom=null;
+ if(trial)trial.route.open=false;
  atlas=null;
  using=null;closeWheel();
  if(p){p.dressing=p.care=null;resetInspection()}
@@ -4968,6 +5228,21 @@ document.onpointerlockchange=()=>{
 };
 onblur=()=>{if(deployQueued)mode('ready');capturing=bindingStatus='';if(state==='live')mode('paused');else if(state==='hub'){keys={};focus=false;stopMovement()}};
 onmousemove=e=>{
+ if(state==='review'){
+  const drag=replayDrag;
+  if(drag){
+   if(!(e.buttons&1))replayDrag=null;
+   else if(hypot(e.clientX-drag.x,e.clientY-drag.y)>3||drag.moved){
+    drag.moved=true;
+    if(atlas){
+     const view=reviewLayout();
+     atlas.u=max(0,min(1,atlas.u-e.movementX/(view.w*(atlas.scale-1))));
+     atlas.v=max(0,min(1,atlas.v-e.movementY/(view.h*(atlas.scale-1))))
+    }
+   }
+  }
+  return
+ }
  if(state==='live'&&!training&&keys.Tab){
   if(atlas){
    const view=mapBox(null);
@@ -4991,11 +5266,24 @@ canvas.onmousedown=e=>{
   gameplayInput(e,'Mouse'+e.button);return
  }
  if(state!=='live'&&state!=='ready'){
- if(state==='review'){if(e.clientY>H-46)replayKey('Escape');else if(e.clientY>H-96)replayAt=track[0].time+(track.at(-1).time-track[0].time)*max(0,min(1,(e.clientX-32)/(W-64)));else replayKey('Space');return}if(!ac)beginAudio();let b=buttons[uiHit(e)];if(b&&e.button===0)b.fn(e.clientX<b.x+b.w*.66&&b.value?-1:1);return
+ if(state==='review'){
+  if(e.button!==0)return;
+  if(e.clientY>H-46)replayKey('Escape');
+  else if(e.clientY>H-96){
+   const t=track[0].time+(track.at(-1).time-track[0].time)*max(0,min(1,(e.clientX-32)/(W-64)));
+   if(routeReview)seekRoute(t);else{replayAt=t;centerRoute()}
+  }else if(routeReview||atlas)replayPress(e);
+  else replayKey('Space');
+  return
+ }
+ if(!ac)beginAudio();let b=buttons[uiHit(e)];if(b&&e.button===0)b.fn(e.clientX<b.x+b.w*.66&&b.value?-1:1);return
  }
  if(e.button===0){if(armory)pickGear(hitGear(e.clientX,e.clientY));else chooseEntry(hitEntry(e.clientX,e.clientY))}
 };
-onmouseup=e=>releaseInput('Mouse'+e.button);
+onmouseup=e=>{
+ if(state==='review'&&e.button===0){replayRelease();return}
+ releaseInput('Mouse'+e.button)
+};
 oncontextmenu=e=>e.preventDefault();
 const isCrouch=code=>code==='ControlLeft'||code==='ControlRight';
 const kickDelay=350;
@@ -5020,7 +5308,7 @@ onkeydown=e=>{
   e.preventDefault();if(!e.repeat)captureBinding(e.code);return
  }
  if(state==='hub'||state==='live'){gameplayInput(e,e.code);return}
- if(state==='review'){e.preventDefault();replayKey(e.code);return}if(state!=='live'&&state!=='ready'){if(!ac)beginAudio();uiKey(e);return}
+ if(state==='review'){e.preventDefault();if(!e.repeat||e.code!=='Tab')replayKey(e.code);return}if(state!=='live'&&state!=='ready'){if(!ac)beginAudio();uiKey(e);return}
  if(state==='ready'&&!armory&&['Escape','Backspace'].includes(e.code)){e.preventDefault();back();return}
  if(state!=='live'){
   if(state==='ready'&&armory){
@@ -11195,8 +11483,9 @@ function operator(o,origin){
  const tuckLegs=vault?ramp(progress,.1,.32)*(1-ramp(progress,.69,.91)):0;
  const brace=action?.bracing?ramp(progress,0,1):0;
  const dragging=action?.body?ramp(progress,0,.27):0;
- const extend=placing?0:action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
- const kick=action?.kick?extend:0,reach=action&&!action.kick&&!vault&&!action.body?extend:0;
+ const extend=placing||action?.manual?0:action?.aid?ramp(progress,0,.12)*(1-ramp(progress,.84,.94)):action?.body?dragging:action?.bracing?brace:vault?ramp(progress,0,.25)*(1-ramp(progress,.72,1)):action?sin(PI*cycle):0;
+ const kick=action?.kick?extend:0;
+ const reach=action?.manual?sin(PI*cycle):action&&!action.kick&&!vault&&!action.body?extend:0;
  const arm=o.loadout?.gun;
  const cycles=o.feed?.job?.cycles||3;
  const loading=own?(reload?reloadProgress():0):o.reload?1-o.reload/(arm.load*(arm.pellets?cycles:1)):0;
@@ -11849,7 +12138,7 @@ function operator(o,origin){
     const mid=blend(shoulderPt,hand,.52);
     if(own){
      // Follow both joints through the lean.
-     const bend=1-reach*.8;
+     const bend=action?.manual&&k>0?1:1-reach*.8;
      elbow=[mid[0]+k*(k<0?5:5-2*max(0,bank))*bend,mid[1]+(7+4*tuck-2*steady)*bend];
      if(run){
       // Support the fore-end farther forward than the trigger hand.
@@ -11999,7 +12288,7 @@ function operator(o,origin){
 const cone=.415,throwDist=610;
 function lampReach(){return throwDist*(1-.82*Math.abs(gun.ready))}
 function lampBearing(){
- let hand=p.action?sin(PI*p.action.age/p.action.span)*.5:0;
+ const hand=blocksAim(p)?sin(PI*p.action.age/p.action.span)*.5:0;
  return bearing()+hand+readyYaw()+(reload?reloadPose(reloadProgress(),weapon,ammo,slot,gun.continuing).angle*(1-gun.tuck):0)
 }
 // Rays in a narrow fan share a conservative rectangular footprint in
@@ -12092,7 +12381,7 @@ function cutSilhouette(o,angle,length){
  mask.lineTo(left.x+4,bootY(left));mask.closePath();
  c.clip(mask,'evenodd');
  const arm=o===p?weapon:o.loadout?.gun;
- if(arm&&!surrendered(o)&&!o.reload&&!(o===p&&(reload||swap))&&!o.action){
+ if(arm&&!surrendered(o)&&!o.reload&&!(o===p&&(reload||swap))&&!blocksAim(o)){
   const barrel=new Path2D(),side=o===p&&gun.left?-1:1;
   const x=lean+side*6*u,y=-L*.65;
   const reach=min(40,arm.len)*(1-.25*duck);
@@ -12569,11 +12858,11 @@ function drawPlayerAndFire(d,origin,holdFire=false,onScreen=screenBounds()){
  let a=bearing(),z=scaleView();
  local(origin.x,origin.y,a,()=>{
   if(checkingMag()||p.checkLift||gun.ready||primed||treatmentPose(p)?.lower>.08||training&&!course&&!downrange())return;
+  if(blocksAim(p)||swap)return;
   const drop=origin.slope*d*Math.SQRT2;
   const tx=-sin(p.a-a)*drop,ty=-d-cos(p.a-a)*drop;
   const muzzle=barrel(origin);
-  if(!swap&&!reload&&!p.action&&d>muzzle)line(tx*muzzle/d,ty*muzzle/d,tx,ty,'#ff614b96',1.1);
-  if(p.action||swap)return;
+  if(!reload&&d>muzzle)line(tx*muzzle/d,ty*muzzle/d,tx,ty,'#ff614b96',1.1);
   c.translate(tx,ty);c.rotate(p.a-a);
   let size=min(1.4,max(.78,H/800))/z;c.scale(size,size/pitch());
   if(reload){

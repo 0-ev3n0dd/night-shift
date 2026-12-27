@@ -485,6 +485,8 @@ Run `python tests/wedges.py` for Phase 4B, Step 33. Wedges use equipment index 5
 
 Each wedge remembers which guards have tried it. Route and flank planning pass the guard into `blocked` so an unfamiliar stop does not give away the player. An individual guard can reroute but cannot remove a wedge. The live map shows W. Mission planning omits placed equipment.
 
+Run `python tests/interactions.py` for aiming during wheel and shortcut door swings. The support hand reaches for the handle while `blocksAim` lets manual swings retain the normal weapon pose, reticle, light and lean. Firing releases the handle before the shot.
+
 Run `python tests/doors.py` for controlled swings at Receiving and West Transfer. `gripDoor`, `easeDoor` and `releaseDoor` share `orient` and `doorObstructed` with normal door interactions. Use the signed `d.turn` for geometry and sound. A stationary partial door keeps `d.open` false so guards can finish opening it. During normal automatic swings `d.open` represents the target state.
 
 Run `python tests/vault.py` for the South Yard crate, Dispatch desk, landing sounds, blocked paths and control migration. `vaultPlan` selects the obstacle. `beginVault` checks clearance before releasing cover. During `advanceVault`, moving doors and guards respect the reserved path. The hub and training areas keep their existing boundaries.
