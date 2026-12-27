@@ -19,12 +19,12 @@ with sync_playwright() as runner:
     page.evaluate("""()=>{
       function check(ok,msg){if(!ok)throw Error(msg)}
       check(kit.join()==='1,1,2,0,1,2,3,0','migrate seven-slot kit');
-      reset('hub');mode('hub');useStation(1);gearKey('ArrowUp');gearKey('ArrowRight');
+      reset('hub');mode('hub');useStation(1);gearKey('ArrowUp');gearKey('ArrowUp');gearKey('ArrowRight');
       check(gearRow===7&&kit[7]===1&&previewSlot===0,'keyboard selection');
       drawGear();pickGear(gearAreas.findIndex(a=>a.row===7&&a.option===2));
       check(kit[7]===2,'pointer selection');
       closeArmory(false);check(kit[7]===0,'cancel');
-      useStation(1);gearKey('ArrowUp');gearKey('ArrowRight');closeArmory(true)
+      useStation(1);gearKey('ArrowUp');gearKey('ArrowUp');gearKey('ArrowRight');closeArmory(true)
     }""")
     page.reload()
     page.evaluate("""()=>{
