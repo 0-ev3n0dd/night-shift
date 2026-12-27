@@ -1,0 +1,227 @@
+{
+  "resolution": "1280 \u00d7 720 px",
+  "unit": "ms",
+  "scenes": [],
+  "build": "87b6eed1b91883020bae64a1a08f0ad24e6a74a7da8cda4b75377c37e9388b47",
+  "durationMs": 90030.2,
+  "shots": 59,
+  "frameMs": {
+    "all": {
+      "samples": 1393,
+      "median": 67,
+      "p95": 83
+    },
+    "night": {
+      "samples": 693,
+      "median": 67,
+      "p95": 83
+    },
+    "rain": {
+      "samples": 1393,
+      "median": 67,
+      "p95": 83
+    },
+    "gunfire": {
+      "samples": 424,
+      "median": 67,
+      "p95": 83
+    },
+    "first": {
+      "samples": 922,
+      "median": 67,
+      "p95": 83
+    },
+    "later": {
+      "samples": 471,
+      "median": 67,
+      "p95": 83
+    },
+    "mission": {
+      "samples": 1393,
+      "median": 67,
+      "p95": 83
+    }
+  },
+  "stalls": {
+    "first": [
+      {
+        "activeMs": 16246.400000000001,
+        "gapMs": 150,
+        "simulationMs": 12.399999998509884,
+        "sceneMs": 107.89999999850988,
+        "callbackMs": 120.69999999925494,
+        "betweenMs": 21.900000002235174,
+        "view": "mission",
+        "returnFrom": null,
+        "night": true,
+        "rain": true,
+        "gunfire": true,
+        "particles": 6,
+        "casings": 82,
+        "voices": 20
+      },
+      {
+        "activeMs": 18329.4,
+        "gapMs": 149.90000000000146,
+        "simulationMs": 4.399999998509884,
+        "sceneMs": 118.19999999925494,
+        "callbackMs": 123.09999999776483,
+        "betweenMs": 22,
+        "view": "mission",
+        "returnFrom": null,
+        "night": true,
+        "rain": true,
+        "gunfire": false,
+        "particles": 50,
+        "casings": 91,
+        "voices": 20
+      },
+      {
+        "activeMs": 116.70000000000027,
+        "gapMs": 149.89999999999964,
+        "simulationMs": 60.69999999925494,
+        "sceneMs": 66.39999999850988,
+        "callbackMs": 127.5,
+        "betweenMs": 22.100000001490116,
+        "view": "mission",
+        "returnFrom": null,
+        "night": false,
+        "rain": true,
+        "gunfire": true,
+        "particles": 15,
+        "casings": 1,
+        "voices": 13
+      },
+      {
+        "activeMs": 39174.700000000004,
+        "gapMs": 133.39999999999418,
+        "simulationMs": 18.300000000745058,
+        "sceneMs": 87.80000000074506,
+        "callbackMs": 107.20000000298023,
+        "betweenMs": 22.899999998509884,
+        "view": "mission",
+        "returnFrom": null,
+        "night": false,
+        "rain": true,
+        "gunfire": true,
+        "particles": 46,
+        "casings": 144,
+        "voices": 20
+      },
+      {
+        "activeMs": 20445.5,
+        "gapMs": 133.3000000000029,
+        "simulationMs": 4.5,
+        "sceneMs": 111.09999999776483,
+        "callbackMs": 115.89999999850988,
+        "betweenMs": 23.400000002235174,
+        "view": "mission",
+        "returnFrom": null,
+        "night": true,
+        "rain": true,
+        "gunfire": false,
+        "particles": 3,
+        "casings": 97,
+        "voices": 14
+      }
+    ],
+    "later": [
+      {
+        "activeMs": 68285,
+        "gapMs": 116.69999999999709,
+        "simulationMs": 62.899999998509884,
+        "sceneMs": 45.30000000074506,
+        "callbackMs": 109.30000000074506,
+        "betweenMs": 20.799999997019768,
+        "view": "mission",
+        "returnFrom": null,
+        "night": false,
+        "rain": true,
+        "gunfire": true,
+        "particles": 3,
+        "casings": 144,
+        "voices": 12
+      },
+      {
+        "activeMs": 66168.79999999999,
+        "gapMs": 116.60000000000582,
+        "simulationMs": 13.199999999254942,
+        "sceneMs": 73.5,
+        "callbackMs": 87.80000000074506,
+        "betweenMs": 32.79999999701977,
+        "view": "mission",
+        "returnFrom": null,
+        "night": false,
+        "rain": true,
+        "gunfire": true,
+        "particles": 64,
+        "casings": 144,
+        "voices": 43
+      },
+      {
+        "activeMs": 88797.09999999999,
+        "gapMs": 100.10000000000582,
+        "simulationMs": 6.799999997019768,
+        "sceneMs": 30.700000002980232,
+        "callbackMs": 38,
+        "betweenMs": 67.19999999925494,
+        "view": "mission",
+        "returnFrom": null,
+        "night": true,
+        "rain": true,
+        "gunfire": false,
+        "particles": 10,
+        "casings": 144,
+        "voices": 29
+      },
+      {
+        "activeMs": 64185.9,
+        "gapMs": 100,
+        "simulationMs": 37.19999999925494,
+        "sceneMs": 37.599999997764826,
+        "callbackMs": 75.69999999925494,
+        "betweenMs": 23,
+        "view": "mission",
+        "returnFrom": null,
+        "night": false,
+        "rain": true,
+        "gunfire": false,
+        "particles": 2,
+        "casings": 144,
+        "voices": 20
+      },
+      {
+        "activeMs": 66418.7,
+        "gapMs": 100,
+        "simulationMs": 13,
+        "sceneMs": 42.20000000298023,
+        "callbackMs": 74.10000000149012,
+        "betweenMs": 32.19999999925494,
+        "view": "mission",
+        "returnFrom": null,
+        "night": false,
+        "rain": true,
+        "gunfire": true,
+        "particles": 82,
+        "casings": 144,
+        "voices": 29
+      }
+    ]
+  },
+  "resources": {
+    "canvasMiB": 330.1506042480469,
+    "pcmMiB": 11.419940948486328,
+    "maxVoices": 71,
+    "audioFrames": 1394,
+    "stoppedFrames": 0,
+    "worstMs": 150
+  },
+  "desktop": {
+    "browser": "156.0.8078.79",
+    "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "driver": "5.0.0",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "canvas": "unavailable_software",
+    "hardware": false
+  }
+}

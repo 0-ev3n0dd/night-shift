@@ -62,8 +62,11 @@ with sync_playwright() as runner:
       const storm=squall,location=pos(p);
       Object.assign(p,{x:1830,y:2560});goggles=true;
       squall={start:time-12,speed:700,duration:30,westbound:false};
-      shots.push({});recordFrame(last+66);shots.pop();
+      shots.push({});
+      frameLog.updated=frameLog.render=performance.now();
+      finishFrameSample(frameLog,'mission');shots.pop();
       Object.assign(p,location);squall=storm;goggles=false;
+      recordFrame(last+66);
       mode('paused');frame(last+3000);mode('live');frame(last+6000);
       mode('paused');frame(last)
     }""")
@@ -85,12 +88,14 @@ with sync_playwright() as runner:
     with page.expect_download() as result:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
-    assert report['version'] == 85
+    assert report['version'] == 89
     start = report['start']
     assert len(start['access']) == 7 and len(start['cameras']) == 5 and min(start['cameras']) >= 0
     assert len(start['kit']) == 9 and start['access'] == sorted(start['access'])
     assert start['holding'] is not None
-    assert report['stalls'] == dict(first=[], later=[])
+    assert report['stalls']['first'][0]['returnFrom'] == 'map'
+    assert report['frameMs']['map'] == dict(samples=1, median=16, p95=16)
+    assert report['frameMs']['mission'] == report['frameMs']['resume'] == dict(samples=1, median=50, p95=50)
     assert report['frameMs']['first'] == report['frameMs']['all']
     assert 'later' not in report['frameMs']
     assert report['resources']['worstMs'] == 50
@@ -125,6 +130,7 @@ with sync_playwright() as runner:
       check(row.callbackMs>=row.simulationMs+row.sceneMs-.01&&row.betweenMs>=0,'timers');
       mode('paused');frame(last+7000);mode('live');frame(last+10000);
       check(frameLog.stalls.first.length===1,'pause leaked into stalls');
+      check(!frameReport().resume,'pause counted as map return');
       frameLog.elapsed=59990;
       frame(last+123);
       check(frameLog.stalls.first[0].gapMs===123,'first minute boundary');
@@ -139,6 +145,18 @@ with sync_playwright() as runner:
     assert slow['stalls']['later'][0]['gapMs'] == 624
     assert slow['stalls']['first'][1]['view'] == 'map'
     run('''()=>{
+      deployTest(0);
+      Object.assign(p,pos(security.desk));
+      keys.KeyV=true;frame(last+16);
+      check(frameLog.view==='CCTV','feed');
+      keys.Tab=true;frame(last+19);
+      keys.Tab=false;frame(last+21);
+      keys.KeyV=false;frame(last+24);
+      frame(last+78);frame(last+42);
+      const totals=frameReport();
+      check(totals.CCTV.samples===2&&totals.map.samples===1&&totals.mission.samples===2&&
+        totals.resume.samples===1&&totals.resume.median===78&&totals.all.samples===5,'view counts');
+      check(frameLog.stalls.first[0].returnFrom==='CCTV','first frame after camera');
       for(let i=0;i<4;i++){
         deployTest(i);
         check(!frameLog.stalls.first.length&&!frameLog.stalls.later.length,'new trial');
@@ -165,6 +183,14 @@ with sync_playwright() as runner:
     def file(name):
         return dict(name=name, mimeType='application/json', buffer=json.dumps(report).encode())
     one = file('one.json')
+    report['version'] = 85
+    for k in ['mission', 'resume', 'map']:
+        del report['frameMs'][k]
+    page.locator('input').set_input_files([one, file('v85.json')])
+    page.locator('table').wait_for()
+    assert 'Older reports' not in page.locator('#status').inner_text()
+    assert 'First frame back' in page.locator('table').inner_text()
+    assert 'back from map' in page.locator('table').inner_text()
     report['version'] = 82
     del report['start']
     page.locator('input').set_input_files([one, file('v82.json')])

@@ -2560,7 +2560,7 @@ function cameraFan(cam,height,col){
 function feedDisplay(){
  if(groundJob)prepareGround();
  const z=min(W/1120,H/700);
- c.save();box(0,0,W,H,'#030910e8');c.translate(W/2,H/2);c.scale(z,z);
+ c.save();box(0,0,W,H,'#060c13');c.translate(W/2,H/2);c.scale(z,z);
  label('SECURITY    /    DOCK 09',-516,-290,25,white,'left','Arial');
  label(`LIVE   •   ${using?.toggle?'TAP':'RELEASE'} ${heldLabel('KeyV')} TO EXIT`,516,-290,14,teal,'right');
  for(const [i,cam] of security.cameras.entries()){
@@ -2572,7 +2572,10 @@ function feedDisplay(){
    c.beginPath();c.rect(-163,-188,326,193);c.clip();
    c.scale(.49,.49);c.rotate(-cam.a);c.translate(-cam.x,-cam.y);
    c.drawImage(map,0,0);box(0,0,MW,MH,'#000815ac');
-   for(const d of doors)if(!d.ruined)local(d.hx,d.hy,d.angle,()=>box(0,-8,90,16,d.access?'#ff7952':'#6d9999'));
+   // The furthest clip corner is 508 units from the lens after scaling.
+   // The rotating leaf reaches just over 90 units from its hinge.
+   for(const d of doors)if(!d.ruined&&Math.abs(d.hx-cam.x)<=604&&Math.abs(d.hy-cam.y)<=604)
+    local(d.hx,d.hy,d.angle,()=>box(0,-8,90,16,d.access?'#ff7952':'#6d9999'));
    drawClouds(true);cameraFan(cam,shoulder,teal);
    for(const actor of [p,...enemies,...civilians]){
     const v=viewpoint(actor);
@@ -2603,7 +2606,7 @@ function feedDisplay(){
  c.restore()
 }
 const rescueColor='#ffaf70';
-function securityMap(plan,unit,live){
+function securityMap(plan,unit,live,layout=null){
  const online=!live||staffed();
  if(plan.orders&&(!live||!job?.done&&!job?.expired)){
   const [x,y]=sitePool[plan.orders.zone];
@@ -2643,6 +2646,18 @@ function securityMap(plan,unit,live){
  }
  if(plan.exit!==null&&(!live||!exitZone)){
   const at=entryPoint(plan.exit);
+  // In planning, all nine numbered entries must stay clickable. Use a
+  // short leader when X shares the same approach as one of the badges.
+  if(layout){
+   const gate=entries[plan.exit],{dx,dy}=entryNormal(gate);
+   const gap=layout.radius*1.55/layout.z+unit*1.5;
+   if(dist(at,gate)-78<gap){
+    const x=at.x+Math.abs(dy)*gap*(at.x<MW/2?1:-1);
+    const y=at.y+Math.abs(dx)*gap*(at.y<MH/2?1:-1);
+    line(at.x,at.y,x,y,teal,1.5/layout.z);
+    at.x=x;at.y=y
+   }
+  }
   oval(at.x,at.y,unit*1.25,unit*1.25,teal);label('X',at.x,at.y,unit*1.8,'#06111b')
  }
 }
@@ -3031,13 +3046,15 @@ function noteStall(log,gap,begin){
  if(list.length===5&&gap<=list[4].gapMs)return;
  const row={activeMs:log.elapsed,gapMs:gap,simulationMs:log.updated-log.begin,
   sceneMs:log.end-log.render,callbackMs:log.end-log.begin,betweenMs:begin-log.end,
-  view:log.view,night:log.nightOn,rain:log.raining,gunfire:log.firing,
+  view:log.view,returnFrom:log.returnFrom,night:log.nightOn,rain:log.raining,gunfire:log.firing,
   particles:log.particles,casings:log.casings,voices:log.voices};
  if(list.length===5)list.pop();
  list.push(row);list.sort((a,b)=>b.gapMs-a.gapMs)
 }
 function finishFrameSample(log,view){
- log.end=performance.now();log.view=view;
+ log.end=performance.now();
+ log.returnFrom=view==='mission'&&(log.view==='map'||log.view==='CCTV')?log.view:null;
+ log.view=view;
  log.nightOn=!!goggles;log.raining=!!(squall&&outside(p.x,p.y)&&rainAt(p.x)>0);
  log.firing=!!(shots.length||effects.some(f=>f.flash));
  log.particles=particles.length;log.casings=casings.length;log.voices=activeSounds.size
@@ -3054,9 +3071,17 @@ function recordFrame(now){
   (frameLog.elapsed<60000?frameLog.first:frameLog.later)[bucket]++;
   frameLog.elapsed+=gap;
   frameLog.worst=max(frameLog.worst,gap);
-  if(goggles)frameLog.night[bucket]++;
-  if(squall&&outside(p.x,p.y)&&rainAt(p.x)>0)frameLog.rain[bucket]++;
-  if(shots.length||effects.some(f=>f.flash))frameLog.gunfire[bucket]++
+  // Keyboard state can change between drawing and measuring. Use the
+  // finished sample so fast tactical displays cannot mask world stalls.
+  if(frameLog.end!=null){
+   frameLog[frameLog.view][bucket]++;
+   if(frameLog.view==='mission'){
+    if(frameLog.returnFrom)frameLog.resume[bucket]++;
+    if(frameLog.nightOn)frameLog.night[bucket]++;
+    if(frameLog.raining)frameLog.rain[bucket]++;
+    if(frameLog.firing)frameLog.gunfire[bucket]++
+   }
+  }
  }
  frameLog.last=now;frameLog.begin=begin;frameLog.end=null;
  frameLog.maxVoices=max(frameLog.maxVoices,activeSounds.size);
@@ -3066,9 +3091,10 @@ function recordFrame(now){
  }
  return frameLog
 }
+const timingGroups=['all','night','rain','gunfire','first','later','mission','map','CCTV','resume'];
 function frameReport(){
  const report={};
- for(const key of ['all','night','rain','gunfire','first','later']){
+ for(const key of timingGroups){
   const bins=frameLog[key],n=bins.reduce((a,b)=>a+b,0);
   if(!n)continue;
   function percentile(q){
@@ -3095,8 +3121,8 @@ function resourceReport(){
 }
 function startTrial(){
  frameLog={last:null,end:null,stalls:{first:[],later:[]},elapsed:0,worst:0,maxVoices:0,stopped:0,running:0,
-  first:new Uint32Array(501),later:new Uint32Array(501),all:new Uint32Array(501),night:new Uint32Array(501),
-  rain:new Uint32Array(501),gunfire:new Uint32Array(501)};
+  view:null,returnFrom:null};
+ for(const key of timingGroups)frameLog[key]=new Uint32Array(501);
  // Snapshot the issued kit and the rolled plan before a lock is opened,
  // a camera is disabled or equipment changes hands. Save no profile IDs.
  const start={access:Array.from(layoutPlan.access,([door,kind])=>[doors.indexOf(door),kind]).sort((a,b)=>a[0]-b[0]),
@@ -3122,7 +3148,7 @@ function trialTick(dt,travel){
 }
 function trialReport(form){
  const won=state==='won';
- return {...trial,version:85,frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
+ return {...trial,version:89,frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
   outcome:won?'won':state==='paused'?'in progress':failure||'down',
   rank:won?medal:null,limit:parTime(layoutPlan,hostage?.safe),criteria:rankCriteria(),
@@ -4892,7 +4918,7 @@ function releaseInput(code){
 function mode(s){
  deployQueued=false;
  if(s!=='review')discardReplayFloor();
- if(frameLog)frameLog.last=null;
+ if(frameLog)frameLog.last=frameLog.view=frameLog.returnFrom=null;
  atlas=null;
  using=null;closeWheel();
  if(p){p.dressing=p.care=null;resetInspection()}
@@ -10613,10 +10639,8 @@ function faceShade(span,vertical){
  }
  return shade
 }
-function structure(r,origin,onScreen){
- let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
- let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
- let height=coverHeight(r);
+function fadeStructure(r,sx,cy){
+ const {x,y,w,h}=r,door=r.type==='door';
  let back=(y+h*.5-p.y)*cy-(x+w*.5-p.x)*sx;
  let side=(x+w*.5-p.x)*cy+(y+h*.5-p.y)*sx;
  let across=(Math.abs(w*cy)+Math.abs(h*sx))*.5;
@@ -10633,6 +10657,12 @@ function structure(r,origin,onScreen){
  let elapsed=max(0,min(.25,(weather-(r.drawTime??weather))/1000));
  r.opacity=r.opacity===undefined?target:target+(r.opacity-target)*Math.exp(-elapsed*19);
  r.drawTime=weather;
+}
+function structure(r,origin,onScreen){
+ let {x,y,w,h,type}=r, sx=sin(p.a),cy=cos(p.a);
+ let door=type==='door',crate=type==='crate',cargo=type==='cargo',wall=type==='wall';
+ let height=coverHeight(r);
+ fadeStructure(r,sx,cy);
  // Keep opacity history even for structures just outside the viewport.
  // Allow for mounted lights and for doors swinging around a hinge.
  if(onScreen){
@@ -10884,8 +10914,7 @@ function nearbyBlocks(side){
  }
  return blockWindow.parts
 }
-function drawArchitecture(origin,parts,onScreen){
- let sx=sin(p.a),cy=cos(p.a);
+function nearbyArchitecture(parts,sx,cy){
  const sideLimit=W/scaleView()/2+240;
  const list=parts||nearbyBlocks(sideLimit).concat(doors.filter(d=>!d.ruined));
  if(!parts&&traffic?.truck)list.push(...traffic.truck.parts);
@@ -10893,8 +10922,11 @@ function drawArchitecture(origin,parts,onScreen){
   r.depth=((r.cy??r.y+r.h/2)-p.y)*cy-((r.cx??r.x+r.w/2)-p.x)*sx;
   r.side=(r.x+r.w/2-p.x)*cy+(r.y+r.h/2-p.y)*sx
  }
- const visible=list.filter(r=>!(r.panel&&r.source.ruined)&&Math.abs(r.side)<sideLimit&&r.depth>-950&&r.depth<680)
- .sort((a,b)=>a.depth-b.depth);
+ return list.filter(r=>!(r.panel&&r.source.ruined)&&Math.abs(r.side)<sideLimit&&r.depth>-950&&r.depth<680)
+}
+function drawArchitecture(origin,parts,onScreen){
+ const sx=sin(p.a),cy=cos(p.a);
+ const visible=nearbyArchitecture(parts,sx,cy).sort((a,b)=>a.depth-b.depth);
  // Ground cases belong under walls and boots. Airborne cases and
  // cases on furniture need the same foreground clipping as characters.
  for(const b of casings){
@@ -13717,17 +13749,34 @@ function drawGear(){
  c.restore()
 }
 
+// Measure in CSS pixels before applying the map transform. Keep status
+// text in its column even with a long objective or a custom key name.
+function mapText(text,x,y,size,width,color,align='left',font='Consolas,monospace'){
+ c.font='bold '+size+'px '+font;
+ const measured=c.measureText(text).width;
+ const factor=min(1,width/max(1,measured+3));
+ if(factor>=1)label(text,x,y,size,color,align,font);
+ else{
+  c.save();c.translate(x,y);c.scale(factor,1);
+  label(text,0,0,size,color,align,font);c.restore()
+ }
+}
 function deploymentLayout(){
- let compact=W<750||W/H<1.15,scale=max(.69,min(1.42,W/1200,H/740));
+ let compact=W<750||H<390||W/H<1.15,scale=max(.68,min(1.42,W/1200,H/740));
  let pad=26*scale,top=82*scale,base=H-60*scale;
  let panel=compact?0:min(380*scale,W*.335);
  let bottom=compact?H-129*scale:base;
- let z=min((W-pad*2-panel)/MW,(bottom-top)/MH);
- let x=(W-panel-MW*z)/2,y=top+(bottom-top-MH*z)/2;
+ let gap=compact?0:26*scale,available=W-panel-gap,margin=26*scale;
+ let z=min((available-pad*2)/MW,(bottom-top-margin)/MH);
+ let x=(available-MW*z)/2,y=top+margin+(bottom-top-margin-MH*z)/2;
  let px=compact?pad:W-panel-pad, pw=compact?W-2*pad:panel-10*scale;
  let bh=49*scale,by=compact?H-67*scale:base-bh;
  let row=(by-top-100*scale)/9;
  return {x,y,z,compact,scale,pad,top,base,px,pw,bh,by,row,radius:max(8,min(20,14*scale,75*z))}
+}
+function entryBadge(g){
+ const {dx,dy}=entryNormal(g);
+ return {x:g.x+dx*78,y:g.y+dy*78}
 }
 function hitEntry(x,y){
  let l=deploymentLayout();
@@ -13740,8 +13789,8 @@ function hitEntry(x,y){
  l={...l,...mapView(box)};
  let best=-1,limit=max(14,l.radius*1.55);
  entries.forEach((g,i)=>{
-  let a=entryPoint(i),k=78/dist(a,g);
-  let d=hypot(x-l.x-(g.x+(a.x-g.x)*k)*l.z,y-l.y-(g.y+(a.y-g.y)*k)*l.z);
+  const a=entryBadge(g);
+  const d=hypot(x-l.x-a.x*l.z,y-l.y-a.y*l.z);
   if(d<limit){best=i;limit=d}
  });
  return best
@@ -13750,6 +13799,16 @@ function chooseEntry(i){
  if(deployQueued)return;
  if(i<0||i>=entries.length)return;
  entryIndex=i;
+ if(atlas){
+  // A list or number key can select a route outside the zoomed region.
+  // Reveal that approach, preserving zoom and an already visible selection.
+  const box=mapBox(deploymentLayout()),view=mapView(box);
+  const {x,y}=entryBadge(entries[i]),u=x*view.z+view.x,v=y*view.z+view.y;
+  if(u<box.x+12||u>box.x+box.w-12||v<box.y+12||v>box.y+box.h-12){
+   const center=q=>max(0,min(1,(q*atlas.scale-.5)/(atlas.scale-1)));
+   atlas.u=center(x/MW);atlas.v=center(y/MH)
+  }
+ }
  button.textContent='▶  DEPLOY   /   0'+(i+1)
 }
 function deployment(){
@@ -13770,6 +13829,12 @@ function deployment(){
  label(compact?'DOCK 09':ops[op][0]+'    /    DEPLOYMENT',W-pad,33*s,13*s,gold,'right');
  box(pad,62*s,W-2*pad,1,'#2b414c');
  floorPlan(false,l);
+ const width=MW*z,main=['CASE','CHARGES','RELAY','CLEAR HOSTILES'][op];
+ const site=layoutPlan.zones.length?main+'  /  '+siteNames(layoutPlan):main;
+ const task='+  '+job.title.toUpperCase()+'  /  '+rooms[job.zone][4];
+ const size=max(10,13*s);
+ mapText(site,x,y-17*s,size,width*.48,'#ff9966');
+ mapText(task,x+width,y-17*s,size,width*.49,jobInk,'right');
  if(!compact){
   label('SELECT ENTRY',px,top+14*s,24*s,white,'left','Arial');
   label('Click a marker or press 1–9',px,top+43*s,14*s,dim,'left');
@@ -13784,12 +13849,17 @@ function deployment(){
    label(['SOUTH','SOUTH','SOUTH','WEST','SOUTH','NORTH','SOUTH','WEST','EAST'][i],px+pw-15*s,mid,12*s,color,'right')
   }
   label('KIT   /   '+arsenal[kit[0]].name+'  +  '+arsenal[kit[1]+4].name,px,by-17*s,12*s,dim,'left');
-  label('N ↑    SCROLL TO ZOOM',x,y-10*s,12*s,gold,'left');
-  label('+  '+job.title.toUpperCase()+'   /   '+rooms[job.zone][4],x+MW*z,y-10*s,12*s,jobInk,'right');
-  label(`L  ${kit[6]===6?'Pick or breach':'Hold '+bindLabel('KeyF')+' to breach'}      ×  Barricade      ●  CCTV      ${op===0?'H  Hostage      ':''}X  Extraction      ESC  Briefing`,W/2,H-26*s,13*s,dim);
+  const action=bindLabel('ShiftLeft')+' + '+bindLabel('KeyF')+'  BREACH';
+  const exit=op===0?'    H  HOSTAGE    X  EXTRACTION':op===3?'':'    EXTRACT AT ENTRY';
+  const legend='L  LOCKED    ×  BLOCKED    ●  CCTV'+exit;
+  const fy=H-27*s,fs=max(10,12*s);
+  mapText('N ↑   SCROLL TO ZOOM',x,fy,fs,width*.28,gold);
+  mapText(legend,x+width,fy,fs,width*.69,dim,'right');
+  mapText(action,px,fy,fs,pw*.62,white);
+  mapText('ESC  BACK',px+pw,fy,fs,pw*.35,dim,'right')
  }else{
-  label('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,mint,'left');
-  label('Select 1–9',W-pad,by-26*s,15*s,dim,'right')
+  mapText('0'+(entryIndex+1)+'   '+entryNames[entryIndex],px,by-26*s,18*s,pw*.48,mint);
+  mapText('1–9  SELECT   /   SCROLL TO ZOOM',W-pad,by-26*s,12*s,pw*.49,dim,'right')
  }
 }
 
@@ -13818,48 +13888,111 @@ function mapBearings(markers){
  for(const t of markers)pin(t,t.id,t===exitZone?teal:'#ff9563');
  if(job&&!job.done&&!job.expired)pin(job,'+',jobInk)
 }
+// The overview uses one name per building. Rooms and their circuit
+// numbers come into focus together when the map has enough space.
+const facilityNames=['WEST TERMINAL','CUSTOMS','WAREHOUSE B','EAST POWER','RAIL DEPOT',
+ 'FABRICATION','GATE 01','GATE 02','GATE 03','DOCK POWER',...districts.map(d=>d.title)];
+function facilityAt(x,y){
+ return footprints.findIndex(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)
+}
+function mapFacilities(z,layout,markers,assignment,visible,inside){
+ const size=max(10,min(14,z*152)),half=size*.72;
+ const slots=[];
+ const reserve=(x,y,w,h=w)=>slots.push({x:x*z,y:y*z,w,h});
+ for(const g of entries){
+  const {x,y}=entryBadge(g);
+  reserve(x,y,layout?layout.radius*1.5:12)
+ }
+ if(!layout){
+  reserve(p.x,p.y,15);
+  if(manifest&&!manifest.fix&&!manifest.copy&&!transferDesk.ruined)reserve(clipboard.x,clipboard.y,10)
+ }
+ if(layoutPlan.holding!=null&&(layout||hostage?.task==='captive')){
+  const at=layout?point(...sitePool[layoutPlan.holding]):hostage;
+  reserve(at.x,at.y,9)
+ }
+ for(const t of markers)reserve(t.x,t.y,15);
+ if(assignment)reserve(job.x,job.y,12);
+ if(layoutPlan.exit!==null){
+  const at=entryPoint(layoutPlan.exit);
+  reserve(at.x,at.y,9)
+ }
+ for(const [i,[x,y,X,Y]] of footprints.entries()){
+  if(!visible(x,y,X,Y,32))continue;
+  const text=facilityNames[i],w=size*.315*text.length+5;
+  const u=(x+X)*z*.5,v=y*z-half-3;
+  const main=markers.find(t=>facilityAt(t.x,t.y)===i);
+  const secondary=assignment&&facilityAt(job.x,job.y)===i;
+  const color=main?(main.done?teal:'#ff9966'):secondary?jobInk:i===3||i===9?gold:'#c7dfe9';
+  // Shift signs off entry badges. Never move a door or objective to make room.
+  const shift=min((X-x)*z*.32,w*.83);
+  for(const [a,b] of [[u,v],[u-shift,v],[u+shift,v],[u,v-4],[u,Y*z+half+3],[u,Y*z+half+7],[u,(y+Y)*z*.5],
+   [u,(y+Y)*z*.5-half*2.5],[u,(y+Y)*z*.5+half*2.5]]){
+   if(!inside(a,b,w,half)||
+    slots.some(t=>Math.abs(t.x-a)<t.w+w+1&&Math.abs(t.y-b)<t.h+half+1))continue;
+   slots.push({x:a,y:b,w,h:half});
+   box((a-w)/z,(b-half)/z,2*w/z,2*half/z,'#081822ed');
+   label(text,a/z,b/z,size/z,color);break
+  }
+ }
+}
 function floorPlan(print=false,layout=null){
- c.save();if(!layout)box(0,0,W,H,print?'#09131b':'#040d15ef');
+ c.save();if(!layout)box(0,0,W,H,print?'#09131b':'#061019');
  let z=min((W-32)/MW,(H-116)/MH),x0=(W-MW*z)/2,y0=(H-MH*z)/2+(print?8:-8);
  if(!print){const base=mapBox(layout);z=base.z;x0=base.x;y0=base.y}
  let f=max(layout?8:10,min(20,z*42)),mint='#68ead3';
  const dossier=!layout&&!print&&manifest&&!manifest.fix?manifest:null;
  if(!layout){
-  const width=W-2*x0,sz=min(14,width/54);
+  const edge=print?x0:min(x0,max(16,W*.075)),width=W-2*edge,sz=max(11,min(15,width/56));
   const top=print?y0-28:y0-64;
-  label(print?'DOCK 09   /   FREIGHT TERMINAL':objective(),x0,top,sz,white,'left','Arial');
-  if(dossier?.copy)label(orderCaption(dossier.copy),W-x0-3.4*f,top,min(f,width/98),orderInk,'right');
-  label('N ↑',W-x0,top,f*1.1,gold,'right');
+  const heading=width-42;
+  if(print)label('DOCK 09   /   FREIGHT TERMINAL',x0,top,min(14,width/54),white,'left','Arial');
+  else mapText(objective(),edge,top,sz,dossier?.copy?heading*.51:heading,white,'left','Arial');
+  if(dossier?.copy)mapText(orderCaption(dossier.copy),W-edge-42,top,max(10,sz-2),heading*.46,orderInk,'right');
+  label('N ↑',W-edge,top,f*1.1,gold,'right');
   if(!print&&job){
    const note=job.done?'COMPLETE':job.expired?'EXPIRED':job.started?jobStatus():rooms[job.zone][4];
-   label('+  '+job.title+'   /   '+note,x0,y0-41,sz,job.done?teal:job.expired?'#ff9676':jobInk,'left');
-   label((job.fieldDone?'DONE':job.missed?'MISSED':'FIELD')+'   /   '+fieldLabel(),x0,y0-20,sz,
-    job.fieldDone?teal:job.missed?'#ff9676':'#bcd1db','left');
-   if(width>690){
-    label(job.done?job.effect:job.expired?'Opportunity closed':siteDeadline(job.id)||job.effect,W-x0,y0-41,sz-1,jobInk,'right');
+   const extra=width>=670,left=extra?width*.55:width;
+   mapText('+  '+job.title+'   /   '+note,edge,y0-41,sz,left,job.done?teal:job.expired?'#ff9676':jobInk);
+   mapText((job.fieldDone?'DONE':job.missed?'MISSED':'FIELD')+'   /   '+fieldLabel(),edge,y0-20,sz,left,
+    job.fieldDone?teal:job.missed?'#ff9676':'#bcd1db');
+   if(extra){
+    mapText(job.done?job.effect:job.expired?'Opportunity closed':siteDeadline(job.id)||job.effect,W-edge,y0-41,sz-1,width*.42,jobInk,'right');
     const qualifier=job.done||job.fieldDone||hostage?.safe?'COMPLETE':detected?'1 OPTIONAL':'GHOST';
-    label('S  /  '+clockText(parTime(layoutPlan,hostage?.safe))+'  ·  60 HP  ·  '+qualifier,W-x0,y0-20,sz-1,gold,'right')
+    mapText('S  /  '+clockText(parTime(layoutPlan,hostage?.safe))+'  ·  60 HP  ·  '+qualifier,W-edge,y0-20,sz-1,width*.42,gold,'right')
    }
   }
  }
  c.save();
+ const clip=!print&&mapBox(layout);
  if(!print){
-  const clip=mapBox(layout);
   c.beginPath();c.rect(clip.x,clip.y,clip.w,clip.h);c.clip();
   const view=mapView(clip);x0=view.x;y0=view.y;z=view.z;
   f=max(f,min(14,z*58))
  }
- const detail=print||z>=.118;
+ const detail=print||atlas&&(z>=.118||atlas.scale===5);
+ const inside=(x,y,w,h)=>print||x0+x-w>=clip.x&&x0+x+w<=clip.x+clip.w&&
+  y0+y-h>=clip.y&&y0+y+h<=clip.y+clip.h;
+ const markersOnMap=layout||print?targets:missionMarkers();
+ const assignment=!print&&job&&!job.done&&!job.expired;
+ const marked=print?[]:markersOnMap.map(t=>room(t));
+ const here=!layout&&!print?room(p):-1;
+ const visible=(x,y,X,Y,pad=2)=>print||!atlas||x0+X*z>=clip.x-pad&&x0+x*z<=clip.x+clip.w+pad&&
+  y0+Y*z>=clip.y-pad&&y0+y*z<=clip.y+clip.h+pad;
  c.translate(x0,y0);c.scale(z,z);
- box(0,0,MW,MH,'#14242f');
- for(let i=0;i<=MW;i+=100)box(i,0,1,MH,'#ffffff12');
- for(let i=0;i<=MH;i+=100)box(0,i,MW,1,'#ffffff12');
- for(let [i,[x,y,X,Y,title]] of rooms.entries()){
-  box(x,y,X-x,Y-y,banks.some(([house])=>house===i)?'#58482f':[5,9,12].includes(i)?'#2a494d':!layout&&i===sector(p.x,p.y)?'#295264':'#243746')
+ box(0,0,MW,MH,print?'#14242f':'#10212d');
+ const grid=detail?100:400,stroke=print?1:1/z,ink=print?'#ffffff12':detail?'#8fb6c30c':'#8fb6c315';
+ for(let i=0;i<=MW;i+=grid)if(visible(i,0,i,MH))box(i,0,stroke,MH,ink);
+ for(let i=0;i<=MH;i+=grid)if(visible(0,i,MW,i))box(0,i,MW,stroke,ink);
+ for(let [i,[x,y,X,Y]] of rooms.entries()){
+  if(!visible(x,y,X,Y))continue;
+  const color=marked.includes(i)?'#674235':assignment&&job.zone===i?'#245572':
+   banks.some(([house])=>house===i)?'#58482f':here===i?'#295f60':[5,9,12].includes(i)?'#2a494d':'#243746';
+  box(x,y,X-x,Y-y,color)
  }
  if(!layout&&!print)rainMap(time);
  for(let a of props){
-  if(!layout&&!print&&a.panel&&a.ruined)continue;
+  if(!layout&&!print&&a.panel&&a.ruined||!visible(a.x,a.y,a.x+a.w,a.y+a.h))continue;
   let wall=a.type==='wall';
   box(a.x,a.y,a.w,a.h,wall?'#adc2ca':'#101f2b');
   if(!wall)box(a.x+4,a.y+4,a.w-8,a.h-8,'#405461')
@@ -13867,7 +14000,7 @@ function floorPlan(print=false,layout=null){
  if(!layout&&!print)truckMap(traffic?.truck);
  for(let d of doors){
   
-  if(!layout&&!print&&d.ruined)continue;
+  if(!layout&&!print&&d.ruined||!visible(d.hx-92,d.hy-92,d.hx+92,d.hy+92))continue;
   if(!layout&&!print&&d.turn){
    local(d.hx,d.hy,d.angle,()=>box(0,-6,90,12,'#8da7b2'))
   }else box(d.x,d.y,d.w,d.h,'#e7e0ce')
@@ -13879,34 +14012,49 @@ function floorPlan(print=false,layout=null){
    label(id,g.x,g.y,11/z,powered(room(g))?'#94efff':'#c5a586')
   }
  }
- const markersOnMap=layout||print?targets:missionMarkers();
  if(dossier)orderMap(dossier,z);
- if(!detail)for(const {title,bounds:[x,y,X]} of districts){
-  label(title,(x+X)/2-(title==='DISTRIBUTION'?205:0),y-115,f/z,'#9ab9c6')
- }
- for(let [x,y,X,Y,name] of rooms){
+ if(!detail)mapFacilities(z,layout,markersOnMap,assignment,visible,inside);
+ if(detail)for(let [zone,[x,y,X,Y,name]] of rooms.entries()){
+  if(!visible(x,y,X,Y,24))continue;
   let a=(x+X)/2,b=(y+Y)/2;
-  const zone=sector(a,b);
-  if(!print&&(markersOnMap.some(t=>room(t)===zone)||job?.zone===zone&&!job.done&&!job.expired||layoutPlan.holding===zone||dossier?.copy?.destination===name))b=Y-90;
+  // Keep text on the emptier side of a pin, with the power code on
+  // the outside. Both labels should pan away as whole words.
+  const pin=!print&&(markersOnMap.find(t=>room(t)===zone)||
+   assignment&&job.zone===zone&&job||
+   layoutPlan.holding===zone&&(layout?point(...sitePool[zone]):hostage?.task==='captive'&&hostage)||
+   dossier?.copy?.destination===name&&dossier.copy.path.at(-1));
+  const side=pin&&pin.y>b?-1:1;
+  if(pin){
+   const inset=min((Y-y)*.27,max(69,(layout?1.1:2.15)*f/z));
+   b=side>0?Y-inset:y+inset
+  }
   local(a,b,X-x===200?-PI/2:0,()=>{
    let scale=min(f/z,(max(Y-y,X-x)-46)/(.65*name.length));
    const bank=banks.find(([house])=>house===zone);
    const feed=circuits[zone]?.panel;
    if(X-x!==200)scale=min(scale,(X-x-27)/(.62*name.length));
    let w=scale*.64*name.length+20;
+   const vertical=X-x===200;
+   if(!inside(a*z,b*z,(vertical?scale*.75:w/2)*z,(vertical?w/2:scale*.75)*z))return;
    box(-w/2,-scale*.75,w,1.5*scale,'#0d202cf5');label(name,0,0,scale,bank?gold:white);
-   if(!layout&&!print&&feed&&detail){
-    const size=f/z,offset=(b>Y-110?-1:1)*(scale*.83+size*.55);
+   if(!layout&&!print&&feed){
+    const size=f/z,offset=side*(scale*.83+size*.55);
     const text=bank?'ϟ '+bank[3]+'1–'+bank[3]+bank[4].length:feed.code;
     const width=size*(bank?4.7:1.6);
+    if(!inside((a+(vertical?offset:0))*z,(b+(vertical?0:offset))*z,
+     (vertical?size*.55:width/2)*z,(vertical?width/2:size*.55)*z))return;
     box(-width/2,offset-size*.55,width,size*1.1,'#09141c');
     label(text,0,offset,size*.91,powered(zone)?gold:'#ff7658')
    }
   })
  }
  for(let [i,g] of entries.entries()){
-  let {dx,dy}=entryNormal(g);
-  let a=g.x+dx*78,b=g.y+dy*78,r=1.02*f/z;
+  const {x:a,y:b}=entryBadge(g);
+  let r=1.02*f/z;
+  // An exit shares an approach with one numbered entry. During the
+  // mission the actual exit marker has priority if the badges overlap.
+  if(!layout&&!print&&(layoutPlan.exit??(exitZone?entryIndex:-1))===i&&
+    dist(entryPoint(i),g)*z-78*z<1.2*f+(exitZone?1.42*f:7))continue;
   if(layout){
    let active=i===entryIndex,hover=i===hoverEntry;
    let col=active?mint:hover?white:gold;
@@ -13927,7 +14075,7 @@ function floorPlan(print=false,layout=null){
   label(String(i+1),a,b,r*1.06,'#10202a','center','Arial')
  }
  if(!print){
- securityMap(layoutPlan,max(30,4.5/z),!layout);
+ securityMap(layoutPlan,min(7/z,max(30,4.5/z)),!layout,layout&&{radius:layout.radius,z});
  for(let t of markersOnMap)local(t.x,t.y,0,()=>{
  let a=f/z,color=t===exitZone||t.done?mint:'#ff9563';
  if(t.moving){
@@ -13963,22 +14111,28 @@ function floorPlan(print=false,layout=null){
  c.restore();
  if(!print){
   if(atlas)mapBearings(markersOnMap);
-  const box=mapBox(null);x0=box.x;z=box.z;f=max(10,min(15,z*55));
-  const linked=repeaterOnline(),statusSize=min(12,MW*z/60);
-  if(lockdown)label(lockdownLabel(lockdown),W/2,H-48,statusSize,lockdown.active?'#ff7157':gold);
-  else if(traffic?.diversion)label(freightLabel(traffic.diversion),W/2,H-48,statusSize,freightInk);
+  const edge=min(mapBox(null).x,max(16,W*.075)),width=W-2*edge;
+  const linked=repeaterOnline(),statusSize=max(10,min(13,width/70));
+  if(lockdown)mapText(lockdownLabel(lockdown),W/2,H-48,statusSize,width*.3,lockdown.active?'#ff7157':gold,'center');
+  else if(traffic?.diversion)mapText(freightLabel(traffic.diversion),W/2,H-48,statusSize,width*.3,freightInk,'center');
   if(hostage){
    const status=hostage.safe?'SAFE':!hostage.hp?'DOWN':hostage.task==='captive'?
     rooms[hostage.zone][4]:hostage.escort?.moving?'FOLLOWING':'WAITING';
-   label('H  HOSTAGE  /  '+status,x0,H-48,statusSize,hostage.safe?teal:rescueColor,'left')
+   mapText('H  HOSTAGE  /  '+status,edge,H-48,statusSize,width*.33,hostage.safe?teal:rescueColor)
   }
   const radio=linked?'RADIO   /   LINKED':'RADIO   /   SHORT RANGE';
   const circuit=tagAlarm?circuits[7].panel.code+'   /   TAG + REPEATER '+(linked?'ON':'OFF'):radio;
-  label(circuit,W-x0,H-48,statusSize,linked?gold:mint,'right')
+  mapText(circuit,W-edge,H-48,statusSize,width*.33,linked?gold:mint,'right');
+  const hint=atlas?'MOVE TO PAN':'SCROLL TO ZOOM';
+  const legend=width<560?hint:'L LOCK   A ALERT LOCK   × BLOCK   ● CCTV   P POST   ϟ POWER     '+hint;
+  mapText('●  YOU',edge,H-24,statusSize,width*.11,mint);
+  mapText(legend,W/2,H-24,statusSize,width*.69,gold,'center');
+  mapText(bindLabel('Tab')+'  /  RELEASE',W-edge,H-24,statusSize,width*.14,white,'right')
+ }else{
+  label('●  START',x0,H-24,f,mint,'left');
+  label('1–9  ENTRY POINTS',W*.5,H-24,min(f,(W-2*x0)/65),gold);
+  label('LEVEL 01',W-x0,H-24,f,white,'right')
  }
- label('●  '+(print?'START':'YOU'),x0,H-24,f,mint,'left');
- label(print?'1–9  ENTRY POINTS':'L LOCK  A ALERT LOCK  × BLOCK  ● CCTV  P POST  ϟ POWER  SCROLL TO ZOOM',W*.5,H-24,min(f,(W-2*x0)/65),gold);
- label(print?'LEVEL 01':`${bindLabel('Tab')}   /   RELEASE`,W-x0,H-24,f,white,'right');
  c.restore()
 }
 
@@ -14403,8 +14557,22 @@ function frame(now){
  if(state==='review'){replayFrame(dt);requestAnimationFrame(frame);return}if(state!=='live'&&state!=='ready'){uiDraw(now);requestAnimationFrame(frame);return}
  if(state==='ready'){if(armory)drawGear();else deployment();requestAnimationFrame(frame);return}
  if(sample)sample.render=performance.now();
+ // Keep aim smoothing and both shake samples on every live frame.
+ // The simulation shares this random stream with the renderer.
  const aim=frameAim(dt);
- c.save();c.translate(W/2+panX+(Math.random()-.5)*(reduce?0:shake),footLine()+(Math.random()-.5)*(reduce?0:shake));
+ const tx=W/2+panX+(Math.random()-.5)*(reduce?0:shake);
+ const ty=footLine()+(Math.random()-.5)*(reduce?0:shake);
+ if(!training&&(keys.Tab||keys.KeyV&&atConsole())){
+  // The tactical displays cover the whole viewport. Continue wall and door
+  // fades during movement so releasing the map never reveals a stale pose.
+  if(groundJob)prepareGround();
+  const sx=sin(p.a),cy=cos(p.a);
+  for(const r of nearbyArchitecture(null,sx,cy))fadeStructure(r,sx,cy);
+  if(keys.Tab)floorPlan();else feedDisplay();
+  if(sample)finishFrameSample(sample,keys.Tab?'map':'CCTV');
+  requestAnimationFrame(frame);return
+ }
+ c.save();c.translate(tx,ty);
  let z=scaleView();c.scale(z,z*pitch());c.rotate(-p.a);c.translate(-p.x,-p.y);
  if(training){
   drawRange(aim);c.restore();rangeHUD();if(wheel)drawWheel();requestAnimationFrame(frame);return
@@ -14417,9 +14585,8 @@ function frame(now){
  let x=(i*137.76+now*.052)%W,y=(i*i*79+now*.53)%H;line(x,y,x+1.5,y+8+i%13,i%4?'#bcdeff1f':'#c4dcff34')
  }
  let v=c.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,hypot(W,H)*.52);v.addColorStop(0,'transparent');v.addColorStop(1,hurt>0?'#bb220aa8':'#00050adc');box(0,0,W,H,v);
- const mapOpen=keys.Tab&&state==='live',feedOpen=!mapOpen&&keys.KeyV&&atConsole();
- if(mapOpen)floorPlan();else if(feedOpen)feedDisplay();else {markers();hud();if(wheel)drawWheel()}
- if(sample)finishFrameSample(sample,mapOpen?'map':feedOpen?'CCTV':'mission');
+ markers();hud();if(wheel)drawWheel();
+ if(sample)finishFrameSample(sample,'mission');
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame);
