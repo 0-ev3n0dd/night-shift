@@ -65,3 +65,43 @@ The receipt identifies the matched record and actual handoff. **Replay → Tab**
 3. Repeat the shift. Change one decision about the desk, worker, courier or power. Compare lost information, added travel, casualties and the actual handoff.
 4. Keep failed attempts. Check whether Security becomes the default, whether B crowds out other routes, and whether relocated handoffs feel predictable. Compare western and eastern entries before retuning rank or timing.
 5. Use playtest.html to record local reports. Compare on a physical desktop under rain, night vision and combat. Keep input feel and frame pacing separate from automated results.
+
+## Matched runs · Step 167
+
+[All attempts](investigation.csv) cover 25 consecutive seeds, two openings per seed and five entrances. Each pair uses the same entry, starting roster, gear, weather, transfer schedule and barriers. The driver prefers D or S when available and otherwise follows the first current lead. A sighting on the way can change that choice. It operates controls and game interactions at 30 simulation ticks per second. It uses internal positions for navigation, combat, fingerprints and reporting. It never navigates to the undisclosed case coordinates. These runs measure two scripted policies. They cannot tell us how easily someone playing blind discovers an alternative.
+
+| Opening preference | Extracted | Median time on wins | Median shots on wins |
+| --- | ---: | ---: | ---: |
+| Dispatch | 21/25 | 105.57 s | 22 |
+| Security | 23/25 | 100.83 s | 18 |
+
+**44 extractions, six losses, zero navigation stalls or timeouts.** Five losses came during the return. In 75343 the Dispatch runner exposed the substitute and died en route to B. The Security runner found the matching queue, then escaped a changed handoff.
+
+- There were 21 unverified pickups. Of the 44 successful runs, 18 used carbon copies, 16 used Security snapshots and ten used Dispatch slips. This sample deliberately favors cargo recovery. Other proofs have separate staged tests.
+- Online records disappeared 22 times. Lockdown moved X in 18 runs and transmitter exposure moved it in nine. Those rates apply to this driver's exposure and movement.
+- Security requested another destination 29 times. No run finished with a Security-relocated delivery recovery. A separate staged test verified that a guard physically collected the case and set out for the revised destination. Observe slower human approaches and check how often guards get enough time to finish.
+- Each entry had ten attempts across five different shifts. Bonded west, Export east, Warehouse B and West Transfer each saw nine extractions. Receiving saw eight. The entries do not share identical seeds, so these numbers cannot isolate entry advantage.
+- Chromium 156 measured a median 0.327 ms per idle Paper Trail simulation update including interaction discovery, compared with 0.310 ms on the prior release. Five matched layouts, no rendering. This says little about frame pacing during actual play.
+
+### Two ways the same shift diverged
+
+**75338 · Bonded west.** The Dispatch runner inspected the substitute, found the actual case and matched a carbon copy after the online records disappeared. The Security runner captured a valid queue snapshot before the purge. That snapshot survived erasure and verified the real cargo. The runners reached Export east in 107.73 and 100.83 seconds.
+
+**75337 · West Transfer.** Both runners recovered the original case. The Dispatch runner encountered a lockdown that moved X to Security. The Security runner kept the West Transfer handoff. They finished in 66.57 and 61.47 seconds. The different exposure came from how these two runs unfolded. Visiting Dispatch alone never triggers a lockdown.
+
+To inspect either pair, open playtest.html and choose the two reports in [runs](runs/) with the same scenario number. Compare the decisions and the return paths. The comparison uses the assigned handoff to identify matching plans and shows the actual handoff separately.
+
+### Reproduction
+
+With Chromium on PATH and Playwright for Python available, run from the repository root.
+
+```sh
+node dev.mjs check --packed
+python tests/dock09_inquiry.py
+python tests/dock09_trials.py /tmp/investigation.csv
+python tests/dock09_trials.py /tmp/example-rows.csv --examples /tmp/example-reports
+python tests/phase12_kit.py
+python desktop/paper_playtest.py /tmp/paper-trail
+```
+
+The inquiry test stages positions, damage and custody to isolate rules. The matched runs use live movement. The historical Step 154 comparison in the kit shows the older, direct pickup design. Keep that baseline separate from current results.

@@ -37,9 +37,9 @@ h1{font-size:clamp(27px,4.2vw,45px);margin-top:12px}
 @media(max-width:630px){.pairs{grid-template-columns:1fr}}
 </style>
 <small>01 &nbsp; / &nbsp; PAPER TRAIL</small>
-<h1>Five ways to prove the shipment</h1>
+<h1>Five recorded routes · Step 154</h1>
 <p id="status">Choose two approaches. Drag the timeline to compare decisions on the same shift.
-These five scripted runs start at West Transfer with identical guards, doors and equipment.</p>
+These historical runs predate the investigation. The current game requires corroboration even on the original case route.</p>
 <div class="pairs">
 <label><select aria-label="First strategy"></select><b></b><p></p></label>
 <label><select aria-label="Second strategy"></select><b></b><p></p></label>
@@ -73,8 +73,13 @@ demo.write_text(html.replace('Night Shift · Dock 09 playtest', 'Night Shift · 
 (out / 'index.html').write_bytes((project / 'index.html').read_bytes())
 with ZipFile(out / 'Paper-Trail-Playtest.zip', 'w', compression=ZIP_DEFLATED) as z:
     campaign = (project / 'docs/step158/README.md').read_text()
-    z.writestr('Campaign.md', campaign.replace('../step154/', ''))
-    z.writestr('README.md', (study / 'README.md').read_text().replace('](runs/)', '](examples/)'))
+    z.writestr('Campaign.md', campaign.replace('../step154/README.md', 'Step154.md'))
+    current = project / 'docs/step167'
+    z.writestr('README.md', (current / 'README.md').read_text())
+    z.writestr('Step154.md', (study / 'README.md').read_text().replace('](runs/)', '](examples/)'))
+    z.write(current / 'investigation.csv', 'investigation.csv')
+    for path in sorted((current / 'runs').glob('*.json')):
+        z.write(path, 'runs/' + path.name)
     z.writestr('START.txt', """NIGHT SHIFT   /   PAPER TRAIL
 
 Extract this folder and open index.html in a desktop browser.
@@ -83,9 +88,12 @@ F interacts. Hold it to choose from the wheel when several actions overlap.
 Operator 01 offers unrestricted practice. Operators 02 and 03 have careers.
 Back up your operator before switching builds. Saves belong to each browser.
 
-Open Paper-Trail-Routes.html to compare five recorded strategies offline.
+Open Paper-Trail-Routes.html to compare five historical runs offline.
 Open playtest.html to record and compare your own attempts.
-See README.md for Paper Trail and paper.csv for all 50 trials.
+To compare two current examples, choose both files starting with 75338
+in the runs folder. The 75337 pair shows an extraction change.
+Read README.md after your first attempt. See investigation.csv for current trials.
+Step154.md and paper.csv describe the earlier release.
 See Campaign.md for Short Fuse, Open Channel and Last Watch.
 """)
     for path in [project / 'index.html', project / 'playtest.html', demo, study / 'paper.csv']:

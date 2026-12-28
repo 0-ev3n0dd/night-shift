@@ -1,5 +1,5 @@
 // Headless mission player. No position writes, simulated hits, time skips or NPC overrides.
-async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,firstCharge=0,routeSeed=null})=>{
+async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,firstCharge=0,routeSeed=null,entrance=null})=>{
   if(routeSeed==null&&!operation&&!siteChoices[0].some(([id])=>site===id))throw Error('Unknown site');
   let random;
   const draw=()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296);
@@ -15,7 +15,7 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
   op=operation;difficulty=1;muted=!present;
   const layout=previewFor(op),origin=point(...(layout.sites[0]||sitePool[11]));
   const nearest=entries.map((_,i)=>i).sort((a,b)=>dist(entryPoint(a),origin)-dist(entryPoint(b),origin))[0];
-  entryIndex=plan==='west'?7:routeSeed!=null?[7,0,7,0][op]:nearest;
+  entryIndex=entrance??(plan==='west'?7:routeSeed!=null?[7,0,7,0][op]:nearest);
   reset();mode('live');
   const dt=1/hz,zone=o=>rooms[room(o)]?.[4]||'YARD',stamp=()=>+time.toFixed(2);
   const d1=circuits[7].panel;
@@ -82,7 +82,7 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
           (e.badge==='Security'||e.badge==='Terminal')).sort((a,b)=>dist(a,p)-dist(b,p))[0];
         if(body)return ['badge',body]
       }
-      if(b.paper&&paperCard('Terminal')&&!b.admin.desk.ruined&&powered(0))
+      if(b.paper&&!b.inquiry?.erased&&paperCard('Terminal')&&!b.admin.desk.ruined&&powered(0))
         return ['ledger',point(b.admin.at.x,b.admin.at.y+46)]
     }
     if(plan==='branch'&&!exitZone){
@@ -99,6 +99,18 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
     if(op===1&&!exitZone){
       const charge=targets[firstCharge].done?activeTargets()[0]:targets[firstCharge];
       return [charge.id,charge]
+    }
+    if(!exitZone&&op===0){
+      // Use the same exposed leads as the HUD. The steering grid still
+      // knows geometry. It cannot use the concealed case as a navigation goal.
+      const pins=missionMarkers(),pin=id=>pins.find(a=>a.id===id);
+      const target=plan==='security'&&pin('S')||pins[0];
+      if(target.id==='D')return ['order',point(918,461)];
+      if(target.id==='S')return ['queue',security.desk];
+      if(target.id==='C')return ['verify',point(target.x,target.y+46)];
+      if(target.id==='?')return ['inspect',target];
+      if(target.id==='B')return ['stub',target];
+      return ['case',target]
     }
     if(!exitZone)return ['case',missionMarkers()[0]];
     // Separate Step 133 demonstration on the Weigh In → Cold Dock job.
@@ -171,7 +183,7 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
     keys.ShiftLeft=dist(p,to)>46&&!(hostage?.escort?.moving||plan==='walk'&&room(p)<yard)
   }
   function act(){
-    keys.KeyW=keys.ShiftLeft=keys.KeyF=fire=focus=false;
+    keys.KeyV=keys.KeyW=keys.ShiftLeft=keys.KeyF=fire=focus=false;
     if(recover)keys.KeyS=false;
     if(p.action)return;
     if(plan!=='apron'&&time>=checkAt){
@@ -211,8 +223,10 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
       }
       if(nearTask()?.person===g){keys.KeyF=true;return}
     }
+    if(leg==='order'&&canReadOrder()){readOrder();return}
+    if(leg==='queue'&&atConsole()){keys.KeyV=true;return}
+    if(['inspect','stub','verify'].includes(leg)&&nearTask()?.fieldTask){keys.KeyF=true;return}
     if(['branch','ledger','offline','clerk'].includes(plan)){
-      if(leg==='order'&&canReadOrder()){readOrder();return}
       if(leg==='badge'&&nearbyBody()===g){handleBody();releaseBody();return}
       if(leg==='stage'&&nearTask()===g){keys.KeyF=true;return}
       if(['witness','console','dispatch'].includes(leg)&&nearTask()===stats.branch){

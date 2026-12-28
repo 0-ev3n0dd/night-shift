@@ -16,7 +16,7 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Validation** — [Historical Paper Trail results](docs/step154/README.md) · [Campaign checks](docs/step158/README.md) · [Previous release](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743)
 
-**Resume here** — Step 167. Compare Dispatch and Security openings across the port. Keep work on other operations and locations paused.
+**Resume here** — Step 168. Collect [blind human playtests](docs/step167/README.md#human-sessions-still-needed) and physical desktop timings. Check whether players find alternatives to Security and the carbon copy, how often guards finish a relocation, and whether a diverted exit is readable. Keep work on other operations and locations paused.
 
 **Earlier validation** — Step 158. Automated campaign, route, save compatibility, simulation timing and memory checks passed. Compare [human runs](docs/step158/README.md#human-sessions-still-needed) from multiple entrances, particularly the clerk and audit strategies. Check hardware pacing before changing deadlines or rank thresholds. Keep the [Phase 11 comparisons](docs/step145/README.md) available.
 
@@ -455,7 +455,7 @@ A player followed A, collected the case and walked out. The old comparison prove
 - [x] 164. Make extraction depend on exposure. Explain the risk before commitment, keep the timed freight alternative, preserve a reliable fallback, and allow clean escapes.
 - [x] 165. Carry Dock 09 findings through extraction into receipts, replay and existing career outcomes. Check loss, retry, contracts, and backup isolation without redesigning other chapters.
 - [x] 166. Exercise changed objectives and failure recovery across rolled layouts. Include a blind pickup regression, lost witnesses, destroyed desks, physical fallback and compromised handoffs.
-- [ ] 167. Compare 50 live simulated attempts from several entries. Let the driver use discovered leads for objective selection. Record stalls and bad outcomes alongside wins. Compare matched starts and document any privileged navigation information.
+- [x] 167. Compare 50 live simulated attempts from several entries. Let the driver use discovered leads for objective selection. Record stalls and bad outcomes alongside wins. Compare matched starts and document any privileged navigation information.
 - [ ] 168. Human discovery and balance. Start without instructions. Ask where the player thinks the shipment is, how they know, what might change and why extraction is available. Compare quick and long routes before adjusting rank or timers. Carry forward Step 158 hardware checks.
 
 ## Visual development backlog
@@ -724,5 +724,7 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/dock09-investigation` | Steps 159–161 | Reopened Paper Trail after a player finished without encountering a decision. Hid the starting bay, separated custody from verification, added five shipment situations and an independent paper fallback. Blind pickup followed by an attempted exit was rejected on every situation. Entry changes and retries retained the accepted facts. |
 | `feature/dock09-investigation` | Steps 162–165 | Connected worker and supervisor tips, truck records, contradictory paperwork, desk-initiated relocation, powered erasure, transmitter risk and diverted handoffs. Preserved receipts, replay decisions and career handoffs. New local reports separate the assigned and actual exits. |
 | `feature/dock09-investigation` | Step 166 | Packed Chromium checks covered interrupted holds, evidence reachability across the 35 original rooms, decoys, relocation, weather, courier drops, alternate proofs, handoffs, control and map behavior, campaign isolation, contracts and backups against the live release. Corrected a missing Customs objective and kept room guidance after a tag fix. Staged checks do not establish human clarity. Compare matched starts next. Unreleased. |
+| `feature/dock09-investigation` | Step 167 | [50 attempts](docs/step167/investigation.csv), 25 paired shifts and five entrances. 44 extractions and six losses. No stalls or timeouts. 21 pickups needed corroboration. Nine transmitter diversions and 18 lockdown diversions. [Four exported reports](docs/step167/runs/) reproduced the selected rows and opened in the local comparison viewer. |
+| `feature/dock09-investigation` | Step 168 · partial | Updated the local playtest kit, comparison of planned and actual handoffs, and discovery questions. Tested keyboard launch, ZIP contents, current reports, historical imports and idle update cost. No human runs or physical hardware data yet. Preserve rank targets pending these checks. Unreleased. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
