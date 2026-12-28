@@ -45,10 +45,14 @@ with sync_playwright() as runner:
         const m=deploy();starts.add(room(m.site));
         check(m.sheet.status==='PLANNED','printed status');
         checkPlan(m.sheet,m);
+        for(const at of [stats.branch.inquiry.stub,stats.branch.inquiry.falseBay].filter(Boolean)){
+          const near=route(m.origin,at,true).at(-1);
+          check(near&&dist(near,at)<73&&clearView(near,at),'inaccessible supporting evidence')
+        }
         const end=route(m.origin,desk,true).at(-1);
         Object.assign(p,pos(end));check(canReadOrder(),'desk unreachable');
         Object.assign(p,desk);readOrder();floorPlan();
-        check(m.copy===m.sheet&&!m.guard&&!m.moved,'reading affected dispatch')
+        check(m.copy===stats.branch.inquiry.document&&!m.guard&&!m.moved,'reading affected dispatch')
       }
       check(starts.size===siteChoices[0].length,'missing starting rooms');
 
@@ -67,7 +71,7 @@ with sync_playwright() as runner:
         Object.assign(p,desk);
         circuits[1].panel.off=true;
         key('KeyF',true);key('KeyF',false);
-        check(m.copy===m.sheet&&!canReadOrder()&&!m.fix,'paper in blackout');
+        check(m.copy===stats.branch.inquiry.document&&!canReadOrder()&&!m.fix,'paper in blackout');
         floorPlan();scene(frameAim(.016))
       }
 
@@ -127,12 +131,13 @@ with sync_playwright() as runner:
         for(let i=0;i<60&&!m.carrying;i++){time+=1/60;guardThink(g,1/60);manifestStep()}
         check(m.carrying&&m.to===m.stops.find(at=>powered(room(at))),'actual reroute');
         Object.assign(g,pos(m.to));manifestStep();g.stun=1;manifestStep();
-        check(!m.carrying&&!m.fix&&!dist(missionMarkers()[0],m.origin),'position leaked');
-        check(read?m.copy===m.sheet&&m.copy.destination!==name(m.to):!m.copy,'knowledge changed');
+        check(!m.carrying&&!m.fix&&missionMarkers().every(a=>dist(a,m.site)>0),'position leaked');
+        check(read?m.copy===stats.branch.inquiry.document&&m.copy.destination!==name(m.to):!m.copy,'knowledge changed');
         floorPlan();cutSecurity();Object.assign(p,pos(m.origin));manifestStep();
         check(m.fix&&!m.copy&&!dist(m.fix,m.site),'dispatch slip');floorPlan();
         Object.assign(p,pos(m.site));keys.KeyF=true;tickOps(1.2);manifestStep();
-        check(!manifest&&exitZone&&!dist(exitZone,entryPoint(exit)),'pickup');
+        if(!exitZone){Object.assign(p,pos(stats.branch.inquiry.stub));tickOps(2)}
+        check(p.shipment&&stats.receipt.match&&exitZone&&!dist(exitZone,entryPoint(exit)),'pickup');
         Object.assign(p,pos(exitZone));check(tickOps(1.3)&&extracted,'extraction')
       }
       deploy();Object.assign(p,desk);readOrder();brief(0);check(!manifest,'briefing');

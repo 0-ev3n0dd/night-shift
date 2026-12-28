@@ -22,9 +22,10 @@ with sync_playwright() as runner:
         label=(s,...args)=>{lines.push(String(s));old(s,...args)};
         uiDraw(123);label=old;
         check(buttons.length===3&&[stream,seed].join()===random,'briefing side effects');
-        check([ticket.seal,siteNames(plan),ticket.exit].every(s=>lines.includes(s)),'bill');
+        check([ticket.seal,'DISPATCH / SECURITY',ticket.exit].every(s=>lines.includes(s)),'bill');
         check(lines.some(s=>s.includes(ticket.earliest)&&s.includes(ticket.shift)),'timing');
         check(lines.some(s=>s.includes(ticket.witness)),'holding');
+        check(!lines.includes(siteNames(plan)),'hidden origin printed');
         stamps.add(ticket.seal);shifts.add(ticket.shift);
         entryIndex=i%9;
         reset();mode('live');

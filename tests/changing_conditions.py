@@ -97,14 +97,16 @@ with sync_playwright() as runner:
         for(let j=0;j<hz&&!m.carrying;j++){
           time+=1/hz;guardThink(guard,1/hz);manifestStep()
         }
-        check(m.carrying&&!m.fix&&!dist(missionMarkers()[0],m.origin),'pickup leak');
+        check(m.carrying&&!m.fix&&missionMarkers().every(a=>a.id!=='A'),'pickup leak');
         Object.assign(guard,pos(m.to));manifestStep();capture(true);
         circuits[7].panel.off=true;manifestStep();
         check(!m.guard&&!m.carrying&&rainAt(m.site.x)>.95,'outage drop');
         Object.assign(p,pos(m.origin));manifestStep();
         check(m.fix&&!dist(m.fix,m.site),'slip');
         Object.assign(p,pos(m.site));keys.KeyF=true;tickOps(1.2);manifestStep();
-        check(!manifest&&exitZone&&rainAt(p.x)>.95,'weather ended on recovery');
+        check(p.shipment&&!exitZone&&rainAt(p.x)>.95,'weather ended on recovery');
+        Object.assign(p,pos(stats.branch.inquiry.stub));tickOps(2);
+        check(exitZone&&stats.receipt.match,'no physical fallback');
         Object.assign(p,pos(exitZone));check(tickOps(1.3)&&extracted,'extraction')
       }
       // Exercise the live renderer outdoors and inside, then check a

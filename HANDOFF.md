@@ -4,6 +4,15 @@
 
 Night Shift is a playable single-player tactical shooter for desktop browsers. The current campaign has four operations on one connected industrial port map. Use the [development roadmap](ROADMAP.md) for the current milestone, priorities and progress log.
 
+## Phase 12 reopened · Dock 09
+
+Develop **Paper Trail** as the mission for Dock 09. Other missions and maps are on hold. See the [investigation guide](docs/step167/README.md) and [roadmap](ROADMAP.md). Earlier release notes below describe the previous build.
+
+- Keep `layoutPlan` stable on retries. Never use its hidden site for briefing routes. The shift owns real freight and guard movement. The player gets records, sightings and dated snapshots.
+- Keep `manifest.site.done` for physical recovery. Retain the deployment manifest for evidence interactions after pickup. Only `certifyCargo`, independent evidence routes or filing with Vale can authorize extraction. Preserve a reachable carbon copy if every desk is destroyed.
+- Preserve the original X in the plan. A compromised handoff changes the active pad, clears the hold and records the new site. Do not reveal the handoff or carrier to guards for free.
+- Use `python tests/dock09_inquiry.py` for staged state transitions. Keep the fixed seed series in `tests/dock09_trials.py` independent of outcomes. Separate the Step 154 examples from new human tests.
+
 ## Phase 12 · Follow-up operations
 
 [Steps 155–158](docs/step158/README.md) shipped in [PR #111](https://github.com/0-ev3n0dd/night-shift/pull/111), based on #110. Keep the live technician on the shared fuse clock. Keep recorder capture on relay progress. Preserve separate credit for a decoded recording and a continuous live trace. Local appeals use the speaker’s position and room acoustics. Keep human validation separate from staged tests.

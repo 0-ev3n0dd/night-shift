@@ -6,7 +6,7 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [Desktop playtest and build instructions](desktop/README.md) · [Current mission balance](docs/step121/README.md) · [Character comparison](docs/step100.md)
 
-[Paper Trail evidence routes and playtest](docs/step154/README.md) · [Phase 12 comparison](docs/step154/paper.csv) · [Campaign field guide](docs/step158/README.md)
+[Paper Trail investigation](docs/step167/README.md) · [Previous evidence routes](docs/step154/README.md) · [Phase 12 comparison](docs/step154/paper.csv) · [Campaign field guide](docs/step158/README.md)
 
 [Four mission branches and matched replays](docs/step145/README.md) · [Release PR](https://github.com/0-ev3n0dd/night-shift/pull/109)
 
@@ -407,11 +407,11 @@ Damage lasts for the current deployment. The hub and training range stay intact.
 
 ## Choosing a route
 
-The **ALT** line in the briefing and on the **Tab** map describes a second approach. Use **F** or the interaction wheel. These choices happen during play. If a route closes, the original objective remains available.
+In Paper Trail, follow **LEAD** in the briefing and **INTEL** on the **Tab** map. Other operations use **ALT**. Use **F** or the interaction wheel. These choices happen during play. If a route closes, the original objective remains available.
 
 | Operation | Another way through | What can go wrong |
 | --- | --- | --- |
-| Paper Trail | Read the paper order at Dispatch. Bring Vale to X and file it together. | If you lose the witness, track down the case. |
+| Paper Trail | Read the paper order at Dispatch. Bring Vale to X and file it together. | If you lose the witness, match the cargo to an independent record. |
 | Short Fuse | Sync one unit halfway and disarm the other. Use a Security card or the tools to finish remotely at Security. | Cutting the first unit's power silences its alarm. The remote finish needs power at the desk and remaining unit. |
 | Open Channel | Copy five seconds of data and use a Terminal or Security card at Dispatch. The upload can finish during your return. | Leaving breaks the voice trace. If the desk fails, return to the relay to resume. |
 | Last Watch | Restrain the supervisor and call a stand-down at Security. A roster and Security card give a weaker alternative. | The repeater must stay online. Guards may refuse. Clear the remaining sectors. |
@@ -420,7 +420,7 @@ The **ALT** line in the briefing and on the **Tab** map describes a second appro
 
 ## Planning a mission
 
-Check the briefing before choosing an entrance. Paper Trail starts the case in one of 35 rooms and marks extraction with a teal X. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. In Paper Trail, **Retry Same Shift** keeps your entry and job after a loss. **Replan Mission** lets you change equipment and entry. Pick **All Missions** to release the old plan and roll a fresh job. Client contracts keep their assigned plan.
+Check the briefing before choosing an entrance. Paper Trail hides the starting bay among 35 rooms. The route preview leads to Dispatch or Security. The teal X marks the planned extraction. Short Fuse changes charge pairs and Open Channel moves the relay. The plan stays the same while you compare entrances. In Paper Trail, **Retry Same Shift** keeps your entry and job after a loss. **Replan Mission** lets you change equipment and entry. Pick **All Missions** to release the old plan and roll a fresh job. Client contracts keep their assigned plan.
 
 In **Short Fuse**, select **A** or **B** on the entry map. Mint traces the approach and amber shows the timed crossing. The plan is a suggestion. Hold **F** at either unit. Once the reader syncs halfway through the hold, you can step away and resume there. Each unit remembers its own progress.
 
@@ -437,7 +437,7 @@ Every briefing offers two optional objectives. The blue **+** marks a task that 
 | Open Channel | Shorten the hold to 17 seconds, redirect relay pulses or jam them | Stay in range throughout, break two cameras or cut Security first |
 | Last Watch | Reveal the last six threats, disable Security remotely or plant a radio decoy | Get two surrenders, restrain a guard with cuffs or break two cameras |
 
-The briefing and **Tab** map show deadlines. Finish the dispatch trace before picking up the case, jam the detonator before the first disarm and prepare relay equipment before linking. A missed site assignment disappears from the map and can no longer earn rank credit. A new restraint challenge requires cuffs in the selected kit. The zoomed map points toward your position and known objectives beyond the edge of the view.
+The briefing and **Tab** map show deadlines. Finish the dispatch trace before securing proof, jam the detonator before the first disarm and prepare relay equipment before linking. A missed site assignment disappears from the map and can no longer earn rank credit. A new restraint challenge requires cuffs in the selected kit. The zoomed map points toward your position and known objectives beyond the edge of the view.
 
 If a door says **Step clear of swing**, back up until the leaf passes. **Reverse** changes direction. A **Blocked door** can also be obstructed on the other side.
 
@@ -447,19 +447,11 @@ If a door says **Step clear of swing**, back up until the leaf passes. **Reverse
 
 ### Paper Trail
 
-The [Phase 11 playtest](docs/step133/README.md) starts with a waybill. Find the case at the painted inspection bay or follow its transfer. Hold **F** to clip it to your kit. At **X**, hold **F** while the two floor strips light up. Check the seal on the receipt, then open **Replay** and press **Tab** to see the transfer and rescue events.
+Find the shipment through **D** (Dispatch), **S** (Security), **W** (freight work areas), Vale, a docked truck or direct observation. The case can move before you arrive. Read the current lead on **Tab**. The dashed purple route is a forecast. A ring around **A** is a moving signal, which updates every five seconds out of sight.
 
-The briefing shows which shift is underway. Dispatch can start sooner, a shift handover can already be due or a priority truck can be reversing into the yard. The rank time accounts for the distance from the original case site to extraction. Getting the supervisor out adds a minute to that allowance.
+**Taking the case by itself no longer opens extraction.** Match it to a trustworthy record before or after pickup. If records are destroyed, the physical carbon copy at **B** can still authenticate the case. Alternatively, use signed testimony, surveillance, an archive drive or verified electronic records and leave the cargo behind.
 
-To plan an interception in **Paper Trail**, look for the purple clipboard on the **Tab** map. Use **F** at the Dispatch desk to read the original transfer order. You can also hold **F** at the powered Security desk and select **View feeds** to check for delays or a new destination before pickup.
-
-The dashed purple line shows the planned route. The time is the earliest dispatch can send a guard, measured from mission start. Once you leave Security, the plan can go stale. Both sources are optional and the case tag replaces the plan once linked.
-
-In **Paper Trail**, a guard can move the manifest once during the mission. You can beat the guard to the case or follow the yellow **A** on their vest. If they’ve already left, walk up to the barcode slip at the original **A**. The operator reads it automatically. Spotting the moving case or visiting the powered Security desk after pickup also links the tag.
-
-The ring around **A** on the map marks a moving signal. Out of sight, the battery tag updates every five seconds, even during a blackout. Interrupt the courier with a stun, a distraction that draws them away, or a lockdown and look for the case where they stopped. Hold **F** to take it once it’s on the ground. The original extraction point stays the same.
-
-Watch for **Tag armed** on the objective line. A completed guard or CCTV sighting that reaches staffed Security arms the case alarm for the rest of the run, even after lockdown ends. Interrupting the radio call can keep it silent. You can still pick up the case and use the planned exit.
+A staffed Security desk can request a different delivery, order a purge or arm the alarm. A linked lockdown or two transmissions from a wired shipment can change the handoff. Read the [Dock 09 field guide](docs/step167/README.md) after your first attempt for specific triggers, alternative proofs and exit conditions.
 
 At a slow walk, the first double chirp comes five seconds after you start carrying an armed case and repeats every eight seconds. Sprinting makes it louder and can halve those intervals. The countdown updates as you change speed. A nearby guard can investigate the sound. After hearing two consecutive chirps directly, the same guard can search farther down a clear aisle. A missed poll, a sound heard only through a vent or a power interruption breaks the trail. Move away between chirps, put a closed door between you and a patrol, or time a crossing with the rain.
 

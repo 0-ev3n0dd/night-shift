@@ -21,6 +21,9 @@ with sync_playwright() as runner:
       time=9;startRelease(hostage);cuffStep(1.2);capture(true);
       time=27;Object.assign(p,pos(targets[0]));keys.KeyF=true;tickOps(1.12);manifestStep();
       capture(true);
+      check(!exitZone&&p.shipment,'unverified case');
+      time=39;Object.assign(p,pos(stats.branch.inquiry.stub));tickOps(2);capture(true);
+      check(exitZone&&stats.receipt.match==='Carbon copy','verification');
       time=59;Object.assign(p,pos(exitZone));Object.assign(hostage,pos(exitZone));
       check(tickOps(1.32)&&extracted&&hostage.safe,'exfil');
       mode('won');uiDraw(0);
@@ -29,8 +32,10 @@ with sync_playwright() as runner:
       check(stats.invoice.extra>=120,'missing award');
       const net=balance(),runs=career.runs;
       buttons[1].fn(1);replayKey('Tab');
-      check(routeReview.events.map(e=>e.title).join()===
+      const events=routeReview.events.map(e=>e.title);
+      check(events.filter(s=>['Insertion','Vale freed','Case recovered','Vale safe','Extracted'].includes(s)).join()===
         'Insertion,Vale freed,Case recovered,Vale safe,Extracted','witness log');
+      check(events.includes('Unmatched cargo')&&events.includes('Cargo verified · Carbon copy'),'proof log');
       seekRoute(27);replayFrame(0);replayKey('Escape');uiDraw(0);
       check(balance()===net&&career.runs===runs,'double credit');
       buttons[0].fn(1);check(op===1&&job.story.witness,'campaign handoff');

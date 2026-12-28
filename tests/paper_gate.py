@@ -25,6 +25,8 @@ with sync_playwright() as runner:
         check(nearTask().key==='pass','no booking');use(2);
         check(b.pass&&!freightExit(),'premature');
         Object.assign(p,pos(targets[0]));use(1.12);manifestStep(.1);
+        check(p.shipment&&!exitZone&&!freightExit(),'booking authenticated blind pickup');
+        Object.assign(p,pos(b.inquiry.stub));use(2);
         check(exitZone&&freightExit()===b.gate&&missionMarkers().length===2&&b.gate.index!==layoutPlan.exit,'pads');
         Object.assign(p,pos(b.gate));floorPlan();drawDevices();return b
       }

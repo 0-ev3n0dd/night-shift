@@ -14,7 +14,7 @@ with sync_playwright() as runner:
       op=0;muted=true;reset();mode('live');
       lockView=beginAudio=()=>{};
       const snapshot=()=>JSON.stringify([manifest.bill,manifest.stops,manifest.next,squall,
-        layoutPlan.zones,job.id,job.field,layoutPlan.holding,layoutPlan.exit]);
+        stats.branch.inquiry.kind,stats.branch.inquiry.stub,stats.branch.inquiry.falseBay,layoutPlan.zones,job.id,job.field,layoutPlan.holding,layoutPlan.exit]);
       for(const i of [0,1,2]){
         mode('operators');switchOperator(i);
         for(const contract of [false,true]){

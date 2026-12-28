@@ -62,6 +62,11 @@ with sync_playwright() as runner:
         deployTest(i);job.id=id;
         const take=t=>{Object.assign(p,pos(t));keys.KeyF=true;tickOps(2.7);keys.KeyF=false};
         take(targets[0]);
+        if(!i){
+          check(!job.expired&&!exitZone,'unverified case expired the lead');
+          take(stats.branch.inquiry.stub);
+          check(exitZone&&stats.receipt.match,'missing verification')
+        }
         if(i===1&&id!=='isolate'){
           check(!job.expired,'premature expiry');take(targets[1])
         }
@@ -109,6 +114,7 @@ with sync_playwright() as runner:
         page.locator('#saveTrial').click()
     report = json.loads(result.value.path().read_text())
     assert report['version'] == 95
+    assert report['investigation']['assigned'] == report['exit'].upper()
     route = report['route']
     assert len(route['rooms']) == 101 and 'open' not in route
     assert route['rooms'] == run("rooms.map(r=>r.slice(0,5))")
@@ -279,6 +285,9 @@ with sync_playwright() as runner:
     assert page.get_by_label('Compare return paths').is_visible()
     assert 'same time as run 1' in status and 'Both returns' in status
     assert 'Witness' in table and 'Detection' in table
+    altered = dict(report['investigation'], diverted=True, match='Carbon copy')
+    status, table = compare(dict(exit='Other gate', investigation=altered))
+    assert 'same time as run 1' in status and 'Moved from' in table and 'Carbon copy' in table
     assert 'Rank time target' in table and 'met by' in table and 'Sprinting' in table
     status, table = compare(dict(elapsed=report['elapsed']+10, extractionStart=report['extractionStart']+3,
                                  criteria=dict(pace=False), limit=report['elapsed']+10))

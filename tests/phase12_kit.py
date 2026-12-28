@@ -15,6 +15,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as runner:
     subprocess.run([sys.executable, project / 'desktop/paper_playtest.py', root], check=True)
     with ZipFile(root / 'Paper-Trail-Playtest.zip') as z:
         assert z.testzip() is None
+        assert len(z.read('investigation.csv').splitlines()) == 51
         assert z.read('index.html') == (project / 'index.html').read_bytes()
         z.extractall(root)
     browser = runner.chromium.launch(executable_path=which('chromium'))
@@ -50,6 +51,13 @@ with TemporaryDirectory() as tmp, sync_playwright() as runner:
         pair = [root / 'examples' / f'75336-{key}.json' for key in ('direct', plan)]
         page.locator('input[type=file]').set_input_files(pair)
         page.locator('#review').wait_for(timeout=5000)
+    for seed in (75337,75338):
+        pair = [root / 'runs' / f'{seed}-{key}.json' for key in ('dispatch','security')]
+        page.locator('input[type=file]').set_input_files(pair)
+        page.locator('tr').filter(has_text='Shipment').wait_for(timeout=5000)
+        assert 'mission plans differ' not in page.locator('#status').inner_text()
+        text = page.locator('table').inner_text()
+        assert ('Moved from' if seed == 75337 else 'Carbon copy') in text
     with page.expect_popup() as win:
         page.locator('.launch').click()
     game = win.value

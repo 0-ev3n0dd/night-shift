@@ -17,7 +17,8 @@ with sync_playwright() as runner:
       const draw=sealedCase;
       let copies;
       sealedCase=(bill,...args)=>{
-        check(bill===m.bill,'different case');copies++;
+        if(bill!==m.bill)check(stats.branch.inquiry.falseBay&&bill.serial!==m.bill.serial,'different case');
+        else copies++;
         draw(bill,...args)
       };
       const count=()=>{
@@ -36,7 +37,7 @@ with sync_playwright() as runner:
         check(!site.done&&!p.shipment&&!held,'cancel');count()
       }
       keys.KeyF=true;tickOps(1.11);manifestStep();
-      check(p.shipment===m.bill&&site.done&&exitZone&&!manifest,'pickup');count();
+      check(p.shipment===m.bill&&site.done&&!exitZone&&manifest===m,'pickup');count();
       reset('hub');check(!p.shipment&&!manifest,'hub leak');
       return m.bill.seal
     }"""))

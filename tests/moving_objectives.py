@@ -42,7 +42,7 @@ with sync_playwright() as runner:
         }
         check(m.carrying&&m.moved&&!dist(g,m.site),'collection');
         check(room(m.to)!==layoutPlan.holding&&room(m.to)!==room(m.origin),'destination');
-        check(!m.fix&&!dist(missionMarkers()[0],m.origin),'unseen pickup');
+        check(!m.fix&&missionMarkers().every(a=>a.id!=='A'),'unseen pickup');
         return [m,g]
       }
       function recover(m){
@@ -53,7 +53,9 @@ with sync_playwright() as runner:
         check(nearTask()===m.site,'no interaction');
         tickOps(.45);check(!exitZone,'instant pickup');
         tickOps(.7);manifestStep();
-        check(exitZone&&m.site.done&&!manifest&&dist(exitZone,entryPoint(layoutPlan.exit))===0,'wrong exit');
+        check(!exitZone&&p.shipment&&m.site.done,'unverified drop');
+        Object.assign(p,pos(stats.branch.inquiry.stub));tickOps(2);
+        check(exitZone&&stats.receipt.match&&dist(exitZone,entryPoint(layoutPlan.exit))===0,'wrong exit');
         Object.assign(p,pos(exitZone));
         check(tickOps(1.3)&&extracted,'cannot extract')
       }
@@ -66,7 +68,7 @@ with sync_playwright() as runner:
         guardThink(g,.016);check(g.action?.manifest,'missing reach');
         Object.assign(p,pos(m.origin));keys.KeyF=true;tickOps(.15);manifestStep();
         check(!m.guard&&!m.moved&&!g.action&&!dist(m.site,m.origin),'stolen during hold');
-        tickOps(1);manifestStep();check(exitZone&&!manifest,'early recovery')
+        tickOps(1);manifestStep();check(!exitZone&&p.shipment&&m.site.done,'early recovery needs proof')
       }
 
       // Exercise the live simulation, including scheduled patrols, physical
@@ -81,7 +83,7 @@ with sync_playwright() as runner:
             const g=m.guard;
             check(g.round&&!g.station&&g!==security.inspector&&!g.roll.late,'post stripped');
             check(!dist(m.site,g)&&!nearTask(),'case detached');
-            check(!m.fix&&!dist(missionMarkers()[0],m.origin),'leaked position');
+            check(!m.fix&&missionMarkers().every(a=>a.id!=='A'),'leaked position');
             if(++carried===25){
               capture(true);log=track.at(-1);stamp=pos(m.site);
               check(log.parcel.moving,'no replay carrier')
@@ -90,7 +92,7 @@ with sync_playwright() as runner:
         }
         check(carried>25&&layoutPlan.exit===exit&&!m.guard&&!dist(m.site,m.to),'delivery failed');
         check(!dist(log.parcel,stamp)&&dist(log.parcel,m.site)>20,'replay mutation');
-        check(!m.fix&&!dist(missionMarkers()[0],m.origin),'leaked destination');
+        check(!m.fix&&missionMarkers().every(a=>a.id!=='A'),'leaked destination');
         Object.assign(p,pos(m.origin));manifestStep();
         check(m.fix&&!m.fix.moving&&!dist(m.fix,m.site)&&!nearTask(),'dispatch slip');
         check(objective().includes(rooms[room(m.site)][4]),'wrong room');
@@ -138,7 +140,7 @@ with sync_playwright() as runner:
         check(!m.guard&&!m.carrying&&dist(m.site,g)<58,'bad drop '+reason);
         if(reason==='investigation')check(g.task==='investigate','new duty overwritten');
         if(reason==='surrender')check(g.task==='surrender','surrender overwritten');
-        time+=100;manifestStep();check(!m.guard,'second transfer');
+        time+=100;lockdownTick();manifestStep();check(!m.guard,'second transfer');
         recover(m)
       }
       {
