@@ -57,9 +57,9 @@ h3{margin:0;font-size:22px}
 <section>
 <small>01 &nbsp; / &nbsp; TWO RUNS</small>
 <h1>Which route worked better?</h1>
-<p>Run the same mission twice with the same entry and kit. Try the main objective first. At debrief open <b>Playtest</b>, save the JSON report and choose <b>Repeat plan</b>. Change one decision and save the second report.</p>
+<p>Run the same mission twice with the same entry and kit. Play the first run without a guide. At debrief open <b>Playtest</b>, save the JSON report and choose <b>Repeat plan</b>. Change one decision and save the second report.</p>
 <details><summary>Alternate routes to try</summary>
-<p><b>Paper Trail</b> · Bring the Dispatch order to Vale at X or a cooperating freight clerk in Receiving. Compare a connected Admin export with one after cutting Security. Test the timed freight gate against X.</p>
+<p><b>Paper Trail</b> · Compare Dispatch paperwork with the Security queue. Try a worker or a docked truck instead. Note when you understood the seal, which evidence you trusted and whether the handoff moved.</p>
 <p><b>Short Fuse</b> · Sync one reader halfway. Try assigning the Workshop electrician there before completing the other unit. Compare the result with remote confirmation from powered Security.</p>
 <p><b>Open Channel</b> · Compare forwarding at Dispatch after five seconds with arming the Security recorder before linking. Capture ten seconds and recover the recording. A cipher can identify the buyer.</p>
 <p><b>Last Watch</b> · Compare a restrained guard’s local appeal with a broadcast from Security. Check how distance, doors, evidence and active combat change compliance.</p></details>
@@ -108,7 +108,9 @@ function rankTime(r){
 function planDifference(a,b){
  if(a.route&&b.route&&JSON.stringify(a.route.rooms)!==JSON.stringify(b.route.rooms))
   return 'Different facility layouts. Compare individual events.';
- const same=['operation','difficulty','sites','entry','exit','room','task','field','shift']
+ const assigned=r=>r.investigation?.assigned||r.exit;
+ const same=assigned(a)===assigned(b)&&a.investigation?.condition===b.investigation?.condition&&
+  ['operation','difficulty','sites','entry','room','task','field','shift']
   .every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
  if(!same)return 'The mission plans differ. Compare individual events.';
  const detailed=a.version>=85&&b.version>=85;
@@ -172,6 +174,10 @@ function crossing(r){
 const fields=[
  ['Mission',r=>r.operation+' · '+r.difficulty],
  ['Approach',r=>r.approach,'approach'],
+ ['Shipment',r=>r.investigation?.condition,'inquiry'],
+ ['Proof',r=>r.investigation?.match||'Unverified','inquiry'],
+ ['Cargo collected',r=>r.investigation?.pickup!=null?seconds(r.investigation.pickup):'—','inquiry'],
+ ['Handoff',r=>r.investigation?.diverted?'Moved from '+r.investigation.assigned:'Original plan','inquiry'],
  ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
  ['Outcome',r=>r.outcome+' · '+r.health+' HP'+(r.rank?' · '+r.rank:'')],
  ['Detection',r=>typeof r.detected==='boolean'?(r.detected?'Spotted':'Unseen'):'—'],
@@ -436,6 +442,8 @@ document.querySelector('input[type=file]').onchange=async e=>{
   for(const [name,read,key] of fields){
    if(key==='approach'){
     if(!reports.some(r=>r.approach))continue
+   }else if(key==='inquiry'){
+    if(!reports.some(r=>r.investigation))continue
    }else if(key==='pair'){
     if(!reports.some(r=>r.operation==='SHORT FUSE'&&r.route))continue
    }else if(key==='stalls'){

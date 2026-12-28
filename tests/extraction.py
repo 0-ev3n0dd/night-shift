@@ -18,14 +18,22 @@ with sync_playwright() as runner:
       Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       function check(ok,msg){if(!ok)throw Error(msg)}
       function deploy(index=0){
-        op=index;entryIndex=2;reset();mode('live');muted=true;
+        op=index;entryIndex=2;
+        // Isolate contact-armed alarms. Transmitters arm on pickup and
+        // have a dedicated diversion and blackout test in dock09_inquiry.
+        if(!index){
+          for(let n=0;n<60&&portSituation(previewFor(0))!=='release';n++)pending[0]=null;
+          check(portSituation(previewFor(0))==='release','no ordinary load')
+        }
+        reset();mode('live');muted=true;
         check(!tagAlarm&&!extracted&&!exitZone&&onDesk(),'fresh deployment');
         return enemies.find(g=>g!==security.operator&&!g.station)
       }
       function take(){
-        Object.assign(p,pos(targets[0]));keys.KeyF=true;
+        Object.assign(p,pos(stats.branch.inquiry.stub));keys.KeyF=true;tickOps(2);
+        Object.assign(p,pos(targets[0]));
         tickOps(1.2);manifestStep();keys.KeyF=false;
-        check(exitZone&&!manifest&&dist(exitZone,entryPoint(layoutPlan.exit))===0,'case pickup')
+        check(exitZone&&stats.receipt.match&&dist(exitZone,entryPoint(layoutPlan.exit))===0,'case pickup')
       }
       function watch(dt){time+=dt;tagStep(dt)}
       function alarm(){signal(point(1300,880),'camera',security.operator)}
@@ -74,6 +82,9 @@ with sync_playwright() as runner:
         stand(g,point(1750,2460));watch(1/hz);
         check(g.lastHeard===time&&dist(g.memory,p)===0,'repeat chirp');
         check(!doors.some(d=>d.secured),'tag relocked doors');
+        const prior=exitZone;
+        tickOps(0);
+        check(exitZone===prior,'ordinary tag diverted X');
         Object.assign(p,pos(exitZone));keys.KeyF=true;
         check(tickOps(1.3)&&extracted,'extraction '+i);
         const last=intel.event;watch(10);

@@ -12,9 +12,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**Validation** — [Paper Trail results](docs/step154/README.md) · [Campaign checks](docs/step158/README.md) · [Previous release](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743)
+**In development** — [Dock 09 investigation and live decisions](docs/step167/README.md) on `feature/dock09-investigation`. The previous release still allows blind case extraction.
 
-**Resume here** — Step 159. Rebuild Paper Trail around an investigation. Keep work on other operations and locations paused.
+**Validation** — [Historical Paper Trail results](docs/step154/README.md) · [Campaign checks](docs/step158/README.md) · [Previous release](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743)
+
+**Resume here** — Step 167. Compare Dispatch and Security openings across the port. Keep work on other operations and locations paused.
 
 **Earlier validation** — Step 158. Automated campaign, route, save compatibility, simulation timing and memory checks passed. Compare [human runs](docs/step158/README.md#human-sessions-still-needed) from multiple entrances, particularly the clerk and audit strategies. Check hardware pacing before changing deadlines or rank thresholds. Keep the [Phase 11 comparisons](docs/step145/README.md) available.
 
@@ -445,14 +447,14 @@ A player followed A, collected the case and walked out. The old comparison prove
 
 **Design test** — An operator who finds the case by accident should have something to investigate. An operator who understands the transfer can earn a short, clean extraction. A player who loses the network, witness and paperwork must still have a physical path. Use existing controls and make every change in the objective explainable.
 
-- [ ] 159. Conceal the original bay across mission selection, briefing, entry route calculations, world guide, HUD and tactical map. Plan from known sources. Compare live and stale knowledge.
-- [ ] 160. Separate physical possession from authenticated proof. Allow investigation before and after pickup. Expose the next step and keep the mission playable after losing every optional source.
-- [ ] 161. Generate distinct circumstances for the accepted shift. Support valid orders, conflicting records, a planted case, a transmitter and scheduled destruction of records. Preserve the same facts on retry.
-- [ ] 162. Make intelligence depend on witnesses, custody and physical access. Use workers, Vale, supervisor, Dispatch, Security, observation and loading vehicles. Give each a distinct cost or limitation.
-- [ ] 163. Integrate the running facility. Make evidence vulnerable to alert escalation and power changes. Interrupt actions on destruction, loss of custody and vehicle departure. Keep snapshots separate from live movement.
-- [ ] 164. Make extraction depend on exposure. Explain the risk before commitment, keep the timed freight alternative, preserve a reliable fallback, and allow clean escapes.
-- [ ] 165. Carry Dock 09 findings through extraction into receipts, replay and existing career outcomes. Check loss, retry, contracts, and backup isolation without redesigning other chapters.
-- [ ] 166. Exercise changed objectives and failure recovery across rolled layouts. Include a blind pickup regression, lost witnesses, destroyed desks, physical fallback and compromised handoffs.
+- [x] 159. Conceal the original bay across mission selection, briefing, entry route calculations, world guide, HUD and tactical map. Plan from known sources. Compare live and stale knowledge.
+- [x] 160. Separate physical possession from authenticated proof. Allow investigation before and after pickup. Expose the next step and keep the mission playable after losing every optional source.
+- [x] 161. Generate distinct circumstances for the accepted shift. Support valid orders, conflicting records, a planted case, a transmitter and scheduled destruction of records. Preserve the same facts on retry.
+- [x] 162. Make intelligence depend on witnesses, custody and physical access. Use workers, Vale, supervisor, Dispatch, Security, observation and loading vehicles. Give each a distinct cost or limitation.
+- [x] 163. Integrate the running facility. Make evidence vulnerable to alert escalation and power changes. Interrupt actions on destruction, loss of custody and vehicle departure. Keep snapshots separate from live movement.
+- [x] 164. Make extraction depend on exposure. Explain the risk before commitment, keep the timed freight alternative, preserve a reliable fallback, and allow clean escapes.
+- [x] 165. Carry Dock 09 findings through extraction into receipts, replay and existing career outcomes. Check loss, retry, contracts, and backup isolation without redesigning other chapters.
+- [x] 166. Exercise changed objectives and failure recovery across rolled layouts. Include a blind pickup regression, lost witnesses, destroyed desks, physical fallback and compromised handoffs.
 - [ ] 167. Compare 50 live simulated attempts from several entries. Let the driver use discovered leads for objective selection. Record stalls and bad outcomes alongside wins. Compare matched starts and document any privileged navigation information.
 - [ ] 168. Human discovery and balance. Start without instructions. Ask where the player thinks the shipment is, how they know, what might change and why extraction is available. Compare quick and long routes before adjusting rank or timers. Carry forward Step 158 hardware checks.
 
@@ -719,5 +721,8 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/phase12-followups` | Step 157 | Last Watch adds up to two local appeals from different restrained guards. Door acoustics, distance, morale, conduct and carried evidence influence responses. Tested radio loss, combat refusal, physical range, cancellation, testimony, call limits and reset in Chromium. Fixed a no-task check after extraction and reran branch controls. Wider comparisons remain in Step 158. |
 | `feature/phase12-followups` | Step 158 · partial | [Campaign results](docs/step158/README.md). Matched 50 route rows, seven of eight previous examples extracted, and all four staged chapter backups loaded in Step 145. Ten stability cycles passed. Twenty comparisons and keyboard launch passed from the packaged files. PR #111 remains in review with #110. Human and hardware checks remain open. |
 | `main` | Phase 12 release | Merged #110 and #111 at `26863cb`. Pages succeeded. Game and viewer from the deployed commit matched the tested files and launched in Chromium. Direct access to the public URL returned HTTP 403 from Cloud. The four-chapter campaign and save compatibility checks against `e0ef9a4` passed. Continue Step 158 with human runs and hardware pacing checks. |
+| `feature/dock09-investigation` | Steps 159–161 | Reopened Paper Trail after a player finished without encountering a decision. Hid the starting bay, separated custody from verification, added five shipment situations and an independent paper fallback. Blind pickup followed by an attempted exit was rejected on every situation. Entry changes and retries retained the accepted facts. |
+| `feature/dock09-investigation` | Steps 162–165 | Connected worker and supervisor tips, truck records, contradictory paperwork, desk-initiated relocation, powered erasure, transmitter risk and diverted handoffs. Preserved receipts, replay decisions and career handoffs. New local reports separate the assigned and actual exits. |
+| `feature/dock09-investigation` | Step 166 | Packed Chromium checks covered interrupted holds, evidence reachability across the 35 original rooms, decoys, relocation, weather, courier drops, alternate proofs, handoffs, control and map behavior, campaign isolation, contracts and backups against the live release. Corrected a missing Customs objective and kept room guidance after a tag fix. Staged checks do not establish human clarity. Compare matched starts next. Unreleased. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

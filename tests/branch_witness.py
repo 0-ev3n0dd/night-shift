@@ -48,7 +48,10 @@ with sync_playwright() as runner:
         if(loss==='witness')hostage.hp=0;
         go();check(!branchTask(),'invalid route');
         Object.assign(p,pos(targets[0]));use(1.2);
-        check(exitZone&&p.shipment,'lost fallback');
+        if(!exitZone){
+          Object.assign(p,pos(stats.branch.inquiry.stub));use(2)
+        }
+        check(exitZone&&p.shipment&&stats.receipt.match,'lost fallback');
         Object.assign(p,pos(exitZone));check(use(1.3)&&!stats.receipt.witness,'case exit')
       }
       return 'witness, blocked filing, loss and original fallback'

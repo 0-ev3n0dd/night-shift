@@ -53,7 +53,7 @@ with sync_playwright() as runner:
           const inside=entryInside(g);
           check(!g.d.access&&seen.has(closestCell(inside)),'isolated entry')
         }
-        for(const at of [manifest.site,...manifest.stops,hostage,...civilians])
+        for(const at of [manifest.site,...manifest.stops,stats.branch.inquiry.stub,hostage,...civilians])
           check(seen.has(closestCell(at)),'isolated person or case')
       }
       let triggered=0,ordinary=0,detours=0,read=0,skipped=0;
@@ -83,11 +83,12 @@ with sync_playwright() as runner:
           check(plan.path.length&&!plan.path.some(crosses),'stale Security route');
           check(m.sheet.path.some(crosses),'paper changed')
         }
-        check(i%2?m.copy===m.sheet:!m.copy,'unexpected intel');
+        check(i%2?m.copy===stats.branch.inquiry.document:!m.copy,'unexpected intel');
         if(i%2)read++;else skipped++;
         // Keep the original exit, even if the guard never gets the case.
         Object.assign(p,pos(m.site));keys.KeyF=true;tickOps(1.2);manifestStep();
-        check(!manifest&&exitZone&&!dist(exitZone,entryPoint(exit)),'case pickup');
+        if(!exitZone){Object.assign(p,pos(stats.branch.inquiry.stub));tickOps(2)}
+        check(p.shipment&&stats.receipt.match&&exitZone&&!dist(exitZone,entryPoint(exit)),'case pickup');
         check(traffic.diversion===job,'pickup reset the truck');
         const path=route(p,exitZone,false);
         check(path.length&&dist(path.at(-1),exitZone)<85,'exit blocked');
@@ -115,12 +116,13 @@ with sync_playwright() as runner:
         check(m.guard===g,'assignment under freight lock');
         for(let i=0;i<60&&!m.carrying;i++){tick();guardThink(g,1/60);manifestStep()}
         check(m.carrying&&g.path.length&&!g.path.some(a=>overlap(a.x,a.y,d,16)),'courier detour');
-        check(m.copy===m.sheet&&!m.fix&&!dist(missionMarkers()[0],m.origin),'route leak');
+        check(m.copy===stats.branch.inquiry.document&&!m.fix&&!dist(missionMarkers()[0],stats.branch.inquiry.falseBay||m.origin),'route leak');
         Object.assign(g,pos(m.to));manifestStep();g.stun=1;manifestStep();
         Object.assign(p,pos(m.origin));manifestStep();
         check(m.fix&&!m.copy&&!dist(m.fix,m.site),'slip after diversion');
         Object.assign(p,pos(m.site));keys.KeyF=true;tickOps(1.2);manifestStep();
-        check(exitZone&&!manifest,'dropped case unavailable');
+        if(!exitZone){Object.assign(p,pos(stats.branch.inquiry.stub));tickOps(2)}
+        check(exitZone&&p.shipment&&stats.receipt.match,'dropped case unavailable');
         Object.assign(p,pos(exitZone));check(tickOps(1.3)&&extracted,'detour extraction')
       }
       // An obstruction cancels this exact warning, never silently moving it.
