@@ -8,11 +8,11 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Active phase** — Phase 12, Deep Mission Branching and Systemic Gameplay · Reopened for Paper Trail at Dock 09
 
-**Deployed** — Phase 12 shipped [Paper Trail #110](https://github.com/0-ev3n0dd/night-shift/pull/110) and [follow-up operations #111](https://github.com/0-ev3n0dd/night-shift/pull/111) at `26863cb`. [GitHub Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52147901351) succeeded.
+**Deployed** — [Dock 09 investigation #113](https://github.com/0-ev3n0dd/night-shift/pull/113) shipped at `091e957`. [GitHub Pages](https://github.com/0-ev3n0dd/night-shift/actions/runs/52363026514) succeeded.
 
 **Release references** — [Characters](docs/step100.md) · [Tactical systems](docs/step110.md) · [Career rules](docs/step115.md) · [The Salvage List](docs/step119.md) · [Field contracts](docs/step120.md) · [Balance](docs/step121/README.md) · [Backups](README.md#operator-backups) · [Rendering](docs/step124.md) · [Desktop packages](desktop/README.md)
 
-**In development** — [Dock 09 investigation and live decisions](docs/step167/README.md) on `feature/dock09-investigation`. The previous release still allows blind case extraction.
+**Paper Trail** — [Investigation guide and 50-run results](docs/step167/README.md). Picking up an unverified case keeps the investigation open.
 
 **Validation** — [Historical Paper Trail results](docs/step154/README.md) · [Campaign checks](docs/step158/README.md) · [Previous release](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743)
 
@@ -726,5 +726,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/dock09-investigation` | Step 166 | Packed Chromium checks covered interrupted holds, evidence reachability across the 35 original rooms, decoys, relocation, weather, courier drops, alternate proofs, handoffs, control and map behavior, campaign isolation, contracts and backups against the live release. Corrected a missing Customs objective and kept room guidance after a tag fix. Staged checks do not establish human clarity. Compare matched starts next. Unreleased. |
 | `feature/dock09-investigation` | Step 167 | [50 attempts](docs/step167/investigation.csv), 25 paired shifts and five entrances. 44 extractions and six losses. No stalls or timeouts. 21 pickups needed corroboration. Nine transmitter diversions and 18 lockdown diversions. [Four exported reports](docs/step167/runs/) reproduced the selected rows and opened in the local comparison viewer. |
 | `feature/dock09-investigation` | Step 168 · partial | Updated the local playtest kit, comparison of planned and actual handoffs, and discovery questions. Tested keyboard launch, ZIP contents, current reports, historical imports and idle update cost. No human runs or physical hardware data yet. Preserve rank targets pending these checks. Unreleased. |
+| `main` | Steps 159–167 and Step 168 playtest tools | Merged #113 and confirmed Pages at `091e957`. Game and viewer matched the tested files. All five situations, report comparisons and keyboard launch passed in Chromium. The cloud network blocked direct public verification with HTTP 403. Next, collect blind human runs and physical desktop timings. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.
