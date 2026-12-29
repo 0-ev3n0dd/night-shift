@@ -1,0 +1,21 @@
+scenario,fingerprint,entry,plan,outcome,leg,time,shots,hp,violations,condition,tip,waited,fled,pickup,verified,proof,transfer,movement,diverted,exit
+75332,2868886552,Receiving,loader,lost,area,29.2,12,0,0,amended,False,False,False,,,,Requested,No transfer,,Distribution
+75332,2868886552,Receiving,rendezvous,lost,area,29.2,12,0,0,amended,False,False,False,,,,Requested,No transfer,,Distribution
+75333,3066420337,Receiving,loader,won,exit,69.4,13,100,0,amended,True,False,True,24.57,35.7,Carbon copy,Scheduled,Dropped,lockdown,Cold dock
+75333,3066420337,Receiving,rendezvous,won,exit,78.73,10,100,0,amended,True,True,True,19.8,43.83,Carbon copy,Scheduled,Dropped,lockdown,Cold dock
+75334,3394691585,Receiving,loader,won,exit,125.2,32,34,0,transmitter,False,False,False,85.57,85.57,Dispatch slip,Security,Delivered,tag,Export east
+75334,3394691585,Receiving,rendezvous,won,exit,125.2,32,34,0,transmitter,False,False,False,85.57,85.57,Dispatch slip,Security,Delivered,tag,Export east
+75335,1750201780,Receiving,loader,won,exit,101.4,28,95,0,purge,True,False,True,20.9,38.77,Carbon copy,Scheduled,No transfer,lockdown,Export east
+75335,1750201780,Receiving,rendezvous,won,exit,102.5,32,100,0,purge,True,True,True,20.73,38.83,Carbon copy,Scheduled,No transfer,lockdown,Export east
+75336,3745897544,Receiving,loader,won,exit,142.03,26,100,0,transmitter,True,False,True,71.27,89.1,Carbon copy,Requested,No transfer,tag,Security
+75336,3745897544,Receiving,rendezvous,won,exit,142.63,25,100,0,transmitter,True,True,True,71.4,88.97,Carbon copy,Requested,No transfer,tag,Security
+75337,1282088535,Receiving,loader,stalled,area,24.4,18,94,0,release,False,False,False,,,,Requested,No transfer,,West Transfer
+75337,1282088535,Receiving,rendezvous,stalled,area,24.4,18,94,0,release,False,False,False,,,,Requested,No transfer,,West Transfer
+75338,2180348408,Receiving,loader,lost,inspect,69.63,34,0,0,substitute,False,False,False,,,,Requested,No transfer,,Export east
+75338,2180348408,Receiving,rendezvous,lost,inspect,69.63,34,0,0,substitute,False,False,False,,,,Requested,No transfer,,Export east
+75339,1328338500,Receiving,loader,lost,inspect,55.6,23,0,0,substitute,False,False,False,,,,Requested,No transfer,,Export east
+75339,1328338500,Receiving,rendezvous,lost,inspect,55.6,23,0,0,substitute,False,False,False,,,,Requested,No transfer,,Export east
+75340,766845792,Receiving,loader,won,exit,89.2,19,100,1,amended,True,False,True,20.47,31.87,Carbon copy,Scheduled,No transfer,,Distribution
+75340,766845792,Receiving,rendezvous,won,exit,89.2,19,100,1,amended,True,True,False,20.47,31.87,Carbon copy,Scheduled,No transfer,,Distribution
+75341,351783133,Receiving,loader,lost,case,64.9,20,0,0,purge,False,False,False,,,,Requested,No transfer,,Distribution
+75341,351783133,Receiving,rendezvous,lost,case,64.9,20,0,0,purge,False,False,False,,,,Requested,No transfer,,Distribution

@@ -8,6 +8,9 @@ Night Shift is a playable single-player tactical shooter for desktop browsers. T
 
 Develop **Paper Trail** as the mission for Dock 09. Other missions and maps are on hold. See the [investigation guide](docs/step167/README.md) and [roadmap](ROADMAP.md). Earlier release notes below describe the previous build.
 
+- [Step 168](docs/step168/README.md) is open for blind human sessions and physical desktop validation. Compare first findings, first retained pins, time to proof, actual handoffs and failed attempts. Keep timers and rank thresholds fixed until these sessions are available.
+- Keep the map advisory. A work route shows scheduled pads. Only an escort can have a live W pin. After panic, use the last meeting point. The same worker must examine the physical case and survive until safety. Keep a paper countersignature separate from seal identification. Recheck the active X even when Vale signs.
+- Run `python tests/dock09_discovery.py`, `python tests/dock09_relocation.py` and `python tests/phase12_kit.py` on a packed build. Compare the two recorded West Transfer runs in the offline witness viewer. For a fresh matched sample, use `tests/dock09_contacts.py`.
 - Keep `layoutPlan` stable on retries. Never use its hidden site for briefing routes. The shift owns real freight and guard movement. The player gets records, sightings and dated snapshots.
 - Keep `manifest.site.done` for physical recovery. Retain the deployment manifest for evidence interactions after pickup. Only `certifyCargo`, independent evidence routes or filing with Vale can authorize extraction. Preserve a reachable carbon copy if every desk is destroyed.
 - Preserve the original X in the plan. A compromised handoff changes the active pad, clears the hold and records the new site. Do not reveal the handoff or carrier to guards for free.

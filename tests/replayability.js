@@ -66,7 +66,49 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
     if(op===3)return job.done?['console',security.desk]:['assignment',job];
     if(linkTime>=5)return ['dispatch',point(918,461)]
   }
+  // Visit a scheduled freight area. Approach the employee only on sight,
+  // then follow the same earned pins as the operator. Abandon an empty
+  // work area or a broken escort instead of reading the real cargo position.
+  const contactPlan=plan==='loader'||plan==='rendezvous';
+  let askedAt=null,showAt=null,abandoned=false,waitIssued=false,atPost=null;
   function goal(){
+    if(contactPlan&&!exitZone&&!abandoned){
+      const b=stats.branch,i=b.inquiry;
+      if(askedAt===null){
+        askedAt=time;
+        keys.Tab=true;
+        for(let n=0;n<8&&i.pinned!=='worker';n++)cycleLead(b);
+        releaseInput(bindings.Tab)
+      }
+      const pin=pinnedLead(b);
+      if(pin?.key==='worker'&&time-askedAt<40){
+        const worker=civilians.find(w=>w.hp&&w.zone===i.workZone&&dist(w,p)<300&&sightLine(p,w));
+        if(worker)return ['clerk',worker];
+        if(pin.other&&dist(p,pin.pin)<52)atPost??=time;
+        const checkStore=atPost!==null&&time-atPost>1.5;
+        return ['area',checkStore?pin.other:pin.pin]
+      }
+      if(pin?.key==='loader'){
+        if(!p.shipment){
+          if(plan==='rendezvous'&&!waitIssued){
+            waitIssued=true;
+            if(commandTarget()===i.loader)commandWorker(i.loader,'waitWorker')
+          }
+          return ['case',pin.pin]
+        }
+        showAt??=time;
+        if(time-showAt<(plan==='rendezvous'?80:12)){
+          const w=i.loader;
+          return dist(p,w)<270&&sightLine(p,w)?['clerk',w]:['meet',pin.pin]
+        }
+      }
+      abandoned=true;
+      if(i.pinned){
+        keys.Tab=true;
+        for(let n=0;n<12&&i.pinned;n++)cycleLead(b);
+        releaseInput(bindings.Tab)
+      }
+    }
     if(['ledger','offline','clerk'].includes(plan)&&!exitZone){
       const b=stats.branch;
       if(!b.paper&&!transferDesk.ruined)return ['order',point(918,461)];
@@ -214,6 +256,11 @@ async ({site,plan,hz,debug,operation=0,recover=false,present=null,pairSeed=null,
       keys.KeyF=true;return
     }
     if(leg==='isolate'&&atConsole()){cutSecurity();return}
+    if(contactPlan&&leg==='area'&&dist(p,g)<45){p.a+=dt*3;return}
+    if(plan==='loader'&&leg==='case'){
+      const w=stats.branch.inquiry.loader;
+      if(w?.escort?.moving&&dist(p,w)>142&&time-progress<2){row.escortWait+=dt;return}
+    }
     if(leg==='clerk'&&dist(p,g)<128&&sightLine(p,g)){
       turn(g);
       if(!g.escort&&commandTarget()===g){

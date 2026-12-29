@@ -1,5 +1,6 @@
 """Build the Phase 12 kit, exercise its local route viewer and deploy Paper Trail."""
 import itertools
+import json
 from pathlib import Path
 from shutil import which
 import subprocess
@@ -22,7 +23,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as runner:
     page = browser.new_page(viewport={'width': 1110, 'height': 850})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    files = {name: root/name for name in ('index.html', 'playtest.html', 'Paper-Trail-Routes.html')}
+    files = {name: root/name for name in ('index.html', 'playtest.html', 'Paper-Trail-Routes.html', 'Paper-Trail-Witness.html')}
 
     def serve(route):
         name = route.request.url.split('?')[0].split('/')[-1]
@@ -32,6 +33,10 @@ with TemporaryDirectory() as tmp, sync_playwright() as runner:
             route.abort()
 
     page.context.route('**/*', serve)
+    page.goto('http://localhost/Paper-Trail-Witness.html')
+    assert page.locator('#review').is_visible(), errors
+    assert '121.10 s' in page.locator('.pairs').inner_text()
+    assert page.locator('.runTitle').count() == 2
     page.goto('http://localhost/Paper-Trail-Routes.html')
     assert page.locator('#review').is_visible(), errors
     for pair in itertools.permutations(range(5), 2):
@@ -58,6 +63,11 @@ with TemporaryDirectory() as tmp, sync_playwright() as runner:
         assert 'mission plans differ' not in page.locator('#status').inner_text()
         text = page.locator('table').inner_text()
         assert ('Moved from' if seed == 75337 else 'Carbon copy') in text
+    pair = sorted((root / 'step168' / 'runs').glob('*.json'))
+    page.locator('input[type=file]').set_input_files(pair)
+    page.locator('tr').filter(has_text='First pin kept').filter(has_text='Freight worker').wait_for()
+    for text in ('Worker named bay', 'SEAL', 'lockdown', '23 s after pickup'):
+        assert text in page.locator('table').inner_text()
     with page.expect_popup() as win:
         page.locator('.launch').click()
     game = win.value
@@ -74,6 +84,22 @@ with TemporaryDirectory() as tmp, sync_playwright() as runner:
     game.keyboard.down('Tab')
     game.wait_for_function('keys.Tab')
     assert game.evaluate("trial.operation==='PAPER TRAIL'&&branchHint().length>0")
+    game.keyboard.press('f')
+    game.keyboard.up('Tab')
+    game.wait_for_function('trial && stats.branch.inquiry.firstPin')
+    game.keyboard.press('Escape')
+    game.wait_for_function("state==='paused'")
+    game.evaluate('showTrial()')
+    assert 'Which clue' in game.locator('#trialQuestion').inner_text()
+    with game.expect_download() as output:
+        game.locator('#saveTrial').click()
+    report = json.loads(output.value.path().read_text())
+    assert report['investigation']['firstPin']['name']
+    assert report['investigation']['browsed'] == 1
+    assert report['investigation']['verified'] is None
+    page.locator('input[type=file]').set_input_files([output.value.path(), pair[0]])
+    page.locator('tr').filter(has_text='First pin kept').wait_for(timeout=5000)
+    assert report['investigation']['firstPin']['name'] in page.locator('table').inner_text()
     assert not errors, errors
-    print('20 ordered comparisons, mobile width, report imports and keyboard launch passed')
+    print('20 ordered comparisons, mobile width, imports, keyboard pins and local export passed')
     browser.close()

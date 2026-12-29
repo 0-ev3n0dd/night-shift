@@ -36,7 +36,7 @@ body:not(.ready) main{display:none}
    <label>Site assignment<select name="choice"><option value="">Unrated</option><option>Worth the detour</option><option>Too far</option><option>Unclear</option><option>Skipped by choice</option></select></label>
    <label>Finding the route<select name="routes"><option value="">Unrated</option><option>Clear</option><option>Got lost</option><option>Door blocked</option><option>Map unclear</option></select></label>
   </div>
-  <label>Where did you get stuck or feel rushed?
+  <label><span id="trialQuestion">Where did you get stuck or feel rushed?</span>
    <textarea name="notes" maxlength="900" rows="3" placeholder="Room, door, objective or sound cue…"></textarea>
   </label>
   <small>The report contains your in-game route, map checks, blocked doors, mission stats and answers. It stays on this device. Download before leaving to keep a copy.</small>
@@ -3629,6 +3629,9 @@ function portSituation(plan){
 function openInquiry(m,b){
  const kind=portSituation(layoutPlan);
  const i=b.inquiry={kind,polls:0,remaining:kind==='purge'?90:null};
+ // A published run stays on the roster even when the worker has fled.
+ i.posts=freightRuns.filter(([[x,y]])=>freightWitnessZones.includes(sector(x,y)))
+  .map(run=>run.map(xy=>point(...xy)));
  if(i.remaining)branchEvent('Scheduled purge',b.admin.at,gold);
  // These bays use the same guaranteed floor patches as the mission generator.
  // Keep them off the route, out of the optional objective and away from Vale.
@@ -3648,7 +3651,7 @@ function openInquiry(m,b){
  }
  if(i.falseBay)field('inspect',i.falseBay,'INSPECT SEAL',1.4,()=>!i.checked,()=>{
   i.checked=true;
-  branchEvent('Duplicate seal exposed',i.falseBay,gold);
+  firstFinding('Duplicate seal exposed');branchEvent('Duplicate seal exposed',i.falseBay,gold);
   notice='EMPTY CASE   /   ORIGINAL BAY ON REVERSE';ttl=3;
   if(!m.fix)m.copy=null;
   if(!security.offline&&powered(7)){
@@ -3658,7 +3661,7 @@ function openInquiry(m,b){
  });
  field('stub',i.stub,'MATCH CARBON COPY',1.8,()=>!i.carbon,()=>{
   i.carbon=true;
-  branchEvent('Carbon copy matched',i.stub);
+  firstFinding('Carbon copy matched');branchEvent('Carbon copy matched',i.stub);
   notice='BAY AND DESTINATION CONFIRMED';ttl=2.5;
   certifyCargo()
  });
@@ -3667,19 +3670,26 @@ function openInquiry(m,b){
  i.truck=field('truck',{},'COPY LOAD LIST',2,()=>!i.list&&i.vehicle&&
   traffic?.truck===i.vehicle&&i.vehicle.phase==='dock'&&time<i.vehicle.depart,()=>{
    i.list=true;
-   branchEvent('Driver sheet copied',i.truck.at);
+   firstFinding('Driver sheet copied');branchEvent('Driver sheet copied',i.truck.at);
    notice='DRIVER SHEET   /   SEAL CONFIRMED';ttl=2.5;
    certifyCargo()
   });
  for(const t of b.tasks.filter(t=>t.key==='sign'||t.key==='interview')){
   const w=t.person,guard=t.key==='interview';
   b.tasks.push({key:'ask',at:w,person:w,fieldTask:true,action:guard?'ASK FOR BAY':'ASK ABOUT LOAD',seconds:1.6,
-   ready:()=>!i.source&&!b.paper&&!conductReport().violations&&(guard?
-    liveSource(b)&&!w.stun:civilians.includes(w)&&w.escort&&time>=w.escort.ready&&time>=w.panicUntil&&w.task!=='restrained'),
+   ready:()=>!i.source&&!b.paper&&(guard?
+    liveSource(b)&&!w.stun&&!conductReport().violations:willingWorker(w)),
    finish:()=>{
     i.source=true;
-    branchEvent(guard?'Supervisor named bay':'Worker named bay',w);
-    notice='CHECK '+m.bill.from+'   /   CARBON COPY AT B';ttl=3
+    if(!guard){
+     i.loader=w;i.met=pos(w);
+     if(i.pinned==='worker')i.pinned='loader'
+    }
+    const title=guard?'Supervisor named bay':'Worker named bay';
+    firstFinding(title);branchEvent(title,w);
+    notice=guard?'CHECK '+m.bill.from+'   /   CARBON COPY AT B':
+     p.shipment?'SHOW THIS WORKER THE SEAL':'CHECK '+m.bill.from+'   /   BRING THIS WORKER TO IDENTIFY THE SEAL';
+    ttl=3
    }})
  }
 }
@@ -3705,6 +3715,9 @@ function purgeRunning(b){
 function inquiryStep(b,dt){
  const i=b.inquiry;
  if(!i||extracted)return;
+ if(i.pinned&&!pinnedLead(b)){
+  i.pinned=null;i.workZone=null
+ }
  if(exitZone){
   // The pickup team aborts a compromised handoff only once. No pursuit
   // coordinates are given to guards. A booked freight gate remains separate.
@@ -3713,12 +3726,13 @@ function inquiryStep(b,dt){
    const index=entries.map((_,n)=>n).filter(n=>n!==old&&n!==b.gate.index)
     .sort((a,c)=>dist(entryPoint(a),exitZone)-dist(entryPoint(c),exitZone))[0];
    i.switched=index+1;
+   i.reason??=i.polls>=2?'tag':'lockdown';
    stats.receipt.out=entryNames[index].toUpperCase();
-   branchEvent(i.polls>=2?'Transmitter exposed handoff':'Lockdown diverted handoff',exitZone,gold);
+   branchEvent(i.reason==='tag'?'Transmitter exposed handoff':'Lockdown diverted handoff',exitZone,gold);
    exitZone={...entryPoint(index),index,id:'X',action:'EXTRACT'};
    if(trial)trial.exit=entryNames[index];
    held=0;channel=null;
-   notice='X COMPROMISED   /   MOVE TO '+stats.receipt.out;ttl=4
+   notice=(i.reason==='tag'?'TRANSMITTER':'LOCKDOWN')+'   /   NEW X AT '+stats.receipt.out;ttl=4
   }
   return
  }
@@ -3769,36 +3783,146 @@ function caseLead(b){
  return null
 }
 function customsLead(b){
- return (b.drive||b.partial||disputedOrder(b))&&!b.customs.desk.ruined
+ return (b.drive||b.partial||disputedOrder(b))&&!b.customs.desk.ruined&&!circuits[b.customs.zone].panel.broken
 }
 function clearanceLead(b){
- return (b.statement||b.trail&&!p.shipment)&&!b.clearance.desk.ruined
+ return (b.statement||b.trail&&!p.shipment)&&!b.clearance.desk.ruined&&!circuits[b.clearance.zone].panel.broken
+}
+// Map pins are advice, never evidence. Use posted work areas, recorded
+// sightings and public desks. Never use the unobserved case or courier.
+function inquiryChoices(b){
+ const i=b.inquiry,list=[],m=manifest;
+ if(exitZone)return list;
+ const add=(key,name,id,at,goal,hint)=>list.push({key,name,pin:{...pos(at),id},goal,hint});
+ const clean=!conductReport().violations;
+ const [dispatch,desk]=portSources();
+ const contact=i.loader;
+ const lead=caseLead(b);
+ if(i.truck.ready()&&!sealRecord(b))
+  add('truck','Driver sheet','T',i.truck.at,'T · Copy driver sheet · '+Math.ceil(i.vehicle.depart-time)+'s',
+   'Use the rear latch before departure. A signed list verifies the original case.');
+ if(m.fix?.moving&&!b.trail&&!p.shipment&&!b.clearance.desk.ruined&&!circuits[b.clearance.zone].panel.broken)
+  add('shadow','Follow courier','A',m.fix,'A · Watch the moving courier',
+   'Keep the carrier in focus for 2 s while they move. Verify at Clearance without taking cargo.');
+ if(clean&&contact?.hp&&contact.escort&&contact.task!=='restrained'&&!sealRecord(b)){
+  if(p.shipment)add('loader','Seal witness','W',contact,'W · Show seal to your contact',
+   time<contact.panicUntil?'Let the worker calm down or match B instead':'Show the worker the case. Keep them alive until extraction.');
+  else if(lead)add('loader','Seal witness','A',lead,contact.escort.moving?'A · Take your contact to the case':'A · Bring the case back to the worker',
+   contact.escort.moving?'Show the case to your contact. You can ask them to wait out of danger.':
+   'Your contact is waiting. Return with the original case and show them the seal.');
+ }else if(clean&&contact?.hp&&i.lost&&!sealRecord(b)&&!contact.escort&&contact.task!=='restrained'){
+  add('regroup','Lost contact','W',i.lost,'W · Last meeting · '+(rooms[room(i.lost)]?.[4]||'YARD'),
+   'The worker fled. Search near W and ask them to follow again, or match the case at B.');
+ }else if(clean&&(b.paper||!i.source)){
+  // Only mark scheduled work areas. Picking a route must not locate a
+  // frightened worker or disclose which rooms still have a living clerk.
+  const [at,end]=i.posts.find(([a])=>room(a)===i.workZone)||
+   i.posts.reduce((best,run)=>dist(p,run[0])<dist(p,best[0])?run:best);
+  const route=rooms[room(at)][4]+(room(at)===room(end)?'':' ↔ '+rooms[room(end)][4]);
+  add('worker',b.paper?'Countersign':'Freight worker','W',at,'W · Shift route · '+route,
+   b.paper?'Stop a worker. Ask them to follow and sign in their assigned room. Keep them alive.':
+    'Stop a worker and ask them to follow. Ask about the load, then show them the original seal.');
+  if(room(at)!==room(end))list.at(-1).other={...end,id:'W'}
+ }
+ if(lead&&!b.paper&&!transferDesk.ruined)
+  add('order','Dispatch','D',dispatch,'D · Collect the order','Read the clipboard. A physical order lets Vale or a freight clerk sign.');
+ if(lead&&!b.snapshot&&!deskFault()&&!i.erased&&!m.moved)
+  add('queue','Security','S',desk,'S · Copy the queue','Hold '+bindLabel('KeyV')+' at Security. A saved snapshot survives a purge.');
+ if(b.paper&&hostage?.hp&&hostage.task==='captive')
+  add('vale','Vale','H',hostage,'H · Free Vale in '+rooms[hostage.zone][4],
+   'Escort Vale to the assigned X and file the order together. You can leave the cargo behind.');
+ if(paperLead(b)&&!b.admin.desk.ruined&&!i.erased&&(!b.partial||!repeaterOnline())&&powered(b.admin.zone))
+  add('ledger','Admin ledger','E',b.admin.at,'E · Admin ledger'+(paperCard('Terminal')?'':' · Need card'),
+   !paperCard('Terminal')?'Search guards for a Terminal or Security card. A connected export can trigger an audit.':
+   !repeaterOnline()?'Radio offline. Copy the ledger quietly to prove the transfer.':
+   detected||lockdown?'Flagged export needs Customs. Disable Security for a quiet copy.':'Export alerts nearby guards. Cut Security first for a quiet copy.');
+ if(!b.drive&&!b.archive.desk.ruined&&!b.customs.desk.ruined&&!circuits[b.customs.zone].panel.broken){
+  const panel=circuits[b.archive.zone].panel,live=powered(b.archive.zone);
+  add('archive','Archive drive',live?'ϟ':'R',live?panel:b.archive.at,live?'Cut '+panel.code+' · '+rooms[panel.house][4]:'R · Remove Archive drive',
+   live?'Cut Archive power, remove the backup and verify it at Customs. No card needed.':
+    'Take the drive before maintenance restores power. Verify it at powered Customs.');
+ }
+ if(!b.pass&&paperCard('Freight')&&!lockdown&&!b.clearance.desk.ruined&&powered(b.clearance.zone))
+  add('pass','Freight gate','Y',b.clearance.at,'Book Y at Clearance','Book before proof to unlock a second exit for 60 s. Lockdown blocks Y.');
+ if(!b.customs.desk.ruined&&b.divert.ready())
+  add('divert','Reroute','C',b.customs.at,'C · Reroute at Customs','Request a new delivery before pickup. Recover the rerouted shipment to open Y.');
+ return list
+}
+function pinnedLead(b){
+ const i=b.inquiry;
+ return i.pinned&&inquiryChoices(b).find(a=>a.key===i.pinned)
+}
+function cycleLead(b){
+ const i=b.inquiry,list=inquiryChoices(b);
+ const next=list[list.findIndex(a=>a.key===i.pinned)+1];
+ i.pinned=next?.key;
+ i.workZone=next?.key==='worker'?room(next.pin):null;
+ if(trial)i.browsed=(i.browsed||0)+1
+}
+// A pin says where to go. This line says what the operator can prove.
+// A destination on an old slip is still just a plan, even after pickup.
+function caseCaption(b){
+ const i=b.inquiry,r=stats.receipt;
+ if(exitZone){
+  const proofs={SEAL:'Loader identified seal',FREIGHT:'Clerk countersigned',BACKUP:'Archive drive',
+   AUDIT:'Customs match',LEDGER:'Admin ledger',SUPERVISOR:'Supervisor statement',SURVEILLANCE:'Courier observed'};
+  return 'PROOF  /  '+(r.match||proofs[r.proof]||(r.witness?'Vale signed':'Verified transfer'))
+ }
+ if(i.polls>=2)return 'TAG  /  Handoff compromised';
+ if(i.polls===1&&tagAlarm)return 'TAG  /  Next transmission moves X';
+ if(i.kind==='transmitter'&&caseLead(b)&&!security.offline&&!earned('sleeve'))return 'TAG  /  Two transmissions move X';
+ if(b.drive)return customsLead(b)?'BACKUP  /  Needs Customs':'BACKUP  /  Customs unavailable';
+ if(b.partial)return customsLead(b)?'EXPORT  /  Flagged':'EXPORT  /  Customs unavailable';
+ if(b.statement)return clearanceLead(b)?'STATEMENT  /  Needs Clearance':'STATEMENT  /  Clearance unavailable';
+ if(b.trail)return 'SEAL  /  Courier observed';
+ if(disputedOrder(b))return 'CONFLICT  /  Dispatch and Security';
+ if(p.shipment)return i.pinned?'CASE  /  Unverified':'';
+ if(sealRecord(b))return 'ON FILE  /  '+sealRecord(b);
+ if(i.checked)return 'DECOY  /  Seal mismatch';
+ if(i.source)return 'TIP  /  '+(i.loader?'Freight worker':'Supervisor');
+ if(manifest.fix)return 'LOCATION  /  '+(manifest.fix.moving?'Last courier fix':'Case located');
+ return ''
+}
+function leadLegend(b){
+ const i=b.inquiry,list=inquiryChoices(b);
+ if(!list.length)return '';
+ const n=list.findIndex(a=>a.key===i.pinned);
+ const current=n<0?'LEADS':(n+1)+'/'+list.length+'  '+list[n].name;
+ const next=list[n+1]?'Pin '+list[n+1].name:'Clear pin';
+ return current+'   /   '+bindLabel('KeyF')+'  '+next
+}
+function readerPin(s){
+ return powered(s.zone)?{...s.at,id:'C'}:{...pos(circuits[s.zone].panel),id:'ϟ'}
 }
 function inquiryPins(b){
+ const selected=pinnedLead(b);
+ if(selected)return selected.other?[selected.pin,selected.other]:[selected.pin];
  const i=b.inquiry,lead=caseLead(b);
  if(customsLead(b)){
-  const pins=[{...b.customs.at,id:'C'}];
+  const pins=[readerPin(b.customs)];
   if(lead)pins.push(lead);
   if(lead!==i.stub&&!sealRecord(b))pins.push(i.stub);
   return pins
  }
- if(clearanceLead(b))return [{...b.clearance.at,id:'C'}];
+ if(clearanceLead(b))return [readerPin(b.clearance)];
  if(witnessRoute())return [b.at];
  const pins=lead?[lead]:portSources().filter(a=>a.id==='D'?!transferDesk.ruined:!deskFault()&&!i.erased);
  if(!pins.length||lead&&!sealRecord(b)&&lead!==i.stub&&lead!==i.falseBay)pins.push(i.stub);
  return pins
 }
 function inquiryGoal(b){
+ const selected=pinnedLead(b);
+ if(selected)return selected.goal;
  const i=b.inquiry,m=manifest;
  if(customsLead(b))return powered(b.customs.zone)?'Verify at Customs':'Restore Customs · '+circuits[b.customs.zone].panel.code;
- if(clearanceLead(b))return 'Match evidence at Clearance';
+ if(clearanceLead(b))return powered(b.clearance.zone)?'Match evidence at Clearance':'Restore Clearance · '+circuits[b.clearance.zone].panel.code;
  if(witnessRoute())return 'File with Vale at '+entryNames[layoutPlan.exit];
  if(p.shipment)return 'Unverified · Match B in '+rooms[room(i.stub)][4];
  const lead=caseLead(b);
  if(lead&&lead===i.falseBay)return 'Unconfirmed order · Inspect '+rooms[room(lead)][4];
  if(m.fix&&!sealRecord(b)&&!m.fix.moving)return 'A + B · Case in '+(rooms[room(m.fix)]?.[4]||'YARD');
  if(m.fix)return (m.fix.moving?'Track courier · ':'Inspect case · ')+(rooms[room(m.fix)]?.[4]||'YARD');
- if(lead)return (sealRecord(b)?'Check bay · ':i.kind==='amended'?'Altered · A + B · ':'Inspect bay · ')+m.bill.from;
+ if(lead)return (sealRecord(b)?'Check bay · ':i.kind==='amended'&&(b.paper||b.snapshot)?'Altered · A + B · ':'Inspect bay · ')+m.bill.from;
  if(transferDesk.ruined&&(deskFault()||i.erased))return 'Find B · '+rooms[room(i.stub)][4];
  if(m.tip)return 'Vale saw a delivery to '+m.tip.destination;
  return transferDesk.ruined?'View S · Security feeds':deskFault()||i.erased?'Read D · Dispatch':'Find shipment · D Dispatch or S Security'
@@ -3807,23 +3931,35 @@ function inquiryHint(b){
  const i=b.inquiry;
  if(!i)return '';
  if(exitZone){
-  if(i.switched)return (b.signer?'Protect the clerk  /  ':'')+'Handoff moved · '+entryNames[i.switched-1]+(freightExit()?'  /  Y also open':'');
-  if(i.polls===1&&tagAlarm)return 'Second transmission moves X  /  Disable Security or cut '+circuits[7].panel.code;
+  if(i.switched){
+   const cause=i.reason==='tag'?'Transmitter':'Lockdown';
+   return (b.signer?'Protect the clerk  /  ':'')+cause+' moved X from '+entryNames[layoutPlan.exit]+
+    (b.departure&&!b.closed?(freightExit()?'  /  Y open':lockdown?'  /  Y locked':'  /  Y offline'):'')
+  }
+  if(i.polls===1&&tagAlarm)return 'Disable Security or cut '+circuits[7].panel.code+' to prevent the second transmission';
   return ''
  }
- if(disputedOrder(b)&&!b.customs.desk.ruined)
+ const selected=pinnedLead(b);
+ if(selected)return selected.hint;
+ if(disputedOrder(b)&&customsLead(b))
   return 'Dispatch · '+i.document.destination+'   /   Security · '+(i.queue?.destination||'QUEUE')+'   /   Compare at Customs or match cargo to B';
+ if((b.drive||b.partial)&&!customsLead(b)||b.statement&&!clearanceLead(b))
+  return 'Reader destroyed  /  Recover the case and use the carbon copy at B';
  if(b.drive||b.partial||b.statement||witnessRoute())return '';
- if(p.shipment)return (i.kind==='amended'||i.falseBay?'Order invalid':'Seal needs a second record')+
+ if(!sealRecord(b)&&i.loader?.hp&&i.loader.escort&&i.loader.task!=='restrained'&&!conductReport().violations){
+  if(p.shipment)return 'Show the seal to your freight contact and protect them  /  Or match B alone';
+  return 'Show the case to the worker who named the bay  /  Or collect B';
+ }
+ if(p.shipment)return ((i.kind==='amended'&&(b.paper||b.snapshot)||i.falseBay&&b.paper)?'Order invalid':'Seal needs a second record')+
   '  /  Match carbon copy at B'+(!deskFault()&&!i.erased&&i.kind!=='amended'&&!manifest.moved?'  ·  View Security feeds':'')+
   (i.truck.ready()?'  ·  Truck list at T':'');
  if(i.falseBay&&b.paper&&!sealRecord(b)&&!i.checked&&!i.source&&!manifest.fix)
   return 'Unverified address  /  '+(deskFault()||i.erased?'Inspect the latch':'Check Security first. Opening a wired decoy alerts guards');
  if(i.kind==='amended'&&(b.paper||b.snapshot)&&!sealRecord(b)){
   const other=b.paper?(!deskFault()&&!i.erased&&!manifest.moved?'Security queue':''):!transferDesk.ruined?'Dispatch order':'';
-  return 'Destination altered  /  Match B or a driver sheet'+(other&&!b.customs.desk.ruined?'  ·  Get the '+other+' for Customs':'')
+  return 'Destination altered  /  Match B or a driver sheet'+(other&&!disputedOrder(b)&&!b.customs.desk.ruined&&!circuits[b.customs.zone].panel.broken?'  ·  Get the '+other+' for Customs':'')
  }
- if(i.kind==='transmitter'&&caseLead(b)&&!security.offline&&!earned('sleeve'))return 'Transmitter  /  Second powered pulse moves X. Cut Security or collect other proof';
+ if(i.kind==='transmitter'&&caseLead(b)&&!security.offline&&!earned('sleeve'))return 'Cut Security or prove the transfer without picking up the transmitter';
  if(i.checked&&!sealRecord(b))return 'Swapped seals  /  Check the true bay at A and its carbon copy at B';
  if(i.truck.ready()&&!sealRecord(b))return 'Truck T  /  Copy the driver sheet behind the trailer · '+Math.ceil(i.vehicle.depart-time)+' s until departure';
  if(manifest.shelter&&!manifest.redirect&&!manifest.fix&&b.paper&&!i.erased&&!deskFault()&&i.queue?.destination!==rooms[room(manifest.shelter)][4])
@@ -3888,7 +4024,7 @@ function readOrder(){
  const i=stats.branch.inquiry;
  if(!manifest.fix&&!stats.branch.snapshot&&!i.checked&&!i.source)manifest.copy=i.document;
  stats.branch.paper=true;
- branchEvent('Order collected',clipboard,orderInk);
+ firstFinding('Order collected');branchEvent('Order collected',clipboard,orderInk);
  logIntel('TRANSFER ORDER',clipboard);
  notice=(i.falseBay?'ADDRESS UNCONFIRMED':i.kind==='amended'?'ORDER ALTERED':'TRANSFER PLAN')+'   /   '+bindLabel('Tab')+'  MAP';ttl=2;
  play('cloth',.14,p);certifyCargo()
@@ -3903,7 +4039,7 @@ function syncTransferOrder(m){
  m.refresh=time+2;
  if(!m.copy)logIntel('TRANSFER ORDER',security.desk);
  if(!stats.branch.snapshot){
-  stats.branch.snapshot=true;branchEvent('Queue captured',security.desk,orderInk)
+  stats.branch.snapshot=true;firstFinding('Queue captured');branchEvent('Queue captured',security.desk,orderInk)
  }
  m.copy=transferOrder(m,false);stats.branch.inquiry.queue=m.copy;certifyCargo()
 }
@@ -3949,6 +4085,7 @@ function valeLead(){
  if(!m||m.copy||m.fix||!m.sheet.path.length)
   return tagAlarm?'VALE   /   RUNNING SETS THE TAG OFF FASTER':'VALE   /   I’LL FOLLOW YOU';
  const {destination,earliest,path}=m.sheet;
+ firstFinding('Vale named destination');
  m.tip={destination,earliest,at:pos(path.at(-1))};
  return 'VALE   /   I SAW '+destination+' ON THE SLIP'
 }
@@ -3958,7 +4095,7 @@ function orderMap(m,z){
    c.scale(1/z,1/z);
    oval(0,0,10,10,'#120f0c');label('?',0,0,15,rescueColor)
   });
-  if(!transferDesk.ruined&&(!manifest||caseLead(stats.branch)))local(clipboard.x,clipboard.y,0,()=>{
+  if(!transferDesk.ruined&&!stats.branch?.paper&&(!manifest||caseLead(stats.branch)))local(clipboard.x,clipboard.y,0,()=>{
    c.scale(1/z,1/z);
    box(-8,-10,16,20,'#101827');box(-6,-8,12,16,orderInk);
    box(-3,-9,6,4,'#302841');
@@ -4087,7 +4224,7 @@ function manifestStep(dt=0){
  if(!m.moved){
   if(seen&&!m.fix){
    m.fix={...m.origin,moving:false};m.ping=time+5;
-   branchEvent('Bay sighted',m.site)
+   firstFinding('Bay sighted');branchEvent('Bay sighted',m.site)
   }
   return
  }
@@ -4095,7 +4232,7 @@ function manifestStep(dt=0){
  if(!earned('trace')&&!m.fix&&!seen&&!(atConsole()&&powered(7)&&!stats.branch.inquiry.erased)&&
     !(inRange(m.origin)&&!obscured(o,m.origin)))return;
  if(!m.fix){
-  m.copy=null;
+  firstFinding('Manifest tag linked');m.copy=null;
   notice='MANIFEST TAG   /   LINKED';ttl=1.6;
   play('snap',.15,p)
  }
@@ -4174,13 +4311,13 @@ function paperFile(){
  });
  task('drive',b.archive,'REMOVE DRIVE',2.4,()=>!b.drive&&!powered(b.archive.zone),()=>{
   b.drive=true;
-  branchEvent('Backup removed',b.archive.at);
+  firstFinding('Backup removed');branchEvent('Backup removed',b.archive.at);
   notice='BACKUP   /   VERIFY AT CUSTOMS';ttl=2.5
  });
  task('backup',b.customs,'VERIFY FILE',2.8,()=>(b.drive||b.partial||disputedOrder(b))&&powered(b.customs.zone),()=>{
   fileProof(b.drive?'BACKUP':'AUDIT','Customs match',b.customs.at)
  });
- task('divert',b.customs,'REROUTE LOAD',2.3,()=>!manifest.site.done&&!manifest.moved&&!manifest.redirect&&paperLead(b)&&
+ b.divert=task('divert',b.customs,'REROUTE LOAD',2.3,()=>!manifest.site.done&&!manifest.moved&&!manifest.redirect&&paperLead(b)&&
   paperCard('Freight')&&powered(b.customs.zone)&&!deskFault()&&!lockdown,()=>redirectCargo(manifest));
  task('lock',{at:security.desk,zone:7,desk:consoleDesk},'LOCKDOWN',2.1,()=>
   !b.lock&&!lockdown&&!deskFault()&&paperLead(b)&&paperCard('Security')&&atConsole(),()=>{
@@ -4207,15 +4344,26 @@ function paperFile(){
 // Only employees who handle the freight can countersign their own entry.
 // Each conversation follows one actor through the entire wheel and hold.
 const freightWitnessZones=[11,15,17,46,93];
+function willingWorker(w){
+ return w.hp&&civilians.includes(w)&&w.escort&&time>=w.escort.ready&&time>=w.panicUntil&&
+  w.task!=='restrained'&&!conductReport().violations
+}
 function paperContacts(b){
  for(const w of civilians){
   if(w.hostage||!freightWitnessZones.includes(w.zone))continue;
   b.tasks.push({key:'sign',fieldTask:true,person:w,at:w,action:'COUNTERSIGN',seconds:2.3,
-   ready:()=>b.paper&&civilians.includes(w)&&w.escort&&time>=w.escort.ready&&time>=w.panicUntil&&
-    w.task!=='restrained'&&room(w)===w.zone&&!conductReport().violations,
+   ready:()=>b.paper&&room(w)===w.zone&&willingWorker(w),
    finish:()=>{
     b.signer=w;
     fileProof('FREIGHT','Worker countersigned',w)
+   }});
+  // A verbal tip alone cannot open X. Only the loader who named the
+  // bay can check the physical seal outside their own work area.
+  b.tasks.push({key:'identify',fieldTask:true,person:w,at:w,action:'SHOW SEAL',seconds:2.2,
+   ready:()=>p.shipment&&b.inquiry.loader===w&&willingWorker(w),
+   finish:()=>{
+    b.signer=w;
+    fileProof('SEAL','Loader identified seal',w)
    }})
  }
  const lead=security.inspector;
@@ -4289,8 +4437,8 @@ function paperConsequences(b,dt){
  if(!b.signer||extracted||b.signer.hp&&civilians.includes(b.signer))return;
  // A countersignature is provisional until its witness survives the run.
  // The courier continues in real time, so recovery starts at the current case.
- branchEvent('Countersignature void',b.signer,gold);
- b.signer=null;b.used=null;stats.receipt.proof=null;exitZone=null;
+ branchEvent(stats.receipt.proof==='SEAL'?'Seal witness lost':'Countersignature void',b.signer,gold);
+ b.signer=null;b.used=null;stats.receipt.proof=null;exitZone=null;b.inquiry.verified=null;
  b.departure=null;b.closed=false;stats.receipt.out=null;
  tagAlarm=security.offline||earned('sleeve')?null:b.previousAlarm;channel=null;held=0;
  if(trial){trial.extractionStart=null;trial.exit=entryNames[layoutPlan.exit]}
@@ -4318,13 +4466,13 @@ function watchTransfer(m,seen,dt){
  b.watch+=dt;
  if(b.watch>=1.8-1e-8&&dist(b.from,g)>=56){
   b.trail=true;
-  branchEvent('Courier documented',g);
+  firstFinding('Courier documented');branchEvent('Courier documented',g);
   notice='SEAL LOGGED   /   VERIFY AT CLEARANCE';ttl=2.5
  }
 }
 function paperTitle(t){
  if(t.key==='ledger'&&repeaterOnline())return detected||lockdown?'Audit risk':'Traced';
- if(t.key==='sign')return 'Protect clerk';
+ if(t.key==='sign'||t.key==='identify')return 'Protect clerk';
  if(t.key==='interview')return 'Supervisor';
  if(t.key==='lock')return 'Alert risk';
  if(t.key==='pass')return 'Exit Y  /  60s';
@@ -4336,13 +4484,13 @@ function paperHint(b){
  if(terminal?.desk.ruined)return 'Records destroyed  /  Search the bays or ask a freight worker';
  if(terminal&&terminal!==b.archive&&!powered(here))return 'Reader offline  /  Restore '+circuits[here].panel.code+' or recover the case';
  if(here===b.archive.zone&&!b.drive&&!powered(here))return 'Backup unlocked  /  Remove the drive before power returns';
- if(b.partial&&!b.customs.desk.ruined)return 'Flagged export  /  Verify at Customs or cut Security and retry Admin';
+ if(b.partial&&customsLead(b))return 'Flagged export  /  Verify at Customs or cut Security and retry Admin';
  if(here===b.clearance.zone&&paperCard('Freight')&&!b.pass&&!b.trail&&!b.statement)
   return 'Book a second exit  /  Freight gate runs for 60 s after proof';
  if(here===7&&!deskFault()&&paperLead(b)&&!b.lock)return 'Security card  /  Lockdown stops freight and attracts guards';
  if(here===16&&!b.drive&&!manifest?.moved&&!manifest?.redirect)
   return 'Routing needs live Security, a Freight card and a record  /  Request before pickup';
- if(b.statement&&liveSource(b)&&!b.clearance.desk.ruined)return 'Statement recorded  /  Verify at Clearance while supervisor lives';
+ if(b.statement&&liveSource(b)&&clearanceLead(b))return 'Statement recorded  /  Verify at Clearance while supervisor lives';
  if(liveSource(b)&&dist(p,security.inspector)<120){
   if(conductReport().violations)return 'Supervisor refuses after misconduct  /  Find other proof';
   return !paperLead(b)?'Ask the supervisor for the bay  /  Bring a record for a statement':
@@ -4359,8 +4507,8 @@ function paperHint(b){
   if(repeaterOnline()&&(detected||lockdown))return 'On alert  /  Export needs Customs verification unless Security goes offline';
   return repeaterOnline()?'Ledger export alerts nearby guards  /  Cut Security for silence':'Radio down  /  Quiet export available'
  }
- if(b.drive&&!b.customs.desk.ruined)return 'Backup in hand  /  Verify at powered Customs';
- if(b.trail&&!b.clearance.desk.ruined)return 'Courier seal logged  /  Match at powered Clearance';
+ if(b.drive&&customsLead(b))return 'Backup in hand  /  Verify at powered Customs';
+ if(b.trail&&clearanceLead(b))return 'Courier seal logged  /  Match at powered Clearance';
  if(here===b.archive.zone)return 'Cut '+circuits[here].panel.code+' to remove the backup drive  /  Verify at Customs';
  if(witnessRoute())return hostage.escort.moving?'Bring Vale inside X to file the order':'Vale waiting  /  Ask her to follow';
  if(manifest?.fix?.moving)return 'Focus on the courier for 2 s while they move  /  Match at Clearance';
@@ -4382,7 +4530,7 @@ function paperHint(b){
   if(!transferDesk.ruined)sources.push('Dispatch order → Admin');
   if(!deskFault()&&!manifest.moved)sources.push('Security feeds')
  }
- if(!b.archive.desk.ruined&&!b.customs.desk.ruined)sources.push('Cut '+circuits[b.archive.zone].panel.code+' for Archive backup');
+ if(!b.archive.desk.ruined&&!b.customs.desk.ruined&&!circuits[b.customs.zone].panel.broken)sources.push('Cut '+circuits[b.archive.zone].panel.code+' for Archive backup');
  return sources.join('  ·  ')||'Recover the case or observe the courier'
 }
 function drawPaperStation(s){
@@ -4501,6 +4649,10 @@ function startBranch(){
   stats.branch={at:security.desk,action:'REMOTE DISARM',seconds:2,events:[]};
   staffWorkshop(stats.branch)
  }
+}
+function firstFinding(name){
+ const i=stats.branch?.inquiry;
+ if(trial&&i)i.first??={name,at:time}
 }
 function branchEvent(title,at,color=teal){
  const events=stats.branch.events;
@@ -4675,7 +4827,7 @@ function branchHint(){
 }
 function branchBrief(end){
  const text=[
-  'D  Dispatch order    /    S  Security feeds    /    Ask a freight worker or follow the courier. A case alone needs corroboration.',
+  'Hold '+bindLabel('Tab')+' and tap '+bindLabel('KeyF')+' to pin other leads. Ask a worker, trace the courier or prove the transfer without taking the case.',
   'Sync halfway. Assign the Workshop electrician there, or use a Security card or tools for a remote finish.',
   'Forward at Dispatch after 5 s, or arm the Security recorder before linking. A cipher can decode the buyer.',
   'Cuff guards for local appeals. The supervisor or a roster and Security card can authorize a wider broadcast.'
@@ -4688,9 +4840,9 @@ function branchMarker(z,x0,y0,clip,markers){
  const b=stats.branch;
  if(!b||exitZone||b.used)return;
  if(op===0){
-  if(manifest?.fix&&!b.paper&&!transferDesk.ruined)orderMap({copy:null},z);
+  if(manifest?.fix&&!b.paper&&!transferDesk.ruined&&!markers.some(a=>a.id==='D'))orderMap({copy:null},z);
   const i=b.inquiry;
-  if(i.truck.ready())local(i.truck.at.x,i.truck.at.y,0,()=>{
+  if(i.truck.ready()&&!markers.some(a=>a.id==='T'))local(i.truck.at.x,i.truck.at.y,0,()=>{
    c.scale(1/z,1/z);oval(0,0,10,10,'#081421');label('T',0,0,14,teal)
   });
   for(const s of b.stations.values()){
@@ -4821,7 +4973,7 @@ function extract(){
  if(trial)trial.extractionStart=time;
  const exit=layoutPlan.exit??entryIndex;
  exitZone={...entryPoint(exit),action:'EXTRACT',id:'X'};notice='EXTRACT   /   '+entryNames[exit].toUpperCase();ttl=3;cue([440,660]);
- if(op===0){openFreightWindow();inquiryStep(stats.branch,0)}
+ if(op===0){stats.branch.inquiry.verified=time;openFreightWindow();inquiryStep(stats.branch,0)}
 }
 function tickOps(dt){
  if(op!==1)jobStep(dt);
@@ -4932,9 +5084,16 @@ function tickOps(dt){
   // Both actors stayed at the pad for the entire signing action.
   // The original remains with the courier or at its last location.
   stats.branch.used='VALE   /   SIGNED TRANSFER ORDER';
-  stats.receipt.witness=true;exitZone=t.at;tagAlarm=null;
+  stats.receipt.witness=true;t.inquiry.verified=time;
+  if(!p.shipment)tagAlarm=null;
   recordHandoff('Vale signed',p,teal);
   if(trial)trial.extractionStart??=time;
+  exitZone={...t.at,action:'EXTRACT'};
+  // A signature proves the transfer. The pickup team can still divert.
+  // Preserve a gate booked before filing, including its original time limit.
+  if(t.pass)openFreightWindow();
+  inquiryStep(t,0);
+  if(t.inquiry.switched){expireSite();fieldStep();return false}
   t=exitZone
  }else if(alternate){
   // Remote completion follows the normal second-unit path, including
@@ -4978,7 +5137,7 @@ function finishObjective(t,isUnit){
   play('caseLock',.32,p,{height:32});
   if(stats.branch.inquiry.kind==='transmitter'&&!security.offline&&!earned('sleeve'))tagAlarm??={remaining:5};
   if(!certifyCargo()){
-   branchEvent('Unmatched cargo',t,gold);
+   firstFinding('Unmatched cargo');branchEvent('Unmatched cargo',t,gold);
    notice='CASE UNVERIFIED   /   MATCH B OR FIND A RECORD';ttl=3
   }
   return false
@@ -5211,7 +5370,11 @@ function trialReport(form){
  const investigation=inquiry&&{
   assigned:stats.receipt.bill.exit,condition:inquiry.kind,
   pickup:stats.receipt.recovered??null,match:stats.receipt.match||stats.receipt.proof||(stats.receipt.witness?'Vale':null),
-  erased:!!inquiry.erased,diverted:!!inquiry.switched,transmissions:inquiry.polls
+  erased:!!inquiry.erased,diverted:!!inquiry.switched,transmissions:inquiry.polls,
+  first:inquiry.first,firstPin:inquiry.firstPin,browsed:inquiry.browsed||0,
+  verified:inquiry.verified??null,diversion:inquiry.reason,
+  transfer:manifest.protected?'Security':manifest.diverted?'Customs':manifest.shelter?'Requested':'Scheduled',
+  movement:manifest.delivered?'Delivered':manifest.carrying?'In transit':manifest.moved?'Dropped':'No transfer'
  };
  return {...trial,version:95,approach,decisions,investigation,route:routeReport(),frameMs:frameReport(),stalls:frameLog.stalls,resources:resourceReport(),elapsed:time,health:p.hp,detected,extracted,
   siteExpired:!!job.expired,fieldMissed:job.missed,rescue:!!hostage?.safe,tagSilenced:op===0&&(earned('sleeve')||security.offline),
@@ -5222,7 +5385,10 @@ function trialReport(form){
 function showTrial(){
  const dialog=document.getElementById('trial'),form=dialog.querySelector('form');
  const report=trialReport(form);
- form.elements.notes.placeholder=op===0?'Which clue changed your plan? When did you know you could leave?':'Room, door, objective or sound cue…';
+ document.getElementById('trialQuestion').textContent=op===0?
+  'Which clue did you trust first? '+(report.investigation.diverted?'What made the handoff change?':
+   report.investigation.match?'How did you know you could leave?':'What else did you need to leave?'):'Where did you get stuck or feel rushed?';
+ form.elements.notes.placeholder=op===0?'Where did you expect the load to be? What changed your plan?':'Room, door, objective or sound cue…';
  document.getElementById('trialTitle').textContent=report.operation+'  /  '+report.outcome.toUpperCase();
  const status=job.done?'DONE':job.expired?'EXPIRED':job.started?'STARTED':state==='paused'?'OPEN':'SKIPPED';
  document.getElementById('trialStats').textContent=
@@ -5287,7 +5453,7 @@ function closeChapter(violations){
  const s=job.story,lead={witness:op===0?!!hostage?.safe:s.witness,
   cipher:op===1?job.fieldDone:s.cipher,buyer:op===2?!!(job.fieldDone||stats.branch?.identity):s.buyer};
  const invoice=stats.invoice;
- if(op===0)invoice.line=stats.receipt?.witness?'Vale verified the transfer. Her badge opens Security readers.':lead.witness?'Vale names the ship. Her badge will open Security readers.':'The manifest shows two charges. Vale never made it out.';
+ if(op===0)invoice.line=stats.receipt?.witness&&lead.witness?'Vale verified the transfer. Her badge opens Security readers.':lead.witness?'Vale names the ship. Her badge will open Security readers.':'The manifest shows two charges. Vale never made it out.';
  if(op===0&&stats.receipt?.proof){
   const proof=stats.receipt.proof;
   invoice.line=proof+'   /   Two charges identified. '+(lead.witness?'Vale supplied a Security card.':'Vale did not extract.')
@@ -7351,7 +7517,17 @@ function releaseInput(code){
   if(a.key)k=a.key
  }else if(k&&k===using?.key)return;
  if(!k)return;
- if(k==='Tab'&&state==='live'){atlas=null;if(trial)trial.route.open=false}
+ if(k==='Tab'&&state==='live'){
+  atlas=null;
+  if(trial){
+   trial.route.open=false;
+   const b=stats.branch;
+   if(!training&&op===0&&manifest&&b?.inquiry?.pinned){
+    const choice=pinnedLead(b);
+    if(choice)b.inquiry.firstPin??={name:choice.name,at:time}
+   }
+  }
+ }
  if(p.dressing?.key===k)p.dressing=null;
  if(k==='KeyB')releaseBody();
  if(k==='KeyF')doorInput(true);
@@ -7555,6 +7731,10 @@ function gameplayInput(e,physical){
  if((p.checkLift||keys.KeyI)&&['Mouse0','Mouse2','ShiftLeft'].includes(k))interruptInspection();
  if(p.action?.vault&&!['KeyP','KeyM','BracketLeft','BracketRight','Mouse2','KeyW','KeyA','KeyS','KeyD'].includes(k))return;
  if(state==='live'&&k==='KeyF'){
+  if(keys.Tab&&!training&&op===0&&manifest){
+   if(!exitZone)cycleLead(stats.branch);
+   return
+  }
   if(primed){primed=false;return}
   if(using?.toggle){stopUse();return}
   if(using)return;
@@ -12487,6 +12667,8 @@ function commandTarget(){
  return best
 }
 function workerStatus(w){
+ if(w===stats.branch?.inquiry?.loader&&!exitZone&&!w.escort&&w.task!=='restrained')
+  return time<w.panicUntil?'Contact / Panicked':'Freight contact';
  if(w.electrician&&!w.escort&&!w.command&&time>=w.panicUntil)return 'Electrician';
  if(time<w.missedUntil)return 'Not heard';
  if(w.escort)return (w.hostage?'Hostage / ':'')+(w.escort.moving?'Following':'Waiting');
@@ -12515,7 +12697,22 @@ function commandWorker(w,id){
  if(cost>range){w.missedUntil=time+1.15;return}
  w.missedUntil=0;
  if((id==='stopWorker'||id==='followWorker')&&time<w.panicUntil)return;
- if(escort){escortOrder(w,follow);return}
+ if(escort){
+  escortOrder(w,follow);
+  const i=stats.branch?.inquiry;
+  if(w===i?.loader&&!exitZone){
+   if(i.lost){
+    branchEvent('Loader rejoined',w);
+    if(i.pinned==='regroup')i.pinned='loader'
+   }
+   i.met=pos(w);i.lost=null;
+   if(!follow){
+    branchEvent('Loader waiting',w);
+    notice=p.shipment?'WORKER WAITING   /   SHOW THE SEAL':'WORKER WAITING   /   RETURN WITH THE CASE';ttl=2
+   }
+  }
+  return
+ }
  w.escort=null;
  // Repeating Stop should keep raised hands steady.
  if(id==='stopWorker'&&w.command?.id===id){
@@ -12549,7 +12746,12 @@ function alarmWorker(w,source,kind){
    return
   }
   w.escort=null;w.path=[];w.speed=0;
-  notice='ESCORT PANICKED';ttl=1.6
+  if(w===stats.branch?.inquiry?.loader&&!exitZone){
+   const i=stats.branch.inquiry;
+   i.lost=i.met;
+   branchEvent('Loader fled',w,gold);
+   notice='WORKER FLED   /   REGROUP OR USE THE CARBON COPY';ttl=2.5
+  }else{notice='ESCORT PANICKED';ttl=1.6}
  }
  if(w.task==='restrained')return;
  if(violent){
@@ -17635,12 +17837,16 @@ function floorPlan(print=false,layout=null){
   const edge=print?x0:min(x0,max(16,W*.075)),width=W-2*edge,sz=max(11,min(15,width/56));
   const top=print?y0-28:y0-64;
   const heading=width-42;
+  const status=!print&&manifest&&caseCaption(stats.branch);
+  const caption=status||dossier?.copy||dossier?.tip;
   if(print)label('DOCK 09   /   FREIGHT TERMINAL',x0,top,min(14,width/54),white,'left','Arial');
-  else mapText(objective(),edge,top,sz,dossier?.copy||dossier?.tip?heading*.51:heading,white,'left','Arial');
-  if(dossier?.copy)mapText(orderCaption(dossier.copy),W-edge-42,top,max(10,sz-2),heading*.46,orderInk,'right');
+  else mapText(objective(),edge,top,sz,caption?heading*.55:heading,white,'left','Arial');
+  if(status&&(!dossier?.copy||p.shipment||stats.branch.inquiry.kind==='transmitter'||disputedOrder(stats.branch)))
+   mapText(status,W-edge-42,top,max(10,sz-2),heading*.43,exitZone?teal:gold,'right');
+  else if(dossier?.copy)mapText(orderCaption(dossier.copy),W-edge-42,top,max(10,sz-2),heading*.43,orderInk,'right');
   else if(dossier?.tip){
    const tip=dossier.tip;
-   mapText('VALE   /   '+tip.destination+' ?   FROM '+clockText(Math.ceil(tip.earliest)),W-edge-42,top,max(10,sz-2),heading*.46,rescueColor,'right')
+   mapText('VALE   /   '+tip.destination+' ?   FROM '+clockText(Math.ceil(tip.earliest)),W-edge-42,top,max(10,sz-2),heading*.43,rescueColor,'right')
   }
   label('N ↑',W-edge,top,f*1.1,gold,'right');
   if(!print&&job){
@@ -17827,7 +18033,8 @@ function floorPlan(print=false,layout=null){
   mapText(circuit,W-edge,H-48,statusSize,width*.33,linked?gold:mint,'right');
   const hint=atlas?'MOVE TO PAN':'SCROLL TO ZOOM';
   const alternative=branchHint();
-  const legend=width<560?hint:manifest&&!exitZone?'B COPY   T TRUCK   ■ DESK   L LOCK   × BLOCK   ● CCTV   ϟ POWER   '+hint:
+  const leads=manifest&&!exitZone&&leadLegend(stats.branch);
+  const legend=leads?leads+(width>=680?'     /     '+hint:''):width<560?hint:manifest&&!exitZone?'B COPY   T TRUCK   ■ DESK   L LOCK   × BLOCK   ● CCTV   ϟ POWER   '+hint:
    'L LOCK   A ALERT LOCK   × BLOCK   ● CCTV   P POST   ϟ POWER     '+hint;
   mapText('●  YOU',edge,H-24,statusSize,width*.11,mint);
   if(alternative)mapText((op===0?'INTEL  /  ':'ALT  /  ')+alternative,W/2,H-70,statusSize,width,teal,'center');
@@ -17971,7 +18178,7 @@ function evidenceReceipt({bill,events,recovered,witness,proof,out,match},w){
  for(let x=7;x<w;x+=7)box(x,0,3,2,'#0b151c');
  printSeal(bill.serial,21,14,72,17,ink);
  label(bill.seal,103,23,15,ink,'left');
- label(witness||proof&&extracted?'VERIFIED':extracted?'RECEIVED':'MISSING',w-20,23,16,stamp,'right');
+ label(extracted?(witness||proof?'VERIFIED':'RECEIVED'):'MISSING',w-20,23,16,stamp,'right');
  line(21,38,w-21,38,'#858676');
  mapText(witness||proof?(proof||'DISPATCH ORDER')+(recovered!=null?'   /   CASE CARRIED':'   /   ORIGINAL LEFT ON SITE'):
   match?match.toUpperCase()+'   /   '+bill.from+'   →   '+route:bill.from+'   →   '+route,21,54,13,w-42,ink);
