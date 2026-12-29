@@ -16,7 +16,9 @@ Deepen the original isometric game before expanding the campaign. Give objects a
 
 **Validation** — [Historical Paper Trail results](docs/step154/README.md) · [Campaign checks](docs/step158/README.md) · [Previous release](https://github.com/0-ev3n0dd/night-shift/actions/runs/52127574743)
 
-**Resume here** — Step 168. Collect [blind human playtests](docs/step167/README.md#human-sessions-still-needed) and physical desktop timings. Check whether players find alternatives to Security and the carbon copy, how often guards finish a relocation, and whether a diverted exit is readable. Keep work on other operations and locations paused.
+**In development** — [Paper Trail discovery, Step 168](docs/step168/README.md) on `feature/paper-trail-discovery`. Map pins, a freight witness who can identify the seal, compromised handoffs after filing with Vale, and local comparison of two witness outcomes.
+
+**Resume here** — Step 168 remains open. Collect blind human attempts from West Transfer, Receiving and an eastern entrance. Compare first clue versus first retained pin, survival of the contact, time between pickup and verification, actual courier delivery and understanding of X diversions. Record physical desktop timings during rain, night vision, combat and map returns. Keep rank times unchanged and other operations on hold.
 
 **Earlier validation** — Step 158. Automated campaign, route, save compatibility, simulation timing and memory checks passed. Compare [human runs](docs/step158/README.md#human-sessions-still-needed) from multiple entrances, particularly the clerk and audit strategies. Check hardware pacing before changing deadlines or rank thresholds. Keep the [Phase 11 comparisons](docs/step145/README.md) available.
 
@@ -457,6 +459,11 @@ A player followed A, collected the case and walked out. The old comparison prove
 - [x] 166. Exercise changed objectives and failure recovery across rolled layouts. Include a blind pickup regression, lost witnesses, destroyed desks, physical fallback and compromised handoffs.
 - [x] 167. Compare 50 live simulated attempts from several entries. Let the driver use discovered leads for objective selection. Record stalls and bad outcomes alongside wins. Compare matched starts and document any privileged navigation information.
 - [ ] 168. Human discovery and balance. Start without instructions. Ask where the player thinks the shipment is, how they know, what might change and why extraction is available. Compare quick and long routes before adjusting rank or timers. Carry forward Step 158 hardware checks.
+  - [x] Expose alternatives on the live map using existing controls and keep discoveries distinct from proof.
+  - [x] Support taking a worker along or returning to a meeting place. Recheck identity, safety, contact, conduct and physical possession.
+  - [x] Follow interrupted investigations and handoff diversions through the local report and comparison viewer.
+  - [ ] Observe blind human runs. Compare unprompted decisions with the simulation results before changing balance.
+  - [ ] Capture physical desktop performance and input feel with the current build.
 
 ## Visual development backlog
 
@@ -727,5 +734,6 @@ Append a row for each meaningful milestone or handoff. Update the relevant check
 | `feature/dock09-investigation` | Step 167 | [50 attempts](docs/step167/investigation.csv), 25 paired shifts and five entrances. 44 extractions and six losses. No stalls or timeouts. 21 pickups needed corroboration. Nine transmitter diversions and 18 lockdown diversions. [Four exported reports](docs/step167/runs/) reproduced the selected rows and opened in the local comparison viewer. |
 | `feature/dock09-investigation` | Step 168 · partial | Updated the local playtest kit, comparison of planned and actual handoffs, and discovery questions. Tested keyboard launch, ZIP contents, current reports, historical imports and idle update cost. No human runs or physical hardware data yet. Preserve rank targets pending these checks. Unreleased. |
 | `main` | Steps 159–167 and Step 168 playtest tools | Merged #113 and confirmed Pages at `091e957`. Game and viewer matched the tested files. All five situations, report comparisons and keyboard launch passed in Chromium. The cloud network blocked direct public verification with HTTP 403. Next, collect blind human runs and physical desktop timings. |
+| `feature/paper-trail-discovery` | Step 168 · discovery and recovery | Added advisory map pins, changing work routes, seal identification by the original contact, regrouping after panic, physical breaker guidance and a diversion check for Vale. Local reports distinguish a clue, a retained pin, proof, movement and actual handoff. Chromium passed key rebinding, contact interruption, destroyed readers, diverted X with booked Y, five physical deliveries, campaign progression, transitions, combat, cross-system checks and the offline witness comparison. [110 scripted attempts](docs/step168/README.md#scripted-comparisons) cover the reference build and both witness strategies through development. The Receiving retest includes two navigation stalls. Blind human sessions and physical desktop timings remain open. Unreleased. |
 
 For new entries include the branch, commit or PR, milestone, scope, checks, limitations, release state and next action.

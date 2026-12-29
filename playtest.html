@@ -59,7 +59,7 @@ h3{margin:0;font-size:22px}
 <h1>Which route worked better?</h1>
 <p>Run the same mission twice with the same entry and kit. Play the first run without a guide. At debrief open <b>Playtest</b>, save the JSON report and choose <b>Repeat plan</b>. Change one decision and save the second report.</p>
 <details><summary>Alternate routes to try</summary>
-<p><b>Paper Trail</b> · Compare Dispatch paperwork with the Security queue. Try a worker or a docked truck instead. Note when you understood the seal, which evidence you trusted and whether the handoff moved.</p>
+<p><b>Paper Trail</b> · Compare Dispatch paperwork with the Security queue. Hold the map and tap Interact to pin another lead. Try leaving a worker somewhere safe and returning with the seal, or copy a docked truck’s list. Note when you understood the seal, which evidence you trusted and whether the handoff moved.</p>
 <p><b>Short Fuse</b> · Sync one reader halfway. Try assigning the Workshop electrician there before completing the other unit. Compare the result with remote confirmation from powered Security.</p>
 <p><b>Open Channel</b> · Compare forwarding at Dispatch after five seconds with arming the Security recorder before linking. Capture ten seconds and recover the recording. A cipher can identify the buyer.</p>
 <p><b>Last Watch</b> · Compare a restrained guard’s local appeal with a broadcast from Security. Check how distance, doors, evidence and active combat change compliance.</p></details>
@@ -171,13 +171,27 @@ function crossing(r){
  if(remaining<-.01)return '—';
  return first+' → '+second+' · '+elapsed.toFixed(2)+' s · '+Math.max(0,remaining).toFixed(2)+' s left'+(extended?' (+30 s)':'')
 }
+function finding(event){
+ return typeof event?.name==='string'&&Number.isFinite(event.at)?event.name+' · '+seconds(event.at):'—'
+}
+function corroboration(i){
+ if(!Number.isFinite(i?.pickup))return '—';
+ if(!Number.isFinite(i.verified))return i.match?'—':'Still unverified';
+ const gap=i.verified-i.pickup;
+ return gap>0?seconds(+gap.toFixed(2))+' after pickup':'Verified on pickup'
+}
 const fields=[
  ['Mission',r=>r.operation+' · '+r.difficulty],
  ['Approach',r=>r.approach,'approach'],
  ['Shipment',r=>r.investigation?.condition,'inquiry'],
+ ['First clue recorded',r=>finding(r.investigation?.first),'inquiry'],
+ ['First pin kept',r=>finding(r.investigation?.firstPin),'inquiry'],
+ ['Freight movement',r=>r.investigation?.movement&&r.investigation.transfer+' · '+r.investigation.movement,'inquiry'],
  ['Proof',r=>r.investigation?.match||'Unverified','inquiry'],
+ ['Proof timing',r=>corroboration(r.investigation),'inquiry'],
  ['Cargo collected',r=>r.investigation?.pickup!=null?seconds(r.investigation.pickup):'—','inquiry'],
- ['Handoff',r=>r.investigation?.diverted?'Moved from '+r.investigation.assigned:'Original plan','inquiry'],
+ ['Handoff',r=>r.investigation?.diverted?'Moved from '+r.investigation.assigned+
+   (r.investigation.diversion==='tag'?' · transmitter':r.investigation.diversion==='lockdown'?' · lockdown':''):'Original plan','inquiry'],
  ['Entry / exit',r=>r.entry+' → '+(r.exit||'Clear site')],
  ['Outcome',r=>r.outcome+' · '+r.health+' HP'+(r.rank?' · '+r.rank:'')],
  ['Detection',r=>typeof r.detected==='boolean'?(r.detected?'Spotted':'Unseen'):'—'],

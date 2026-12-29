@@ -6,7 +6,7 @@ The game runs from `index.html` with embedded audio and artwork. GitHub Pages pu
 
 [Desktop playtest and build instructions](desktop/README.md) · [Current mission balance](docs/step121/README.md) · [Character comparison](docs/step100.md)
 
-[Paper Trail investigation](docs/step167/README.md) · [Previous evidence routes](docs/step154/README.md) · [Phase 12 comparison](docs/step154/paper.csv) · [Campaign field guide](docs/step158/README.md)
+[Paper Trail discovery and evidence](docs/step168/README.md) · [Investigation guide](docs/step167/README.md) · [Previous evidence routes](docs/step154/README.md) · [Phase 12 comparison](docs/step154/paper.csv) · [Campaign field guide](docs/step158/README.md)
 
 [Four mission branches and matched replays](docs/step145/README.md) · [Release PR](https://github.com/0-ev3n0dd/night-shift/pull/109)
 
